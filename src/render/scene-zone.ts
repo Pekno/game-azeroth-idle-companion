@@ -1,7 +1,7 @@
 import { zoneAt } from '../assets/zone-areas.ts';
 import type { Game } from '../sim/game.ts';
 import { routeNow } from '../sim/zone.ts';
-import { canvas, type Ctx2D } from './pixel.ts';
+import { bayerAt, canvas, DITHER_CELL, type Ctx2D } from './pixel.ts';
 import { nearDrawables } from './scene.ts';
 import { H, W } from './stage.ts';
 import { placeOfName, tripWalk } from './trip-walk.ts';
@@ -137,11 +137,8 @@ export function underHero(g: Game): { under: string | null; place: WorldPlace | 
   return { under: place ? zoneAt(place.map, place.at[0], place.at[1]) : null, place };
 }
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-
-/** A cell of the dither (px): its threshold, so that a share of k keeps the new zone on about k of the cells. */
-const CELL = 2;
-export const bayerAt = (i: number, j: number): number => (BAYER[(i % 4) + (j % 4) * 4] + 0.5) / 16;
+/** A cell of the dither (px). */
+const CELL = DITHER_CELL;
 
 let layer: [HTMLCanvasElement, Ctx2D] | null = null;
 
@@ -162,14 +159,16 @@ export function drawMixed(g: Ctx2D, mix: SceneMix, paint: (c: Ctx2D, zone: strin
   l.fillStyle = '#000';
   l.beginPath();
   // Whole columns where the new zone is all, the dither's cells where it is mixed, nothing where the old one is all.
+  let kept = false;
   for (let i = 0; i * CELL < W; i++) {
     const k = mix.share(i * CELL + CELL / 2);
-    if (k >= 1) l.rect(i * CELL, 0, CELL, H);
-    else if (k > 0) for (let j = 0; j * CELL < H; j++) if (bayerAt(i, j) < k) l.rect(i * CELL, j * CELL, CELL, CELL);
+    if (k >= 1) l.rect(i * CELL, 0, CELL, H), (kept = true);
+    else if (k > 0) for (let j = 0; j * CELL < H; j++) if (bayerAt(i, j) < k) l.rect(i * CELL, j * CELL, CELL, CELL), (kept = true);
   }
   l.fill();
   l.restore();
-  g.drawImage(lc, 0, 0);
+  // (No cell of the new zone, the border still off the scene: an empty path's fill masks nothing, and the new zone showed whole for a few frames.)
+  if (kept) g.drawImage(lc, 0, 0);
 }
 
 /** Whether a near piece (its anchor at scene x) is of the new zone: the dither's choice at its column, the piece's own hash for the row. */

@@ -135,14 +135,16 @@ describe('the paths', () => {
     }
   });
 
-  it('the lifts of the dump are links again (#321): the Great Lift and Freewind Post’s carry the hero between the canyon floor and the mesa, a ride of the platforms’ distance', () => {
+  it('the lifts of the dump are links again (#321): the Great Lift and Freewind Post’s carry the hero between the canyon floor and the mesa, in the client’s own time (#490)', () => {
     const g = GRIDS['zone:400'];
     expect(g.links.filter((l) => l.kind === 'lift')).toHaveLength(2);
     // The Great Lift: its foot (-4671, -1850) to the top (-4617, -1852) is 38 yards and one ride, against 1.6 km round by the path.
     const great = routeBetween(fake('zone:400'), [-4671, -1850], [-4617, -1852])!;
     expect(great.segs.filter((s) => s.kind === 'ride')).toHaveLength(1);
     expect(great.yd).toBeLessThan(60);
-    expect(great.rideMs).toBeCloseTo((Math.sqrt(6 ** 2 + 22 ** 2 + 129 ** 2) / RUN) * 1000, -3);
+    // The ride is the move of its cycle in the client's TransportAnimation (10 s), not the 130 yards at run speed (18.7 s).
+    expect(great.rideMs).toBeGreaterThanOrEqual(10_000);
+    expect(great.rideMs).toBeLessThan(10_100);
     // Freewind Post: the foot of its lift (-5382, -2489) to the village (-5455, -2443).
     const post = routeBetween(fake('zone:400'), [-5382, -2489], [-5455, -2443])!;
     expect(post.segs.filter((s) => s.kind === 'ride')).toHaveLength(1);

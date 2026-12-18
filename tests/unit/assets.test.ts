@@ -7,7 +7,7 @@ import { DRAWN } from '../../src/assets/drawn.ts';
 import { NATIVE_KEY } from '../../src/assets/native-index.ts';
 import { keepsPixels } from '../../src/assets/scene-pictures.ts';
 import { FRAME_AREAS } from '../../src/assets/frames.ts';
-import { hasPixels, pictureSize, REST_ICON, type Assets, type Bitmap } from '../../src/assets/types.ts';
+import { hasPixels, LIQUID_KINDS, pictureSize, REST_ICON, type Assets, type Bitmap } from '../../src/assets/types.ts';
 import { FRAME_K } from '../../src/ui/kit.ts';
 import { makeItem } from '../../src/sim/items.ts';
 import { Rng } from '../../src/sim/rng.ts';
@@ -114,6 +114,11 @@ describe('the assets', () => {
     // ui/calendar.ts: a raid night's day shows `cal:raid:<map>`, the number of the raid's `raid:<map>`.
     const ids = ['cal:day0', 'cal:day1', 'cal:day2', 'cal:day3', 'cal:week0', 'cal:week1', 'cal:today', 'cal:sel', ...CONTENT.raids.map((r) => `cal:raid:${r.id.split(':')[1]}`)];
     expect(ids.filter((id) => !client.art[id])).toEqual([]);
+  });
+
+  it('every zone with an extent has its water colours, the road its two client waters (issue #487)', () => {
+    expect(CONTENT.zones.filter((z) => z.extent && !client.waters[z.id]).map((z) => z.id)).toEqual([]);
+    for (const k of LIQUID_KINDS) expect(client.liquids[k].frames.length, k).toBe(30);
   });
 
   it('every zone has its scene and its map picture, the world map its picture', () => {

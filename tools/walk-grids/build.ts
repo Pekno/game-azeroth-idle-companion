@@ -215,11 +215,8 @@ function buildOnce(id: string, t: Terrain, places: readonly Place[], lifts: read
     const ends = [l.top, l.bottom].map((p) => (inside(f, ...cellOf(f, p[0], p[1])) ? nodeNear(p[0], p[1], LIFT_CELLS, p[2]) : null));
     // A lift is a link whether or not a way round joins its two platforms: the search takes it when it is quicker (#321).
     if (ends[0] === null || ends[1] === null) continue;
-    // The ride: the straight distance between the platforms at the walk's speed (the dump has no lift speed).
-    const dz = l.top[2] - l.bottom[2];
-    const dx = l.top[0] - l.bottom[0];
-    const dy = l.top[1] - l.bottom[1];
-    links.push({ a: ends[0], b: ends[1], ms: ridesAt(Math.sqrt(dx * dx + dy * dy + dz * dz)), kind: 'lift' });
+    // The ride: the client's own (lifts.ts: one move of its cycle, #490).
+    links.push({ a: ends[0], b: ends[1], ms: l.ms, kind: 'lift' });
     union(lv, ends[0], ends[1]);
   }
   for (const h of hand) {

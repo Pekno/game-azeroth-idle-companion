@@ -539,14 +539,18 @@ export interface TransportInfo {
   ground: number;
   yards: number;
   marks: {
-    /** Every display's but the propeller's. */
+    /** Every display's but the propeller's and the ship's turning views' (`ship:<yaw>`). */
     deck: readonly [x0: number, x1: number, y: number];
     waterline?: number;
+    /** A ship's hull's span at its waterline (where the water's wake runs along it). */
+    hull?: readonly [x0: number, x1: number];
     /** A lift's landing (`kinds.landing`): where its ramp meets the ground, the x where the ramp reaches the deck, and the x of the car's middle on it. */
     foot?: readonly [x: number, y: number];
     ramp?: number;
     car?: number;
-    /** A zeppelin's gondola's near edge (y), drawn over its passengers' legs, and its propeller's hub. */
+    /** The pier's section (`kinds.pier`): the x where its right post begins, the next section's left one (sections are laid post on post). */
+    post?: number;
+    /** A zeppelin's gondola's (or a ship's bulwark's) near edge (y), drawn over its passengers' legs, and its propeller's hub. */
     rail?: number;
     prop?: readonly [x: number, y: number];
     /** The propeller's (`kinds.propeller`): its blade's left column (what is left of it, the spinner, does not turn) on its axis. */
@@ -567,12 +571,13 @@ export function initTransportInfo(json: unknown): void {
   const infos = new Map<number, TransportInfo>();
   for (const [key, i] of Object.entries(j.sheets)) {
     if (!/^\d+$/.test(key)) throw new Error(`transport info ${key}: the key is not a display id`);
-    const decked = Number(key) !== j.kinds.propeller;
+    // (The propeller and the ship's turning views, `ship:<yaw>`, carry nobody: no deck.)
+    const decked = !Object.entries(j.kinds).some(([kind, d]) => d === Number(key) && (kind === 'propeller' || kind.endsWith(':near') || kind.startsWith('ship:')));
     if (!i || typeof i !== 'object' || !(i.w > 0) || !(i.h > 0) || !Number.isFinite(i.ax) || !(i.ground >= 0 && i.ground < i.h) || !(i.yards > 0) || !i.marks || (decked && !isNums(i.marks.deck, 3))) throw new Error(`transport info ${key}: not { w, h, ax, ground, yards, marks: { deck } }`);
     if (i.marks.waterline !== undefined && !Number.isFinite(i.marks.waterline)) throw new Error(`transport info ${key}: waterline is not a number`);
     if (i.marks.foot !== undefined && !isNums(i.marks.foot, 2)) throw new Error(`transport info ${key}: foot is not [x, y]`);
-    for (const m of ['ramp', 'car', 'rail'] as const) if (i.marks[m] !== undefined && !Number.isFinite(i.marks[m])) throw new Error(`transport info ${key}: ${m} is not a number`);
-    for (const m of ['prop', 'hub'] as const) if (i.marks[m] !== undefined && !isNums(i.marks[m], 2)) throw new Error(`transport info ${key}: ${m} is not [x, y]`);
+    for (const m of ['ramp', 'car', 'rail', 'post'] as const) if (i.marks[m] !== undefined && !Number.isFinite(i.marks[m])) throw new Error(`transport info ${key}: ${m} is not a number`);
+    for (const m of ['prop', 'hub', 'hull'] as const) if (i.marks[m] !== undefined && !isNums(i.marks[m], 2)) throw new Error(`transport info ${key}: ${m} is not [x, y]`);
     for (const m of ['door', 'hatch'] as const) if (i.marks[m] !== undefined && !isNums(i.marks[m], 3)) throw new Error(`transport info ${key}: ${m} is not [x0, x1, top]`);
     infos.set(Number(key), i);
   }

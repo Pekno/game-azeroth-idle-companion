@@ -26,8 +26,10 @@ import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, takesOff, glidesIn, legOf, rezBody, routeNow, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { sceneSpans, wetAt } from './road-shore.ts';
-import { bodyRows, carCentre, deckWidth, dockSurface, doorwayDx, drawDoorway, drawLanding, drawRail, drawSeaGround, drawTower, drawTransport, drawWater, hoverPx, landingRise, transportW, shipScale, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
+import { bodyRows, CAR_GROUND, carCentre, carDy, carFloor, carSqueeze, deckRise, deckWidth, doorwayDx, drawCar, drawDoorway, drawLanding, drawLiftStops, drawPier, drawRail, drawShip, drawShipRail, drawTower, liftCover, pierPosts, pierWaterY, shipHull, shipWaterY, drawTransport, hoverPx, landingRise, topDrop, transportW, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
 import { crossingRise, DOOR_LEAD_PX, gateWalk } from './dock-tower.ts';
+import { FAR_PIER_PX, PIER_PAST_PX, PIER_PX } from './dock-pier.ts';
+import { WaterFx, type WaterSpot } from './water-fx.ts';
 import { actFrame, actorSprite, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { mealPose } from './rest-pose.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
@@ -42,9 +44,11 @@ import { aheadFoeSpec, aheadMob, zoneFoeSpec } from './foe-looks.ts';
 import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foePose, foeKey, foeSprite, type FoeSpec, type MonsterPose } from './monsters.ts';
 import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves } from './party-moves.ts';
 import { canvas, dither, H, heroArrow, W, type Ctx2D } from './pixel.ts';
-import { drawNear, drawScene, drawSceneWater, GZ, nearDrawables } from './scene.ts';
+import { ditherOver, drawNear, drawScene, drawSceneDrop, drawSceneWater, GZ, nearDrawables } from './scene.ts';
+import { drawWater, intoWater, SHORE_PX, shoresAt, type Shore } from './water.ts';
+import type { LiquidKind } from '../assets/types.ts';
 import { drawMixed, mixedNear, sceneZoneOf, stepSceneZone, underHero, type SceneZoneView } from './scene-zone.ts';
-import { CHAT_EDGE_X, GHOST_FROM_X, GHOST_STEP, JOIN_EDGE_X, LEEROY_X, OX, onViewWidth } from './stage.ts';
+import { BANDS, CHAT_EDGE_X, GHOST_FROM_X, GHOST_STEP, groundK, JOIN_EDGE_X, LEEROY_X, OX, onViewWidth } from './stage.ts';
 import type { TotemField } from './totem-field.ts';
 import { drawPlanted } from './totem-fx.ts';
 import { fightTotems, groupOrder, HOME, handOf, partyOrder, slotAt, slotsOf } from './slots.ts';
@@ -59,6 +63,8 @@ import { zoneCenters } from './world-map.ts';
 /** How far the group walks west (left, into the dark) on its way to the inn, and back. */
 const WALK = 70;
 const NIGHT = '#05060a';
+/** The water under a pier comes to its posts' pace over this many px of the pier coming into sight (and goes back over as many going out of it). */
+const PIER_HOLD_PX = 40;
 
 /** What the zone scene keeps between frames, and hands back to the UI each frame. */
 export interface ZoneView {
@@ -452,6 +458,14 @@ function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView
 const STANDS = 0.015;
 /** How far each member drifts about their slot while the group walks (px). */
 const DRIFT = 1.6;
+/** The water's loops under a pier (the surf, a ship's wake) and over its posts (their lapping): render/water-fx.ts. */
+const underFx = new WaterFx();
+const lapBackFx = new WaterFx();
+const overFx = new WaterFx();
+/** The surf's foam spreads this far into the shallows from a shore (px): over the dither's ragged band (render/water.ts SHORE_PX), as far as the effect goes. */
+const SURF_BAND = 46;
+/** The near ground's grass keeps this far off the water (px): none of it at the edge, where the shore's dither would cut it. */
+const NEAR_SHORE_PX = 12;
 
 /**
  * What the group leaves on the road: the bodies of a fight won, the quest giver who stays by it,
@@ -588,29 +602,32 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // A hero's ghost running back: the road scrolls from the inn, the bodies come in from the right.
   const back = ghostBackPx(game);
   const road = w.x - back;
-  // A ship's dock and crossing (#307): the ground right of the shore is sea, from the horizon down (no trees, rocks or grass on it); the shore is just right of the group's leader
-  // while it waits and goes by to the left as the crossing begins. A zeppelin's has no sea.
-  const shipSea = w.dock.kind === 'ship' && w.dock.sea > 0.01;
-  const shoreBase = HOME[0] + 18;
-  const shoreNow = (w.dock.sailFrom === null ? shoreBase : shoreBase - (w.x - w.dock.sailFrom));
-  const shoreEff = shipSea ? shoreNow + (1 - w.dock.sea) * (W - shoreNow) : W;
   const F = z.fight;
   // The hunter shoots until the monsters have closed on them (the sim's dead zone), then fights with the melee weapon.
   const party = fighters(game, order, F && (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die' || tail !== null) ? F : null);
   // The lakes and rivers of the route (#421): their shores scroll in from the right at the road's pace, as spans of the scene; the hero's slot is where the road's x is the hero's.
   const heroAt = party.find((p) => p.mate.me)?.home ?? HOME[0];
   const lake = sceneSpans(w.water, heroAt, w.x);
+  // A ship's dock and crossing (#489, render/dock-pier.ts): the sea from the pier's root, left of the group, as it walks out, waits and sails off; all sea on the crossing;
+  // up to the far pier's root, right of it, as it lands and walks off. A zeppelin's has none.
+  const groupCx = party.length ? Math.round(party.reduce((s, p) => s + p.home, 0) / party.length) : heroAt;
+  const pierEnd = w.dock.kind === 'ship' && w.dock.pierAt !== null ? groupCx + Math.round(w.dock.pierAt - w.x) : null;
+  const sea: Shore | null =
+    w.dock.kind !== 'ship' ? null : pierEnd === null ? (w.dock.view?.phase === 'sailing' ? [-Infinity, Infinity] : null) : w.dock.pierFar ? [-Infinity, pierEnd + FAR_PIER_PX] : [pierEnd - PIER_PX, Infinity];
   const spans: Array<[number, number]> = lake.map(([a, b]) => [a, b]);
-  if (shipSea) {
-    // The ship's open sea joins the lakes' spans.
-    const sea: [number, number] = [Math.max(0, shoreEff), W];
-    // Every lake span that touches the sea is absorbed into it.
-    for (let k = spans.length - 1; k >= 0; k--) {
-      if (spans[k][1] >= sea[0] && spans[k][0] <= sea[1]) { sea[0] = Math.min(sea[0], spans[k][0]); spans.splice(k, 1); }
-    }
-    spans.push(sea);
-    spans.sort((p, q) => p[0] - q[0]);
-  }
+  if (sea) spans.push([Math.max(0, sea[0]), Math.min(W, sea[1])]);
+  // The same water unclipped, for its depth (render/water.ts): a lake's shores where they are, off the frame or not, and the ship's sea; a lake the sea reaches is part of
+  // it. The sea is the client's ocean, a lake or a river its lake water.
+  const lakes: Shore[] = w.water.map((s) => [heroAt + (s.a - w.x), heroAt + (s.b - w.x)] as const);
+  const shores: Shore[] = sea ? [sea, ...lakes.filter(([a, b]) => b < sea[0] || a > sea[1])] : lakes;
+  const liquid: LiquidKind = sea ? 'ocean' : 'lake';
+  // The pier, from its root to past its end (the far one: from before its end to its root).
+  const pier = pierEnd === null ? null : w.dock.pierFar ? ([pierEnd - PIER_PAST_PX, pierEnd + FAR_PIER_PX] as const) : ([pierEnd - PIER_PX - 20, pierEnd + PIER_PAST_PX] as const);
+  // Under a pier the water holds still with its posts (the owner: « the water is sliding too fast instead of staying at the same place under the deck »): its ripples go by
+  // at the path's pace while the pier is in sight, eased over its first and last `PIER_HOLD_PX` in sight, at their rows' own pace again once it has gone (render/water.ts).
+  const hold = pier ? Math.max(0, Math.min(1, (Math.min(pier[1], W) - Math.max(pier[0], 0)) / PIER_HOLD_PX)) : 0;
+  if (!Number.isNaN(w.held.road)) w.held.x += hold * (road - w.held.road);
+  w.held.road = road;
   // A zeppelin's towers (render/dock-tower.ts): the camera rises with the group to the platform, keeps the zeppelin's height over the crossing and comes down along the far
   // tower. The whole scene goes down the view by `camY` px, the sky's top colour over it.
   const zep = w.dock.kind === 'zeppelin' ? w.dock.view : null;
@@ -621,6 +638,17 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const camY = Math.round(Math.max(0, alt - hoverPx()) * (steps ? steps.up : zep?.phase === 'sailing' ? 1 : 0));
   const top = steps ? steps.top : zep?.phase === 'sailing';
   const grounded = (f: () => void) => (camY ? () => { g.save(); g.translate(0, camY); f(); g.restore(); } : f);
+  // The lift (render/lift-ride.ts, road-water.ts): its stop on the road, the car's middle where the group's will be when the ride starts, with it on the ride, left behind after.
+  const L = w.lift;
+  const lifting = L.ride && z.phase === 'wait';
+  const liftCx = party.length ? Math.round(party.reduce((s, p) => s + p.home, 0) / party.length) : 0;
+  const liftSpread = party.length ? Math.max(...party.map((p) => Math.abs(p.home - liftCx))) : 0;
+  const car = Math.round(carCentre(liftCx, L, w.x - L.x0));
+  // (No ground, so no grass, under the top's walkway: the drop's span on the near band.)
+  const topShown = L.ride ? L.cover > 0 : L.stop === 'top';
+  // The drop past the top's cliff (render/scene.ts `drawSceneDrop`): part of each zone's scene, so that a zone border dithers it as it does the rest.
+  const drop = topShown && party.length ? topDrop(car, L.down) : null;
+  const dropCover = liftCover(L);
   // The zone under the hero's place (render/scene-zone.ts), the next one dithered in over it at a border.
   const { under, place } = underHero(game);
   const mix = stepSceneZone(v.scene, under, place, game.zoneDef().id, road, now);
@@ -631,10 +659,13 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   drawMixed(g, mix, (c, zone) => {
     c.save();
     c.translate(0, camY);
-    if (spans.length) {
-      drawSceneWater(c, zone, now, road, spans, v.fx.time, !shipSea);
-      for (const [a, b] of spans) drawSeaGround(c, a, now, b);
-    } else drawScene(c, zone, now, road, undefined, v.fx.time);
+    if (shores.length) drawSceneWater(c, zone, now, road, shores, liquid, v.fx.time, heroAt, w.held.x);
+    else drawScene(c, zone, now, road, undefined, v.fx.time);
+    if (drop) {
+      const paint = (d: Ctx2D) => drawSceneDrop(d, zone, now, road, [drop]);
+      if (dropCover >= 1) paint(c);
+      else ditherOver(c, () => 0, () => dropCover, paint);
+    }
     c.restore();
   });
   // Who left or joined since the last frame (a wipe's frames keep everyone in their slot: a quitter leaves after it).
@@ -671,7 +702,10 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // Everyone, drawn back to front.
   const list: Array<{ feet: number; draw: () => void }> = [];
   // The near ground's grass first: among the bodies by its feet, behind one on a tie (the sort is stable).
-  for (const d of mixedNear(mix, w.x)) if (!spans.some(([a, b]) => d.right > a && d.left < b)) list.push({ feet: d.feet, draw: grounded(() => d.draw(g)) });
+  // (None in the water nor near its edge, on the near ground's shores, which go by with it: a piece is there or not for as long as it is in sight.)
+  const nearShores = [...shoresAt(shores, heroAt, BANDS[2][2]), ...(drop ? [drop] : [])];
+  const dry = (l: number, r: number) => !nearShores.some(([a, b]) => r > a - NEAR_SHORE_PX && l < b + NEAR_SHORE_PX);
+  for (const d of mixedNear(mix, w.x)) if (dry(d.left, d.right)) list.push({ feet: d.feet, draw: grounded(() => d.draw(g)) });
   if (escorting(game)) {
     // Behind the group's last, but not behind the chat.
     const x = Math.max(CHAT_EDGE_X + 6, (party[party.length - 1]?.home ?? HOME[0]) - 22);
@@ -684,30 +718,73 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // The water or the lift under the group (render/road-water.ts): the swim row low in the band of water, the car's floor under the feet.
   const wet = w.swim > 0.02;
   const rampPx = Math.max(8, ROAD_SPEED * waitK(game) * SWIM_EASE_MS);
-  // The lift's landing and car (render/lift-ride.ts, road-water.ts): the group walks its ramp onto the car and the deck is a floor over the ground; once the ride is over the landing is left behind on the road.
-  const L = w.lift;
-  const lifting = L.ride && z.phase === 'wait';
-  const liftCx = party.length ? Math.round(party.reduce((s, p) => s + p.home, 0) / party.length) : 0;
-  const car = Math.round(carCentre(liftCx, L, w.x - L.x0));
-  if (L.k > 0.01 && party.length) list.push({ feet: -1000, draw: () => drawLanding(g, car, L.down, L.dy, L.k) });
-  // The dock and the crossing (#307): the transport's picture, arriving while it comes in. A ship comes from the right and stops with its deck's left end at the shore, and the
-  // group walks onto it (`boardDx`); a zeppelin comes nose first from the left and hovers in by its tower's platform, its deck level with it, its gondola's near side over the
-  // legs of the group on it (`rail`).
+  // The lift's stops (the landing, the top's walkway over the drop, one dissolved into the other on the ride while the car is out of sight) and the car at its stop's floor,
+  // moving out of the scene and in on the ride; the group walks the ramp or the walkway on the road and stands in the car on the ride.
+  const carAt = L.stop;
+  const carRow = carAt ? carFloor(carAt) + carDy(L) : 0;
+  const carSeen = !!carAt && L.alpha > 0 && party.length > 0;
+  if ((L.ride || carAt) && party.length) list.push({ feet: -1000, draw: () => drawLiftStops(g, car, L) });
+  if (carSeen) list.push({ feet: -999, draw: () => drawCar(g, car, carRow) });
+  // The near half of the landing and the car's near posts go over the group (the feet of its lowest, below).
+  let liftFeet = -Infinity;
+  // The dock and the crossing (#307): the transport's picture. A zeppelin comes nose first from the left and hovers in by its tower's platform, its deck level with it, its
+  // gondola's near side over the legs of the group on it (`rail`). A ship (#489) comes in from the horizon and lies alongside the pier, behind it, its bulwark over the legs of
+  // the group on board.
   let deckFeet = GZ + 14;
-  let boardDx = 0;
-  let shipS = 0.6;
   let rail: (() => void) | null = null;
+  // The surf at the shores in sight, over their shallows, the wake along a ship, the lapping at a pier's posts (render/water-fx.ts).
+  const waterSpots: WaterSpot[] = [];
+  const lapSpots: WaterSpot[] = [];
+  // (Under the pier and the bodies, over the scene's water and a ship's hull.)
+  list.push({ feet: -1001.5, draw: () => {
+    underFx.draw(g, waterSpots, v.fx.time);
+    lapBackFx.draw(g, lapSpots, v.fx.time, 'back');
+  } });
+  // (Its shoreline leans with the ground's bands, each going by at its pace: `shift`, each row's offset from the path's.)
+  const lean = (x: number): number[] => Array.from({ length: H - GZ }, (_, y) => Math.round((x - heroAt) * (groundK(GZ + y) - 1)));
+  for (const [k, [a, b]] of shores.entries()) {
+    for (const [x, side, end] of [[a, 1, 'a'], [b, -1, 'b']] as const) {
+      const shift = lean(x);
+      if (x + Math.max(...shift) > -40 && x + Math.min(...shift) < W + 40) waterSpots.push({ kind: 'surf', key: 'surf:' + k + ':' + end, x, y: GZ, options: { side, band: SURF_BAND, shift } });
+    }
+  }
   const dockView = w.dock.view;
   // The tower stands up the road with its door at the group (render/dock-tower.ts) and goes by behind; whoever goes through one of its doorways holds it open.
   let towerX = 0;
   const open = { door: false, hatch: false };
-  // On a tower's platform or the zeppelin's deck the group stands at its height, the camera risen with it (on a ship's deck, at the road's line).
-  const dockRise = w.dock.kind === 'zeppelin' ? (top ? alt : 0) - camY : 0;
-  if ((dockView || w.dock.deck > 0.01 || towerD !== null) && party.length) {
+  // On a tower's platform or the zeppelin's deck the group stands at its height, the camera risen with it; on a ship's deck a step over the pier.
+  const dockRise = w.dock.kind === 'zeppelin' ? (top ? alt : 0) - camY : Math.round(deckRise('ship') * w.dock.deck);
+  if (w.dock.kind === 'ship' && party.length && (pierEnd !== null || dockView)) {
+    // The ship is with the group on the crossing (the road goes by under it), else where it docks: at the pier's end. Its way in is the dock's steps' (null: alongside).
+    const shipCx = dockView?.phase === 'sailing' || pierEnd === null ? groupCx : pierEnd;
+    const shipU = w.dock.pier ? w.dock.pier.ship : 1;
+    const drawThePier = () => pier && drawPier(g, pier[0], pier[1], GZ + 14);
+    // The water's life at the hull alongside (render/water-fx.ts): lapping at rest, a bow wave and a wash under way, slowing down to the far pier.
+    if (shipU >= 1) {
+      const [h0, h1] = shipHull(shipCx);
+      const speed = dockView?.phase !== 'sailing' ? 0 : w.dock.pier?.glide != null ? 1 - w.dock.pier.glide : 1;
+      waterSpots.push({ kind: 'wake', key: 'wake', x: h0, y: shipWaterY(GZ + 14), options: { w: h1 - h0, speed } });
+    }
+    // (Only at the posts that stand in the water, on the shores of the row their feet are in.)
+    const postShores = shoresAt(shores, heroAt, groundK(pierWaterY(GZ + 14)));
+    if (pier) for (const [k, x] of pierPosts(pier[0], pier[1]).entries()) if (x > -20 && x < W + 20 && intoWater(x, postShores) > SHORE_PX) lapSpots.push({ kind: 'lap', key: 'lap:' + k, x, y: pierWaterY(GZ + 14) });
+    list.push({ feet: -1002, draw: () => drawShip(g, shipCx, GZ + 14, shipU, now) });
+    // On board, the group stands behind the bulwark, which stands behind the pier; on the pier, on its deck's middle: behind its near posts and edge, before the rest.
+    if (w.dock.deck > 0.5) {
+      rail = () => {
+        drawShipRail(g, shipCx, GZ + 14, now);
+        drawThePier();
+      };
+    } else if (pier) {
+      list.push({ feet: -1001, draw: drawThePier });
+      const front = Math.max(...party.map((p) => p.feet));
+      list.push({ feet: front + 0.5, draw: () => drawPier(g, pier[0], pier[1], GZ + 14, front) });
+    }
+  }
+  if (w.dock.kind === 'zeppelin' && (dockView || w.dock.deck > 0.01 || towerD !== null) && party.length) {
     const cx = Math.round(party.reduce((s, p) => s + p.home, 0) / party.length);
     const kind = w.dock.kind;
     deckFeet = Math.round(party.reduce((s, p) => s + p.feet, 0) / party.length);
-    shipS = kind === 'ship' ? shipScale(shoreBase) : 1;
     towerX = towerD === null ? 0 : Math.max(...party.map((p) => p.home)) + DOOR_LEAD_PX + Math.round(w.dock.towerAt! - w.x);
     if (towerD !== null) {
       list.push({
@@ -718,27 +795,20 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
         }),
       });
     }
-    // The deck's left end: the shore for a ship (the group's middle walks to the deck's), under the group for a zeppelin.
-    const deckX = kind === 'ship' ? shoreBase : cx - deckWidth(kind, shipS) / 2;
-    if (kind === 'ship') boardDx = Math.round(deckX + deckWidth(kind, shipS) / 2 - cx);
+    // The deck under the group.
+    const deckX = cx - deckWidth(kind, 1) / 2;
     // Away: it is out of sight until the last seconds before it docks, then slides in with the speed easing off.
     const near = dockView?.phase === 'away' ? Math.min(1, dockView.comesIn / DOCK_ARRIVE_MS) : 0;
     const visible = dockView ? (dockView.phase === 'away' ? dockView.comesIn < DOCK_ARRIVE_MS : true) : false;
-    const slide = Math.round(near * near * (kind === 'ship' ? W - deckX + 200 : -(deckX + transportW(kind) + 40)));
-    const bob = kind === 'zeppelin' ? Math.round(Math.sin(now / 900) * 1.5) : Math.round(Math.sin(now / 1300));
-    if (kind === 'zeppelin') {
-      if (visible) {
-        // At the platform's height (`alt` over the road: drawTransport stands the deck hoverPx over the line it is given), the gondola's near side over whoever stands in it.
-        const zf = deckFeet + camY - alt + hoverPx();
-        list.push({ feet: -1000, draw: () => drawTransport(g, kind, deckX, shipS, slide, bob, 1, zf, 0, now) });
-        rail = () => drawRail(g, deckX, shipS, slide, bob, 1, zf);
-      }
-    } else {
-      const alpha = visible ? 1 : w.dock.deck;
-      if (visible || w.dock.deck > 0.01) list.push({ feet: -1000, draw: () => drawTransport(g, kind, deckX, shipS, slide, bob, alpha, deckFeet) });
+    const slide = Math.round(near * near * -(deckX + transportW(kind) + 40));
+    const bob = Math.round(Math.sin(now / 900) * 1.5);
+    if (visible) {
+      // At the platform's height (`alt` over the road: drawTransport stands the deck hoverPx over the line it is given), the gondola's near side over whoever stands in it.
+      const zf = deckFeet + camY - alt + hoverPx();
+      list.push({ feet: -1000, draw: () => drawTransport(g, kind, deckX, 1, slide, bob, 1, zf, 0, now) });
+      rail = () => drawRail(g, deckX, 1, slide, bob, 1, zf);
     }
   }
-  const boarding = w.dock.kind === 'ship' && w.dock.deck > 0.02 && w.dock.deck < 0.98;
   const fadeA = lifting ? L.alpha : 1;
   party.forEach((p, k) => {
     const m = p.mate;
@@ -754,10 +824,13 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     const gate = steps?.gate && towerD !== null && !act ? gateWalk(spot?.x ?? p.home, towerX + doorwayDx(towerD, steps.gate.at), steps.gate, k) : null;
     if (gate?.open) open[steps!.gate!.at] = true;
     if (gate && !gate.shown) return;
-    // On a lift's landing the group walks the ramp and stands on the car's floor, which slides up or down with the ride (render/road-water.ts).
-    const ridden = lifting && L.on && !act;
-    const x = Math.round(gate ? gate.x : act ? act.x : (spot?.x ?? p.home) - walked * WALK + drift(k) + boardDx * w.dock.deck);
-    const feet = Math.round(spot?.feet ?? p.feet) + (ridden ? L.dy - landingRise(x, car, L.down) : 0) - dockRise;
+    // Near the lift's car the group bunches up into it (it is narrower than their slots); on the ride everyone stands on its floor and goes with it, on the landing's ramp
+    // and deck they climb (render/road-water.ts).
+    const ridden = lifting && !act;
+    const x1 = Math.round(gate ? gate.x : act ? act.x : (spot?.x ?? p.home) - walked * WALK + drift(k));
+    const x = act || !carAt ? x1 : Math.round(liftCx + (x1 - liftCx) * carSqueeze(Math.abs(car - liftCx), liftSpread));
+    const feet = Math.round(spot?.feet ?? p.feet) + (ridden && carAt ? carRow - CAR_GROUND : !act && carAt === 'landing' ? -landingRise(x, car, L.down) : 0) - dockRise;
+    if (!act) liftFeet = Math.max(liftFeet, feet);
     // The level-up follows the hero; the hearthstone glows while it is cast.
     if (m.me) v.fx.levelUp(v.ding, x, feet);
     // A stance the hero took on the road pops its icon over them as the shift lands (the posture event: ui/app.ts).
@@ -802,8 +875,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     else if (z.phase === 'event' && z.event?.kind === 'chest' && m.me && z.t >= z.event.dur * CHEST_LANDED) [pose, fr] = ['gather', clockAt(p.spec, 'gather', now, 300, k)];
     else if (rest) [pose, fr] = restPose(game, m, p.spec, now, k);
     else if (onRoad) [pose, fr, byRoad] = ['walk', walkFrame(w, k, strideOf(p.spec.sheet)), true];
-    // Walking from the shore onto the deck, or off it.
-    else if (boarding) [pose, fr] = ['walk', p.spec.sheet ? frameByDistance(boardDx * w.dock.deck, strideOf(p.spec.sheet), k) : frameAt('walk', now, 70, k)];
+    // Stepping from the pier onto the ship's deck, or off it.
+    else if (w.dock.kind === 'ship' && w.dock.deck > 0.02 && w.dock.deck < 0.98) [pose, fr] = ['walk', frameAt('walk', now, 70, k)];
     else if (z.phase === 'come') pose = 'ready';
     // At the jump the body is white a moment into the flash, then gone.
     if (hearth >= HEARTH_JUMP && v.fx.hearthOut(m.name, x, feet)) return;
@@ -814,7 +887,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     const swimming = wetAt(x, lake, rampPx) > 0.5 && pose === 'walk' && !act && !lying && !m.pet && p.spec.sheet?.kind === 'hero' && !formOf(game, m);
     if (swimming) [pose, fr] = ['swim', clockAt(p.spec, 'swim', now, 260, k)];
     // On a lift's car a rider stays on its mount, standing (the car's floor carries them: render/road-water.ts).
-    const carried = lifting && !L.moving && !onRoad && pose === 'idle' && !act && !rest;
+    const carried = lifting && !onRoad && pose === 'idle' && !act && !rest;
     // (Through a doorway on foot.)
     const walkingOn = !m.pet && !act && !gate && ((pose === 'walk' && !wet) || carried);
     const road = walkingOn && !m.me ? roadShapeOf(game, { cls: m.cls, race: m.race, level: m.level ?? game.player.level }) : null;
@@ -859,7 +932,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       feet,
       draw: () => {
         if (form && !foeBox(form)) return;
-        // The lift takes the group out of the scene and brings it back by a fade (render/lift-ride.ts; its shadow only while it is there).
+        // Out of sight while the lift's car is (render/lift-ride.ts): no body, no shadow.
         const faded = fadeA < 1;
         if (fadeA <= 0) return;
         if (!swimSprite && !(faded && fadeA < 0.5)) shadow(g, x, feet, form ? foeShadow(form) : ride ? Math.min(40, Math.max(16, Math.round(ride.c.width * 0.7))) : 12);
@@ -1012,6 +1085,13 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       });
     });
   }
+  if (carSeen && liftFeet > -Infinity) {
+    const landingSeen = L.ride ? L.cover <= 0 : carAt === 'landing';
+    list.push({ feet: liftFeet + 0.5, draw: () => {
+      if (landingSeen) drawLanding(g, car, L.down, true);
+      drawCar(g, car, carRow, true);
+    } });
+  }
   v.totems.step(game.time, w.x);
   for (const p of v.totems.list) {
     const at = v.totems.place(p, w.x, game.time);
@@ -1021,10 +1101,10 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   v.fx.draw(g, 'back');
   list.sort((a, b) => a.feet - b.feet).forEach((d) => d.draw());
   rail?.();
-  // The band of water over the swimmers and the ground (render/road-water.ts).
-  for (const [a, b] of lake) drawWater(g, 1, now, SURFACE, a, b);
-  // The sea of a ship's pier and crossing (the surface is the ship's waterline).
-  if (w.dock.sea > 0.01) drawWater(g, w.dock.sea, now, dockSurface(deckFeet, shipS), Math.max(0, Math.round(shoreEff)));
+  // The water over what is under its surface (the swimmers, a ship's hull under its waterline), one cell in two: seen through it.
+  // The water over the swimmers (a ship's hull is cut at its waterline: nothing of it is under the surface), then its life at its seams.
+  if (!sea) drawWater(g, mix.zone, liquid, shores, now, road, SURFACE, true, heroAt, w.held.x);
+  overFx.draw(g, lapSpots, v.fx.time, 'front');
   drawLootSparkles(g, game, w, now);
   v.fx.draw(g, 'front');
   drawEvent(g, game, w, now, named ? plates : [], v.fx);

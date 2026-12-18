@@ -29,6 +29,8 @@ export interface TransportPiece {
   cut?: number;
   /** The WMO's ceiling, in its own units (Y up): what is over it is cut away (a lift's shaft over its landing). */
   top?: number;
+  /** Only the model's half nearer the camera, in the whole model's frame (the pier's near posts, drawn again over who walks on it: #489); [x, z], the cut goes through that point of the root (a lift landing's ramp line, #490) instead of the middle. */
+  near?: boolean | [number, number];
   /** Material names left out of the picture, and doodads whose file holds one (the zeppelin's propeller, which the scene spins). */
   hide?: string[];
   /** Material names that keep their textures' alpha as a cut-out on a WMO, whose alpha is otherwise ignored (the zeppelin's net). */
@@ -81,8 +83,8 @@ export function scaleTransportMarks(marks: Record<string, unknown>, k: number): 
   const pos = (v: number): number => (v <= 0 ? 0 : 1 + Math.round((v - 1) * k));
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(marks)) {
-    if ((key === 'deck' || key === 'foot' || key === 'door' || key === 'hatch' || key === 'prop' || key === 'hub') && Array.isArray(v)) out[key] = (v as number[]).map(pos);
-    else if ((key === 'ramp' || key === 'car' || key === 'rail' || key === 'waterline') && typeof v === 'number') out[key] = pos(v);
+    if ((key === 'deck' || key === 'foot' || key === 'door' || key === 'hatch' || key === 'prop' || key === 'hub' || key === 'hull') && Array.isArray(v)) out[key] = (v as number[]).map(pos);
+    else if ((key === 'ramp' || key === 'car' || key === 'rail' || key === 'waterline' || key === 'post') && typeof v === 'number') out[key] = pos(v);
     else out[key] = v;
   }
   return out;

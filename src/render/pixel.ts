@@ -29,6 +29,11 @@ export function heroArrow(ctx: Ctx2D, cx: number, top: number, now: number): voi
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
+/** The scenes' blends' dither cell (px): the zone border (scene-zone.ts) and the water's shore and coast (scene.ts, water.ts). */
+export const DITHER_CELL = 2;
+/** A dither cell's threshold (cell column i, row j), so that a share of k keeps about k of the cells: those whose threshold is under it. */
+export const bayerAt = (i: number, j: number): number => (BAYER[(((i % 4) + 4) % 4) + (((j % 4) + 4) % 4) * 4] + 0.5) / 16;
+
 /**
  * Covers the scene with `col` in 4 px Bayer cells, sweeping from the top-left corner:
  * nothing at k = 0, everything at k = 1. Fades by dithering, never by transparency.

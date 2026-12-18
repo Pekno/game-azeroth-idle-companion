@@ -150,6 +150,10 @@ export const EFFECTS = [
   'fx/fire/candle.js',
   'fx/water/_lib.js',
   'fx/water/drip.js',
+  // The road's water (render/water-fx.ts, #489): the surf at a shore, the wake along a ship's waterline, the lapping at a pier's posts.
+  'fx/water/shore-surf.js',
+  'fx/water/hull-wake.js',
+  'fx/water/post-lap.js',
   'fx/nature/toxic-puddle.js',
 ];
 

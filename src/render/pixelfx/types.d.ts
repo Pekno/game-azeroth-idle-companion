@@ -1516,6 +1516,22 @@ declare module '*/pixelfx/fx/nature/toxic-puddle.js' {
   export const draw: NonNullable<import('./api.ts').FxModule['draw']>;
 }
 
+declare module '*/pixelfx/fx/water/shore-surf.js' {
+  export const meta: import('./api.ts').FxMeta;
+  export const draw: NonNullable<import('./api.ts').FxModule['draw']>;
+}
+
+declare module '*/pixelfx/fx/water/hull-wake.js' {
+  export const meta: import('./api.ts').FxMeta;
+  export const draw: NonNullable<import('./api.ts').FxModule['draw']>;
+}
+
+declare module '*/pixelfx/fx/water/post-lap.js' {
+  export const meta: import('./api.ts').FxMeta;
+  export const draw: NonNullable<import('./api.ts').FxModule['draw']>;
+  export const drawBack: NonNullable<import('./api.ts').FxModule['drawBack']>;
+}
+
 declare module '*/pixelfx/fx/water/drip.js' {
   export const meta: import('./api.ts').FxMeta;
   export const draw: NonNullable<import('./api.ts').FxModule['draw']>;

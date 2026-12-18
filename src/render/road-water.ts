@@ -1,19 +1,21 @@
 import { transportDisplay, transportInfo, transportSheet } from '../assets/sheets.ts';
 import type { Sprite } from './actor.ts';
-import type { LiftView } from './lift-ride.ts';
-import type { Ctx2D } from './pixel.ts';
+import type { LiftStop, LiftView } from './lift-ride.ts';
+import { shipPath } from './dock-pier.ts';
+import { canvas, type Ctx2D } from './pixel.ts';
+import { ditherOver, shrunk } from './scene.ts';
 import { GZ, H, W } from './stage.ts';
+import type { Shore } from './water.ts';
 
 /*
  * The road's two odd stretches (issue #301): the hero swimming and the hero riding a lift (the sim's path stretches `water` and `ride`: sim/zone/path.ts).
  *
- * The water: the client's hero sheets have a `swim` row (the Swim clip, the body prone, head to the right), drawn low in a band of water across the road's ground. The
- * band is a flat translucent blue over the bodies and the ground, with a lighter line at the surface and a few ripples sliding along it: no client picture of water
- * is in the store, so this is the honest reading, not an art stand-in. The body sinks in and climbs out over `SWIM_EASE_MS` (render/walk.ts `WalkView.swim`).
+ * The water: the client's hero sheets have a `swim` row (the Swim clip, the body prone, head to the right), drawn low in the water, its top over `SURFACE`; the water itself
+ * is the client's (render/water.ts, issue #487). The body sinks in and climbs out over `SWIM_EASE_MS` (render/walk.ts `WalkView.swim`).
  *
- * The lift: the client's elevator car (the baked sheet `transports/360.png`, sheets.ts `transportDisplay('lift')`) stands on its landing, the deck on stilts and the ramp of the
- * Thousand Needles elevator's model (`transports/10360.png`, `transportDisplay('landing')`), its floor (the sheet's `deck` mark) level with the landing's deck; the group walks
- * the ramp onto it and the car rises or lowers for the ride (`WalkView.lift`, render/lift-ride.ts).
+ * The lift (#323, #490): the client's elevator car (the baked sheet `transports/360.png`, sheets.ts `transportDisplay('lift')`, its near posts `lift:near` over who stands in it)
+ * at one of its two stops, both pieces of the Thousand Needles elevator's model: the landing (`transports/10360.png`, a deck on stilts and a ramp, its near half `landing:near`
+ * over who walks the ramp) and the top's walkway (`transports/40360.png`, out over the drop from the cliff's edge). All at the Town's scale; `WalkView.lift`, render/lift-ride.ts.
  *
  * The dock (issue #307): the group waits at the pier's end with the sea in front (a band of water under the feet), the transport's baked picture (the ship, 3015, or the zeppelin,
  * 3031) comes in from the right and stops with its deck (the sheet's `deck` mark) under the feet, the group boards, and the crossing goes on with the scenery sliding by: over
@@ -24,14 +26,6 @@ import { GZ, H, W } from './stage.ts';
 export const SURFACE = GZ + 4;
 /** How far the body's top stands over the surface (px), whatever the race's size: the head and the back break it, the rest is under. */
 const ABOVE = 5;
-/** The water's colour (the client's sea, a teal blue) and how thick it lies over what is under it at full depth. */
-const WATER = '#2f6f9a';
-const WATER_ALPHA = 0.28;
-const FOAM = '#bfe4f5';
-/** The sea's ground (the near water, and the deep farther down) where a ship's dock and crossing make the ground water. */
-const SEA = '#2a6a8f';
-const SEA_DEEP = '#22587a';
-
 const bands = new WeakMap<HTMLCanvasElement, [number, number]>();
 
 /** The first and the last row of a sprite that hold a pixel (its body), from the top of its canvas. Cached by canvas. */
@@ -67,62 +61,44 @@ export function swimFeet(sp: Sprite, feet: number, sink: number): number {
   return Math.round(feet + (low - feet) * sink);
 }
 
-/** The water over the bodies and the ground below the surface, within `[from, to)`, drawn after them (`depth` 0..1: how far in the group is). */
-export function drawWater(g: Ctx2D, depth: number, now: number, surface: number = SURFACE, from = 0, to = W): void {
-  const x0 = Math.max(0, from);
-  const x1 = Math.min(W, to);
-  if (depth <= 0.01 || x0 >= x1) return;
-  g.save();
-  g.beginPath();
-  g.rect(x0, 0, x1 - x0, H);
-  g.clip();
-  g.globalAlpha = WATER_ALPHA * depth;
-  g.fillStyle = WATER;
-  g.fillRect(x0, surface, x1 - x0, H - surface);
-  g.globalAlpha = 0.85 * depth;
-  g.fillStyle = FOAM;
-  g.fillRect(x0, surface, x1 - x0, 1);
-  // Ripples: short pale dashes on rows below the surface, sliding with time (cosmetic: no random stream).
-  g.globalAlpha = 0.35 * depth;
-  for (let row = 0; row < 5; row++) {
-    const y = surface + 5 + row * 9;
-    const step = 22 + row * 3;
-    const off = Math.floor((now / (90 + row * 25)) % step);
-    for (let x = -step + off; x < x1; x += step) if (x + ((row * 7) % step) >= x0) g.fillRect(x + ((row * 7) % step), y, 5 + (row % 3) * 2, 1);
-  }
-  g.restore();
-}
-
-/** The road's ground line the landing's ramp starts on, where the group's feet are: the car's floor stands a dozen yards over it, on the landing's deck. */
+/** The road's ground line, where the group's feet are: the landing's ramp starts on it and the top's walkway is level with it. */
 export const CAR_GROUND = GZ + 14;
-/** The car and its landing are drawn at this share of their baked size (the car is 150 px over its floor and the deck 107 over the ground: at full size both leave the scene's 216 px): the car, the deck and the ramp, one model, one scale. */
-export const CAR_SCALE = 0.5;
 
-/** The landing's geometry in the scene (px at `CAR_SCALE`): `d` how far the car stands from the ramp's foot, `h` how high the deck is over the ground, `ramp` how long the ramp is. */
+const marksOf = (kind: string) => transportInfo(transportDisplay(kind)).marks;
+
+/**
+ * The landing's geometry in the scene (px: the lift's pictures are baked at the Town's scale and drawn at their own size, #490): `d` how far the car stands from the
+ * ramp's foot, `h` how high its floor is over the ground, `ramp` how long the ramp is.
+ */
 export function landingGeo(): { d: number; h: number; ramp: number } {
-  const m = transportInfo(transportDisplay('landing')).marks;
+  const m = marksOf('landing');
   if (!m.foot || m.ramp === undefined || m.car === undefined) throw new Error('the lift landing sheet has no foot, ramp and car marks (npm run bake:models -- --transports --only 10360)');
-  return { d: (m.car - m.foot[0]) * CAR_SCALE, h: (m.foot[1] - m.deck[2]) * CAR_SCALE, ramp: (m.ramp - m.foot[0]) * CAR_SCALE };
+  return { d: m.car - m.foot[0], h: m.foot[1] - m.deck[2], ramp: m.ramp - m.foot[0] };
 }
 
-/** The landing sheet's width at `CAR_SCALE`: how far the road must scroll past a landing for it to be out of the scene for good. */
-export function landingReach(): number {
-  return transportInfo(transportDisplay('landing')).w * CAR_SCALE;
+/** How long the top's walkway is, from the car's middle to the cliff's edge (px). */
+export function walkwayPx(): number {
+  const m = marksOf('lift:top');
+  if (m.car === undefined) throw new Error('the lift top sheet has no car mark (npm run bake:models -- --transports --only 40360)');
+  return m.deck[1] - m.car;
+}
+
+/** How far the road must scroll past a stop for it to be out of the scene for good. */
+export function stopReach(stop: LiftStop): number {
+  return transportInfo(transportDisplay(stop === 'top' ? 'lift:top' : 'landing')).w;
 }
 
 /**
- * Where the car's middle stands on the scene for a group at `cx`: the landing is a feature of the road, so before an ascent it is `ahead` up the road, with the ramp's foot at the
- * group's feet when the ride starts and the car coming to the group as it walks the ramp; going down, the car starts under the group and the landing goes by behind it as it walks
- * off, then scrolls away with the road (`scroll`: the road walked since the ride).
+ * Where the car's middle stands on the scene for a group whose middle is at `cx`: before the ride `ahead` up the road (the group reaches it as the ride starts), with the
+ * group on the ride, and left behind once it is over, scrolling with the road (`scroll`: the road walked since `x0`).
  */
 export function carCentre(cx: number, L: LiftView, scroll: number): number {
-  const d = landingGeo().d;
-  return L.down ? cx - d * L.walk - (L.ride ? 0 : scroll) : cx + d * (1 - L.walk) + L.ahead;
+  return cx + L.ahead - scroll;
 }
 
 /**
- * How far the walkable surface of the landing is over the ground at scene x `x`, the car's middle at `car`: the ramp climbs from its foot (going up, the foot is a landing's width
- * before the car; the landing turned about, after it), then the deck is flat.
+ * How far the walkable surface of the landing is over the ground at scene x `x`, the car's middle at `car`: the ramp climbs from its foot (going up, the foot is before the
+ * car; the landing turned about, after it), then the deck is flat.
  */
 export function landingRise(x: number, car: number, down: boolean): number {
   const { d, h, ramp } = landingGeo();
@@ -130,40 +106,88 @@ export function landingRise(x: number, car: number, down: boolean): number {
   return Math.round(h * Math.max(0, Math.min(1, along / Math.max(1, ramp))));
 }
 
-/**
- * The lift's landing and the car on it, the car's middle at `x` (`down`: the landing turned about, its ramp on the road's side), faded by `k`, the car `dy` px over its lowest
- * stop. Drawn before the bodies, which stand on the deck at their own feet lines (the deck is a floor seen from the side).
- */
-export function drawLanding(g: Ctx2D, x: number, down: boolean, dy: number, k: number): void {
-  if (k <= 0.01) return;
-  const landing = transportDisplay('landing');
-  const li = transportInfo(landing);
-  const lm = li.marks;
-  const reach = (li.w - lm.car!) * CAR_SCALE;
-  // Out of the scene: nothing to draw.
-  if (x - reach > W || x + reach < 0) return;
-  g.globalAlpha = Math.min(1, k);
-  const pic = transportSheet(landing);
-  const w = Math.round(pic.width * CAR_SCALE);
-  const h = Math.round(pic.height * CAR_SCALE);
-  const top = Math.round(CAR_GROUND - lm.foot![1] * CAR_SCALE);
-  if (down) {
-    g.save();
-    g.translate(Math.round(x), 0);
-    g.scale(-1, 1);
-    g.drawImage(pic, Math.round(-lm.car! * CAR_SCALE), top, w, h);
-    g.restore();
-  } else g.drawImage(pic, Math.round(x - lm.car! * CAR_SCALE), top, w, h);
-  // The car at the landing's level, over it.
-  const display = transportDisplay('lift');
-  const info = transportInfo(display);
-  const car = transportSheet(display);
-  g.drawImage(car, Math.round(x - info.ax * CAR_SCALE), Math.round(CAR_GROUND - landingGeo().h + dy - info.marks.deck[2] * CAR_SCALE), Math.round(car.width * CAR_SCALE), Math.round(car.height * CAR_SCALE));
-  g.globalAlpha = 1;
+/** The row of the car's floor at a stop: the landing's deck over the ground, the top's walkway level with the road. */
+export function carFloor(stop: LiftStop): number {
+  return stop === 'top' ? CAR_GROUND : CAR_GROUND - landingGeo().h;
 }
 
-/** The ship's widest share of its baked size (it shrinks to fit between the shore and the view's edge, `shipScale`). The zeppelin and its towers are drawn at their baked size, the Town's scale. */
-export const TRANSPORT_SCALE = 0.6;
+/** How far the car moves from its floor's row `floor` to be out of the scene with the group in it, up (negative) or down (px). */
+function goneDy(floor: number, up: boolean): number {
+  const info = transportInfo(transportDisplay('lift'));
+  return up ? -(floor + info.h - info.marks.deck[2] + 4) : H - floor + info.marks.deck[2] + 4;
+}
+
+/** On a ride, how far the car is from its stop (px, down positive): it leaves the scene the ride's way and comes in from the other side (going up, out at the top, in from below). */
+export function carDy(L: LiftView): number {
+  if (!L.ride || !L.stop) return 0;
+  const up = L.phase === 'leave' ? !L.down : L.down;
+  return Math.round(goneDy(carFloor(L.stop), up) * L.out) + 0;
+}
+
+/** The group bunches up into the car within this many px of it, and spreads out again as it goes by. */
+const SQUEEZE_PX = 90;
+
+/** The share of its spread `spread` (px either side of its middle) the group keeps `dist` px from the car: the car is narrower than its slots. */
+export function carSqueeze(dist: number, spread: number): number {
+  const m = marksOf('lift').deck;
+  const keep = Math.min(1, ((m[1] - m[0]) / 2 - 6) / Math.max(1, spread));
+  const q = Math.max(0, Math.min(1, 1 - dist / SQUEEZE_PX));
+  return 1 - q * (1 - keep);
+}
+
+/** A stop's picture with its `car` mark at `x`, `top` its top row, turned about (mirrored around `x`) when `flip`. */
+function drawAt(g: Ctx2D, pic: CanvasImageSource, x: number, car: number, top: number, flip: boolean): void {
+  if (!flip) return g.drawImage(pic, Math.round(x - car), Math.round(top));
+  g.save();
+  g.translate(Math.round(x), 0);
+  g.scale(-1, 1);
+  g.drawImage(pic, -Math.round(car), Math.round(top));
+  g.restore();
+}
+
+/** The lift's landing, the car's middle at `x`, its ramp's foot on the road's ground (turned about going `down`: the ramp leads the road's way); `near`, its half nearer the view, drawn over who walks its ramp. */
+export function drawLanding(g: Ctx2D, x: number, down: boolean, near = false): void {
+  const m = marksOf('landing');
+  drawAt(g, transportSheet(transportDisplay(near ? 'landing:near' : 'landing')), x, m.car!, CAR_GROUND - m.foot![1], down);
+}
+
+/** The top's walkway, the car's middle at `x`, level with the road: it runs from the car to the cliff's edge, the road's way back (turned about going `down`). */
+export function drawWalkway(g: Ctx2D, x: number, down: boolean): void {
+  const m = marksOf('lift:top');
+  drawAt(g, transportSheet(transportDisplay('lift:top')), x, m.car!, CAR_GROUND - m.deck[2], down);
+}
+
+/** The car, its middle at `x` and its floor at the row `floor`; `near`, its posts nearer the view, drawn over who stands in it. */
+export function drawCar(g: Ctx2D, x: number, floor: number, near = false): void {
+  const info = transportInfo(transportDisplay('lift'));
+  g.drawImage(transportSheet(transportDisplay(near ? 'lift:near' : 'lift')), Math.round(x - info.ax), Math.round(floor - info.marks.deck[2]));
+}
+
+/** The drop past the top's cliff (a span of the road's band): from the cliff's edge, the walkway's length from the car, out past the car (the road comes from the cliff going down). */
+export function topDrop(x: number, down: boolean): Shore {
+  const len = walkwayPx();
+  return down ? [x - len, Infinity] : [-Infinity, x + len];
+}
+
+/**
+ * The lift's stops on the road, the car's middle at `x`: the landing, or the top's walkway (out over the drop the scene paints, render/zone-scene.ts `drawSceneDrop`); on a
+ * ride, one dissolved into the other (`cover`, dithered, the drop with it) while the car is out of sight. Drawn before the bodies.
+ */
+export function drawLiftStops(g: Ctx2D, x: number, L: LiftView): void {
+  const cover = liftCover(L);
+  const landing = (c: Ctx2D) => drawLanding(c, x, L.down);
+  const top = (c: Ctx2D) => drawWalkway(c, x, L.down);
+  if (cover <= 0) landing(g);
+  else if (cover >= 1) top(g);
+  else {
+    ditherOver(g, () => 0, () => cover, top);
+    ditherOver(g, () => cover, () => 2, landing);
+  }
+}
+
+/** How much of the top's walkway (and the drop under it) is shown: on a ride the dissolve's, else whole at the top and none at the landing. */
+export const liftCover = (L: LiftView): number => (L.ride ? L.cover : L.stop === 'top' ? 1 : 0);
+
 /** Where the group stands on a deck: the road's feet line (the lift's `CAR_GROUND`), so that boarding moves nobody over the ground. */
 export const DECK_FEET = CAR_GROUND;
 /** How far the zeppelin's keel clears the ground (px): it flies, the ground goes by under it. */
@@ -174,41 +198,133 @@ export function hoverPx(): number {
   return i.ground - i.marks.deck[2] + HOVER_CLEAR;
 }
 
-/** How far the group stands over the road's feet line on a deck of this kind: the ship's deck is at the line, the zeppelin's hovers. */
-export const deckRise = (kind: 'ship' | 'zeppelin'): number => (kind === 'zeppelin' ? hoverPx() : 0);
+/** How far the group stands over the road's feet line on a deck of this kind: the ship's deck is `SHIP_RISE` over the pier's, the zeppelin's hovers. */
+export const deckRise = (kind: 'ship' | 'zeppelin'): number => (kind === 'zeppelin' ? hoverPx() : SHIP_RISE);
+
+/*
+ * The ship and its piers (#489, render/dock-pier.ts): drawn at their baked size, the Town's scale, as the zeppelin. The ship lies alongside the pier, behind it: its deck a
+ * little higher than the pier's (`SHIP_RISE`), its middle (`deck` mark) over the group's, its hull cut at its waterline (`waterline` mark: the water's foam hides the cut),
+ * and its bulwark (`rail` mark) drawn again over the legs of the group on board. Far out on its way in it is the client's ship averaged down (scene.ts `shrunk`).
+ */
+/** How far the ship's deck stands over the pier's (px). */
+export const SHIP_RISE = 14;
+/** The pier's sections go into the water at this row of their picture (its posts below it are under the surface). */
+const PIER_WATER = 70;
+
+/** The ship's side view's marks: its deck's middle, its deck's line, its waterline and its bulwark (sheet px). */
+function shipMarks(): { mid: number; deck: number; water: number; rail: number; ax: number } {
+  const i = transportInfo(transportDisplay('ship'));
+  const [d0, d1, dy] = i.marks.deck;
+  return { mid: (d0 + d1) / 2, deck: dy, water: i.marks.waterline ?? dy, rail: i.marks.rail ?? dy, ax: i.ax };
+}
+
+/** Where the ship's waterline is, its deck's middle at `cx` alongside and its deck on the line `feet` (raised by `SHIP_RISE`). */
+export const shipWaterY = (feet: number): number => {
+  const m = shipMarks();
+  return feet - SHIP_RISE + (m.water - m.deck);
+};
 
 /**
- * The ship's scale when its deck's left end stands at the shore (`shoreX`): the biggest up to `TRANSPORT_SCALE` whose bow still fits in the view (never cropped), 0.3 at least.
- * A narrow view gets a smaller ship rather than a cropped one.
+ * The ship `u` of its way in (1: alongside), its deck's middle at `cx` when alongside and the group's feet line `feet`: the rows of its picture from `fromRow` down to
+ * its waterline (the rest is under the water). Nothing while it is out of sight (`u` 0, and turning about off the view: dock-pier.ts `shipPath`).
  */
-export function shipScale(shoreX: number): number {
-  const info = transportInfo(transportDisplay('ship'));
-  return Math.max(0.3, Math.min(TRANSPORT_SCALE, (W - shoreX - 4) / (info.w - info.marks.deck[0])));
+export function drawShip(g: Ctx2D, cx: number, feet: number, u: number, now: number, fromRow = 0): void {
+  if (u <= 0.001) return;
+  const m = shipMarks();
+  const x0 = cx - m.mid + m.ax;
+  const water = shipWaterY(feet);
+  const p = shipPath(u, W, x0, transportInfo(transportDisplay('ship:0')), transportInfo(transportDisplay('ship')));
+  if (!p) return;
+  const d = transportDisplay(p.view);
+  const info = transportInfo(d);
+  const sheet = transportSheet(d);
+  // Far, the client's ship averaged down, in fiftieths of its size (cached).
+  const s = Math.max(0.02, Math.round(p.scale * 50) / 50);
+  const pic = s < 1 ? shrunk(sheet, { x: 0, y: 0, w: info.w, h: info.h, ax: info.ax, ground: info.ground }, s).img : sheet;
+  const wl = Math.round(m.water * s);
+  const from = Math.round(fromRow * s);
+  if (wl <= from) return;
+  const y = Math.round(GZ + 2 + (water - GZ - 2) * p.down) + Math.round(Math.sin(now / 1300) * (u >= 1 ? 1 : 0));
+  g.drawImage(pic, 0, from, pic.width, wl - from, Math.round(x0 + p.dx - info.ax * s), y - wl + from, pic.width, wl - from);
 }
 
-/** The water's surface at the ship: its `waterline` mark, with the deck at the group's feet line `feet`. */
-export function dockSurface(feet: number = DECK_FEET, scale: number = TRANSPORT_SCALE): number {
-  const info = transportInfo(transportDisplay('ship'));
-  return Math.round(feet + ((info.marks.waterline ?? info.marks.deck[2]) - info.marks.deck[2]) * scale);
+/** The ship's hull at its waterline alongside, its deck's middle at `cx` (scene x): where the wake runs. */
+export function shipHull(cx: number): readonly [number, number] {
+  const i = transportInfo(transportDisplay('ship'));
+  const m = shipMarks();
+  const [a, b] = i.marks.hull ?? [0, i.w];
+  return [cx - m.mid + a, cx - m.mid + b];
 }
 
-/** The sea's ground within `[from, to)`, from the scene's horizon line (`GZ`) down: opaque, under the ship and the bodies; its surface line and ripples are `drawWater`'s. A foam column marks a shore at `from` (when over 0) and at `to` (when under `W`). */
-export function drawSeaGround(g: Ctx2D, from: number, now: number, to: number = W): void {
-  const x = Math.max(0, Math.round(from));
-  const e = Math.min(W, Math.round(to));
-  if (x >= e) return;
-  g.fillStyle = SEA;
-  g.fillRect(x, GZ, e - x, H - GZ);
-  g.fillStyle = SEA_DEEP;
-  g.fillRect(x, GZ + 26, e - x, H - GZ - 26);
-  // The horizon line of the sea and the shoreline's foam.
-  g.fillStyle = FOAM;
-  g.globalAlpha = 0.7;
-  g.fillRect(x, GZ, e - x, 1);
-  if (x > 0) g.fillRect(x - 1, GZ, 1, H - GZ);
-  if (e < W) g.fillRect(e - 1, GZ, 1, H - GZ);
-  g.globalAlpha = 1;
-  drawWater(g, 1, now, GZ + 3, x, e);
+/** The ship's bulwark from its `rail` mark down to its waterline, drawn again over the group on board: they stand behind it. */
+export function drawShipRail(g: Ctx2D, cx: number, feet: number, now: number): void {
+  drawShip(g, cx, feet, 1, now, shipMarks().rail);
+}
+
+/** The pier's posts' feet in the water, from `a` to `b` (scene x; `pierPosts`), at the row `pierWaterY(feet)`. */
+export function pierPosts(a: number, b: number): number[] {
+  const i = transportInfo(transportDisplay('pier'));
+  const step = i.marks.post ?? i.w;
+  const out: number[] = [];
+  for (let x = a; x < b; x += step) out.push(Math.round(x + (i.w - step) / 2));
+  out.push(Math.round(a + Math.ceil((b - a) / step) * step + (i.w - step) / 2));
+  return out;
+}
+
+/** The row where the pier's posts go into the water, its deck on the feet line `feet`. */
+export const pierWaterY = (feet: number): number => feet - transportInfo(transportDisplay('pier')).marks.deck[2] + PIER_WATER;
+
+/**
+ * The pier's near half (`kinds['pier:near']`, the same model cut through its middle, in the same frame): the whole pier's own pixels where the near half has its own
+ * (its outline included, one pixel round it), so that it lies exactly over the whole one; and the columns of its posts that rise over the deck (its bollards), each a
+ * pixel wider. Drawn again over who walks on the pier: its bollards and its near edge in front of them, its far posts behind them.
+ */
+let nearPier: { img: HTMLCanvasElement; posts: Array<[number, number]> } | null = null;
+function pierNear(): { img: HTMLCanvasElement; posts: Array<[number, number]> } {
+  if (nearPier) return nearPier;
+  const i = transportInfo(transportDisplay('pier'));
+  const [c, x] = canvas(i.w, i.h);
+  x.drawImage(transportSheet(transportDisplay('pier')), 0, 0);
+  x.globalCompositeOperation = 'destination-in';
+  x.drawImage(transportSheet(transportDisplay('pier:near')), 0, 0);
+  // (A bollard: a column with pixels over the deck's planks, which start a few rows over its middle.)
+  const over = Math.max(1, i.marks.deck[2] - 4);
+  const px = x.getImageData(0, 0, i.w, over).data;
+  const posts: Array<[number, number]> = [];
+  for (let col = 0; col < i.w; col++) {
+    let on = false;
+    for (let row = 0; row < over && !on; row++) on = px[(row * i.w + col) * 4 + 3] > 0;
+    if (!on) continue;
+    const last = posts[posts.length - 1];
+    if (last && last[1] >= col - 1) last[1] = col + 2;
+    else posts.push([col - 1, col + 2]);
+  }
+  return (nearPier = { img: c, posts });
+}
+
+/**
+ * The pier from `a` to `b` (scene x), its deck's middle on the feet line `feet`: the client's dock section laid post on post, down to the water. `front`: only its near
+ * half, over the group whose front feet line it is: its deck below that line (the group stands on the planks, the owner: « the character is IN the deck and not ON it »,
+ * the near half cut at the deck's middle covered the legs of who stands in front of it) and its bollards whole.
+ */
+export function drawPier(g: Ctx2D, a: number, b: number, feet: number, front?: number): void {
+  const d = transportDisplay('pier');
+  const i = transportInfo(d);
+  const near = front === undefined ? null : pierNear();
+  const img = near ? near.img : transportSheet(d);
+  const step = i.marks.post ?? i.w;
+  const top = Math.round(feet - i.marks.deck[2]);
+  const xs: number[] = [];
+  for (let x = a; x < b; x += step) if (x + i.w >= 0 && x <= W) xs.push(Math.round(x));
+  if (near) {
+    g.save();
+    g.beginPath();
+    g.rect(0, Math.round(front!), W, H);
+    for (const x of xs) for (const [c0, c1] of near.posts) g.rect(x + c0, top, c1 - c0, PIER_WATER);
+    g.clip();
+  }
+  for (const x of xs) g.drawImage(img, 0, 0, i.w, PIER_WATER, x, top, i.w, PIER_WATER);
+  if (near) g.restore();
 }
 
 /** The deck's `deck` mark in a sheet: its left end and right end (sheet px). */

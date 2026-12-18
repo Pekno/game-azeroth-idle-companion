@@ -3,6 +3,7 @@ import type { Game } from '../sim/game.ts';
 import type { Mate } from '../sim/types.ts';
 import { roadK, stepWaitMs } from '../sim/mount.ts';
 import { APPROACH_PX, arriveSteps, departSteps, type TowerStep } from './dock-tower.ts';
+import { APPROACH_PX as PIER_APPROACH_PX, arriveSteps as pierArrive, departSteps as pierDepart, GLIDE_PX, type PierStep } from './dock-pier.ts';
 import { approachK, ghostRoadMs, ghostRunMs, heroDock, heroGhost, heroRide, routeNow, travelLegOf, heroRideAhead, heroSeg, heroWaterAhead, objectiveEvent, walkHome, walkSkipped, type DockView, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { POSE_FRAMES, type Pose } from './body.ts';
 import type { FoeAct } from './combat.ts';
@@ -10,8 +11,8 @@ import { lyingFrame, type ActorSpec } from './actor.ts';
 import { CORPSE_FADE_MS, CORPSE_MS, type FoeSpec } from './monsters.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
 import { MONSTER_FRAMES, sheetClip, type SheetRef } from './sheet.ts';
-import { LIFT_EASE_MS, liftOf, noLift, type LiftView } from './lift-ride.ts';
-import { landingGeo, landingReach } from './road-water.ts';
+import { liftOf, noLift, type LiftView } from './lift-ride.ts';
+import { stopReach } from './road-water.ts';
 import { mergeWater, type WaterSpan } from './road-shore.ts';
 import { W } from './stage.ts';
 import type { Sighted } from './road-ahead.ts';
@@ -127,16 +128,19 @@ export interface WalkView {
   visit: Visit | null;
   /** How far into the water the group is, 0 (on land) to 1 (swimming): eased, so that it sinks in and climbs out rather than pops (`SWIM_EASE_MS`). */
   swim: number;
+  /** The road walked with the water held still under a pier (`x`: render/water.ts `held`) and the road of the last frame (NaN: none yet). */
+  held: { x: number; road: number };
   /** The water's stretches along the road in road px (`x` units), kept by the view so that a shore scrolls in and out and stands still with the road (render/road-shore.ts). */
   water: WaterSpan[];
-  /** The lift under the group, from its ride's phase (render/lift-ride.ts): the landing and the car, the group on the ramp, the car's rise. */
+  /** The lift's stops and car on the road and the ride's phase (render/lift-ride.ts): the stop up the road before the ride, the car's way on it, the stop left behind after it. */
   lift: LiftView;
   /**
    * The dock and the crossing (#307): how present the sea is (a ship's: 0 to 1, eased), how far the group is on the deck (0 to 1, eased), the kind of the transport last at the dock and the sim's view of it now.
    * A zeppelin's tower (render/dock-tower.ts): the road walked at which it stands (`towerAt`, the group at its door; null: no tower), the dock it is, and its steps now
-   * (null on the crossing, and off a zeppelin's dock).
+   * (null on the crossing, and off a zeppelin's dock). A ship's pier (render/dock-pier.ts, #489): the road walked at which the group stands at its end (`pierAt`; null: no pier),
+   * whether it is the far one (`pierFar`: the group lands on it) and the dock's steps now (`pier`: null off a ship's dock).
    */
-  dock: { sea: number; deck: number; kind: 'ship' | 'zeppelin'; view: DockView | null; sailFrom: number | null; towerAt: number | null; tower: string; steps: TowerStep | null };
+  dock: { deck: number; kind: 'ship' | 'zeppelin'; view: DockView | null; towerAt: number | null; tower: string; steps: TowerStep | null; pierAt: number | null; pierFar: boolean; pier: PierStep | null };
 }
 
 /** Who comes to the group: a quest giver (their offer too), a quest's ender (who walks onto the road, or comes up to the turn-in), a stranger. */
@@ -158,18 +162,16 @@ export type Visit = Sighted & {
   pad: number | null;
 };
 
-export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null, swim: 0, water: [], lift: noLift(), dock: { sea: 0, deck: 0, kind: 'ship', view: null, sailFrom: null, towerAt: null, tower: '', steps: null } });
+export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null, swim: 0, held: { x: 0, road: NaN }, water: [], lift: noLift(), dock: { deck: 0, kind: 'ship', view: null, towerAt: null, tower: '', steps: null, pierAt: null, pierFar: false, pier: null } });
 
-/** The group sinks into the water and climbs out of it in this many game ms; the lift's landing fades out in `LIFT_EASE_MS` once the ride is over. */
+/** The group sinks into the water and climbs out of it in this many game ms. */
 export const SWIM_EASE_MS = 220;
-/** The group boards and steps off a deck, and the sea comes and goes, in these game ms; the scenery's pace on a crossing, a share of the road's (#307). */
+/** The group boards and steps off a zeppelin's deck in these game ms; the scenery's pace on a crossing, a share of the road's (#307). */
 export const DOCK_EASE_MS = 400;
-/** The group walks from the shore onto a ship's deck (and off it) in this many game ms. */
-export const BOARD_MS = 1400;
-/** The transport is in sight this long before it docks, sliding in (game ms). */
+/** The zeppelin is in sight this long before it docks, sliding in (game ms). */
 export const DOCK_ARRIVE_MS = 5000;
 export const SAIL_K = { ship: 0.45, zeppelin: 1.1 } as const;
-/** A tower this far behind on the road (px) is out of sight: forgotten. */
+/** A tower or a pier this far behind on the road (px) is out of sight: forgotten. */
 const TOWER_GONE_PX = 1000;
 
 const toward = (v: number, to: number, step: number): number => (v < to ? Math.min(to, v + step) : Math.max(to, v - step));
@@ -285,23 +287,19 @@ export function stepWalk(w: WalkView, g: Game): void {
   w.swim = jumped ? (seg === 'water' ? 1 : 0) : toward(w.swim, seg === 'water' ? 1 : 0, dt / SWIM_EASE_MS);
   w.water = mergeWater(w.water, g.mode === 'zone' ? heroWaterAhead(g) : null, w.x);
   const ride = g.mode === 'zone' ? heroRide(g) : null;
-  // The ride's phase is the sim's ride progress (the group walks the ramp, the car rises, in the ride's own time); once it is over the landing fades out where it stood, scrolling with the road.
-  // Before an ascent the landing comes up the road; its ramp is walked at the road's pace.
+  // The ride's phase is the sim's ride progress (the car leaves its stop, the stops change out of sight, the car comes to the other one), the road standing still.
+  // Before a ride its stop comes up the road to the group (the landing going up, the top's walkway going down): the car is reached as the ride starts. After it the stop it came
+  // to is left behind, scrolling with the road, until it is out of the scene.
   const ahead = g.mode === 'zone' && !ride ? heroRideAhead(g) : null;
-  let rampDx = 0;
-  if (ride) {
-    const prev = w.lift;
-    const d = landingGeo().d;
-    const lift = liftOf(ride.p, ride.ms, ride.down, d / ROAD_SPEED);
-    // The walk of the ramp is the road going by under the group: the scenery goes on by the walk's share of the landing's length.
-    if (lift.moving) rampDx = Math.min(0.5, Math.max(0, lift.walk - (prev.ride ? prev.walk : 0))) * d;
-    w.lift = { ...lift, x0: w.x, ahead: 0 };
-  } else if (ahead) w.lift = { ...noLift(), k: 1, walk: 0, x0: w.x, ahead: ahead.lead * ROAD_SPEED * waitK(g) };
+  if (ride) w.lift = { ...liftOf(ride.p, ride.down), x0: w.x, ahead: 0 };
+  else if (ahead) w.lift = { ...noLift(), down: ahead.down, stop: ahead.down ? 'top' : 'landing', cover: ahead.down ? 1 : 0, x0: w.x, ahead: ahead.lead * ROAD_SPEED * waitK(g) };
   else {
-    // After a descent the landing scrolls away to the left with the road; after an ascent it is already gone and fades.
-    const leaving = w.lift.down && w.lift.k > 0;
-    const k = leaving ? (w.x - w.lift.x0 < W + landingReach() ? 1 : 0) : toward(w.lift.k, 0, dt / LIFT_EASE_MS);
-    w.lift = { ...w.lift, ride: false, on: false, moving: false, alpha: 1, walk: 1, ahead: 0, k };
+    const was = w.lift;
+    // (A stop that stood up the road with no ride after it, a walk cut short, stays where it stood and goes by.)
+    const x0 = was.ride ? w.x : was.x0 + was.ahead;
+    const stop = was.ride ? (was.down ? 'landing' : 'top') : was.stop;
+    const kept = stop !== null && w.x - x0 < W + stopReach(stop) ? stop : null;
+    w.lift = { ...was, ride: false, phase: null, out: 0, alpha: 1, ahead: 0, x0, stop: kept, cover: kept === 'top' ? 1 : 0 };
   }
   // The dock (#307): the sea under a ship's pier and crossing, and the group aboard from the arrival of the transport to the end of the crossing.
   const dk = g.mode === 'zone' ? heroDock(g) : null;
@@ -315,13 +313,18 @@ export function stepWalk(w: WalkView, g: Game): void {
   const towerDock = zep ? (zep.phase === 'sailing' ? zep.dock : zep.from) : '';
   if (steps && (w.dock.towerAt === null || w.dock.tower !== towerDock)) [w.dock.towerAt, w.dock.tower] = [w.x + APPROACH_PX * (1 - steps.walk), towerDock];
   else if (!zep && w.dock.towerAt !== null && w.x - w.dock.towerAt > TOWER_GONE_PX) w.dock.towerAt = null;
-  w.dock.sea = toward(w.dock.sea, dk && dk.kind === 'ship' ? 1 : 0, dt / DOCK_EASE_MS);
+  // A ship's piers (#489): the near one stands at the walk's end up the road as the wait begins, the far one as the arrival begins; each stays where it stands and goes by
+  // behind, on the crossing or the walk after it.
+  const ship = dk?.kind === 'ship' ? dk : null;
+  const pier = !ship ? null : ship.phase !== 'sailing' ? pierDepart(ship.into, ship.dockAt, ship.into + ship.leavesIn) : pierArrive(ship.leftMs, ship.p < 1 ? ship.leftMs / (1 - ship.p) : ship.leftMs, ROAD_SPEED * SAIL_K.ship);
+  w.dock.pier = pier;
+  if (pier && ship!.phase !== 'sailing' && (w.dock.pierAt === null || w.dock.pierFar)) [w.dock.pierAt, w.dock.pierFar] = [w.x + PIER_APPROACH_PX * (1 - pier.walk), false];
+  else if (pier?.glide != null && (w.dock.pierAt === null || !w.dock.pierFar)) [w.dock.pierAt, w.dock.pierFar] = [w.x + GLIDE_PX * (1 - pier.glide), true];
+  else if (pier?.glide == null && w.dock.pierAt !== null && w.x - w.dock.pierAt > TOWER_GONE_PX) w.dock.pierAt = null;
   // At a zeppelin's tower the group is aboard while it stands on the platform or the deck, out of a doorway.
   const aboard = !!dk && dk.phase !== 'away' && (!steps || (steps.top && !steps.gate));
-  w.dock.deck = toward(w.dock.deck, aboard ? 1 : 0, dt / (w.dock.kind === 'ship' ? BOARD_MS : DOCK_EASE_MS));
-  // Where the scenery stood as the crossing began: the shore goes by from there.
-  if (dk?.phase === 'sailing') w.dock.sailFrom ??= w.x;
-  else w.dock.sailFrom = null;
+  // On a ship the group steps aboard and off as the dock's steps say; on a zeppelin it eases.
+  w.dock.deck = pier ? pier.aboard : ship ? 0 : toward(w.dock.deck, aboard ? 1 : 0, dt / DOCK_EASE_MS);
   let target = targetSpeed(g, w);
   // Up to a node to gather, the group stops by it: the walk slows down to stand there, or goes on into the cast while
   // the road there is longer than the sim's walk.
@@ -337,14 +340,19 @@ export function stepWalk(w: WalkView, g: Game): void {
   if (Math.abs(w.v - target) < 1e-4) w.v = target;
   const x0 = w.x;
   w.x += ((v0 + w.v) / 2) * dt;
-  // On a lift's ride the road stands, but for the walk of its ramp.
+  // On a lift's ride the road stands.
   if (ride) {
-    w.x = x0 + rampDx;
-    w.v = dt > 0 ? rampDx / dt : v0;
+    w.x = x0;
+    w.v = 0;
   }
   // Up to a zeppelin's tower the road goes by with the walk to its door (or the zeppelin's glide to its platform), which ends there to the pixel.
   if (steps && w.dock.towerAt !== null) {
     w.x = w.dock.towerAt - APPROACH_PX * (1 - steps.walk);
+    if (dt > 0) w.v = (w.x - x0) / dt;
+  }
+  // Up to a ship's pier's end the road goes by with the walk out along it, and at the far one with the ship's glide alongside it, to the pixel.
+  if (pier && w.dock.pierAt !== null && (ship!.phase !== 'sailing' || pier.glide !== null)) {
+    w.x = w.dock.pierAt - (w.dock.pierFar ? GLIDE_PX * (1 - (pier.glide ?? 0)) : PIER_APPROACH_PX * (1 - pier.walk));
     if (dt > 0) w.v = (w.x - x0) / dt;
   }
   // Standing by it: exactly on the stop (a visitor or a node is where the group stops, to the pixel).
