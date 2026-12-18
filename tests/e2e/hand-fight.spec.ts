@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const SHOTS = 'test-results/screens';
 
-const save = { v: 4, name: 'Ombrelame', race: 'humain', gender: 'm', cls: 'Voleur', level: 12, xp: 0, zone: 'zone:12', settings: { autoTravel: true }, savedAt: Date.now() };
+const save = { v: 4, name: 'Ombrelame', race: 'humain', gender: 'm', cls: 'Voleur', level: 18, xp: 0, zone: 'zone:40', settings: { autoTravel: true }, savedAt: Date.now() };
 
 async function startFight(page: Page): Promise<void> {
   await page.addInitScript((s) => {

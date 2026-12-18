@@ -862,7 +862,7 @@ function targetCastFrame(app: App, shownName: string): void {
   if (!castHooked) {
     castHooked = true;
     $('target').addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('#tcast:not(.wait)')) app.send({ type: 'interruptNow' });
+      if ((e.target as HTMLElement).closest('#tcast')) app.send({ type: 'interruptNow' });
     });
   }
   const v = interruptView(app.game);

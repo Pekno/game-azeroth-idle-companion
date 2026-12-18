@@ -107,13 +107,27 @@ describe('the commands', () => {
   });
 
   it('a journal with no new command replays to the same hash', () => {
-    const run = (): string => {
-      const g = game(9);
-      for (let i = 0; i < 1500; i++) g.step();
-      return fingerprint(g);
-    };
-    expect(run()).toBe(run());
-    expect(typeof replay).toBe('function');
+    const init = { content: CONTENT, seed: 9, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Voleur' }), level: 30, equipment: dollOf(CONTENT, 'Voleur', 30, 'blue') } };
+    const g = new Game(init);
+    for (let i = 0; i < 1500; i++) g.step();
+    expect(g.journal.filter((j) => j.cmd.type === 'interruptNow' || j.cmd.type === 'emergency')).toEqual([]);
+    const again = replay(init, g.journal, g.tick);
+    expect(fingerprint(again)).toBe(fingerprint(g));
+  });
+});
+
+describe('a refused click on a game', () => {
+  it('leaves the game\'s rng streams alone', () => {
+    const g = game(3);
+    for (let t = 0; g.zone.phase !== 'fight' && t < 180_000; t += CONFIG.tickMs) g.step();
+    const f = g.zone.fight!.combat;
+    f.units.get('hero')!.stunnedUntil = f.now + 5000;
+    const before = JSON.stringify(g.rng);
+    const fb = JSON.stringify(f.rng);
+    g.dispatch({ type: 'interruptNow' });
+    g.dispatch({ type: 'emergency', line: 'Evasion' });
+    expect(JSON.stringify(g.rng)).toBe(before);
+    expect(JSON.stringify(f.rng)).toBe(fb);
   });
 });
 
