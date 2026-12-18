@@ -42,6 +42,7 @@ import { statOf } from '../../src/sim/stats.ts';
 import { hasDurability, itemRepairCost, xpToLevel } from '../../src/sim/scale.ts';
 import { clamp, money } from '../../src/sim/text.ts';
 import { isGoodTrait, KEPT_TRAITS, SLOTS, TRAITS, type ClassId, type GuildMember, type InvitePolicy, type Item, type Mate, type Player, type Quality, type Role, type RollPolicy, type SlotKey, type Trait } from '../../src/sim/types.ts';
+import { handBot } from './hand-bot.ts';
 import { eligibleMobs, encounterWeight, rareMobs, suggestZone, typicalFoe } from '../../src/sim/zone.ts';
 import { noTravel, walkTally, type TravelTally } from '../../src/sim/zone/walk.ts';
 import { gameSet, gameWish, ownedOf } from '../../src/sim/sets.ts';
@@ -718,7 +719,28 @@ export interface DungeonRun {
   traits?: Trait[];
   /** The guild's renown block: the pilot invites the applicants and the contacts the renown admits, and sends the lowest member to the trainer (PilotOptions `invitations`, `train`). */
   renown?: boolean;
+  /** A bot that clicks (hand-bot.ts) plays the hero's interrupt and emergency lines by hand, every `HAND_STEP_TICKS` ticks (the `hand` arm of the dungeons block, issue #483). */
+  hand?: boolean;
 }
+
+/** The ticks between two looks of the hand bot (CONFIG.tickMs × 5 = 100 ms of game time). */
+export const HAND_STEP_TICKS = 5;
+
+/**
+ * The hand arm's hero (issue #483): the Voleur at DJ_LEVEL, the starter kit, queued as DPS like the block's. The block's default Druide has
+ * no interrupt and no emergency line at 18 (its Wild Growth line holds neither), so a bot measures nothing on it; a Voleur has Kick and
+ * Evasion from level 18 (the lowest level of any class with both: the Paladin has Blessing of Protection and no interrupt, the Chaman an Earth Shock and no emergency,
+ * the Mage's Counterspell comes at 24 and holds no emergency line). The `fair` twin (`dj:18:rogue`) plays the same hero and seeds with no click.
+ */
+export const HAND_CLASS: ClassId = 'Voleur';
+export const handHero = (c: Ctx): DungeonHero => ({
+  level: DJ_LEVEL,
+  make: () => {
+    const s = { ...heroSave(c, HAND_CLASS, raceFor(c, HAND_CLASS)), level: DJ_LEVEL };
+    const z = suggestZone(heroGame({ seed: 0, content: c.content, save: s }));
+    return { ...s, zone: z.id, questsDone: questsDone(z, DJ_LEVEL) } as ReturnType<typeof veteranSave>;
+  },
+});
 
 /** The hero the dungeon block queues: level, and the doll's quality (none: the starter kit). */
 export interface DungeonHero {
@@ -848,6 +870,8 @@ export interface DungeonSeed {
   /** The guild's lean at the end of the run (guildLean: 0 all JcE, 1 all JcJ) and the mean of the applicants held after each renewal (renown run only). */
   lean: number;
   applicantsKept: number;
+  /** The hand arm only: the bot's commands, and the ticks in a fight and under a glow (the glow's share of fight time). */
+  hand?: { interrupts: number; emergencies: number; fightTicks: number; glowTicks: number };
 }
 
 /**
@@ -919,6 +943,8 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
   let douteux = NaN;
   let wasRun: typeof g.run = null;
   let gone = 0;
+  const hand = { interrupts: 0, emergencies: 0, fightTicks: 0, glowTicks: 0 };
+  let handLook = 0;
   const pilot: PilotOptions = {
     queue: { roles: [o.seat ?? 'dps'], random: true, dungeons: [] }, recruit: o.recruit ?? true, rolls: policy, guild: o.guild ?? true,
     ...(o.mastery !== undefined ? { strangerMastery: o.mastery } : {}), ...(o.traits ? { strangerTraits: o.traits } : {}), ...(o.renown ? { invitations: true, train: true } : {}),
@@ -927,6 +953,13 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
     for (let k = 0; k < 1000 / CONFIG.tickMs; k++) {
       simulate(g, CONFIG.tickMs, pilot);
       watch.drain(g);
+      if (o.hand && handLook++ % HAND_STEP_TICKS === 0) {
+        const h = handBot(g);
+        hand.interrupts += h.interrupts;
+        hand.emergencies += h.emergencies;
+        if (h.inFight) hand.fightTicks++;
+        if (h.glow) hand.glowTicks++;
+      }
       if (o.renown) {
         // The clock resets upward when the applicants are renewed (the first time at once, applicantsIn starting at 0); read every tick,
         // before the pilot's invitations empty the list.
@@ -1063,6 +1096,7 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
     trained: trainedSeen.size,
     lean: guildLean(g),
     applicantsKept: renewals > 0 ? keptSum / renewals : 0,
+    ...(o.hand ? { hand } : {}),
   };
 }
 
@@ -1158,6 +1192,18 @@ export function dungeonAgg(seeds: DungeonSeed[], policy: RollPolicy, minutes: nu
     trainedH: col((x) => x.trained / (minutes / 60)),
     lean: col((x) => x.lean),
     applicantsKept: col((x) => x.applicantsKept),
+    /** The hand arm's: the bot's commands per run that ended, and the share of the fight ticks an emergency line glowed (null for any other measure). */
+    hand: seeds.some((x) => x.hand)
+      ? (() => {
+          const runsEnded = Math.max(1, pool((x) => x.deaths).length);
+          const h = seeds.map((x) => x.hand ?? { interrupts: 0, emergencies: 0, fightTicks: 0, glowTicks: 0 });
+          return {
+            interruptsPerRun: sum(h.map((x) => x.interrupts)) / runsEnded,
+            emergenciesPerRun: sum(h.map((x) => x.emergencies)) / runsEnded,
+            glowShare: sum(h.map((x) => x.glowTicks)) / Math.max(1, sum(h.map((x) => x.fightTicks))),
+          };
+        })()
+      : null,
   };
 }
 export type DungeonResult = ReturnType<typeof dungeonAgg>;

@@ -25,7 +25,7 @@ import { startZoneFor } from '../../src/content/index.ts';
 import type { EntityRef, GroupPart, Metric, Series } from './report.ts';
 import { stats } from './report.ts';
 import {
-  CLASS_LENGTHS, DJ_LEVEL, CLIMB_CAP_H, FEAR_MS, NEW_TAGS, RAID_NOOB, RAID_SKILLED, SKILLED_GUILD, DOLLS, FARM_HOURS, GUILD_GEAR_EVERY, GUILD_GEAR_HOURS, PROF_ROWS, PVP_EVEN_LEVELS, PVP_GANKER_LEVELS, profHero, GEAR_LENGTHS, LENGTHS, MILESTONES, OFFSPEC_ARMS, OFFLINE_LEVEL, BRACKETS, CLASSIC_REF,
+  CLASS_LENGTHS, DJ_LEVEL, HAND_CLASS, CLIMB_CAP_H, FEAR_MS, NEW_TAGS, RAID_NOOB, RAID_SKILLED, SKILLED_GUILD, DOLLS, FARM_HOURS, GUILD_GEAR_EVERY, GUILD_GEAR_HOURS, PROF_ROWS, PVP_EVEN_LEVELS, PVP_GANKER_LEVELS, profHero, GEAR_LENGTHS, LENGTHS, MILESTONES, OFFSPEC_ARMS, OFFLINE_LEVEL, BRACKETS, CLASSIC_REF,
   avg, sum, halfwayLevel, classGearHero, classGearZone, climbRates, dungeonLines, gearClasses, guildPriceRows, gearHero, gearProbe, heroGame, raidGame, guildPrices, itemsAll, itemsText, lifeText, lowRaresZone, makeDoll, mealHero, milestoneText, minPerLevel, n, pct, perHour, raceFor, range, reachText, repText, rosterText, sinksText, tableZones,
   type BossesResult, type CalendarNight, type ClimbResult, type CombatCell, type PvpBracket, type PvpEvenResult, type PvpGankerResult, type HonorResult, HONOR_ARMS, HONOR_RANK_WEEKS, HONOR_SEEDS, HONOR_HOURS, HONOR_WEEK_HOURS, honorZone, type Ctx, type DungeonResult, type GaveUpTally, type GuildFarmResult, type GuildGearResult, type OfflineResult, type OfflineSide, type OffSpecResult, type ProfResult, type RaidWeek, type RaresResult, type RepResult, type SetResult, type TraitRank, type ZoneAtResult, type ZoneResult,
   OFFRUN_LEVELS, OFFSERIES_ABSENCES, OFFSERIES_LEVEL, type OfflineRunSeed, type OfflineSeriesSeed,
@@ -758,7 +758,7 @@ export const BLOCKS: BlockDef[] = [
     id: 'dungeons',
     title: 'Random dungeons at level 18',
     flags: ['dungeon', 'seeds'],
-    needs: () => [`dj:${DJ_LEVEL}:fair`, `zone:dj:${DJ_LEVEL}:start`, `dj:${DJ_LEVEL}:green`, `dj:${DJ_LEVEL}:fair-m${BAND_LOW}`, `dj:${DJ_LEVEL}:fair-m${BAND_HIGH}`],
+    needs: () => [`dj:${DJ_LEVEL}:fair`, `zone:dj:${DJ_LEVEL}:start`, `dj:${DJ_LEVEL}:green`, `dj:${DJ_LEVEL}:fair-m${BAND_LOW}`, `dj:${DJ_LEVEL}:fair-m${BAND_HIGH}`, `dj:${DJ_LEVEL}:rogue`, `dj:${DJ_LEVEL}:rogue-hand`],
     render(c, raws, out) {
       const dj = aggregate<DungeonResult>(c, `dj:${DJ_LEVEL}:fair`, raws);
       const djZone = aggregate<ZoneResult>(c, `zone:dj:${DJ_LEVEL}:start`, raws);
@@ -791,8 +791,25 @@ export const BLOCKS: BlockDef[] = [
       const hi = aggregate<DungeonResult>(c, `dj:${DJ_LEVEL}:fair-m${BAND_HIGH}`, raws);
       const bands: Band[] = [[`noob (${BAND_LOW})`, BAND_LOW, lo], ['usual (50 on avg.)', 50, dj], [`skilled (${BAND_HIGH})`, BAND_HIGH, hi]];
       bandLines(out, `level ${DJ_LEVEL}, starter gear`, bands);
+      // By hand (issue #483, informational): a Voleur (Kick and Evasion at 18; the block's Druide has neither) with no click, then with a bot that clicks at once.
+      const twin = aggregate<DungeonResult>(c, `dj:${DJ_LEVEL}:rogue`, raws);
+      const hand = aggregate<DungeonResult>(c, `dj:${DJ_LEVEL}:rogue-hand`, raws);
+      const hh = hand.hand!;
+      out.line(`  by hand (a bot that clicks at once: an upper bound; a ${HAND_CLASS} at ${DJ_LEVEL}, the only hero with an interrupt and an emergency line at that level; informational): with no click → by hand`);
+      out.line(`    wipes per run ${avg(twin.wipes).toFixed(2)} → ${avg(hand.wipes).toFixed(2)} · people fallen per run ${twin.deaths.toFixed(2)} → ${hand.deaths.toFixed(2)} · ${n(avg(twin.points) / 60)} → ${n(avg(hand.points) / 60)} XP/min · gold ${perHour(avg(twin.gold))} → ${perHour(avg(hand.gold))}`);
+      out.line(`    clicks per run: ${hh.interruptsPerRun.toFixed(1)} interrupts, ${hh.emergenciesPerRun.toFixed(1)} emergency casts · an emergency line glowed ${pct(hh.glowShare)} of the fight time`);
       out.group(`Level ${DJ_LEVEL}`, () => {
         bandMetrics(out, `dj.${DJ_LEVEL}`, `Level ${DJ_LEVEL}, starter gear`, bands);
+        out.group('By hand (a bot that clicks at once)', () => {
+          const lab = `Level ${DJ_LEVEL}, ${HAND_CLASS} by hand`;
+          out.metric(`dj.${DJ_LEVEL}.hand.wipesPerRun`, `${lab}: wipes per run`, hand.wipes, { unit: 'wipes/run', col: 'wipes/run (by hand)' });
+          out.metric(`dj.${DJ_LEVEL}.hand.deathsPerRun`, `${lab}: people fallen per run`, hand.deathsBy, { col: 'fallen/run (by hand)' });
+          out.metric(`dj.${DJ_LEVEL}.hand.xpMin`, `${lab}: XP per minute`, hand.points.map((x) => x / 60), { unit: 'XP/min', col: 'XP/min (by hand)' });
+          out.metric(`dj.${DJ_LEVEL}.hand.glowShare`, `${lab}: share of the fight time an emergency line glowed`, hh.glowShare, { unit: 'share', col: 'glow share' });
+          out.metric(`dj.${DJ_LEVEL}.rogue.wipesPerRun`, `Level ${DJ_LEVEL}, ${HAND_CLASS} with no click: wipes per run`, twin.wipes, { unit: 'wipes/run', col: 'wipes/run (no click)' });
+          out.metric(`dj.${DJ_LEVEL}.rogue.deathsPerRun`, `Level ${DJ_LEVEL}, ${HAND_CLASS} with no click: people fallen per run`, twin.deathsBy, { col: 'fallen/run (no click)' });
+          out.metric(`dj.${DJ_LEVEL}.rogue.xpMin`, `Level ${DJ_LEVEL}, ${HAND_CLASS} with no click: XP per minute`, twin.points.map((x) => x / 60), { unit: 'XP/min', col: 'XP/min (no click)' });
+        });
         out.group('Starter gear', () => djMetrics(out, `dj.${DJ_LEVEL}`, `Level ${DJ_LEVEL}, starter gear`, dj, ['runsH', 'wipesPerRun', 'xpMin', 'goldH']));
         out.group('Full greens', () => djMetrics(out, `dj.${DJ_LEVEL}.green`, `Level ${DJ_LEVEL}, greens`, djGreen));
         out.metric(`dj.${DJ_LEVEL}.zoneXpMin`, `Level ${DJ_LEVEL}: the zone's XP per minute at that level, solo`, djZone.points, { unit: 'XP/min', col: "zone's XP/min, solo" });
