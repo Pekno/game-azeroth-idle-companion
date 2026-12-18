@@ -11,7 +11,7 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
 import { simulateWith, type SimResult } from '../dungeon-routes/simulate.ts';
 import {
-  CLASS_LENGTHS, DJ_LEVEL, GEAR_LENGTHS, OFFSPEC_ARMS,
+  CLASS_LENGTHS, DJ_LEVEL, handHero, GEAR_LENGTHS, OFFSPEC_ARMS,
   bossAgg, bossSeed, classGearHero, CLIMB_CAP_H, climbAgg, climbSeed, dungeonAgg, dungeonSeed, gearHero, guildFarmAgg, guildFarmSeed, guildGearAgg, guildGearSeed, makeDoll, mealHero, RAID_SKILLED, RAID_NOOB, SKILLED_GUILD, memo, offSpecAgg, offSpecSeed, offlineAgg, offlineFresh, offlineGuild, offlineRunSeed, offlineSeed, offlineSeriesSeed,
   combatCell, craftSolo, GATHER_CLIMB, raidCraftOpts, repFarmAgg, repFarmSeed, REP_FARM_ARMS, RAID_CRAFT_ARMS, pvpEvenAgg, pvpEvenSeed, pvpGankerAgg, pvpGankerSeed, honorAgg, honorSeed, bgAgg, bgSeed, avSeed, AV_LIGHT_SEEDS, AV_FULL_SEEDS, BG_GUILDS, type BgGuildKind, bgSwapAgg, bgSwapSeed, BG_SEEDS, BG_DJ_MIN, BG_SWAP_SEEDS, WSG_ID, HONOR_ARMS, HONOR_SEEDS, raceFor, raidSeed, raresAgg, raresSeed, PROF_ROWS, profAgg, profSeed, repAgg, repSeed, restockFor, plateauAgg, plateauSeed, setAgg, setSeed, traitRank, veteranSave, veteranGreen, zoneAgg, zoneAtAgg, zoneAtSeed, zoneSeed, sandboxAgg, sandboxSeed,
   calendarNight, type RaidCraftArm, type RepFarmSeed, type BossFight, type ClimbSeed, type Ctx, type GuildFarmSeed, type GuildGearSeed, type PlateauSeed, type BgSeed, type BgSwapSeed, type PvpEvenSeed, type PvpGankerSeed, type HonorArm, type HonorSeed, type DungeonHero, type DungeonRun, type DungeonSeed, type OfflineSeed, type OffSpecSeed, type RaresSeed, type RepSeed, type SetSeed, type TraitRank, type ProfSeed, type ZoneAtSeed, type ZoneRun, type ZoneSeed,
@@ -212,6 +212,11 @@ export function djPlan(c: Ctx, level: number, variant: string): { hero: DungeonH
       return { hero, policy: 'fair', run: {} };
     case 'aggressive':
       return { hero, policy: 'aggressive', run: {} };
+    // The hand arm and its twin (issue #483): a Voleur (the lowest level where a class holds an interrupt and an emergency line), played with no click, then by a bot that clicks.
+    case 'rogue':
+      return { hero: handHero(c), policy: 'fair', run: {} };
+    case 'rogue-hand':
+      return { hero: handHero(c), policy: 'fair', run: { hand: true } };
     // The guild run against the finder's strangers: nobody recruited, four online members of the right roles against no guild at all.
     case 'strangers':
       return { hero, policy: 'fair', run: { recruit: false, guild: false } };

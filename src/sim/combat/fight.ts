@@ -13,14 +13,14 @@ import { damageMult, emptyUnitMods, enchantNumbers, healBonus, matches, modAuras
 import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy, refusesAura, refusesEffect, refusesSpell, refusesTaunt, chargedWard } from './immunity.ts';
 import { energyTick, focusTick, gain, manaTick, rageFromDamage, rageTaken, spend, takePower, usesPower } from './power.ts';
 import { lockSchool, lockTail, pacifiedUntil, reactMs } from './lock.ts';
-import { alliesOf, breakFreeAt, compact, focusFoe, foeOf, healRank, healsAlly, interruptAt, looseFoe, pickTarget } from './rotation.ts';
+import { alliesOf, breakFreeAt, compact, EMERGENCY_CONDS, focusFoe, foeOf, healRank, healsAlly, interruptAt, looseFoe, pickTarget } from './rotation.ts';
 import { atRange, closed, closesAt, meleeHeld, meleeReach, reachTarget, shooter, updateMode, wanding } from './range.ts';
-import { afterHiding, isHidden, DRUID_FORMS, FORM_BITS, formSpellIds, canCast, castTime, categoryCooldownMs, categoryMsOf, cost, durationMs, formAllows, isRez, isStone, ownCooldownMs, pointsOn, readyAt } from './spells.ts';
+import { afterHiding, castBlock, isHidden, DRUID_FORMS, FORM_BITS, formSpellIds, canCast, castTime, categoryCooldownMs, categoryMsOf, cost, durationMs, formAllows, isRez, isStone, ownCooldownMs, pointsOn, readyAt } from './spells.ts';
 import { chainHits } from './chain.ts';
 import { applyForm, creatureUnit, passivesFor, totemUnit } from './stats.ts';
 import { critChance, critMult, isBinary, meleeTable, rollMelee, rollsHit, spellHit, spellTable, whiteCritMult, type MeleeOutcome } from './table.ts';
 import { addThreat, defaultTarget, dropThreat, isPlayerFoe, dealsDamage, mindHold, threatFiller, noteDamage, playerTarget, retarget, taunt, threatOf } from './threat.ts';
-import type { Aura, CombatRecord, Fight, FightOptions, Form, ImbueProc, PotionOptions, RecordKind, StoneOptions, TotemDrop, Unit } from './types.ts';
+import type { Aura, CombatRecord, Fight, HandResult, FightOptions, Form, ImbueProc, PotionOptions, RecordKind, StoneOptions, TotemDrop, Unit } from './types.ts';
 
 /*
  * The fight: a binary min-heap of timed events (swings, cast ends, aura ticks and expiries, regen, wake-ups, creature spell
@@ -157,6 +157,9 @@ type Pocket = PotionOptions & { readyAt: number; taken0: number; dealt0: number 
 type ManaPocket = Pocket & { mana0: number; drunk: number };
 /** A conjured stone of the hero's in a fight: its options, the fight clock it is ready again at, and the meters as the fight began (the race of a Healthstone is judged on this fight's share). */
 type StonePocket = StoneOptions & { readyAt: number; used: boolean; taken0: number; dealt0: number };
+
+/** The hero's unit id (combat-party.ts HERO_ID, not imported: that module imports this one). */
+const HAND_UNIT = 'hero';
 
 class FightImpl implements Fight {
   now = 0;
@@ -1653,6 +1656,28 @@ class FightImpl implements Fight {
     if (u.stunnedUntil > this.now) return 'stunned';
     if (kind === 'mana' ? u.mana >= u.manaMax : u.hp >= u.stats.hpMax) return 'full';
     this.quaff(u, p);
+    return 'ok';
+  }
+
+  /**
+   * The player casts one of the hero's spells by hand (the `interruptNow` and `emergency` commands, sim/hand.ts): the hero's
+   * interrupt (the first rotation entry of that condition), or the emergency line named, through the rotation's own pick with its
+   * hand flag (no reaction wait, no life threshold) and `startCast`, every other check kept. A refusal draws no rng and changes
+   * nothing; a click on a spell that is not ready is refused, never queued.
+   */
+  castByHand(what: { kind: 'interrupt' } | { kind: 'emergency'; line: string }): HandResult {
+    const u = this.units.get(HAND_UNIT);
+    if (!u || !this.acts(u) || this.over) return 'dead';
+    if (u.stunnedUntil > this.now) return 'stunned';
+    if (u.casting) return 'busy';
+    const r = u.rotation.find((x) => (what.kind === 'interrupt' ? x.cond === 'interrupt' : x.line === what.line && EMERGENCY_CONDS.includes(x.cond)));
+    if (!r) return 'none';
+    const spell = r.spell;
+    if (readyAt(u, spell, this.now) > this.now) return 'cooldown';
+    if (castBlock(u, spell, this)) return 'blocked';
+    const target = pickTarget(u, r, this, true);
+    if (!target) return 'noTarget';
+    this.startCast(u, spell, target);
     return 'ok';
   }
 

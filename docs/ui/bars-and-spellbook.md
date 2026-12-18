@@ -87,3 +87,7 @@ Part of the UI and rendering docs (docs/ui.md).
   The key P is the old alias of K; the window closes like the others.
 
 - **The racials in « Général »** (issue #5): the tab lists the hero's racials after the class's lines. An active is a draggable line like a class line (`usesOf` gives it the `rotation` use, so `onBar` takes it and the bar plays it at its slot); a passive is an inert icon (no drag, no cast) whose `data-ctip` is its text. The tooltip goes through `spell-tip.ts` with the base's French text under the English name.
+
+## Emergency cells in a fight (issue #483)
+
+`barFrame` reads `emergencyView(app.game)` and sets `.urgent` on the cell of each glowing line (only when it changes, as `barLooks`): the client's `slotHighlight` over the icon with a slow opacity pulse (about 1.6 s), distinct from the gold « picked » glow, and cleared out of a fight. In a fight (`liveFight(g)`), a plain left click on an emergency cell sends `emergency { line }` instead of picking the slot up; drags, right clicks and every click out of a fight are as before (a documented change: the pick flow is out of reach in a fight for those cells). The spell tooltip gains « Urgence : un clic la lance tout de suite (brille sous 50 % de vie) » (Innervate: « … quand un soigneur passe sous 30 % de mana »), the numbers from `CONFIG.emergency`.

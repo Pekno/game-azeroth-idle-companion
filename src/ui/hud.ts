@@ -44,6 +44,9 @@ import { heroFoeIndex, placeCombo } from './combo.ts';
 import { playerHpText } from './frame-text.ts';
 import { bgRaidBars, bgRaidFramesHTML, raidFrameBars, raidFramesHTML, raidSeat } from './raid-frames.ts';
 import { runTracker } from './run-tracker.ts';
+import { interruptView } from '../sim/hand.ts';
+import { fightNow } from '../sim/potion.ts';
+import { spellName } from './combat-log.ts';
 import { heroMate, microDots, renderBar, renderXp } from './menubar.ts';
 import { traitTags } from './overlays.ts';
 import { showWin } from './windows.ts';
@@ -809,7 +812,9 @@ export function renderTarget(app: App): void {
     // Its name bar lines up with the hero frame's.
     const top = 8 + frameArt('playerFrame').areas.name[1] * FRAME_K - ny * FRAME_K;
     T.style.cssText = `left:${Math.round(TARGET_X - nx * FRAME_K)}px;top:${Math.round(top)}px;width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px`;
-    placeTargetBuffs(TARGET_X, top + f.height * FRAME_K);
+    buffsAt = top + f.height * FRAME_K;
+    castShift = -1;
+    placeTargetBuffs(TARGET_X, buffsAt);
     placeCombo(Math.round(TARGET_X - nx * FRAME_K), top, A.portrait);
     T.title = [t.level === null ? (t.pvp ? 'Niveau ??' : '') : `Niveau ${t.level}`, t.label].filter(Boolean).join(' · ');
     T.innerHTML =
@@ -819,11 +824,68 @@ export function renderTarget(app: App): void {
       (A.mana ? `<div class="mpb" style="${at(A.mana)}"></div>` : '') +
       // The faction's emblem on the frame's edge, where the client puts a player's (the pulse is the road pin's).
       (t.pvp ? `<span class="pvpic pulse ${t.pvp.side}" style="left:${(A.portrait[0] + A.portrait[2]) * FRAME_K - 20}px;top:${(A.portrait[1] - 6) * FRAME_K}px">${pvpIcon(t.pvp.side, 24)}</span>` : '') +
-      `<div class="tlv" style="${at(A.level)}${t.lvCol ? `;color:${t.lvCol}` : ''}">${t.level === null ? im('skull', 16) : t.level}</div>`;
+      `<div class="tlv" style="${at(A.level)}${t.lvCol ? `;color:${t.lvCol}` : ''}">${t.level === null ? im('skull', 16) : t.level}</div>` +
+      castRowHTML(f.width * FRAME_K, f.height * FRAME_K);
   }
   const hp = Math.max(0, t.hp);
   $('thp').style.width = `${hp}%`;
   $('thpt').textContent = `${Math.round(hp)} %`;
+  targetCastFrame(app, t.n);
+}
+
+/** The target buffs' own top (below the frame), and the height the cast row pushes them down by (-1: not placed since the frame was drawn). */
+let buffsAt = 0;
+let castShift = -1;
+const CAST_LABEL_H = 18;
+
+/** The cast row under the target's life bar (the client's casting bar, then one line): `#tcast`, written with the frame, shown by `targetCastFrame`. */
+function castRowHTML(w: number, y: number): string {
+  const cb = frameArt('castingBar');
+  const k = Math.min(FRAME_K, w / cb.width);
+  const h = Math.round(cb.height * k);
+  return (
+    `<div class="tcast" id="tcast" hidden style="left:0;top:${y}px;width:${w}px;height:${h + CAST_LABEL_H}px" data-h="${h + CAST_LABEL_H}">` +
+    `<div class="tcb" style="width:${Math.round(cb.width * k)}px;height:${h}px">` +
+    `<div class="cfill" style="${at(cb.areas.fill, k)}"><i id="tcastf"></i></div>` +
+    `<img class="bpic" src="${cb.url}" alt="" style="left:0;top:0;width:${Math.round(cb.width * k)}px;height:${h}px">` +
+    `<span class="ct" id="tcastt"></span></div>` +
+    `<div class="tcl" id="tcastl" style="top:${h}px"></div></div>`
+  );
+}
+
+let castHooked = false;
+
+/** Every frame: the cast the hero's interrupt would cut (the sim's `interruptView`, the command's own target), its fill, its name and the click's label; hidden with no cast or no interrupt. */
+function targetCastFrame(app: App, shownName: string): void {
+  const el = document.getElementById('tcast');
+  if (!el) return;
+  if (!castHooked) {
+    castHooked = true;
+    $('target').addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('#tcast')) app.send({ type: 'interruptNow' });
+    });
+  }
+  const v = interruptView(app.game);
+  const h = v ? Number(el.dataset.h) : 0;
+  if (el.hidden !== !h) el.hidden = !h;
+  if (castShift !== h) {
+    castShift = h;
+    placeTargetBuffs(TARGET_X, buffsAt + h);
+  }
+  if (!v || !h) return;
+  const now = fightNow(app.game)?.now ?? v.start;
+  const p = Math.min(1, Math.max(0, (now - v.start) / Math.max(1, v.until - v.start)));
+  $('tcastf').style.width = `${(p * 100).toFixed(1)}%`;
+  const left = Math.max(0, v.until - now) / 1000;
+  const spell = spellName(app.game.content, v.spell);
+  const text = `${v.foeName === shownName ? '' : `${v.foeName} : `}${spell} · ${left.toFixed(1).replace('.', ',')} s`;
+  const t = $('tcastt');
+  if (t.textContent !== text) t.textContent = text;
+  const ready = v.readyInMs <= 0;
+  const label = ready ? `Clic : ${v.name}` : `Prêt dans ${Math.ceil(v.readyInMs / 1000)} s`;
+  const l = $('tcastl');
+  if (l.textContent !== label) l.textContent = label;
+  el.classList.toggle('wait', !ready);
 }
 
 /* ---------- objective tracker ---------- */

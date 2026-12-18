@@ -204,6 +204,10 @@ The committed refs:
 - **`CONFIG.raid.ragnaros.mightThreatPct`** (-100, #200, on #32's decision): Might of Ragnaros's threat drop on the player with the most mana (-100 clears it, CMaNGOS modifyThreatPercent); nothing is tuned for the harder fight.
 - **`CONFIG.raid.onyxia.breathFail`** (0.2, #32, 2026-11-30): the chance at Maitrise 0 that a player is in the line of Onyxia's Breath, linear to nothing at 100, next to Sapphiron's `naxx.sapphiron.hideFail`: a stand-in for the positions the fight lacks, kept as measured (nothing is tuned for the harder fight).
 
+## Hands-on fights (`config/emergency.ts`, issue #483)
+
+- `emergency.glowBelow` 0.5: a defensive or protection spell glows under half life, earlier than the automatic rule's `conditions.defensiveBelow` 30 %, as an alert player picks a button earlier. `manaGlowBelow` 0.3: Innervate glows when a healer is under 30 % mana (the rule's `evocationBelow` stays automatic). Both only colour a button: the thresholds of the automatic play are unchanged, so with no click the climb and the dungeons do not move. If the glow shows most of a long fight (`dj.18.hand.glowShare` in the `dungeons` block), lower `glowBelow` in that one line.
+
 ## The guild calendar's numbers (`config/calendar.ts`, #7)
 
 Every number is invented (Classic Era has no calendar), and judgment calls for the owner to change:

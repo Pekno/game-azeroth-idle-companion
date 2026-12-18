@@ -31,6 +31,9 @@ function dotOutweighs(spell: SpellDef, dot: Extract<SpellEffectDef, { kind: 'aur
   return mean(dot) * ticks >= blows.reduce((n, b) => n + mean(b), 0);
 }
 
+/** The conditions of the emergency spells a present player can cast by hand (hand.ts): a defensive, a Blessing of Protection, an Innervate. */
+export const EMERGENCY_CONDS: readonly ConditionKind[] = ['defensive', 'protect', 'manaGift'];
+
 /** The condition kind of a spell, read from its effects (see the module comment for the table). */
 export function conditionOf(spell: SpellDef): ConditionKind {
   // An active racial's condition is the config's, by its name (Blood Fury, War Stomp, Stoneform…).
@@ -591,8 +594,8 @@ function reachedFoes(unit: Unit, s: SpellDef, foe: Unit, fight: Fight): Unit[] {
  * Whom the entry would be cast on now, or null when its condition does not hold (or nobody is a legal target). Self-targeted
  * entries return the unit. The caller still checks `canCast`. A target that would refuse the spell (see above) is turned to another foe, or none.
  */
-export function pickTarget(unit: Unit, r: Resolved, fight: Fight): Unit | null {
-  const t = pick(unit, r, fight);
+export function pickTarget(unit: Unit, r: Resolved, fight: Fight, hand = false): Unit | null {
+  const t = pick(unit, r, fight, undefined, hand);
   if (!t || t.side === unit.side || r.spell.ignoresImmunity) return t;
   const s = r.spell;
   const c = r.cond;
@@ -618,7 +621,7 @@ export function pickTarget(unit: Unit, r: Resolved, fight: Fight): Unit | null {
   // Another foe that would take it, the condition judged on that one.
   for (const f of fairFoes(unit, fight)) {
     if (f === t) continue;
-    const u = pick(unit, r, fight, f);
+    const u = pick(unit, r, fight, f, hand);
     if (!u || u.side === unit.side) continue;
     const w = refusal(unit, s, judge(u), u, fight);
     if (w === 0) return u;
@@ -627,7 +630,7 @@ export function pickTarget(unit: Unit, r: Resolved, fight: Fight): Unit | null {
   return null;
 }
 
-function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
+function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit, hand = false): Unit | null {
   const s = r.spell;
   const now = fight.now;
   const live = unit.side === 'party' ? null : unit.target ? fight.units.get(unit.target) : undefined;
@@ -764,7 +767,7 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
     case 'protect': {
       let best: Unit | null = null;
       for (const u of alliesOf(unit, fight)) {
-        if (!u.alive || u.idle || u === unit || u.kind === 'pet' || u.kind === 'totem' || u.role === 'tank' || frac(u) >= Cn.defensiveBelow) continue;
+        if (!u.alive || u.idle || u === unit || u.kind === 'pet' || u.kind === 'totem' || u.role === 'tank' || (!hand && frac(u) >= Cn.defensiveBelow)) continue;
         if (!foes.some((f) => f.alive && f.target === u.id) || u.auras.some((a) => a.kind === 'immuneMechanic' && a.misc === 25)) continue;
         if (!best || frac(u) < frac(best)) best = u;
       }
@@ -834,7 +837,7 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
       for (const [cat, until] of unit.catCds) if (until - now >= Cn.resetMs && unit.rotation.some((x) => x.spell.category === cat && x.spell.family === fam)) return unit;
       return null;
     }
-    case 'defensive': return frac(unit) < Cn.defensiveBelow ? unit : null;
+    case 'defensive': return hand || frac(unit) < Cn.defensiveBelow ? unit : null;
     // Cold Blood, Presence of Mind, Nature's Swiftness…: never while one is up already (it would only be spent as it is). A healer keeps it for someone
     // in need of a big heal; the others cast it when a spell of the rotation it changes is about to be cast (a finisher it changes first: the burst).
     case 'charged': {
@@ -862,8 +865,14 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
     case 'evocation': return unit.manaMax > 0 && unit.mana < Cn.evocationBelow * unit.manaMax ? unit : null;
     // A cast that has run for the kicker's reaction time (lock.ts reactMs: their mastery) and is not over: a sharp player answers at once, a poor one late.
     case 'interrupt': {
-      const react = reactMs(unit);
+      // By hand (the player's click, hand.ts) there is no reaction to wait for, and the foe in front is cut first.
+      const react = hand ? 0 : reactMs(unit);
+      if (hand) {
+        const tf = unit.target ? fight.units.get(unit.target) : undefined;
+        if (tf && tf.side !== unit.side && (!only || tf === only) && tf.alive && tf.casting && tf.casting.until > now) return tf;
+      }
       for (const f of foes) if ((!only || f === only) && f.alive && f.casting && f.casting.until > now && now - f.casting.start >= react) return f;
+      if (hand) return null;
       // A damage shock (config combat.damageShocks): cast for its damage when nobody is casting; a casting foe still comes first.
       if (CONFIG.combat.damageShocks[`${unit.cls}:${unit.role}`]?.includes(s.line)) return foe && !hitsSheep(unit, s, foe, fight) ? foe : null;
       return null;
@@ -897,7 +906,7 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
       let best: Unit | null = null;
       for (const u of alliesOf(unit, fight)) {
         if (!u.alive || u.idle || u.kind === 'pet' || u.kind === 'totem' || u.power !== 'mana' || u.manaMax <= 0) continue;
-        if (u.mana >= Cn.evocationBelow * u.manaMax || findAura(u, s)) continue;
+        if ((!hand && u.mana >= Cn.evocationBelow * u.manaMax) || findAura(u, s)) continue;
         const better = !best || (u.role === 'heal' && best.role !== 'heal') || ((u.role === 'heal') === (best.role === 'heal') && u.mana / u.manaMax < best.mana / best.manaMax);
         if (better) best = u;
       }

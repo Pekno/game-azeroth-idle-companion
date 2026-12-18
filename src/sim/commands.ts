@@ -18,6 +18,7 @@ import { lootAll, lootRow, setLootPolicy } from './loot-window.ts';
 import { buyMount } from './mount.ts';
 import { setPosture } from './posture.ts';
 import { drinkPotion } from './potion.ts';
+import { emergency, interruptNow } from './hand.ts';
 import { learn, unlearn } from './professions.ts';
 import { setPoison } from './poisons.ts';
 import { buyStableSlot, stablePet, tame } from './hunter-pet.ts';
@@ -128,6 +129,10 @@ export type Command =
    * fight through the automatic drink's path, out of one on the hero's life or mana.
    */
   | { type: 'drinkPotion'; kind?: PotionKind }
+  /** Cut the cast of the foe in front with the hero's interrupt now, when it is ready, instead of after the reaction time (sim/hand.ts, issue #483). */
+  | { type: 'interruptNow' }
+  /** Cast one of the hero's emergency lines (a defensive cooldown, Blessing of Protection, Innervate) now, ahead of the automatic threshold (sim/hand.ts). */
+  | { type: 'emergency'; line: string }
   /** Sit and eat one food (or drink one drink) now, on the walk between two pulls (zone.ts eatByHand, #105): a right click on its bag cell. */
   | { type: 'eat'; kind: MealKind }
   /** A goal of the absence summary (sim/goals.ts): home by hearthstone, the Town window opening on that tab (zone.ts goTown). */
@@ -393,6 +398,8 @@ export function applyCommand(g: Game, c: Command): unknown {
       return;
     case 'hearth': return useHearth(g);
     case 'drinkPotion': return drinkPotion(g, c.kind === 'mana' ? 'mana' : 'potion');
+    case 'interruptNow': return interruptNow(g);
+    case 'emergency': return typeof c.line === 'string' ? emergency(g, c.line) : undefined;
     case 'eat': return c.kind === 'food' || c.kind === 'drink' ? eatByHand(g, c.kind) : undefined;
     case 'buyStableSlot': return buyStableSlot(g);
     case 'stablePet': return typeof c.slot === 'number' ? stablePet(g, c.slot) : undefined;

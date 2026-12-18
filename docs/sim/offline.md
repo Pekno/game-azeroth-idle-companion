@@ -68,3 +68,7 @@ A **raid night** (issue #235, the owner, 2026-12-04: « resolved by the simulati
 ## The match in the absence (#241)
 
 Outside a calendar night the catch-up starts no match (`offline.ts` never sets the pilot's `bg`). A save written mid-match holds no match and a `deserterMs` of 15 min: the 15 min run down on the road, and the return writes « Tu as quitté le champ de bataille : match perdu. Déserteur pendant … » once in the chat (`docs/ui/battleground.md`). While a hidden tab holds a match or its proposal, the timer plays it on (`inRun()`).
+
+## No clicks in the absence (issue #483)
+
+The catch-up sends no `interruptNow` or `emergency`: a hero away plays at the automatic margin (its Maîtrise's reaction, the rule's 30 % threshold), a little less safe than one watched. The dungeons block's hand arm measures the gap with a bot that clicks at once, a Voleur at 18 (an upper bound): 1.63 → 1.67 wipes a run, 9.75 → 10.68 people fallen a run, 325 → 324 XP a minute, which is within the seeds' noise. Nothing about away play changes.
