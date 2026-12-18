@@ -80,8 +80,9 @@ function questOn(g: Game, i: number, obj: 'pack' | 'elite' = 'pack'): QuestPlan 
   return plan;
 }
 
+// 8 minutes since step 3 of #481: a kill walks to the grid's nearest camp, a longer walk than the importer's place.
 /** Steps with the pilot (the frames answered at once, the loot taken) until `done`. */
-function run(g: Game, done: () => boolean, pilot: PilotOptions = { quests: 'now', loot: 'take' }, max = 4 * MIN): void {
+function run(g: Game, done: () => boolean, pilot: PilotOptions = { quests: 'now', loot: 'take' }, max = 8 * MIN): void {
   for (let t = 0; !done(); t += CONFIG.tickMs) {
     if (t > max) throw new Error(`still waiting (phase ${g.zone.phase}, step ${g.zone.outing}, event ${g.zone.event?.kind})`);
     autopilot(g, pilot);

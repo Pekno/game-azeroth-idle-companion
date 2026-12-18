@@ -11,6 +11,7 @@ import { nearHere, placeSpots, realWalks, startHandIn, yardsTo } from './walk.ts
 import { workable } from './danger.ts';
 import { enderHere, listedZone, offersAt } from './where.ts';
 import { questTargets, skullFoe } from './mobs.ts';
+import { questCamps } from './spawns.ts';
 import { startEvent } from './events.ts';
 import { afterStep, markStep, stepDone } from './step.ts';
 import { startInn } from './inn.ts';
@@ -111,6 +112,16 @@ export const enderSpots = (g: Game, def: QuestDef, own?: string): Spot[] => plac
 export const giverSpots = (g: Game, def: QuestDef, own?: string): Spot[] => placeSpots(g, def.at?.giver, own);
 
 /**
+ * Where a quest's line is worked. A kill or a loot line walks to the grid's nearest camp of its monsters' spawn points (the nearest lone point when
+ * it has no camp, `questCamps`); every other line, or a monster the grid doesn't hold, keeps the importer's `Place.at`.
+ */
+export function lineSpots(g: Game, goal: QuestPlan['goals'][number]): Spot[] {
+  const ids = goal.kind === 'kill' ? [goal.target, ...(goal.credit ?? [])] : goal.kind === 'loot' ? goal.from.map((f) => f.mob) : null;
+  const camps = ids ? questCamps(g, ids) : [];
+  return camps.length ? camps : placeSpots(g, (goal as { at?: Place[] }).at);
+}
+
+/**
  * Where a quest of the log is played next: its next line's spots (a kill, a loot, a gathering, a use, an escort, an exploration: the quest's own `goal.at`), or its
  * ender's when only the ender is left to see (`hand`); `far` the yards from the hero to the nearest of them. Null when the dump gives no spot for the line
  * (the quest is played where the hero stands, as before).
@@ -118,7 +129,7 @@ export const giverSpots = (g: Game, def: QuestDef, own?: string): Spot[] => plac
 export function taskSpots(g: Game, t: ZoneTask | null): { spots: Spot[]; hand: boolean; far: number } | null {
   if (!t) return null;
   const i = nextLine(g, t);
-  const spots = i < 0 ? (deliverOnly(t.plan) ? enderSpots(g, t.plan.def) : []) : placeSpots(g, (t.plan.goals[i] as { at?: Place[] }).at);
+  const spots = i < 0 ? (deliverOnly(t.plan) ? enderSpots(g, t.plan.def) : []) : lineSpots(g, t.plan.goals[i]);
   return spots.length ? { spots, hand: i < 0, far: yardsTo(g, spots) } : null;
 }
 

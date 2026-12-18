@@ -8,7 +8,7 @@ import { mealKinds, restock } from '../road.ts';
 import { Rng } from '../rng.ts';
 import { roadK } from '../mount.ts';
 import { encounterWeight, pullPool } from './mobs.ts';
-import { enderSpots, giverSpots, hubSpots, logWork, taskSpots } from './log.ts';
+import { enderSpots, giverSpots, hubSpots, lineSpots, logWork, taskSpots } from './log.ts';
 import { legMs, rideOf, routeAt, routeBetween, routeCut, routeMs, segMs, type Route, type RouteSeg } from './path.ts';
 import { questsReady } from '../quests.ts';
 import { deliverOnly, goalLine, lineMet } from './quests.ts';
@@ -466,7 +466,7 @@ export function questMarks(g: Game): QuestMark[] {
     }
     t.plan.goals.forEach((goal, i) => {
       if (lineMet(g, t, i)) return;
-      const spots = placeSpots(g, (goal as { at?: Place[] }).at);
+      const spots = lineSpots(g, goal);
       if (spots.length) out.push({ kind: 'objective', name: t.plan.name, text: goalLine(g, t, i), goal: goal.kind, spots });
     });
     // The client's grey « ? » at the ender of a quest held and not finished.
