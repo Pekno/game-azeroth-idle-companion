@@ -16,6 +16,7 @@ Closes #492
 - The owner, 2026-12-18: « Why doesn't the Shaman start with Lightning Bolt ? », « Yes we need it », and of the three ways measured below, « Pull only ».
 - The rule is by class and role, like `combat.damageShocks`: every DPS shaman's bolt is his pull, wherever it sits on his bar. A bolt a player placed by hand to cast in a row is now cast once a foe: #12 left that possible (« A player can still place them on the bar »), and it no longer is for Lightning Bolt. Chain Lightning by hand is unchanged.
 - The healer's bolt stays the last-line filler it was.
+- The rule holds between players too (the same rules for everyone): in a battleground a DPS shaman bolts each fresh enemy while he closes on him, which makes the Horde's assaults stronger (« Measured »). Left as it is, for the owner to see; `docs/sim/battlegrounds.md` and `docs/design/balance.md` say what became of the stall `av.crowd` was made for.
 
 ## Rejected
 
@@ -47,3 +48,5 @@ Between players the walk is modelled (a melee fighter closes on an enemy who sta
 | 3 | none | 12 |
 
 With the rule on (`av.crowd` 10): seed 1 at 45 and 71 before, 28, 29, 43 and 77 after; seed 2 at 38, 60, 85 and 89 before, 18 and 71 after; seed 3 at 12, 57, 74 and 82 before, 21, 43, 57 and 62 after.
+
+The gate's first run failed in `bar-state.spec.ts` (a rogue's bar, with the unit tests and nine other specs just before it); the spec passed alone in 21 s and the gate was run again with four e2e workers.

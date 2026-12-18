@@ -171,7 +171,7 @@ Every NPC fight is a real fight, wherever it is on the map (the owner: « All re
 - The one road of 13 places and a computed route (no real paths, no ground, no mines, no Irondeep or Coldtooth, no supply or troops, no turn-ins and so no summoned lord: Ivus, Lokholar).
 - The 10 s alone to start a clock (`arathi.captureMs`, the engine's) is not Classic's channel.
 - NPCs are seated past `fight.max` on their side, and the side facing a captain or a general seats `av.bossSeats` (15, invented, the spike's: the first value where the general's life stops deciding the length; the owner's « 10+ »). The NPC side's own players keep `fight.max` (5).
-- `av.crowd` (10) and `av.rushMarshals` (2) are invented stall rules (the pick order of the spec stalls for ever without a crowd limit: pinned by `alterac.test.ts`); `av.hold` (2) and `av.longMs` (30 min) are invented.
+- `av.crowd` (10) and `av.rushMarshals` (2) are invented stall rules (the pick order of the spec stalled for ever without a crowd limit; since the DPS shaman's pull, #492, the Horde's assault holds a tower without it on two seeds of three, fewer still than with it, and seed 2 stalls as before: pinned by `alterac.test.ts`); `av.hold` (2) and `av.longMs` (30 min) are invented.
 - Each cave joins the road at its nearest place by straight distance (the dump's starts, unmoved): the Alliance at Stormpike Grave, the Horde at Tower Point. The Horde's way to the middle stays shorter, accepted as Classic's own map (#399).
 - Killed guards and marshals stay dead (a tower saved gets its guards back, whole); a captain or a general dead stays dead.
 - No bound on the match's length.
