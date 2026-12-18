@@ -23,6 +23,7 @@ import { racialDefs } from './validate/racials.ts';
 import { raidWalls } from './validate/raid-walls.ts';
 import { factions, hero, heroStart, races, startOutfits } from './validate/races.ts';
 import { reputations } from './validate/reputations.ts';
+import { spawns } from './validate/spawns.ts';
 import { spellDefs, spellGroups, spellLines } from './validate/spells.ts';
 import { validateTalents } from './validate/talents.ts';
 import { transports } from './validate/transports.ts';
@@ -97,6 +98,7 @@ const VALIDATORS: readonly Validator[] = [
   walkGrids,
   transports,
   flights,
+  spawns,
 ];
 
 export function validateContent(raw: unknown): string[] {

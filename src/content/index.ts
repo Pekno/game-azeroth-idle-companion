@@ -1,4 +1,5 @@
 import base from './base.json' with { type: 'json' };
+import { withCamps } from './camps.ts';
 import type { Base, ClassSpellLine, Content, CreatureDef, DungeonDef, RacialDef, SpellDef, WalkGrids, ZoneDef } from './types.ts';
 
 export type { Base, Content, DungeonDef, FlyerNames, World, WorldFlyer, ZoneDef } from './types.ts';
@@ -30,6 +31,8 @@ export function buildContent(b: Base, world: unknown, walkGrids?: WalkGrids): un
   out.racials = racials;
   out.racialLines = racialLinesOf(b, out);
   if (walkGrids) out.walkGrids = walkGrids;
+  // The monsters' and nodes' camps are the clusters of the zones' exact spawn points (never in world.json).
+  if (Array.isArray(out.zones)) out.zones = withCamps(out.zones as ZoneDef[]);
   return out;
 }
 

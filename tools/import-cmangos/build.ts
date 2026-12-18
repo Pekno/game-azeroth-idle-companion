@@ -340,6 +340,10 @@ interface Spawn {
   share: number;
   /** Its respawn timer, the mean of spawntimesecsmin and spawntimesecsmax (seconds). */
   respawn: number;
+  /** The dump's own spawntimesecsmin and spawntimesecsmax (seconds): the world's spawn grid keeps both. */
+  respawnRange: [number, number];
+  /** The pool it limits it by (`pool:<pool_template entry>` or `group:<spawn group id>`), none when it is in none. */
+  pool: string | null;
   /** What the respawn does to a common monster's weight: 1 within cfg.refRespawnSec, less if slower (a rare counts fully). */
   damp: number;
   zone: number | null;
@@ -715,8 +719,10 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       const lo = t.has('spawntimesecsmin') ? t.num(r, 'spawntimesecsmin') : t.num(r, 'spawntimesecs');
       const hi = t.has('spawntimesecsmax') ? t.num(r, 'spawntimesecsmax') : lo;
       const respawn = (lo + hi) / 2;
+      if (inPool && group) skip('spawn point in a pool and in a spawn group: the pool is kept');
+      const pool = inPool ? `pool:${inPool.pool}` : group ? `group:${group.id}` : null;
       const damp = respawn > 0 ? Math.min(1, cfg.refRespawnSec / respawn) : 1;
-      out.push({ guid, map, x: t.num(r, 'position_x'), y: t.num(r, 'position_y'), entries, share, respawn, damp, zone: null });
+      out.push({ guid, map, x: t.num(r, 'position_x'), y: t.num(r, 'position_y'), entries, share, respawn, respawnRange: [lo, hi], pool, damp, zone: null });
     }
   };
   readSpawns(cr, 'creature', spawnEntries, eventOnly, creaturePools, spawns);
@@ -2194,7 +2200,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   }
   // Where the quests happen, the zones' service NPCs and nodes (places.ts): positions in yards, from the labelled spawn points.
   if (client?.places) {
-    if (!cfg.positions) throw new Error('config.positions is missing: places.ts needs clusterRadius and maxClusters');
+    if (!cfg.positions) throw new Error('config.positions is missing: places.ts needs its noWay and strays lists (empty ones will do)');
     const goods = new Map<number, number[]>();
     for (const name of ['npc_vendor', 'npc_vendor_template']) {
       const t = T(name);
@@ -2206,6 +2212,13 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     };
     report.places = planPlaces({
       cfg: cfg.positions,
+      pools: {
+        limit: (k) => (k.startsWith('group:') ? groupMax.get(Number(k.slice(6))) : poolMax.get(Number(k.slice(5)))) ?? 0,
+        parent: (k) => {
+          const up = k.startsWith('pool:') ? poolParent.get(Number(k.slice(5))) : undefined;
+          return up ? `pool:${up.pool}` : null;
+        },
+      },
       zones,
       uiMapAssignments: client.places.uiMapAssignments,
       areaTriggers: client.places.areaTriggers,

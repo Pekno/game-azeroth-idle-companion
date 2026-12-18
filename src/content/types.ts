@@ -14,6 +14,7 @@ export * from './types/pvp.ts';
 export * from './types/quests.ts';
 export * from './types/racials.ts';
 export * from './types/races.ts';
+export * from './types/spawns.ts';
 export * from './types/spells.ts';
 export * from './types/talents.ts';
 export * from './types/transports.ts';

@@ -2,6 +2,7 @@ import type { NodeDef } from './gathering.ts';
 import type { MobDef } from './monsters.ts';
 import type { ZoneExtent, ZonePlaces } from './places.ts';
 import type { QuestDef } from './quests.ts';
+import type { ZoneSpawns } from './spawns.ts';
 
 /** A subzone of a zone's map (the client's WorldMapOverlay → AreaTable): what « Explore <zone> » asks to discover. */
 export interface ZoneArea {
@@ -50,6 +51,8 @@ export interface ZoneDef {
    * race from it, falling back to the side's races.
    */
   townRaces: Record<'alliance' | 'horde', Record<string, number>>;
+  /** The exact spawn points of its monsters and nodes (`types/spawns.ts`); their `at` camps are derived from it at build. Optional until the import has run. */
+  spawns?: ZoneSpawns;
   /** Every monster of the zone, elites included (by rank). */
   mobs: MobDef[];
   /** Creatures spawned in the zone that its quests ask for and that are not among its `mobs` (a friendly, a critter, a monster with no loot): same shape and ids, never drawn into the ordinary pulls. */

@@ -1,7 +1,9 @@
+import { campsOf, CAMP_RADIUS, clusterSpots, MAX_CAMPS } from '../../src/content/camps.ts';
 import type { Landmark, Place, QuestAt, QuestDef, QuestGoal, Spot, ZoneDef, ZoneExtent } from '../../src/content/types.ts';
 import type { Table as ClientTable } from '../lib/item-icons.ts';
 import { areaAt } from '../walk-grids/areas.ts';
 import type { Cols } from './cols.ts';
+import { poolsOf, writeGrid, type GridPoint } from './spawn-grid.ts';
 import { LootChances } from './quests.ts';
 import type { Value } from './sql.ts';
 
@@ -14,12 +16,8 @@ import type { Value } from './sql.ts';
  * Pure: called by build.ts with what the build already holds (the labelled spawn points, the tables), and the two client tables below.
  */
 
-/** The clustering and the rules' knobs (config.json `positions`, with their reasons). */
+/** The rules' knobs (config.json `positions`, with their reasons; the clustering's two numbers are `CAMP_RADIUS` and `MAX_CAMPS` of content/camps.ts). */
 export interface PlacesConfig {
-  /** Spawn points within this many yards of a cluster's centre join it (a camp's size: a pack stands within about 40 yards, a hub within 60). */
-  clusterRadius: number;
-  /** A goal never holds more clusters than this: past it the radius grows (x1.5) until it fits, `r` of each spot saying how wide it is. */
-  maxClusters: number;
   /** Node places nobody can walk to (config.json `positions.noWay`, #317): the matching cluster of the node is dropped; an entry that matches nothing is an error. */
   noWay?: Array<{ zone: number; node: string; at: readonly [number, number]; tolerance?: number; why: string }>;
   /** Copies filed under the wrong zone (config.json `positions.strays`, #317): the places of these creatures under `zone` are dropped, the terrain proving they stand in `of`. */
@@ -44,9 +42,21 @@ export interface PlaceSpawn {
   y: number;
   zone: number | null;
   entries: ReadonlyArray<readonly [number, number]>;
+  /** The dump's respawn timer, minimum and maximum, in seconds (the grid of spawn points keeps both). */
+  respawnRange?: readonly [number, number];
+  /** The pool it belongs to (`pool:<pool_template entry>` or `group:<spawn group id>`), none when it is in no pool. */
+  pool?: string | null;
+}
+
+/** The pools of the dump: how many of a pool's members are up at once (`limit`, 0 for no limit) and its mother pool. */
+export interface PoolBook {
+  limit: (pool: string) => number;
+  parent: (pool: string) => string | null;
 }
 
 export interface PlacesInput {
+  /** The pools the spawn points name. */
+  pools: PoolBook;
   cfg: PlacesConfig;
   /** The world's zones, with their final quests, goals and nodes: positions are written into them. */
   zones: ZoneDef[];
@@ -88,6 +98,8 @@ export interface PlacesReport {
   nodes: { total: number; placed: number; spots: number };
   /** The zones' ordinary monsters (`ZoneDef.mobs`): how many have spots, how many have none (no spawn point inside the zone's box), and the spots they became. */
   mobs: { total: number; placed: number; spots: number; unplaced: string[] };
+  /** The spawn grid written into the zones (`ZoneDef.spawns`): points, the sets of alternatives, the pools of the zones' tables, and how many pools of the dump stand in more than one zone's table. */
+  grid: { mobPoints: number; nodePoints: number; sets: number; pools: number; sharedPools: number };
   quests: Record<'alliance' | 'horde', SideTally>;
   /** `quest-places.txt`'s lines and `quest-places-missing.txt`'s. */
   summary: string[];
@@ -175,42 +187,6 @@ export class ZoneLocator {
 }
 
 /* ---------- the clusters ---------- */
-
-/**
- * Spawn points → clusters `[x, y, r, n]`: the points in order (x, then y) each join the nearest cluster whose centre lies within `radius`, else
- * start one; the centre is the mean, `r` the farthest member from it. More than `maxClusters`: the radius grows by half and it starts again.
- * Biggest cluster first, so a goal's first spot is where most of its points are.
- */
-export function clusterSpots(points: readonly Pt[], radius: number, maxClusters: number): Spot[] {
-  if (!points.length) return [];
-  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  for (let R = radius; ; R *= 1.5) {
-    const cl: Array<{ sx: number; sy: number; pts: Pt[] }> = [];
-    for (const p of sorted) {
-      let best = -1;
-      let bd = R;
-      for (let i = 0; i < cl.length; i++) {
-        const d = Math.hypot(cl[i].sx / cl[i].pts.length - p[0], cl[i].sy / cl[i].pts.length - p[1]);
-        if (d <= bd) [bd, best] = [d, i];
-      }
-      if (best < 0) cl.push({ sx: p[0], sy: p[1], pts: [p] });
-      else {
-        cl[best].sx += p[0];
-        cl[best].sy += p[1];
-        cl[best].pts.push(p);
-      }
-    }
-    if (cl.length <= maxClusters || R > 20000) {
-      return cl
-        .map((c): Spot => {
-          const x = c.sx / c.pts.length;
-          const y = c.sy / c.pts.length;
-          return [Math.round(x), Math.round(y), Math.ceil(Math.max(0, ...c.pts.map((p) => Math.hypot(p[0] - x, p[1] - y)))), c.pts.length];
-        })
-        .sort((a, b) => b[3] - a[3] || a[0] - b[0] || a[1] - b[1]);
-    }
-  }
-}
 
 /**
  * The node places nobody can walk to (config.json `positions.noWay`, #317): the cluster of `node` in zone `zone` whose centre is within `tolerance` yards (default 2) of `at`
@@ -338,7 +314,6 @@ type Found = { places: Place[]; why?: undefined } | { places?: undefined; why: s
 
 export function planPlaces(input: PlacesInput): PlacesReport {
   const { cfg, zones, T, ct, it, got } = input;
-  if (!(cfg.clusterRadius > 0) || !(cfg.maxClusters >= 1)) throw new Error('config.positions: clusterRadius and maxClusters must be above 0');
   const zoneNums = zones.map((z) => Number(z.id.slice('zone:'.length)));
   const extents = zoneExtents(input.uiMapAssignments, zoneNums);
   for (const z of zones) z.extent = extents.get(Number(z.id.slice('zone:'.length)))!;
@@ -352,6 +327,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
     graveyardsOffMap: 0,
     nodes: { total: 0, placed: 0, spots: 0 },
     mobs: { total: 0, placed: 0, spots: 0, unplaced: [] },
+    grid: { mobPoints: 0, nodePoints: 0, sets: 0, pools: 0, sharedPools: 0 },
     quests: { alliance: tally(), horde: tally() },
     summary: [],
     missing: [],
@@ -470,18 +446,19 @@ export function planPlaces(input: PlacesInput): PlacesReport {
   );
 
   const cluster = (pts: readonly Pt[]): Spot[] => {
-    const spots = clusterSpots(pts, cfg.clusterRadius, cfg.maxClusters);
+    const spots = clusterSpots(pts, CAMP_RADIUS, MAX_CAMPS);
     report.points += pts.length;
     report.spots += spots.length;
     return spots;
   };
 
   /** The spawn points of these entries, once each, by the zone they stand in (null: in none of the world's zones, then by map). */
-  const grouped = (entries: readonly number[], kind: 'creature' | 'object'): Map<string, { zone: number | null; map: number; pts: Pt[] }> => {
+  type Group = { zone: number | null; map: number; pts: Pt[]; spawns: PlaceSpawn[] };
+  const grouped = (entries: readonly number[], kind: 'creature' | 'object'): Map<string, Group> => {
     const index = kind === 'creature' ? creatureSpawns : objectSpawns;
     const at = kind === 'creature' ? creatureAt : objectAt;
     const seen = new Set<PlaceSpawn>();
-    const out = new Map<string, { zone: number | null; map: number; pts: Pt[] }>();
+    const out = new Map<string, Group>();
     for (const e of entries) {
       for (const s of index.get(e) ?? []) {
         if (seen.has(s)) continue;
@@ -489,8 +466,9 @@ export function planPlaces(input: PlacesInput): PlacesReport {
         if ((kind === 'creature' ? strayOf : nodeStrayOf).get(s)?.has(e)) continue;
         const l = at.get(s)!;
         const key = l.zone === null ? `m${l.map}` : `z${l.zone}`;
-        const g = out.get(key) ?? out.set(key, { zone: l.zone, map: l.map, pts: [] }).get(key)!;
+        const g = out.get(key) ?? out.set(key, { zone: l.zone, map: l.map, pts: [], spawns: [] }).get(key)!;
         g.pts.push([l.x, l.y]);
+        g.spawns.push(s);
       }
     }
     return out;
@@ -581,42 +559,75 @@ export function planPlaces(input: PlacesInput): PlacesReport {
   }
   for (const z of zones) for (const k of ['inns', 'flights', 'vendors', 'graveyards'] as const) z.places![k].sort((a, b) => a.entry - b.entry || a.at[0] - b.at[0] || a.at[1] - b.at[1]);
 
-  /* --- the resource nodes --- */
+  /* --- the zones' spawn grid: the exact points of the resource nodes and of the ordinary monsters (the camps are derived from them, content/camps.ts) --- */
+  type Standing = { x: number; y: number; spawn: PlaceSpawn; who: Map<number, number> };
+  /** Whole-yard points of a group, each with the spawn point it came from. */
+  const roundedOf = (g: Group): Array<readonly [number, number]> => g.pts.map((p) => [Math.round(p[0]), Math.round(p[1])] as const);
+  const stand = (acc: Map<PlaceSpawn, Standing>, spawn: PlaceSpawn, p: Pt, who: number, entries: ReadonlySet<number>): void => {
+    const s = acc.get(spawn) ?? acc.set(spawn, { x: p[0], y: p[1], spawn, who: new Map() }).get(spawn)!;
+    let chance = 0;
+    for (const [e, c] of spawn.entries) if (entries.has(e)) chance += c;
+    s.who.set(who, Math.min(1, (s.who.get(who) ?? 0) + chance));
+  };
+  const toPoint = (s: Standing): GridPoint => ({
+    x: s.x,
+    y: s.y,
+    who: [...s.who].sort((a, b) => a[0] - b[0]),
+    respawn: [Math.round(s.spawn.respawnRange![0]), Math.round(s.spawn.respawnRange![1])],
+    pool: s.spawn.pool ?? null,
+  });
   const dropped = new Set<number>();
+  const poolZones = new Map<string, Set<number>>();
   for (const z of zones) {
     const zid = Number(z.id.slice('zone:'.length));
-    for (const n of z.nodes) {
+    const nodeAt = new Map<PlaceSpawn, Standing>();
+    const mobAt = new Map<PlaceSpawn, Standing>();
+    for (const [j, n] of z.nodes.entries()) {
       report.nodes.total++;
       const entries = input.nodeEntries.get(n.id);
       if (!entries) throw new Error(`places: node ${n.id} has no merged entries`);
       const g = grouped(entries, 'object').get(`z${zid}`);
       if (!g) continue;
-      const all = cluster(g.pts);
-      const spots = dropNoWay(all, zid, n.id, cfg.noWay, dropped);
-      report.spots -= all.length - spots.length;
-      if (!spots.length) continue;
-      n.at = spots;
+      const pts = roundedOf(g);
+      const bySpawn = new Map<Pt, PlaceSpawn>(pts.map((p, i) => [p, g.spawns[i]]));
+      const camps = campsOf(pts, CAMP_RADIUS, MAX_CAMPS);
+      report.points += pts.length;
+      report.spots += camps.length;
+      const left = new Set(dropNoWay(camps.map((c) => c.spot), zid, n.id, cfg.noWay, dropped));
+      const kept = camps.filter((c) => left.has(c.spot));
+      report.spots -= camps.length - kept.length;
+      if (!kept.length) continue;
+      for (const c of kept) for (const p of c.members) stand(nodeAt, bySpawn.get(p)!, p, j, new Set(entries));
       report.nodes.placed++;
-      report.nodes.spots += n.at.length;
+      report.nodes.spots += kept.length;
     }
-  }
-  assertNoWayUsed(cfg.noWay, dropped);
-
-  /* --- the zones' ordinary monsters: where each stands (the pulls of a zone's fights are drawn from the spots near the hero) --- */
-  for (const z of zones) {
-    const zid = Number(z.id.slice('zone:'.length));
-    for (const m of z.mobs) {
+    /* the zones' ordinary monsters: where each stands (the pulls of a zone's fights are drawn from the camps near the hero) */
+    for (const [i, m] of z.mobs.entries()) {
       report.mobs.total++;
       const g = grouped([entryOf(m.id)], 'creature').get(`z${zid}`);
       if (!g) {
         report.mobs.unplaced.push(`${z.name} | ${m.id} ${m.name}`);
         continue;
       }
-      m.at = cluster(g.pts);
+      const pts = roundedOf(g);
+      const camps = campsOf(pts, CAMP_RADIUS, MAX_CAMPS);
+      report.points += pts.length;
+      report.spots += camps.length;
+      pts.forEach((p, k) => stand(mobAt, g.spawns[k], p, i, new Set([entryOf(m.id)])));
       report.mobs.placed++;
-      report.mobs.spots += m.at.length;
+      report.mobs.spots += camps.length;
     }
+    const mobPoints = [...mobAt.values()].map(toPoint);
+    const nodePoints = [...nodeAt.values()].map(toPoint);
+    z.spawns = writeGrid(mobPoints, nodePoints, input.pools, z.id);
+    report.grid.mobPoints += mobPoints.length;
+    report.grid.nodePoints += nodePoints.length;
+    report.grid.sets += z.spawns.sets?.length ?? 0;
+    for (const k of poolsOf([...mobPoints, ...nodePoints], input.pools, z.id)) (poolZones.get(k) ?? poolZones.set(k, new Set()).get(k)!).add(zid);
   }
+  report.grid.pools = [...poolZones.values()].reduce((s, z) => s + z.size, 0);
+  report.grid.sharedPools = [...poolZones.values()].filter((z) => z.size > 1).length;
+  assertNoWayUsed(cfg.noWay, dropped);
 
   const sideFilter = (entries: number[], side: 'alliance' | 'horde' | undefined): number[] => {
     if (!side) return entries;
@@ -767,6 +778,7 @@ export function formatPlaces(r: PlacesReport): string[] {
   const L: string[] = [];
   const sort = (m: Record<string, number>) => Object.entries(m).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k} ${v}`).join(', ');
   L.push(`Quest places: ${r.zones} zones; ${r.points} spawn points became ${r.spots} spots.`);
+  L.push(`Spawn grid: ${r.grid.mobPoints} monster points and ${r.grid.nodePoints} node points, ${r.grid.sets} sets of alternatives, ${r.grid.pools} pools in the zones' tables (${r.grid.sharedPools} pools of the dump stand in more than one zone's table).`);
   L.push(`Creature spawn points: ${r.spawns.total}; ${r.spawns.kept} in the zone the build labelled them, ${r.spawns.moved} in another zone's box than their label, ${r.spawns.outside} in no zone's box (capitals' streets and the like: their spots name a map).`);
   L.push(`Landmarks: ${r.landmarks.inns} innkeepers, ${r.landmarks.flights} flight masters, ${r.landmarks.vendors} food or drink vendors, ${r.landmarks.graveyards} graveyards (${r.graveyardsOffMap} more on another continent than the zone's picture, left out). Monsters: ${r.mobs.placed} of ${r.mobs.total} with spots (${r.mobs.spots} spots; the others have no spawn point inside their zone's box, listed in quest-places-missing.txt). Nodes: ${r.nodes.placed} of ${r.nodes.total} with spots (${r.nodes.spots} spots).`);
   for (const s of ['alliance', 'horde'] as const) {

@@ -119,7 +119,7 @@
   "refRespawnSec": 300,
   "label": { "k": 7, "radius": 700, "anchorReach": 1200 },
   "strayGap": 10,
-  "positions": { "//": "Where the quests happen (places.ts): spawn points within clusterRadius yards of a cluster centre join it (a pack stands within about 40 yards, a quest hub within 60); an objective keeps at most maxClusters clusters (past it the radius grows by half until it fits: the sim walks to a place, never to a spawn point).", "clusterRadius": 50, "maxClusters": 20,
+  "positions": { "//": "Where the quests happen (places.ts): the node places nobody can walk to and the copies filed under the wrong zone. The clustering is content/camps.ts (CAMP_RADIUS 50 yards, MAX_CAMPS 20).",
     "noWay": [
       { "zone": 400, "node": "node:1735@400", "at": [-5622, -2317], "why": "Thousand Needles' Iron Deposit on a free-standing butte (docs/content/walk-grids.md, #317): the gentlest chain of triangles from the butte to the main land has its steepest triangle at 77.6 degrees (the client's limit is 50), 85 to 110 yards over the canyon, no higher ground beside it: no way on foot. Dropped by the owner's decision of 2026-12-13." },
       { "zone": 3, "node": "node:142140@3", "at": [-6583, -3132], "why": "Badlands' Purple Lotus at Angor Fortress (z 345 in the dump), (docs/content/walk-grids.md, #317): the gentlest chain of triangles to the main land has its steepest triangle at 81.9 degrees (limit 50): no way on foot. Dropped by the owner's decision of 2026-12-13." }

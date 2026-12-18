@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Place, QuestDef, QuestGoal, Spot, ZoneDef } from '../../../src/content/types.ts';
 import { validateContent } from '../../../src/content/index.ts';
 import { PLACE_TOLERANCE } from '../../../src/content/validate/places.ts';
-import { clusterSpots, zoneExtents, ZoneLocator } from '../../../tools/import-cmangos/places.ts';
+import { clusterSpots } from '../../../src/content/camps.ts';
+import { zoneExtents, ZoneLocator } from '../../../tools/import-cmangos/places.ts';
 import { BASE, CONTENT, cloneContent } from '../helpers/content.ts';
 
 /*

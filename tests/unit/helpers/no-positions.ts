@@ -19,6 +19,7 @@ function strip(): Content {
   for (const z of c.zones) {
     delete z.extent;
     delete z.places;
+    delete z.spawns;
     for (const m of z.mobs) delete m.at;
     for (const n of z.nodes) delete n.at;
     for (const q of z.quests) delete q.at;

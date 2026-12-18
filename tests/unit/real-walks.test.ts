@@ -136,7 +136,8 @@ describe('what a walk costs', () => {
 describe('the speed of a walk', () => {
   /** Plays a walk to a fight out from the start of its leg, with the game clock `speed` times faster per call of `advance`; the yards per second of game time it covered. */
   const yardsPerSecond = (mount: number, speed: number): number => {
-    const g = heroGame(4, 'zone:40', 'humain', 'Guerrier', { mount, level: 45 }); // (a warrior: no cast, no road shift, starts the walk)
+    // (Seed 8 since 2026-12-18, issue #497: the camps are now the clusters of the spawn points in whole yards, and seed 4's leg fell to 56 yards, where the 160 ms a tick of the ×8 loop is 5 % of the walk; seed 8's is 166 yards.)
+    const g = heroGame(8, 'zone:40', 'humain', 'Guerrier', { mount, level: 45 }); // (a warrior: no cast, no road shift, starts the walk)
     const leg = walkTo(g, 'fight');
     g.zone.t = 0; // (the group had walked some of the leg it was on when the test swapped it)
     let ms = 0;
