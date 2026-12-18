@@ -12,6 +12,7 @@ import { fightBlock, idleBlock, slotLook, type IdlePower, type SlotLook } from '
 import { HERO_ID } from '../sim/combat-party.ts';
 import type { Fight, Unit } from '../sim/combat/types.ts';
 import type { Mate } from '../sim/types.ts';
+import { emergencyView } from '../sim/hand.ts';
 import { isInstantFor } from '../sim/combat/spells.ts';
 import { activePosture } from '../sim/posture.ts';
 import { bagRoom } from '../sim/road.ts';
@@ -116,6 +117,7 @@ export function renderBar(app: App): void {
   if (!document.getElementById('abar') || barKey === keyOf(app)) return;
   barKey = keyOf(app);
   looks = [];
+  urgents = [];
   $('abar').innerHTML = slotsHTML(app, frameArt('actionBar'));
   renderRestCount(app);
 }
@@ -150,6 +152,7 @@ export function barFrame(app: App): void {
   const hero = f?.units.get(HERO_ID);
   // The looks come first, before the early returns, so a slot never stays dimmed once the fight is over.
   barLooks(app, f && hero ? { f, hero } : null);
+  barUrgent(app);
   // Out of a fight, the hero's own cast: a posture or a conjuring (the zone's cast phase), on the same bar. An instant one
   // (Life Tap: its hold is the global cooldown) shows no bar, as in the client: the whole bar sweeps with the cooldown instead.
   const z = g.mode === 'zone' ? g.zone : null;
@@ -260,6 +263,22 @@ function barLooks(app: App, live: { f: Fight; hero: Unit } | null): void {
     el.classList.remove('oom', 'dim', 'far');
     if (look) el.classList.add(look);
     looks[i] = look;
+  });
+}
+
+/** The cells that glow now (`.urgent`), by cell index, so a class is written only when it changes (cleared when the bar is rebuilt). */
+let urgents: boolean[] = [];
+
+/** The emergency lines that glow, as the sim's view says (empty out of a fight): `.urgent` on each one's cell, written on change only. */
+function barUrgent(app: App): void {
+  const glowing = new Set(emergencyView(app.game).filter((e) => e.glow).map((e) => e.line));
+  view.cells.forEach((c, i) => {
+    const on = glowing.has(c.line.line);
+    if ((urgents[i] ?? false) === on) return;
+    const el = document.getElementById(`cd${i}`)?.parentElement;
+    if (!el) return;
+    el.classList.toggle('urgent', on);
+    urgents[i] = on;
   });
 }
 
@@ -488,6 +507,12 @@ function bindBar(app: App): void {
     const i = slotOf(e);
     if (i < 0) return;
     const pick = app.ui.pick;
+    // In a fight, a plain click on an emergency line casts it now (it does not pick the slot up).
+    const cell = view.cells.find((c) => c.slot === i);
+    if (!pick && cell && liveFight(app.game) && emergencyView(app.game).some((x) => x.line === cell.line.line)) {
+      app.send({ type: 'emergency', line: cell.line.line });
+      return;
+    }
     if (!pick) {
       if (view.cells.some((c) => c.slot === i)) {
         app.ui.pick = { slot: i };
