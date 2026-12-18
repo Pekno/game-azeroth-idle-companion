@@ -36,12 +36,12 @@ const pin = (seed: number, level: number): string => {
   return hash(JSON.stringify(parts));
 };
 
-// Seed 1 at level 60 was re-recorded on 2026-12-14 (issue #345: a fight the hero fell in is no longer his once he is seated in another, so it is no longer stepped every tick). The level-60 pins were re-recorded with the Alterac Valley import (#236: its 44 goods join the gear a level-60 person is weighed against). Re-recorded on 2026-12-12 (issue #275, the last one at an own base stays; before that 2026-12-08, #225, the hunter's pet): a hunter on a team has a tameable beast of the zone, not the race's, so the match's counters move.
+// Re-recorded on 2026-12-18 but seed 1 at level 25, which did not move (issue #492: a DPS shaman pulls with Lightning Bolt, cast at each enemy no blow has reached, so the Horde's fights move). Seed 1 at level 60 was re-recorded on 2026-12-14 (issue #345: a fight the hero fell in is no longer his once he is seated in another, so it is no longer stepped every tick). The level-60 pins were re-recorded with the Alterac Valley import (#236: its 44 goods join the gear a level-60 person is weighed against). Re-recorded on 2026-12-12 (issue #275, the last one at an own base stays; before that 2026-12-08, #225, the hunter's pet): a hunter on a team has a tameable beast of the zone, not the race's, so the match's counters move.
 describe('Arathi Basin, pinned before the engine changes', () => {
   it('seed 1, level 25', () => { expect(pin(1, 25)).toMatchInlineSnapshot(`"18a58488"`); }, 600_000);
-  it('seed 2, level 25', () => { expect(pin(2, 25)).toMatchInlineSnapshot(`"997b3825"`); }, 600_000);
-  it('seed 3, level 25', () => { expect(pin(3, 25)).toMatchInlineSnapshot(`"99a5fa6e"`); }, 600_000);
-  it('seed 1, level 60', () => { expect(pin(1, 60)).toMatchInlineSnapshot(`"9ae5ec1e"`); }, 600_000);
-  it('seed 2, level 60', () => { expect(pin(2, 60)).toMatchInlineSnapshot(`"3e830cc2"`); }, 600_000);
-  it('seed 3, level 60', () => { expect(pin(3, 60)).toMatchInlineSnapshot(`"41df1421"`); }, 600_000);
+  it('seed 2, level 25', () => { expect(pin(2, 25)).toMatchInlineSnapshot(`"af106a26"`); }, 600_000);
+  it('seed 3, level 25', () => { expect(pin(3, 25)).toMatchInlineSnapshot(`"76cc0514"`); }, 600_000);
+  it('seed 1, level 60', () => { expect(pin(1, 60)).toMatchInlineSnapshot(`"e1391d96"`); }, 600_000);
+  it('seed 2, level 60', () => { expect(pin(2, 60)).toMatchInlineSnapshot(`"57bce941"`); }, 600_000);
+  it('seed 3, level 60', () => { expect(pin(3, 60)).toMatchInlineSnapshot(`"4e7ca19e"`); }, 600_000);
 });

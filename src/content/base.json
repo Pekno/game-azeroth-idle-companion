@@ -196,7 +196,7 @@
         }, "defaults": { "dps": { "earth": ["Strength of Earth Totem", "Stoneskin Totem"], "fire": ["Searing Totem"], "water": ["Mana Spring Totem", "Healing Stream Totem"] }, "heal": { "earth": ["Stoneskin Totem"], "fire": ["Searing Totem"], "water": ["Healing Stream Totem", "Mana Spring Totem"] } }, "grouped": { "dps": { "air": ["Windfury Totem", "Grace of Air Totem"] }, "heal": { "water": ["Mana Spring Totem", "Healing Stream Totem"], "air": ["Windfury Totem", "Grace of Air Totem"] } }, "reserve": ["Mana Tide Totem"] },
         "rotations": {
           "heal": ["Lightning Shield", "Nature's Swiftness", "Chain Heal", "Healing Wave", "Lesser Healing Wave", "Flame Shock", "Earth Shock", "Lightning Bolt"],
-          "dps": ["Lightning Shield", "Stormstrike", "Healing Wave", "Flame Shock", "Earth Shock"]
+          "dps": ["Lightning Shield", "Lightning Bolt", "Stormstrike", "Healing Wave", "Flame Shock", "Earth Shock"]
         },
         "talentLines": { "Nature's Swiftness": "push", "Stormstrike": "push" },
         "builds": {
@@ -205,7 +205,7 @@
             { "picks": ["Improved Healing Wave:5", "Tidal Focus:5", "Totemic Focus:5", "Ancestral Healing:3", "Nature's Guidance:3", "Healing Grace:3", "Restorative Totems:5", "Tidal Mastery:5", "Healing Way:3", "Nature's Swiftness:1", "Purification:5", "Mana Tide Totem:1", "Convection:5", "Concussion:2"], "rotation": ["Lightning Shield", "Nature's Swiftness", "Chain Heal", "Healing Wave", "Lesser Healing Wave", "Flame Shock", "Earth Shock", "Lightning Bolt"] }
           ],
           "dps": [
-            { "picks": ["Ancestral Knowledge:5", "Thundering Strikes:5", "Guardian Totems:2", "Improved Lightning Shield:3", "Enhancing Totems:2", "Anticipation:5", "Two-Handed Axes and Maces:1", "Flurry:5", "Toughness:4", "Elemental Weapons:3", "Parry:1", "Weapon Mastery:5", "Stormstrike:1", "Convection:5", "Concussion:4"], "rotation": ["Lightning Shield", "Stormstrike", "Healing Wave", "Flame Shock", "Earth Shock"] }
+            { "picks": ["Ancestral Knowledge:5", "Thundering Strikes:5", "Guardian Totems:2", "Improved Lightning Shield:3", "Enhancing Totems:2", "Anticipation:5", "Two-Handed Axes and Maces:1", "Flurry:5", "Toughness:4", "Elemental Weapons:3", "Parry:1", "Weapon Mastery:5", "Stormstrike:1", "Convection:5", "Concussion:4"], "rotation": ["Lightning Shield", "Lightning Bolt", "Stormstrike", "Healing Wave", "Flame Shock", "Earth Shock"] }
           ]
         }
       }

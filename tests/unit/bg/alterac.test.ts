@@ -366,10 +366,10 @@ describe('an order', () => {
 
 describe('the stall', () => {
   /** A whole match from the start, `ms` of game time, and how many towers are destroyed. */
-  const burnt = (crowd: number, minutes: number): number => {
-    const g = game(1);
+  const burnt = (crowd: number, minutes: number, seed: number): number => {
+    const g = game(seed);
     g.player.level = 60;
-    const match = createMatch(g, DEF, alterac, 1, rollTeams(g, new Rng(1), DEF));
+    const match = createMatch(g, DEF, alterac, seed, rollTeams(g, new Rng(seed), DEF));
     const old = V.crowd;
     (V as { crowd: number }).crowd = crowd;
     try {
@@ -381,10 +381,14 @@ describe('the stall', () => {
   };
 
   // (#399: the road's order makes seed 1's first tower later, about 50 min, so the horizon is 60 min, the shortest of 60 or 90 where a full crowd burns one. It is no idle stall: the matches replayed with the swap all ended.)
+  // (#492: a DPS shaman bolts each fresh enemy while he closes on him, so the Horde's assault holds a tower on seeds 1 and 3 with no crowd rule, two and one in 60 min; before it none burnt on any of the three. Seed 2 still stalls. Over the three seeds: 3 towers without the rule, 7 with it.)
   const MIN = 60;
-  it('with crowd past 40 no tower burns in 60 game minutes, and with 10 one does (the spike\'s finding)', () => {
-    expect(burnt(41, MIN)).toBe(0);
-    expect(burnt(V.crowd, MIN)).toBeGreaterThan(0);
+  const SEEDS = [1, 2, 3];
+  it('with crowd past 40 fewer towers burn in 60 game minutes than with 10, and none on seed 2 (the spike\'s finding)', () => {
+    const sum = (crowd: number): number => SEEDS.reduce((n, seed) => n + burnt(crowd, MIN, seed), 0);
+    expect(burnt(41, MIN, 2)).toBe(0);
+    expect(burnt(V.crowd, MIN, 2)).toBeGreaterThan(0);
+    expect(sum(V.crowd)).toBeGreaterThan(sum(41));
   }, 120_000);
 });
 

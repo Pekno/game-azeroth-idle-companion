@@ -488,6 +488,9 @@ const lacks = (t: Unit, spell: SpellDef, now: number, refreshMs: number, by?: st
 
 const FILLER: ReadonlySet<string> = new Set(['always', 'refresh', 'aoe', 'strike', 'chain', 'execute']);
 
+/** Whether the spell is the bolt this unit's class and role pull with (config combat.pullLines): cast once at a fresh foe, not a filler. */
+export const pullLine = (unit: Unit, s: SpellDef): boolean => CONFIG.combat.pullLines[`${unit.cls}:${unit.role}`]?.includes(s.line) ?? false;
+
 export const isBoss = (unit: Unit, t: Unit): boolean => isEliteRank(t.rank) && t.level >= unit.level + 3;
 
 /*
@@ -643,6 +646,8 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
       // Holy Shock (a damage for a foe, a heal for a friend, by the target): a healer heals the friend who needs it, anyone else hurts the foe.
       if (s.effects.some((e) => e.kind === 'trigger' && e.when)) return unit.role === 'heal' ? pickTarget(unit, { ...r, cond: 'heal' }, fight) : foe;
       if (s.effects.some((e) => e.kind === 'judgement') && !unit.auras.some((a) => a.kind === 'procDamage' || a.spell.judgementSpell != null)) return null;
+      // A pull line: cast at a foe no blow has reached yet, held once the melee has begun.
+      if (foe?.struck && pullLine(unit, s)) return null;
       return targetOfSpell(unit, s, foe);
     }
     case 'refresh': {

@@ -274,6 +274,10 @@ Part of the design docs (docs/design.md).
   The rogue's +26-31 % from poison is kept until #1; mage and shaman are reviewed with #1's re-tune.
   13 Nov 2026 (issue #58).
   Built (issue #12, 2026-11-30): the warrior's DPS builds cast Rend (Cleave drops to the 11th line); a solo warlock channels Drain Life; a procedural wand's school comes from its name's hash; the DPS shaman fights in melee as « Amélioration », with Flame Shock and Earth Shock (damage when no foe casts, an interrupt first) and one Enhancement build with melee weights (the owner accepted these four recommendations on 2026-11-30). Not built: the rogue's poison and the mage and shaman review, which wait for #1's talent trees; the Elemental build is gone until then.
+- The DPS shaman pulls with Lightning Bolt: it is the second line of his bar from level 1, cast at a foe no blow has reached yet and never once the melee has begun, for the hero, the partners and the enemy players alike (the healer's bolt stays a filler).
+  The owner asked « Why doesn't the Shaman start with Lightning Bolt ? » and chose « Pull only » over a plain last-line filler (level 1 +54 %, but -3 to -7 % in a group from level 10 and Stormstrike cast half as often, which is why #12 took the bolt off) and over a filler for levels 1-3 alone (an invented gate).
+  A bolt a player places by hand on a DPS shaman's bar follows the same rule.
+  18 Dec 2026 (issue #492, built).
 - Totems and vulnerabilities: the `damageTakenFlat` vulnerabilities (Mark of Flames, Flame Buffet, Judgement of the Crusader…) are activated, A/B'd on the dungeons and raids, and the creatures whose effects stay display-only are listed; Fire Nova Totem follows the dump's spell (one explosion, its threat); a monster hitting Stoneclaw Totem walks to it; the water totem's placement behind the shaman is fixed; a dungeon e2e spec checks the totems on screen.
   Two shamans' same-totem auras do not stack (Classic's rule: the stronger applies, and a blocked weaker one comes back when the stronger totem goes).
   Built 29 Nov 2026 (issue #13).

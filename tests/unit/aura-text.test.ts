@@ -137,3 +137,10 @@ describe('the damage shock’s condition text', () => {
     expect(conditionText('interrupt')).not.toMatch(/pour ses dégâts/);
   });
 });
+
+describe('the pull line’s condition text', () => {
+  it('says the pull, on a foe no blow has reached', () => {
+    expect(conditionText('always', false, true)).toBe('En combat : pour engager, sur un ennemi qu’aucun coup n’a encore touché');
+    expect(conditionText('always')).toBe('En combat : dès qu’il est prêt, dans l’ordre de la barre');
+  });
+});
