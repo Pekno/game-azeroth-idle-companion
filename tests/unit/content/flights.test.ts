@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlightNetwork, FlightNode } from '../../../src/content/types.ts';
 import { validateContent } from '../../../src/content/index.ts';
+import { zoneNodes } from '../../../src/sim/flights.ts';
 import { FLIGHT_SPEED } from '../../../tools/import-cmangos/flights.ts';
 import { CONTENT, cloneContent } from '../helpers/content.ts';
 
@@ -43,6 +44,19 @@ describe('the world\'s flight network', () => {
     expect(byName('Stormwind').master.name).toBe('Dungar Longdrink');
     expect(byName('Orgrimmar').master.name).toBe('Doras');
     expect(byName('Moonglade', 'alliance').master.name).toBe('Sindrayl');
+  });
+
+  it('gives a zone the side has no master in a neighbour\'s: the one in its picture nearest to a graveyard of the side, else the nearest to the picture\'s middle', () => {
+    const of = (side: 'alliance' | 'horde', zone: string): string[] => zoneNodes(CONTENT, side, CONTENT.zones.find((z) => z.id === zone)!).map((n) => n.name);
+    // Thousand Needles' picture holds Thalanaar and Marshal's Refuge, and the Alliance's graveyards are at the Great Lift and the Shimmering Flats.
+    expect(of('alliance', 'zone:400')).toEqual(['Thalanaar, Feralas']);
+    expect(of('alliance', 'zone:41')).toEqual(['Darkshire, Duskwood']);
+    expect(of('horde', 'zone:36')).toEqual(['Tarren Mill, Hillsbrad']);
+    // No master of the Horde's stands in Duskwood's picture: the nearest to its middle.
+    expect(of('horde', 'zone:10')).toEqual(["Grom'gol, Stranglethorn"]);
+    // A zone with masters of its own keeps them.
+    expect(of('alliance', 'zone:10')).toEqual(['Darkshire, Duskwood']);
+    expect(of('alliance', 'zone:357').sort()).toEqual(['Feathermoon, Feralas', 'Thalanaar, Feralas']);
   });
 
   it('puts every node in the zone its flight master is listed in, and Moonglade\'s two, whose ground is no zone of the world, in none (#507)', () => {

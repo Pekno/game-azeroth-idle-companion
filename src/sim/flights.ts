@@ -59,8 +59,11 @@ export function nearestNode(content: Content, side: FlightSide, map: number, at:
 }
 
 /**
- * The flight masters of a zone for a side: the nodes the world puts in the zone (`FlightNode.zone`), else (a zone the side has no master in) the
- * side's node nearest to the middle of the zone's box on its continent; none for a zone with no position (the synthetic test dump) or a continent the side has no node on.
+ * The flight masters of a zone for a side: the nodes the world puts in the zone (`FlightNode.zone`: the ground the master stands on). A zone the side has no
+ * master in takes one of a neighbour's: among the side's masters standing in its picture, the one nearest to a graveyard of the side that the picture holds (a town
+ * at its border: Thalanaar for the Alliance in Thousand Needles, not Marshal's Refuge across the crater's wall; Darkshire in Deadwind Pass); with no master or no
+ * such graveyard in the picture, the side's node nearest to the middle of the zone's box on its continent. None for a zone with no position (the synthetic test
+ * dump) or a continent the side has no node on.
  */
 export function zoneNodes(content: Content, side: FlightSide, zd: ZoneDef): FlightNode[] {
   const net = content.flights;
@@ -72,7 +75,18 @@ export function zoneNodes(content: Content, side: FlightSide, zd: ZoneDef): Flig
     list = sideNodes(content, side).filter((n) => n.zone === zd.id);
     if (!list.length && zd.extent) {
       const b = zd.extent.box;
-      const near = nearestNode(content, side, zd.extent.map, [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]);
+      const held = (at: readonly number[]): boolean => at[0] >= b[0] && at[0] <= b[2] && at[1] >= b[1] && at[1] <= b[3];
+      const all = sideNodes(content, side, zd.extent.map);
+      const here = all.filter((n) => held(n.at));
+      const yards = here.length ? (zd.places?.graveyards ?? []).filter((m) => (!m.side || m.side === side) && held(m.at)).map((m) => m.at) : [];
+      let near: FlightNode | null = null;
+      let bd = Infinity;
+      for (const n of here.length ? here : all) {
+        for (const at of yards.length ? yards : [[(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]]) {
+          const d = Math.hypot(n.at[0] - at[0], n.at[1] - at[1]);
+          if (d < bd) [near, bd] = [n, d];
+        }
+      }
       if (near) list = [near];
     }
     ix.zoneNodes.set(key, list);
