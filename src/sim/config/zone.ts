@@ -20,6 +20,18 @@ export const zone = {
     /** How many steps past the current one the bar, the quest tracker and the quest log reveal; the road beyond stays unknown. */
     seen: 3 },
   /**
+   * The route of an outing (#481): built from the quest log and a goal, fights met along the path.
+   * `aggro`: how far from the walked path a monster pulls, CMaNGOS's `Unit::GetAttackDistance` (mangos-classic, `src/game/Entities/Unit.cpp`),
+   * the owner's rule of #494: `max(min, detect + min(levels, mobLevel - heroLevel))` yards. `detect` is the dump's `creature_template.Detection`
+   * (18 for 10,253 of its 10,384 creatures); `levels` caps the level difference counted, not the yards: there is no cap in yards (43 at most).
+   * Each creature's own range comes with a later import, for #499. `ahead`: stops the bar shows before the fog. `grindPulls`: fights of a grind stop.
+   * `trackWaitMs`: how long « Traquer » waits at a rare's spot before the goal ends. `gatherCount`: the default count of « Récolter ».
+   * `stuckMs`: game time without progress after which the route is dropped for a grind. `slotYd`: yards of walk worth one of the old rolled slots,
+   * which scales the chests, rares and strangers' chances (set in step 4). `wornOptions`: the choices of « équipement < »; `wornBelow`: its default.
+   */
+  route: { aggro: { detect: 18, levels: 25, min: 5 }, ahead: 3, grindPulls: 8, trackWaitMs: 300_000, gatherCount: 10, stuckMs: 1_200_000,
+    slotYd: 0, wornOptions: [0, 0.1, 0.25, 0.4] as readonly number[], wornBelow: 0.25 },
+  /**
    * How far from the inn: from the first step past `damageFrom` the damage monsters deal grows by `damage` per step (step 10 ≈ +15 %,
    * step 30 ≈ +45 %). Distance pays no XP (v121): the cost of going back on foot, with the hearthstone on its cooldown, is the price of a
    * short outing (zone.ts innLeg).

@@ -115,6 +115,9 @@ export function defaultSave(content: Content): SaveV4 {
     questsGaveAt: {},
     questChoice: {},
     outingSteps: CONFIG.zone.outing.nodes,
+    outingGoal: { kind: 'quests' },
+    wornBelow: CONFIG.zone.route.wornBelow,
+    rareSeen: {},
     supplies: { ...CONFIG.supplies.restock },
     restock: { ...CONFIG.supplies.restock },
     // 0: the tier of the hero's level (createPlayer resolves it), so a save made at one level fits any other; the pick 0
@@ -122,6 +125,7 @@ export function defaultSave(content: Content): SaveV4 {
     supplyLevel: { food: 0, drink: 0, potion: 0, mana: 0 },
     supplyPick: { food: 0, drink: 0, potion: 0, mana: 0 },
     hearthWhenOut: true,
+    // Plan choice 2 (#481) wants this on; it moves the climb's pace and ten pinned tests, so it is flipped with the route, not before.
     hearthWhenFull: false,
     autoRepair: true,
     // « Acheter chaque nuit un plus grand sac »: off by default (the owner, 2026-11-16, measured: on, it spent the teens' cushion).
@@ -569,6 +573,9 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     questsGaveAt: { ...(s.questsGaveAt ?? {}) },
     questChoice: { ...(s.questChoice ?? {}) },
     outingSteps: s.outingSteps,
+    outingGoal: { ...s.outingGoal },
+    wornBelow: s.wornBelow,
+    rareSeen: { ...s.rareSeen },
     // (A hand-made save may lack the potion's key, like a save from before it: none carried, the default restock; sanitizeV4 does as much for a loaded one.)
     supplies: { ...s.supplies, potion: s.supplies.potion ?? 0, mana: s.supplies.mana ?? 0 },
     restock: { ...s.restock, potion: s.restock.potion ?? CONFIG.supplies.restock.potion, mana: s.restock.mana ?? CONFIG.supplies.restock.mana },

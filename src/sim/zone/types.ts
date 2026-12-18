@@ -125,8 +125,28 @@ export interface WalkLeg {
 }
 
 
+/** The goals of an outing (the player's one choice: Quêtes, Chasser, Récolter, Traquer). */
+export const OUTING_GOALS = ['quests', 'hunt', 'gather', 'track'] as const;
+
+/** An outing's goal: `target` is a mob id for hunt and track, a node id for gather; `count` how many to gather. */
+export interface OutingGoal {
+  kind: (typeof OUTING_GOALS)[number];
+  target?: string;
+  count?: number;
+}
+
 export interface OutingNode {
   kind: NodeKind;
+  /** The stop's planned spot, in yards of the zone. */
+  at?: [number, number];
+  /** A stop made of fights at a camp, for a goal that grinds (or a log with nothing workable). */
+  grind?: true;
+  /** The spawn point (an index into the zone's points, sim/zone/spawns.ts) a fight on the way was met at. */
+  point?: number;
+  /** A fight on the way, not a stop of the route. */
+  met?: true;
+  /** Just added to the route: the bar flashes it once. Runtime, never saved. */
+  fresh?: true;
   /** The quest a giver hands out, and its objective. */
   plan?: QuestPlan;
   /** The rare monster a `rare` step holds (rolled with the track). */
@@ -249,6 +269,10 @@ export interface ZoneInvite {
 }
 
 export interface ZoneState {
+  /** The spawn points killed, by index: the game clock when each is up again. Runtime, not saved (#499 saves it). */
+  down: Map<number, number>;
+  /** Why the route was dropped (the bar says it), else null. */
+  stuck: string | null;
   phase: ZonePhase;
   t: number;
   /** The class's posture in effect (a line of sim/posture.ts, or null for none): set when its cast ends, kept between fights and across a dungeon. */

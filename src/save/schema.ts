@@ -2,7 +2,7 @@ import type { CraftSkillId, ProfessionId, TotemElement } from '../content/types.
 import type { CalendarSave, ContactSave, CraftEntry, CraftOrder, DummyTry, BgState, DungeonHabit, FormBars, HonorState, HunterPetState, StableState, FormerSave, Gender, Item, LootRule, MealKind, MemberSave, MountTier, RaidLock, Role, Settings, SlotKey, SupplyKind, TripKind } from '../sim/types.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import type { NodeKind } from '../sim/zone.ts';
-import type { TravelRoute } from '../sim/zone/types.ts';
+import type { OutingGoal, TravelRoute } from '../sim/zone/types.ts';
 
 /*
  * Save format. Bump SAVE_VERSION and SAVE_KEY whenever the shape changes,
@@ -144,6 +144,10 @@ export interface SaveV4 {
    * live yet); sanitizeV4 fills them in.
    */
   outingSteps: number;
+  /** The outing's goal, the share of wear that sends the hero home (0: off) and when each rare was last seen (game ms). Added to v4 without a bump (#481); sanitizeGoal fills them in. */
+  outingGoal: OutingGoal;
+  wornBelow: number;
+  rareSeen: Record<string, number>;
   supplies: Record<SupplyKind, number>;
   restock: Record<SupplyKind, number>;
   /**
@@ -513,7 +517,7 @@ export interface LootEntrySave {
 
 /** Fields added to v4 without a version bump: older v4 saves lack them. */
 type V4Late =
-  | 'gender' | 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt' | 'questChoice' | 'outingSteps' | 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag' | 'settings' | 'wishlist'
+  | 'gender' | 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt' | 'questChoice' | 'outingSteps' | 'outingGoal' | 'wornBelow' | 'rareSeen' | 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag' | 'settings' | 'wishlist'
   | 'reputations' | 'tabards' | 'tabard' | 'potions' | 'factionItems' | 'attuned' | 'mount' | 'raidLocks' | 'calendar' | 'dkp' | 'lootLog' | 'trips' | 'achievements' | 'stats' | 'explored' | 'bossKills' | 'role' | 'respecs' | 'talents' | 'professions' | 'crafts' | 'recipes' | 'craftCds' | 'craftQueue' | 'craftOrders' | 'orderWants' | 'orderSeq' | 'spells' | 'bar' | 'formBars' | 'rares' | 'rareDown' | 'awayHabit' | 'honor' | 'hunterPet' | 'stable' | 'bg' | 'marksDone' | 'taxi' | 'collections' | 'posture' | 'totems' | 'poisons' | 'spellCds' | 'potionCd' | 'buffs' | 'autoBuffs' | 'keepFor' | 'dummyTries' | 'outing' | 'savedAt' | 'bags';
 
 /** v5 before character creation: same fields, no hero (every hero was the content's default class). */
