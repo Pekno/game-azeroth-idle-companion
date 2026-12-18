@@ -942,8 +942,9 @@ function ditherOver(g: Ctx2D, lo: (x: number) => number, hi: (x: number) => numb
  * backdrop whole; its props full size by the shore, giving way cell by cell to the same coast smaller and lower (`COAST`, two tiers) the farther a column is from it,
  * so that the coast recedes as the group swims or sails out; the ground and its verge giving way to the client's water across the shore's band; the weather over it.
  * No shore, or an indoor scene, is the plain scene. `shores` are the path's (`GZ + 8` to `GZ + 24`); with `at`, each band's go by at its own pace about that column.
+ * `held`: the road gone by with the water held still under a pier (render/water.ts).
  */
-export function drawSceneWater(g: Ctx2D, zoneId: string, now: number, road: number, shores: readonly Shore[], kind: LiquidKind, fxNow = now, at?: number): void {
+export function drawSceneWater(g: Ctx2D, zoneId: string, now: number, road: number, shores: readonly Shore[], kind: LiquidKind, fxNow = now, at?: number, held = 0): void {
   if (!shores.length || floraOf(zoneId).wall) return drawScene(g, zoneId, now, road, undefined, fxNow);
   const L = sceneLayers(zoneId, zoneId);
   const sc = sceneOf(zoneId);
@@ -959,6 +960,6 @@ export function drawSceneWater(g: Ctx2D, zoneId: string, now: number, road: numb
   // (Each band's shore goes by at the band's pace about the column `at`, the hero's: the ground never slides under the water's edge.)
   const verge = at === undefined ? shores : shoresAt(shores, at, BANDS[0][2]);
   ditherOver(g, (x) => coverAt(x, verge), () => 2, (c) => strip(c, L.verge, road * BANDS[0][2], 0, GZ - VERGE_UP, VERGE_UP + 8));
-  drawWater(g, zoneId, kind, shores, now, road, GZ, false, at);
+  drawWater(g, zoneId, kind, shores, now, road, GZ, false, at, held);
   drawDecor(g, sc, fxNow, road);
 }

@@ -128,6 +128,8 @@ export interface WalkView {
   visit: Visit | null;
   /** How far into the water the group is, 0 (on land) to 1 (swimming): eased, so that it sinks in and climbs out rather than pops (`SWIM_EASE_MS`). */
   swim: number;
+  /** The road walked with the water held still under a pier (`x`: render/water.ts `held`) and the road of the last frame (NaN: none yet). */
+  held: { x: number; road: number };
   /** The water's stretches along the road in road px (`x` units), kept by the view so that a shore scrolls in and out and stands still with the road (render/road-shore.ts). */
   water: WaterSpan[];
   /** The lift under the group, from its ride's phase (render/lift-ride.ts): the landing and the car, the group on the ramp, the car's rise. */
@@ -160,7 +162,7 @@ export type Visit = Sighted & {
   pad: number | null;
 };
 
-export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null, swim: 0, water: [], lift: noLift(), dock: { deck: 0, kind: 'ship', view: null, towerAt: null, tower: '', steps: null, pierAt: null, pierFar: false, pier: null } });
+export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null, swim: 0, held: { x: 0, road: NaN }, water: [], lift: noLift(), dock: { deck: 0, kind: 'ship', view: null, towerAt: null, tower: '', steps: null, pierAt: null, pierFar: false, pier: null } });
 
 /** The group sinks into the water and climbs out of it in this many game ms; the lift's landing fades out in `LIFT_EASE_MS` once the ride is over. */
 export const SWIM_EASE_MS = 220;

@@ -12,6 +12,7 @@ Closes #488
 - `shipScale`, `dockSurface`, `TRANSPORT_SCALE`, `WalkView.dock.sea` and `sailFrom` are gone. `scene.ts` `shrunk` is exported and generic (the far ship is the client's picture averaged down).
 - The workshop's Crossings tab jumps to each of the ship's steps.
 - The pier's near half covers the group only below its front feet line, its bollards whole: cut at the deck's middle, it hid the legs of a hero on the road's front line (the owner: « the character is IN the deck and not ON it »).
+- Under a pier the water's ripples go by at the path's pace, as its posts do: each row went by at its own (0.8 to 1.3), so the water slid under the deck (the owner: « the water is sliding too fast instead of staying at the same place under the deck »). `WalkView.held` totals the road walked with the water held (eased as the pier comes into and goes out of sight), and `drawWater` takes it (`held`), so the ripples change pace without jumping. Measured walking out along the pier: before, the water under it moved 402 px for the deck's 320; after, 1 px for 1 once the shore is past the view's edge.
 
 ## Decisions
 

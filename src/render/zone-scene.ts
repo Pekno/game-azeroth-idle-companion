@@ -63,6 +63,8 @@ import { zoneCenters } from './world-map.ts';
 /** How far the group walks west (left, into the dark) on its way to the inn, and back. */
 const WALK = 70;
 const NIGHT = '#05060a';
+/** The water under a pier comes to its posts' pace over this many px of the pier coming into sight (and goes back over as many going out of it). */
+const PIER_HOLD_PX = 40;
 
 /** What the zone scene keeps between frames, and hands back to the UI each frame. */
 export interface ZoneView {
@@ -619,6 +621,13 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const lakes: Shore[] = w.water.map((s) => [heroAt + (s.a - w.x), heroAt + (s.b - w.x)] as const);
   const shores: Shore[] = sea ? [sea, ...lakes.filter(([a, b]) => b < sea[0] || a > sea[1])] : lakes;
   const liquid: LiquidKind = sea ? 'ocean' : 'lake';
+  // The pier, from its root to past its end (the far one: from before its end to its root).
+  const pier = pierEnd === null ? null : w.dock.pierFar ? ([pierEnd - PIER_PAST_PX, pierEnd + FAR_PIER_PX] as const) : ([pierEnd - PIER_PX - 20, pierEnd + PIER_PAST_PX] as const);
+  // Under a pier the water holds still with its posts (the owner: « the water is sliding too fast instead of staying at the same place under the deck »): its ripples go by
+  // at the path's pace while the pier is in sight, eased over its first and last `PIER_HOLD_PX` in sight, at their rows' own pace again once it has gone (render/water.ts).
+  const hold = pier ? Math.max(0, Math.min(1, (Math.min(pier[1], W) - Math.max(pier[0], 0)) / PIER_HOLD_PX)) : 0;
+  if (!Number.isNaN(w.held.road)) w.held.x += hold * (road - w.held.road);
+  w.held.road = road;
   // A zeppelin's towers (render/dock-tower.ts): the camera rises with the group to the platform, keeps the zeppelin's height over the crossing and comes down along the far
   // tower. The whole scene goes down the view by `camY` px, the sky's top colour over it.
   const zep = w.dock.kind === 'zeppelin' ? w.dock.view : null;
@@ -639,7 +648,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   drawMixed(g, mix, (c, zone) => {
     c.save();
     c.translate(0, camY);
-    if (shores.length) drawSceneWater(c, zone, now, road, shores, liquid, v.fx.time, heroAt);
+    if (shores.length) drawSceneWater(c, zone, now, road, shores, liquid, v.fx.time, heroAt, w.held.x);
     else drawScene(c, zone, now, road, undefined, v.fx.time);
     c.restore();
   });
@@ -730,7 +739,6 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     // The ship is with the group on the crossing (the road goes by under it), else where it docks: at the pier's end. Its way in is the dock's steps' (null: alongside).
     const shipCx = dockView?.phase === 'sailing' || pierEnd === null ? groupCx : pierEnd;
     const shipU = w.dock.pier ? w.dock.pier.ship : 1;
-    const pier = pierEnd === null ? null : w.dock.pierFar ? ([pierEnd - PIER_PAST_PX, pierEnd + FAR_PIER_PX] as const) : ([pierEnd - PIER_PX - 20, pierEnd + PIER_PAST_PX] as const);
     const drawThePier = () => pier && drawPier(g, pier[0], pier[1], GZ + 14);
     // The water's life at the hull alongside (render/water-fx.ts): lapping at rest, a bow wave and a wash under way, slowing down to the far pier.
     if (shipU >= 1) {
@@ -1066,7 +1074,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   rail?.();
   // The water over what is under its surface (the swimmers, a ship's hull under its waterline), one cell in two: seen through it.
   // The water over the swimmers (a ship's hull is cut at its waterline: nothing of it is under the surface), then its life at its seams.
-  if (!sea) drawWater(g, mix.zone, liquid, shores, now, road, SURFACE, true, heroAt);
+  if (!sea) drawWater(g, mix.zone, liquid, shores, now, road, SURFACE, true, heroAt, w.held.x);
   overFx.draw(g, lapSpots, v.fx.time, 'front');
   drawLootSparkles(g, game, w, now);
   v.fx.draw(g, 'front');

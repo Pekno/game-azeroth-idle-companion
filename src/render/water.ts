@@ -66,9 +66,10 @@ const rgb = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3)
 /**
  * The water's pixels over the rows from `y0` (at least the horizon, `GZ`) down, where it covers the ground: the zone's water of `kind`, the road gone by `road`
  * px (each row at the ground's pace, faster near the bottom). `veil`: only `VEIL` of the cells, over what is drawn (the swimmers and a ship's hull under the surface:
- * seen through the water, by a dither). With `at`, the shores (the path's) lie on each band of the ground as it goes by (`shoresAt`).
+ * seen through the water, by a dither). With `at`, the shores (the path's) lie on each band of the ground as it goes by (`shoresAt`). `held`: of the road gone by, how much
+ * went by with the water held still under a pier (render/zone-scene.ts): those px move every row at the path's pace, as the pier's posts.
  */
-export function drawWater(g: Ctx2D, zoneId: string, kind: LiquidKind, shores: readonly Shore[], now: number, road: number, y0 = GZ, veil = false, at?: number): void {
+export function drawWater(g: Ctx2D, zoneId: string, kind: LiquidKind, shores: readonly Shore[], now: number, road: number, y0 = GZ, veil = false, at?: number, held = 0): void {
   if (!shores.length) return;
   type Cols = Array<[x: number, cover: number, col: [number, number, number]]>;
   const [near, far] = waterOf(zoneId)[kind].map(rgb);
@@ -110,7 +111,7 @@ export function drawWater(g: Ctx2D, zoneId: string, kind: LiquidKind, shores: re
     for (const [x, cover, col] of colsOf(at === undefined ? 1 : groundK(y))) {
       if (!wetCell(x, y, cover)) continue;
       if (veil && bayerAt(Math.floor(x / DITHER_CELL) + 1, Math.floor(y / DITHER_CELL)) >= VEIL) continue;
-      const u = ((Math.floor((x + road * pace) / (WIDE * p)) % size) + size) % size;
+      const u = ((Math.floor((x + road * pace + held * (1 - pace)) / (WIDE * p)) % size) + size) % size;
       const level = flat > 0 && bayerAt(x, y) < flat ? 2 : row.charCodeAt(u) - 48;
       const s = SHADES[level];
       const o = ((y - top) * W + x) * 4;
