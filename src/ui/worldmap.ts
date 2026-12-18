@@ -274,7 +274,7 @@ function captionHTML(app: App): string {
 export const MAP_K = 2;
 
 /** The caption strip's height under the frame, which the zone panel beside it grows by (issue #356): the panel and the strip end on one line. */
-const STRIP_H = 84;
+const STRIP_H = 116;
 
 /** The zone list's columns, as its rows share their width (main.css .mz): each header's word whole in its column tab. */
 const ZONE_COLS: Columns = [

@@ -55,13 +55,14 @@ async function expectLaidOut(page: Page): Promise<void> {
     const frame = box('#wMap .ufr');
     const cv = box('#wmapc');
     const el = document.querySelector('#wMap .wmstrip') as HTMLElement;
-    return { rows: Math.floor((list.height + 0.5) / row), scrolls: b.scrollHeight > b.clientHeight + 1, autoIn: auto.top >= side.top && auto.bottom <= side.bottom, stripIn: strip.left >= frame.left - 1 && strip.right <= frame.right + 1, stripBelow: strip.top >= cv.bottom, wide: el.scrollWidth <= el.clientWidth + 1 };
+    return { rows: Math.floor((list.height + 0.5) / row), scrolls: b.scrollHeight > b.clientHeight + 1, autoIn: auto.top >= side.top && auto.bottom <= side.bottom, stripIn: strip.left >= frame.left - 1 && strip.right <= frame.right + 1, stripBelow: strip.top >= cv.bottom, stripEnd: strip.bottom <= side.bottom + 1, over: strip.bottom - side.bottom, wide: el.scrollWidth <= el.clientWidth + 1 };
   });
   expect(m.rows).toBeGreaterThanOrEqual(6);
   expect(m.scrolls).toBe(false);
   expect(m.autoIn).toBe(true);
   expect(m.stripIn).toBe(true);
   expect(m.stripBelow).toBe(true);
+  expect(m.stripEnd, `over ${m.over}`).toBe(true);
   expect(m.wide).toBe(true);
 }
 
@@ -157,6 +158,105 @@ for (const w of [1152, 1512]) {
     await expect(page.locator('#wMap .wmstrip .mztr')).toContainText('Trajet :');
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${SHOTS}/zone-loop-map-many-${w}.png` });
+    expect(errors).toEqual([]);
+  });
+
+  test(`the zone map zooms, pans and keeps its marks, at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': save() });
+    await inZone(page);
+    await page.evaluate(() => (window as any).__ga.toggleWin('wMap'));
+    await page.locator('[data-zone="zone:40"]').first().click();
+    await page.waitForTimeout(500);
+    // ×1: the factor, « − » disabled.
+    await expect(page.locator('#wmzk')).toHaveText('×1');
+    await expect(page.locator('[data-mapstep="-1"]')).toBeDisabled();
+    await expectLaidOut(page);
+    await page.screenshot({ path: `${SHOTS}/map-zoom-1-${w}.png` });
+    const mark = page.locator('#wmmk .wmk[data-mk]').first();
+    const w1 = (await mark.boundingBox())!.width;
+    // The wheel, five notches in on the middle of the frame.
+    const clip = (await page.locator('#wmclip').boundingBox())!;
+    await page.mouse.move(clip.x + clip.width / 2, clip.y + clip.height / 2);
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -100);
+    await expect(page.locator('#wmzk')).toHaveText('×3');
+    await expect(page.locator('[data-mapstep="1"]')).toBeDisabled();
+    const covers = () =>
+      page.evaluate(() => {
+        const c = document.querySelector('#wmapc')!.getBoundingClientRect();
+        const f = document.querySelector('#wmclip')!.getBoundingClientRect();
+        return c.left <= f.left + 1 && c.top <= f.top + 1 && c.right >= f.right - 1 && c.bottom >= f.bottom - 1;
+      });
+    expect(Math.abs((await mark.boundingBox())!.width - w1)).toBeLessThanOrEqual(1);
+    expect(await covers()).toBe(true);
+    // A drag to a corner: the picture still covers the frame.
+    await page.mouse.move(clip.x + clip.width / 2, clip.y + clip.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(clip.x + clip.width / 2 - i * 200, clip.y + clip.height / 2 - i * 200);
+    await page.mouse.up();
+    expect(await covers()).toBe(true);
+    // The marks outside the frame are clipped, hit areas included.
+    const leaks = await page.evaluate(() => {
+      const f = document.querySelector('#wmclip')!.getBoundingClientRect();
+      let n = 0;
+      for (const el of document.querySelectorAll<HTMLElement>('#wmmk .wmk[data-mk]')) {
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        if (x >= f.left && x <= f.right && y >= f.top && y <= f.bottom) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (hit && el.contains(hit)) n++;
+      }
+      return n;
+    });
+    expect(leaks).toBe(0);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${SHOTS}/map-zoom-3-${w}.png` });
+    await expectLaidOut(page);
+    // A drag never travels: every master of the side learned, a drag that starts on one of them.
+    await page.evaluate(() => {
+      const g = (window as any).__ga.game;
+      const side = g.player.side ?? 'alliance';
+      g.player.taxi = (g.content.flights?.nodes ?? []).filter((n: any) => n.sides.includes(side)).map((n: any) => n.id);
+      g.touch('save');
+    });
+    await page.locator('[data-zone="zone:12"]').first().click();
+    await page.waitForTimeout(500);
+    await expect(page.locator('#wmzk')).toHaveText('×1');
+    await expect(page.locator('#wmmk .wmk.flight.go').first()).toBeVisible();
+    await page.locator('[data-mapstep="1"]').click();
+    await expect(page.locator('#wmzk')).not.toHaveText('×1');
+    const spot = await page.evaluate(() => {
+      const f = document.querySelector('#wmclip')!.getBoundingClientRect();
+      for (const el of document.querySelectorAll<HTMLElement>('#wmmk .wmk.flight.go')) {
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        if (x > f.left + 5 && x < f.right - 5 && y > f.top + 5 && y < f.bottom - 5) return { x, y };
+      }
+      return null;
+    });
+    expect(spot).not.toBeNull();
+    const before = await page.evaluate(() => (window as any).__ga.game.journal.length);
+    await page.mouse.move(spot!.x, spot!.y);
+    await page.mouse.down();
+    await page.mouse.move(spot!.x + 20, spot!.y + 10, { steps: 4 });
+    await page.mouse.move(spot!.x + 40, spot!.y + 20, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => (window as any).__ga.game.journal.length)).toBe(before);
+    await expect(page.locator('#wMap')).toBeVisible();
+    expect(await page.evaluate(() => (window as any).__ga.UI.mapZoom)).toBe(true);
+    // The resets: a right click goes back to the world, another zone starts at ×1.
+    await page.locator('#wmclip').click({ button: 'right', position: { x: 20, y: 20 } });
+    expect(await page.evaluate(() => (window as any).__ga.UI.mapZoom)).toBe(false);
+    await page.locator('[data-zone="zone:40"]').first().click();
+    await expect(page.locator('#wmzk')).toHaveText('×1');
+    await page.locator('[data-mapstep="1"]').click();
+    await expect(page.locator('#wmzk')).not.toHaveText('×1');
+    await page.locator('[data-zone="zone:12"]').first().click();
+    await expect(page.locator('#wmzk')).toHaveText('×1');
     expect(errors).toEqual([]);
   });
 
