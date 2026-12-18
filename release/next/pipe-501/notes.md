@@ -14,3 +14,4 @@ Closes #501
 - The gesture line is the first line of the caption strip, the factor at its right (a fact is never only in a tooltip).
 - ×1.25 per wheel notch (five notches from ×1 to ×3); the buttons step the same, on the frame's centre.
 - (Game Designer, autopilot, #501) A wheel or button step hides the tooltip, as a drag does; a drag over a learned flight master never sends a travel (asserted in the e2e).
+- `STRIP_H` goes from 84 to 116, not 100 (one line): at 100 the e2e `stripEnd` check fails on The Barrens at 1152 and 1512 (strip 12.6 px past the side column's end; the gesture line plus the wrapped flight-masters line need more than one line). 116 (two lines) keeps `stripEnd` and `rows >= 6` green; the docs say 116 px.
