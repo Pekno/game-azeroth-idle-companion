@@ -1,4 +1,4 @@
-import { innOf, zoneById } from '../../content/index.ts';
+import { zoneById } from '../../content/index.ts';
 import { type ZoneDef } from '../../content/types.ts';
 import type { TravelRoute } from './types.ts';
 import { CONFIG } from '../config.ts';
@@ -9,7 +9,7 @@ import { bandMid } from '../levels.ts';
 import { questsOpen, questsWaitFor, questsWaitRep, questsLeft, zoneProgress } from '../quests.ts';
 import { planWork } from './plan.ts';
 import { flyerName, homeWalkMs } from '../mount.ts';
-import { goHome, homeWalk } from './walk.ts';
+import { goHome, homeWalk, townNameOf } from './walk.ts';
 import { money } from '../text.ts';
 import { bagFull, isJunk } from '../player.ts';
 import { broken, durOf, hasDurability } from '../scale.ts';
@@ -375,7 +375,7 @@ export function hearthBlocked(g: Game): string | null {
 export function homeBlocked(g: Game): string | null {
   const z = g.zone;
   if (g.mode !== 'zone' || g.queue?.phase === 'go') return 'Ta pierre de foyer ne marche pas ici.';
-  if (z.phase === 'inn') return `Tu es déjà à ${innOf(g.zoneDef())}.`;
+  if (z.phase === 'inn') return `Tu es déjà à ${townNameOf(g)}.`;
   if (z.phase === 'travel' || z.travel) return 'Tu es en route pour une autre zone.';
   return null;
 }

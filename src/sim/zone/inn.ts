@@ -1,4 +1,4 @@
-import { innOf } from '../../content/index.ts';
+import { nearestTown, townPages } from '../towns.ts';
 import { CONFIG } from '../config.ts';
 import { autoBuyBag, bagsNews } from '../bags.ts';
 import { craftReady } from '../crafting.ts';
@@ -11,7 +11,7 @@ import type { Game } from '../game.ts';
 import { registrarNews } from '../guild.ts';
 import { repairBill, repairGear, type RepairResult } from '../forge.ts';
 import { homeWalkMs, stablesNews, walkBackMs } from '../mount.ts';
-import { goHome, homeWalk, metresOf } from './walk.ts';
+import { goHome, heroAt, homeTown, homeWalk, metresOf, townNameOf } from './walk.ts';
 import { emissaryNews } from '../reputation.ts';
 import { quartermasterNews } from '../quartermaster.ts';
 import { deliverOrders } from '../artisans.ts';
@@ -46,7 +46,12 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
   z.rezzed = false;
   z.shopDone = false;
   z.meal = noMeal();
-  const inn = innOf(g.zoneDef());
+  // The night's town (issue #502): the home town, or the nearest one that has the page the hero came for (a tab asked, the Forge for worn gear).
+  const home = homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null);
+  const need = z.townAsk ?? (why === 'worn' ? 'forge' : null);
+  const wants = home && need && !townPages(g, home).includes(need) ? nearestTown(g, heroAt(g), g.player.zone, need) : null;
+  z.town = (wants ?? home)?.id ?? null;
+  const inn = townNameOf(g);
   const stones = stonesText(g);
   const at = `étape ${z.outing}/${z.track.length}`;
   // The Hearthstone is on its hour's cooldown (Classic's): the group walks back the road it walked out, every walk between two pulls
@@ -190,7 +195,7 @@ export function innStep(g: Game, dt: number): void {
   const crossed = (at: number) => z.t >= at && z.t - dt < at;
   const group = g.group.length > 1;
   if (crossed(night)) {
-    g.say(`${group ? 'Le groupe passe' : 'Tu passes'} la nuit à ${innOf(g.zoneDef())}.`, 'faint');
+    g.say(`${group ? 'Le groupe passe' : 'Tu passes'} la nuit à ${townNameOf(g)}.`, 'faint');
     g.emit({ type: 'inn', leg: 'stay' });
   }
   // Inside: the innkeeper, before going up to sleep.
