@@ -51,6 +51,6 @@ export interface NodeDef {
   weight: number;
   /** How many times it can be gathered: [min, max]. */
   uses: [number, number];
-  /** Where it grows in its zone: the clusters of its spawn points (every template merged into it; `types/places.ts`). Missing: the importer found none inside the zone's extent. */
+  /** Where it grows in its zone: the clusters of its spawn points (every template merged into it; `types/places.ts`). Derived when the content is built from `ZoneDef.spawns` (content/camps.ts), never in world.json. Missing: it has no spawn point inside the zone's extent. */
   at?: Spot[];
 }

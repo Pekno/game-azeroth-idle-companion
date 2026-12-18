@@ -44,34 +44,35 @@ CREATE TABLE `creature_template` (
   `ModelId3` mediumint(8) unsigned NOT NULL DEFAULT '0',
   `ModelId4` mediumint(8) unsigned NOT NULL DEFAULT '0',
   `SkinningLootId` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `GossipMenuId` mediumint(8) unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`Entry`),
   KEY `idx_name` (`Name`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8 COMMENT='Creature System';
 
 LOCK TABLES `creature_template` WRITE;
 INSERT INTO `creature_template` VALUES
-(101,'Loup d\'essai',5,7,14,0,0,1,0,0,0,101,0,0,102,137,1101,0,0,0,9600),
-(102,'Bandit ''Sans-Nom''',8,10,14,0,0,7,0,5,15,102,0,0,156,198,1102,0,0,0,0),
-(103,'Ours rare',9,9,14,0,0,1,4,0,0,101,0,4,380,380,1103,0,0,0,0),
-(104,'Chef élite',10,10,14,0,0,7,1,20,40,102,0,0,594,594,1104,0,0,0,0),
-(105,'Marchand; ambulant',8,8,35,128,0,7,0,0,0,0,0,0,156,156,1105,0,0,0,0),
-(106,'Lapin',1,1,31,0,0,8,0,0,0,0,0,0,8,8,1106,0,0,0,0),
-(107,'Loup des collines',11,13,14,0,0,1,0,0,0,101,0,1,222,276,1107,0,0,0,0),
-(108,'Bandit A',8,9,14,0,0,7,0,1,3,102,0,0,156,176,1108,0,0,0,0),
-(109,'Bandit B',8,9,14,0,0,7,0,1,3,102,0,0,156,176,1109,0,0,0,0),
-(110,'Aubergiste d\'essai',30,30,35,132,0,7,0,0,0,0,0,0,1342,1342,1110,0,0,0,0),
-(201,'Gardien d\'essai',20,22,14,0,0,7,1,10,20,201,0,0,1300,1450,1201,0,0,0,0),
-(202,'Sentinelle de pierre',21,22,14,0,0,6,1,10,20,202,0,0,1380,1450,1202,0,0,0,0),
-(203,'Chef de la caverne',24,24,14,0,0,7,1,30,50,203,0,0,3200,3200,1203,0,0,0,0),
-(204,'Seigneur des essais',25,25,14,0,0,6,1,30,50,204,0,0,3400,3400,1204,0,0,0,0),
-(205,'Rat d\'essai',15,15,14,0,0,1,1,1,2,0,0,0,900,900,0,1205,0,0,0),
-(206,'Esprit invoqué',25,25,14,0,0,6,1,0,0,206,0,0,3400,3400,1206,0,0,0,0),
-(210,'Garde de l\'aile',30,31,14,0,0,7,1,5,10,201,0,0,3300,3450,1210,0,0,0,0),
-(211,'Maître de l\'aile',32,32,14,0,0,7,1,5,10,203,0,0,5400,5400,1211,0,0,0,0),
-(212,'Ancien de l\'aile',33,33,14,0,0,6,3,5,10,204,0,0,9800,9800,1212,0,0,0,0),
-(541,'Riding Gryphon',1,1,35,0,0,8,0,0,0,0,0,0,8,8,6852,0,0,0,0),
-(2224,'Wind Rider',1,1,35,0,0,8,0,0,0,0,0,0,8,8,0,6851,0,0,0),
-(3574,'Riding Bat',1,1,35,0,0,8,0,0,0,0,0,0,8,8,1566,0,0,0,0);
+(101,'Loup d\'essai',5,7,14,0,0,1,0,0,0,101,0,0,102,137,1101,0,0,0,9600,0),
+(102,'Bandit ''Sans-Nom''',8,10,14,0,0,7,0,5,15,102,0,0,156,198,1102,0,0,0,0,0),
+(103,'Ours rare',9,9,14,0,0,1,4,0,0,101,0,4,380,380,1103,0,0,0,0,0),
+(104,'Chef élite',10,10,14,0,0,7,1,20,40,102,0,0,594,594,1104,0,0,0,0,0),
+(105,'Marchand; ambulant',8,8,35,128,0,7,0,0,0,0,0,0,156,156,1105,0,0,0,0,0),
+(106,'Lapin',1,1,31,0,0,8,0,0,0,0,0,0,8,8,1106,0,0,0,0,0),
+(107,'Loup des collines',11,13,14,0,0,1,0,0,0,101,0,1,222,276,1107,0,0,0,0,0),
+(108,'Bandit A',8,9,14,0,0,7,0,1,3,102,0,0,156,176,1108,0,0,0,0,0),
+(109,'Bandit B',8,9,14,0,0,7,0,1,3,102,0,0,156,176,1109,0,0,0,0,0),
+(110,'Aubergiste d\'essai',30,30,35,132,0,7,0,0,0,0,0,0,1342,1342,1110,0,0,0,0,110),
+(201,'Gardien d\'essai',20,22,14,0,0,7,1,10,20,201,0,0,1300,1450,1201,0,0,0,0,0),
+(202,'Sentinelle de pierre',21,22,14,0,0,6,1,10,20,202,0,0,1380,1450,1202,0,0,0,0,0),
+(203,'Chef de la caverne',24,24,14,0,0,7,1,30,50,203,0,0,3200,3200,1203,0,0,0,0,0),
+(204,'Seigneur des essais',25,25,14,0,0,6,1,30,50,204,0,0,3400,3400,1204,0,0,0,0,0),
+(205,'Rat d\'essai',15,15,14,0,0,1,1,1,2,0,0,0,900,900,0,1205,0,0,0,0),
+(206,'Esprit invoqué',25,25,14,0,0,6,1,0,0,206,0,0,3400,3400,1206,0,0,0,0,0),
+(210,'Garde de l\'aile',30,31,14,0,0,7,1,5,10,201,0,0,3300,3450,1210,0,0,0,0,0),
+(211,'Maître de l\'aile',32,32,14,0,0,7,1,5,10,203,0,0,5400,5400,1211,0,0,0,0,0),
+(212,'Ancien de l\'aile',33,33,14,0,0,6,3,5,10,204,0,0,9800,9800,1212,0,0,0,0,0),
+(541,'Riding Gryphon',1,1,35,0,0,8,0,0,0,0,0,0,8,8,6852,0,0,0,0,0),
+(2224,'Wind Rider',1,1,35,0,0,8,0,0,0,0,0,0,8,8,0,6851,0,0,0,0),
+(3574,'Riding Bat',1,1,35,0,0,8,0,0,0,0,0,0,8,8,1566,0,0,0,0,0);
 UNLOCK TABLES;
 
 CREATE TABLE `creature` (
@@ -345,6 +346,10 @@ INSERT INTO `npc_vendor` VALUES (105,3001,0),(105,3003,0),(110,3001,0),(110,3002
 -- A general goods vendor's template (npc_vendor_template, as the dump shares goods among vendors): a sack, always in stock.
 CREATE TABLE `npc_vendor_template` (`entry` mediumint(8) unsigned NOT NULL DEFAULT '0', `item` mediumint(8) unsigned NOT NULL DEFAULT '0', `maxcount` tinyint(3) unsigned NOT NULL DEFAULT '0', PRIMARY KEY (`entry`,`item`));
 INSERT INTO `npc_vendor_template` VALUES (7001,3105,0);
+
+-- The gossip menus' options: the innkeeper's menu 110 offers the binder option (8); the vendor 105, flagged as an innkeeper too, has none (the dump's horse and kodo sellers).
+CREATE TABLE `gossip_menu_option` (`menu_id` smallint(6) unsigned NOT NULL DEFAULT '0', `id` smallint(6) unsigned NOT NULL DEFAULT '0', `option_icon` mediumint(8) unsigned NOT NULL DEFAULT '0', `option_text` text, `option_id` tinyint(3) unsigned NOT NULL DEFAULT '0', `npc_option_npcflag` int(10) unsigned NOT NULL DEFAULT '0', `action_menu_id` mediumint(8) NOT NULL DEFAULT '0', `action_poi_id` mediumint(8) unsigned NOT NULL DEFAULT '0', `action_script_id` mediumint(8) unsigned NOT NULL DEFAULT '0', `box_coded` tinyint(3) unsigned NOT NULL DEFAULT '0', `box_money` int(11) unsigned NOT NULL DEFAULT '0', `box_text` text, `condition_id` int(11) unsigned NOT NULL DEFAULT '0', PRIMARY KEY (`menu_id`,`id`));
+INSERT INTO `gossip_menu_option` VALUES (110,0,5,'Make this inn your home.',8,128,0,0,0,0,0,'',0);
 
 CREATE TABLE `locales_item` (`entry` mediumint(8) unsigned NOT NULL DEFAULT '0', `name_loc1` varchar(255) NOT NULL DEFAULT '', `name_loc2` varchar(255) NOT NULL DEFAULT '', PRIMARY KEY (`entry`));
 INSERT INTO `locales_item` VALUES (3004,'Fresh test bread','Pain tout frais');

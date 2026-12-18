@@ -52,7 +52,8 @@ export interface MobDef {
   hidden?: true;
   /**
    * Where it stands in its zone: the clusters of its spawn points inside the zone's picture (`Spot` `[x, y, r, n]`, yards: types/places.ts, docs/content/quest-places.md),
-   * the biggest first. Missing: none of its spawn points lies inside the zone's box (the sim then plays its pulls where the hero stands). Zone monsters only.
+   * the biggest first. Derived when the content is built from `ZoneDef.spawns` (content/camps.ts), never in world.json.
+   * Missing: none of its spawn points lies inside the zone's box (the sim then plays its pulls where the hero stands). Zone monsters only.
    */
   at?: Spot[];
 }

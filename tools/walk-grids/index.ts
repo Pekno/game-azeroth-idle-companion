@@ -43,9 +43,9 @@ const TERRAIN = join(ROOT, 'local/client/terrain');
 const OUT = join(ROOT, 'src/assets/walk-grids.bin.gz');
 const REPORT = join(ROOT, 'local/import/walk-grids.json');
 
-/** How far a cluster's centre is from the spawns it was made of: the importer's `positions.clusterRadius` (tools/import-cmangos/config.json), 50 yards. */
+/** How far a cluster's centre is from the spawns it was made of: `CAMP_RADIUS` (src/content/camps.ts), 50 yards (the quests' places are still clusters). */
 const CLUSTER_YARDS = 50;
-/** A monster's or a node's cluster reaches a little farther than the importer's radius: its centre is the mean of its spawns, and a cluster that outgrew `maxClusters` has its radius grown by half (config.json, `positions`). */
+/** A monster's or a node's place is now its exact spawn point (tools/walk-grids/places.ts); the name search keeps its old reach: a cluster's centre was the mean of its spawns, and one that outgrew `MAX_CAMPS` had its radius grown by half (src/content/camps.ts). */
 const NAMED_YARDS = 60;
 
 const [cmd, ...args] = process.argv.slice(2);

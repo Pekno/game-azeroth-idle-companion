@@ -32,7 +32,7 @@ import { planFlights } from './flights.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
 import { peopleLookups, tallyPeople, type Side as PeopleSide } from './people.ts';
 import { buildProfessions, lockBook, type ProfessionsReport } from './professions.ts';
-import { areaChainOf, planPlaces, ZoneLocator, type PlacesReport } from './places.ts';
+import { areaChainOf, innkeeperRule, planPlaces, ZoneLocator, type PlacesReport } from './places.ts';
 import { dockZone, planTransports, type DockZone } from './transports.ts';
 import { planStarts } from './starts.ts';
 import { buildPvp, type PvpClient, type PvpReport } from './pvp.ts';
@@ -340,6 +340,12 @@ interface Spawn {
   share: number;
   /** Its respawn timer, the mean of spawntimesecsmin and spawntimesecsmax (seconds). */
   respawn: number;
+  /** The dump's own spawntimesecsmin and spawntimesecsmax (seconds): the world's spawn grid keeps both. */
+  respawnRange: [number, number];
+  /** The pool it limits it by (`pool:<pool_template entry>` or `group:<spawn group id>`), none when it is in none. */
+  pool: string | null;
+  /** Its own chance in that pool (the dump's member chance, percent), 0 when none or when it is in a spawn group. */
+  poolChance: number;
   /** What the respawn does to a common monster's weight: 1 within cfg.refRespawnSec, less if slower (a rare counts fully). */
   damp: number;
   zone: number | null;
@@ -715,8 +721,10 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       const lo = t.has('spawntimesecsmin') ? t.num(r, 'spawntimesecsmin') : t.num(r, 'spawntimesecs');
       const hi = t.has('spawntimesecsmax') ? t.num(r, 'spawntimesecsmax') : lo;
       const respawn = (lo + hi) / 2;
+      if (inPool && group) skip('spawn point in a pool and in a spawn group: the pool is kept');
+      const pool = inPool ? `pool:${inPool.pool}` : group ? `group:${group.id}` : null;
       const damp = respawn > 0 ? Math.min(1, cfg.refRespawnSec / respawn) : 1;
-      out.push({ guid, map, x: t.num(r, 'position_x'), y: t.num(r, 'position_y'), entries, share, respawn, damp, zone: null });
+      out.push({ guid, map, x: t.num(r, 'position_x'), y: t.num(r, 'position_y'), entries, share, respawn, respawnRange: [lo, hi], pool, poolChance: inPool ? inPool.chance : 0, damp, zone: null });
     }
   };
   readSpawns(cr, 'creature', spawnEntries, eventOnly, creaturePools, spawns);
@@ -2194,7 +2202,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   }
   // Where the quests happen, the zones' service NPCs and nodes (places.ts): positions in yards, from the labelled spawn points.
   if (client?.places) {
-    if (!cfg.positions) throw new Error('config.positions is missing: places.ts needs clusterRadius and maxClusters');
+    if (!cfg.positions) throw new Error('config.positions is missing: places.ts needs its noWay and strays lists (empty ones will do)');
     const goods = new Map<number, number[]>();
     for (const name of ['npc_vendor', 'npc_vendor_template']) {
       const t = T(name);
@@ -2206,6 +2214,17 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     };
     report.places = planPlaces({
       cfg: cfg.positions,
+      areas: client.places.areas,
+      classes: cfg.classes,
+      skills: new Map<number, string>([...Object.entries(cfg.professions), ...Object.entries(cfg.crafting).filter(([, c]) => !c.with)].filter(([k]) => k !== '//').map(([id, p]) => [p.skill, id] as [number, string])),
+      pools: {
+        limit: (k) => (k.startsWith('group:') ? groupMax.get(Number(k.slice(6))) : poolMax.get(Number(k.slice(5)))) ?? 0,
+        parent: (k) => {
+          const up = k.startsWith('pool:') ? poolParent.get(Number(k.slice(5))) : undefined;
+          return up ? `pool:${up.pool}` : null;
+        },
+        chance: (k) => (k.startsWith('pool:') ? poolParent.get(Number(k.slice(5)))?.chance : undefined) ?? 0,
+      },
       zones,
       uiMapAssignments: client.places.uiMapAssignments,
       areaTriggers: client.places.areaTriggers,
@@ -2569,8 +2588,6 @@ export function questXpOf(rewMoneyMaxLevel: number, questLevel: number): number 
 
 /** An item's spell category when it is eaten or drunk (the client's Food and Drink categories). */
 const SUPPLY_CATEGORY: Record<number, MealKind> = { 11: 'food', 59: 'drink' };
-/** UNIT_NPC_FLAG_INNKEEPER. */
-const NPC_INNKEEPER = 0x80;
 /** The aura a food (Food, SPELL_AURA_MOD_REGEN) and a drink (Drink, SPELL_AURA_MOD_POWER_REGEN) cast while eaten. */
 const SUPPLY_AURA: Record<MealKind, number> = { food: 84, drink: 85 };
 /**
@@ -2729,8 +2746,9 @@ function innSupplies(T: (name: string) => Cols, it: Cols, itemRows: Map<number, 
   const own = goods(T('npc_vendor'));
   const shared = goods(T('npc_vendor_template'));
   const sellers = new Map<number, number>();
+  const isInnkeeper = innkeeperRule(T);
   for (const r of ct.rows) {
-    if (!(ct.num(r, 'NpcFlags') & NPC_INNKEEPER)) continue;
+    if (!isInnkeeper(r)) continue;
     report.innkeepers++;
     const tpl = ct.num(r, 'VendorTemplateId');
     for (const id of new Set([...(own.get(ct.num(r, 'Entry')) ?? []), ...((tpl && shared.get(tpl)) || [])])) sellers.set(id, (sellers.get(id) ?? 0) + 1);

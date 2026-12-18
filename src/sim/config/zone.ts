@@ -156,7 +156,7 @@ export const zone = {
    * There is no switch: a step with no spot (a world or a zone with no positions, a quest the dump gives none for, a place in another zone) is played where the
    * hero stands, for `pace.walkYards` (docs/sim/outing.md, « The real walks »).
    * - `pullRadius` (150 yd): an ordinary fight is drawn among the monsters with a spot within this many yards of the hero (the edge of a cluster counts: `Spot`
-   *   `r`), the nearest ones when none is. It is the spike's value (2026-12-06), not Classic's: three camps (`positions.clusterRadius` 50, a pack standing within
+   *   `r`), the nearest ones when none is. It is the spike's value (2026-12-06), not Classic's: three camps (`CAMP_RADIUS` 50 (content/camps.ts), a pack standing within
    *   about 40) is as far as a player's eye goes to pick the next pull; it moves where the hero grinds, not how long a walk costs.
    * - `hubRadius` (60 yd): the quest givers and enders within this many yards of the hero's spot are one hub (the importer measures a quest hub within about 60 yards,
    *   docs/content/quest-places.md): a giver's step hands in and offers what stands within it, the rest waits for the next hub or the outing's end.

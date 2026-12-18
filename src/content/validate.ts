@@ -16,6 +16,7 @@ import { creatureLooks } from './validate/looks.ts';
 import { levelTables } from './validate/levels.ts';
 import { lootRows, lootTables } from './validate/loot.ts';
 import { lootConditions } from './validate/loot-conditions.ts';
+import { people } from './validate/people.ts';
 import { places } from './validate/places.ts';
 import { pvp } from './validate/pvp.ts';
 import { validateQuests } from './validate/quests.ts';
@@ -23,6 +24,7 @@ import { racialDefs } from './validate/racials.ts';
 import { raidWalls } from './validate/raid-walls.ts';
 import { factions, hero, heroStart, races, startOutfits } from './validate/races.ts';
 import { reputations } from './validate/reputations.ts';
+import { spawns } from './validate/spawns.ts';
 import { spellDefs, spellGroups, spellLines } from './validate/spells.ts';
 import { validateTalents } from './validate/talents.ts';
 import { transports } from './validate/transports.ts';
@@ -97,6 +99,8 @@ const VALIDATORS: readonly Validator[] = [
   walkGrids,
   transports,
   flights,
+  people,
+  spawns,
 ];
 
 export function validateContent(raw: unknown): string[] {

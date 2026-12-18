@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Place, QuestDef, QuestGoal, Spot, ZoneDef } from '../../../src/content/types.ts';
 import { validateContent } from '../../../src/content/index.ts';
 import { PLACE_TOLERANCE } from '../../../src/content/validate/places.ts';
-import { clusterSpots, zoneExtents, ZoneLocator } from '../../../tools/import-cmangos/places.ts';
+import { clusterSpots } from '../../../src/content/camps.ts';
+import { zoneExtents, ZoneLocator } from '../../../tools/import-cmangos/places.ts';
 import { BASE, CONTENT, cloneContent } from '../helpers/content.ts';
 
 /*
@@ -149,7 +150,7 @@ describe('the quests\' positions', () => {
 
   it('counts the zones\' landmarks and nodes', () => {
     const total = (k: 'inns' | 'flights' | 'vendors') => zones.reduce((s, z) => s + z.places![k].length, 0);
-    expect([total('inns'), total('flights'), total('vendors')]).toEqual([53, 61, 244]);
+    expect([total('inns'), total('flights'), total('vendors')]).toEqual([45, 61, 244]);
     const nodes = zones.flatMap((z) => z.nodes);
     expect(nodes).toHaveLength(344);
     expect(nodes.filter((n) => n.at).length).toBe(340);
