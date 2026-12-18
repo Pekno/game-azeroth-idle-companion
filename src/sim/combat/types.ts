@@ -618,6 +618,9 @@ export interface FightOptions {
   encounter?: { script: string; bosses: readonly string[] };
 }
 
+/** What a cast by hand came to (Fight.castByHand). */
+export type HandResult = 'ok' | 'dead' | 'stunned' | 'busy' | 'none' | 'cooldown' | 'blocked' | 'noTarget';
+
 export interface Fight {
   now: number;
   /** Whether the party's damage dealers mind their threat (FightOptions.minding). */
@@ -655,6 +658,11 @@ export interface Fight {
    * by default or the mana one (`'mana'`); the refusal says why (`full`: the life, or the mana, is already full).
    */
   drinkByHand(kind?: 'potion' | 'mana'): 'ok' | 'none' | 'dead' | 'cooldown' | 'stunned' | 'full';
+  /**
+   * The player casts the hero's interrupt, or the emergency line named, by hand (`interruptNow`, `emergency`): the rotation's own
+   * cast without the reaction wait nor the life threshold; a refusal says why, draws no rng and queues nothing.
+   */
+  castByHand(what: { kind: 'interrupt' } | { kind: 'emergency'; line: string }): HandResult;
   /** A raid's tanks share the pull: each foe turns on one (a foe each and round again), and each tank fights the one they hold. */
   shareTanks(tanks: readonly Unit[], hold?: boolean): void;
   addParty(u: Unit): void;
