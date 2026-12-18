@@ -71,7 +71,9 @@ export function spellTipHTML(g: Game, unit: Unit, line: ClassSpellLine, spell: S
     if (c) h += `<div>${esc(c)}</div>`;
     const cond = conditionOf(spell);
     if (EMERGENCY_CONDS.includes(cond)) {
-      const when = cond === 'manaGift' ? `brille quand un soigneur passe sous ${Math.round(CONFIG.emergency.manaGlowBelow * 100)} % de mana` : `brille sous ${Math.round(CONFIG.emergency.glowBelow * 100)} % de vie`;
+      const glowPct = Math.round(CONFIG.emergency.glowBelow * 100);
+      const when = cond === 'manaGift' ? `brille quand un soigneur passe sous ${Math.round(CONFIG.emergency.manaGlowBelow * 100)} % de mana`
+        : cond === 'protect' ? `brille quand un allié passe sous ${glowPct} % de vie` : `brille sous ${glowPct} % de vie`;
       h += `<div style="color:#a8b0c8">${esc(`Urgence : un clic la lance tout de suite (${when})`)}</div>`;
     }
   }
