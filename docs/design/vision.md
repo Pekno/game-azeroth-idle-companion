@@ -107,7 +107,7 @@ Zones are not split by faction as routes (issue #22 closed with the quest side r
 - **Dosing**: one notable incident every two or three runs.
   Built (an incident budget per run; about 0.45 per slot).
 - **What the player can do**: vote a kick (it costs time), wait for a replacement, lower the pull size, and in active play use emergency cooldowns to save a wipe.
-  **Partly**: kicks, votes and mid-run replacements exist; the pull size is not a player choice, and the active emergency cooldowns (Lay on Hands, Innervate as buttons) are **target** (issue #483).
+  **Partly**: kicks, votes and mid-run replacements exist; the pull size is not a player choice, and the emergency cooldowns by hand (a glowing button on the action bar, a click casts it; the interrupt by a click on the foe's cast) are **done** (issue #483).
 
 ## Loot and its morals
 
@@ -155,7 +155,7 @@ The problem: as such, Need costs nothing, so Classic's social price has to be re
   **Built**; more sinks are issue #27.
 - **Talents**, one point per level from 10: **built** (Classic's trees, 13 Nov 2026; issue #1).
 - **Active play rewarded without punishing idle**: emergency cooldowns.
-  **Target**: decided 16 Dec 2026 (issue #480): emergency cooldowns and interrupts by hand (#483), road moments on a timer (#482), outing goals (#481).
+  **Partly done**: decided 16 Dec 2026 (issue #480): emergency cooldowns and interrupts by hand are done (#483); road moments on a timer (#482), outing goals (#481).
 
 ## Multiplayer (Supabase)
 
