@@ -477,6 +477,8 @@ export interface OutingSave {
   walked?: number;
   /** Where the group stands in the zone, in yards of the world (`[x, y]`, zone.ts `at`: real walks, #285); missing: the zone's inn or flight master. 2026-12-07, no bump. */
   pos?: [number, number];
+  /** The town the night is spent in (`town:…`, sim/towns.ts); missing: the hero's home town. 2026-12-18, no bump. */
+  town?: string;
   /** The night's errands are done (the Town window shut), or a landed flight's at its Town. */
   shopDone: boolean;
   /** The trip asked or under way; `to` is the hero's zone once landed (state `travel`: at its Town, or walking in). */

@@ -190,7 +190,7 @@ export function zoneReset(g: Game): void {
   g.loot = null;
   g.craftCast = null;
   stopDummy(g);
-  Object.assign(z, { phase: 'wait', t: 0, walk: 0, fight: null, event: null, invite: null, offer: null, shop: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
+  Object.assign(z, { phase: 'wait', t: 0, walk: 0, fight: null, event: null, invite: null, offer: null, shop: null, town: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
   if (home) newOuting(g);
   if (z.travel) arrive(g);
   g.touch('party', 'pops', 'tracker');

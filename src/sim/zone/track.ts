@@ -229,6 +229,7 @@ export function createZone(g: Game): ZoneState {
     meal: noMeal(),
     shop: null,
     townAsk: null,
+    town: null,
     shopDone: false,
     decide: true,
     lastPlan: null,

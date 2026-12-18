@@ -132,6 +132,10 @@ describe('sanitizeV4', () => {
     expect(out(3500, 28_570.4)).toMatchObject({ walk: 3500, walked: 28_570 });
     for (const bad of [0, -1, 'x', undefined, null]) expect(out(3500, bad)?.walked, String(bad)).toBeUndefined();
     expect(out(3500, 1e12)).toMatchObject({ walked: 36_000_000 });
+    // The night's town (#502): a `town:…` id of at most 64 characters, else absent.
+    const town = (v: unknown) => sanitizeV4({ outing: { zone: DEFAULTS.zone, plans: [], track: [{ kind: 'fight' }], at: 1, state: 'inn', t: 100, town: v, life: [] } }, DEFAULTS, CONTENT).outing?.town;
+    expect(town('town:inn:3296')).toBe('town:inn:3296');
+    for (const bad of ['inn:3296', `town:${'x'.repeat(60)}`, 7, null, undefined]) expect(town(bad), String(bad)).toBeUndefined();
   });
 
   // The quests' entry on the outing's plans, and an objective met waiting for its turn-in (2026-10-24, without a bump).

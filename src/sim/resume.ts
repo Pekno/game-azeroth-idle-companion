@@ -11,6 +11,7 @@ import { petsOf } from './pet.ts';
 import { demonOf, postureChanged, postureDef, queuePostureCast, wantedPosture } from './posture.ts';
 import { questById, questOfEntry, questZone } from './quests.ts';
 import { clamp } from './text.ts';
+import { townById } from './towns.ts';
 import type { Mate } from './types.ts';
 import { planQuest, rezzer, type OutingNode, type QuestPlan, type ZoneState, type ZoneTask } from './zone.ts';
 
@@ -90,6 +91,7 @@ export function outingSave(g: Game): OutingSave {
     // Where the group stands in the zone, yards (real walks, #285).
     ...(z.at && z.atZone === g.player.zone ? { pos: [Math.round(z.at[0]), Math.round(z.at[1])] as [number, number] } : {}),
     // The Town window open: its errands run again on load (nothing left to sell or buy), and it opens again.
+    ...(z.town && state === 'inn' ? { town: z.town } : {}),
     shopDone: z.shopDone && !z.shop,
     travel: z.travel ? { ...z.travel, ...(z.travel.route ? { route: cloneRoute(z.travel.route) } : {}) } : null,
     // The non-temporary members and their pets (a stranger's pet, like the stranger, doesn't stay).
@@ -264,6 +266,8 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
       z.t = s.t;
       z.walk = s.walk ?? 0;
       z.shopDone = s.shopDone;
+      // (A town the world no longer holds is none: the night is the home town's.)
+      z.town = s.town && townById(g.content, s.town) ? s.town : null;
       break;
     case 'travel':
       // The flight goes on from its leg; landed, the Town's errands done or not (its window opens again: zone.ts travelStep).
