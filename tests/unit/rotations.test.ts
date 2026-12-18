@@ -524,11 +524,32 @@ describe('the warlock’s Drain Life (alone or in a group)', () => {
 });
 
 describe('the Enhancement shaman’s bar', () => {
-  it('has no Lightning Bolt or Chain Lightning at 60, and Flame Shock is a refresh', () => {
+  it('has no Chain Lightning at 60, and Flame Shock is a refresh', () => {
     const names = rotationFor('Chaman', 'dps', 60).map((r) => r.line);
-    expect(names).not.toContain('Lightning Bolt');
     expect(names).not.toContain('Chain Lightning');
     expect(conditionOf(rankOf('Chaman', 'Flame Shock'))).toBe('refresh');
+  });
+
+  it('has Lightning Bolt from level 1, ahead of the shocks: the pull, cast once at a fresh foe and never in the melee', () => {
+    expect(rotationFor('Chaman', 'dps', 1).map((r) => r.line)).toEqual(['Lightning Bolt', 'Healing Wave']);
+    for (const level of [1, 40]) {
+      const u = mate('Chaman', level, 'dps', 'Eclair');
+      const f = fightOf([u], [dummy(level, { id: 'foe0' })], 3, true);
+      f.run(30_000);
+      const names = f.log.filter((r) => r.kind === 'cast' && r.by === u.id).map((r) => CONTENT.spells[r.spell]?.name ?? '?');
+      expect(names[0], `level ${level}`).toBe('Lightning Bolt');
+      expect(names.filter((n) => n === 'Lightning Bolt').length, `level ${level}`).toBe(1);
+    }
+    // A foe a blow has already reached gets none; a healer's bolt stays a filler.
+    const u = mate('Chaman', 40, 'dps', 'Eclair');
+    const foe = dummy(40, { id: 'foe0' });
+    foe.struck = true;
+    const f = fightOf([u], [foe], 3, true);
+    const bolt = u.rotation.find((r) => r.line === 'Lightning Bolt')!;
+    expect(pickTarget(u, bolt, f)).toBeNull();
+    const h = mate('Chaman', 40, 'heal', 'Soin');
+    const g = fightOf([h], [foe], 3, true);
+    expect(pickTarget(h, h.rotation.find((r) => r.line === 'Lightning Bolt')!, g)).toBe(foe);
   });
 });
 

@@ -6,7 +6,7 @@ import type { EventLine } from './estimate-procs.ts';
 import { damageMult, enchantNumbers, modded, modsOf, NO_MODS } from './mods.ts';
 import { damageImmune, refusesSpell } from './immunity.ts';
 import { refresh, removeAura } from './auras.ts';
-import { isBoss } from './rotation.ts';
+import { isBoss, pullLine } from './rotation.ts';
 import { rageConversion, regenOf } from './power.ts';
 import { reactMs } from './lock.ts';
 import { shooter, wanding } from './range.ts';
@@ -567,6 +567,11 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     if (s.effects.some((e) => e.kind === 'heal' || e.kind === 'summon' || e.kind === 'taunt')) continue;
     // (The mark, laid first: its global cooldown is ahead of the shots, where the first casts of the lines behind it begin; its attack power is markOf's.)
     if (r.cond === 'refresh' && s.effects.some((e) => e.kind === 'aura' && e.aura === 'rapTaken' && e.target === 'enemy') && !vs.auras.some((a) => a.kind === 'rapTaken' && a.spell === s)) {
+      elapsed += Math.max(castTime(u, s), s.gcdMs) / 1000;
+      continue;
+    }
+    // (A pull line, cast once at a fresh foe: time ahead of the lines behind it, as the mark's, not a rate.)
+    if (pullLine(u, s)) {
       elapsed += Math.max(castTime(u, s), s.gcdMs) / 1000;
       continue;
     }

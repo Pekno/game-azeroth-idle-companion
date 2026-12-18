@@ -178,7 +178,8 @@ describe('the charged talents', () => {
     const em = highestKnown(CONTENT, CLS, 'Elemental Mastery', null, 40, talentsByName(CLS, { 'Elemental Mastery': 1 }));
     expect(em).not.toBeNull();
     expect(em!.cooldownMs).toBe(180_000);
-    const u = hero(CLS, 40, 'dps', [], 'hero', { talentSet: set({ 'Elemental Mastery': 1 }) });
+    // (A healer alone: his bolt is a filler, where a DPS shaman's is the pull alone.)
+    const u = hero(CLS, 40, 'heal', [], 'hero', { talentSet: set({ 'Elemental Mastery': 1 }) });
     const f = fightOf([u], [dummy(40)], 1);
     const lb = highestKnown(CONTENT, CLS, 'Lightning Bolt', null, 40)!;
     const before = critChance(u, lb);
@@ -309,7 +310,7 @@ describe('Stormstrike', () => {
     expect(highestKnown(CONTENT, CLS, 'Stormstrike', null, 60, {})).toBeNull();
     const ss = highestKnown(CONTENT, CLS, 'Stormstrike', null, 60, talentsByName(CLS, { Stormstrike: 1 }))!;
     expect(ss.cooldownMs).toBe(20_000);
-    const u = rotate(hero(CLS, 60, 'dps', [], 'hero', { talentSet: set({ Stormstrike: 1 }) }), ['Stormstrike', 'Lightning Bolt'], { Stormstrike: 1 }, 60);
+    const u = rotate(hero(CLS, 60, 'dps', [], 'hero', { talentSet: set({ Stormstrike: 1 }) }), ['Stormstrike', 'Earth Shock'], { Stormstrike: 1 }, 60);
     const f = fightOf([u], [dummy(60)], 4);
     f.run(10_000);
     expect(f.log.some((r) => r.by === 'hero' && r.spell === ss.id && r.kind === 'cast')).toBe(true);
@@ -386,9 +387,9 @@ describe('what the build brings', () => {
   });
 });
 
-/** A level-40 elemental casting Lightning Bolt at a dummy for `ms`, the talents given. */
+/** A level-40 shaman casting Lightning Bolt at a dummy for `ms`, the talents given (a healer alone: a DPS shaman's bolt is his pull, cast once: config combat.pullLines). */
 function elementalFight(named: Record<string, number>, ms: number, seed: number): Fight {
-  const u = hero(CLS, 40, 'dps', ['Lightning Bolt'], 'hero', { talentSet: set(named) });
+  const u = hero(CLS, 40, 'heal', ['Lightning Bolt'], 'hero', { talentSet: set(named) });
   u.base.manaMax = 1e7;
   u.dirty = true;
   recompute(u);

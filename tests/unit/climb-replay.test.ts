@@ -37,6 +37,7 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
+    // Re-recorded on 2026-12-18 on the DPS shaman's pull (issue #492: Lightning Bolt is the second line of his bar, cast at a foe no blow has reached, so the fights a shaman partner is in move), the old record being: 6ec55fc92b1b06011e0e7ea229dde48078e2e1fb.
     // Re-recorded on 2026-12-16 on the planner's start-zone rule (issue #469: a hero's own starting zone with work keeps another race's out of his plan; a zone's chain counted), the old record being: 1d06b6f1f672155349f9ecb8bbee4d4650089018.
     // Re-recorded on 2026-12-16 on the walk from the inn to the flight master (issue #470, seed 1, horizon 2 h to 5 h), the old record being: 1d06b6f1f672155349f9ecb8bbee4d4650089018.
     // Re-recorded on 2026-12-12 on the horizon planner (issue #339 step 5a: the zone is chosen by the XP earned over `horizonMs`, a trip earning nothing, the rest at the base pace; the log puts off a met quest of another zone to make room), the old record being: 1e4892b5931c3934dabfe7105cf0d6c7d3e61166.
@@ -53,7 +54,7 @@ describe('a replayed climb session', () => {
     // Before: re-recorded on 2026-12-01 after the world-import batch caught up with main (issues #10, #37, #139 and #19 on top of #5, Frost Armor's chill, the guild's versions), the old record of #5 being: bc66342c8b8c589f564b38a06813960d0800e047.
     // Before: after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
     // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
-    expect(hash(g)).toBe('6ec55fc92b1b06011e0e7ea229dde48078e2e1fb');
+    expect(hash(g)).toBe('3ec97776a14840391b4d1c513895300ae9c68097');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

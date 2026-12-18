@@ -67,7 +67,7 @@ export function spellTipHTML(g: Game, unit: Unit, line: ClassSpellLine, spell: S
   if (prev.effects.some((x) => x.kind !== 'absorb') && prev.crit > 0) h += `<div>Critique : ${Math.round(prev.crit)} %</div>`;
   // When the game plays it.
   if (uses.has('rotation')) {
-    const c = conditionText(conditionOf(spell), CONFIG.combat.damageShocks[`${p.cls}:${p.role}`]?.includes(spell.line) ?? false);
+    const c = conditionText(conditionOf(spell), CONFIG.combat.damageShocks[`${p.cls}:${p.role}`]?.includes(spell.line) ?? false, CONFIG.combat.pullLines[`${p.cls}:${p.role}`]?.includes(spell.line) ?? false);
     if (c) h += `<div>${esc(c)}</div>`;
   }
   const utility = utilityOf(spell);

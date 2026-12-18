@@ -161,6 +161,11 @@ export const combat = {
   /** Interrupts that the class and role also cast for their damage when no foe is casting, as Classic's leveling shaman does with Earth Shock (the owner, 2026-11-13). Keyed `<class>:<role>`. */
   damageShocks: { 'Chaman:dps': ['Earth Shock'] } as Record<string, readonly string[]>,
   /**
+   * The bolt a melee fighter pulls with, as Classic's leveling shaman does with Lightning Bolt: cast at a foe no blow has reached yet, never once the
+   * melee has begun (there a cast costs him his swings and the mana of his shocks; rotation.ts `always`). Keyed `<class>:<role>`.
+   */
+  pullLines: { 'Chaman:dps': ['Lightning Bolt'] } as Record<string, readonly string[]>,
+  /**
    * The built-in rotation conditions (rotation.ts). A healer (role heal) with an ally to heal casts its damage filler only
    * while its mana is over `healerFillerMana` of the pool (a healer keeps its mana for the heals; the genre's: a priest
    * healing a dungeon never wands its mana away), heals the unit the foes are hitting (or the tank role) from

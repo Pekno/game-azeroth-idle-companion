@@ -785,8 +785,8 @@ describe('a fight with no talent replays record for record', () => {
     'Chasseur/1': [25, 2092845983, -1455494930], 'Chasseur/2': [25, 3697702271, -1455494929], 'Chasseur/3': [25, 194253264, -1455494928],
     'Démoniste/1': [26, 677528616, 1071847750], 'Démoniste/2': [36, 4033431365, -1455494929], 'Démoniste/3': [27, 1167121323, 440012082],
     'Paladin/1': [32, 633883434, -1455494930], 'Paladin/2': [27, 2033876852, -823659259], 'Paladin/3': [32, 1639211721, -255764785],
-    // (Chaman re-pinned: the damage shaman now swings in melee and plays the Enhancement bar, #12.)
-    'Chaman/1': [19, 257763332, 1639742223], 'Chaman/2': [22, 2924238087, -823659259], 'Chaman/3': [19, 2730639554, -191823588],
+    // (Chaman re-pinned: the damage shaman now swings in melee and plays the Enhancement bar, #12; again on 2026-12-18, #492: he pulls with Lightning Bolt.)
+    'Chaman/1': [16, 2772246868, -1391553733], 'Chaman/2': [16, 1253533866, 1071847751], 'Chaman/3': [17, 698266943, -2023389401],
     'Druide/1': [36, 3830194246, -1519436127], 'Druide/2': [35, 923785058, -255764786], 'Druide/3': [36, 1379799544, -887600455],
   };
 
