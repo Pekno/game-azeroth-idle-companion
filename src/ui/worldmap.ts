@@ -4,7 +4,7 @@ import { isEliteRank, type ZoneDef } from '../content/types.ts';
 import { zoneById } from '../content/index.ts';
 import { zoomFrom } from '../fx/anim.ts';
 import { drawWorldMap, drawZoneMap, heroPin, zoneAt, zoneCenters } from '../render/world-map.ts';
-import { bindMapMarks, zoneFlights } from './map-marks.ts';
+import { bindMapMarks, renderMapLive, zoneFlights } from './map-marks.ts';
 import { gearDamageVs } from '../sim/items.ts';
 import { underGeared, zoneCon as gearCon, zoneGs, type Con } from '../sim/levels.ts';
 import { collectionOf, rareKnown, rareLeft, zoneRares } from '../sim/rares.ts';
@@ -16,7 +16,9 @@ import { closeButton, columnTabs, rowGlow, scrollWell, type Columns } from './fr
 import { $, at, cap, cbx, CON_COLOR, conLevel, esc, imPx, FACTION_COLOR, FRAME_K, gsColor, imWhole, repBar, standingText } from './kit.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
+import { hideTip } from './tooltip.ts';
 import { panelAction, roadOf, tripLine } from './map-travel.ts';
+import { clampView, DRAG_PX, panBy, VIEW_1, zoomAt, zoomLabel, type MapView } from './map-zoom.ts';
 
 /*
  * The world map window (M), on the client's world map frame: the world map picture with every zone tinted in its
@@ -126,8 +128,40 @@ const worldArt = (app: App): HTMLCanvasElement => artCanvas(app.game.content.wor
 /** Where the next zoom-in grows from (fractions of the canvas), consumed by the next draw. */
 let zoomOrigin: [number, number] | null = null;
 
+/** The zone map's zoom (issue #501): the factor and the picture's offset in the frame's pixels, and the picture's size at ×1. UI state only, never in the markup (renderWin's key). */
+let view: MapView = VIEW_1;
+let base = { w: 0, h: 0 };
+
+/** Back to ×1: another zone, the world, the window opening, a logout. */
+export function resetMapView(): void {
+  view = VIEW_1;
+}
+
+/** Puts the zoom on the picture and its marks, the factor and the buttons, and re-lays out the arrow and the path. */
+function applyView(app: App): void {
+  const cv = document.getElementById('wmapc') as HTMLCanvasElement | null;
+  const layer = document.getElementById('wmmk');
+  if (!cv || !layer || !base.w) return;
+  view = clampView(view, base.w, base.h);
+  for (const el of [cv, layer]) {
+    el.style.width = `${base.w * view.k}px`;
+    el.style.height = `${base.h * view.k}px`;
+    el.style.left = `${view.x}px`;
+    el.style.top = `${view.y}px`;
+  }
+  const lab = document.getElementById('wmzk');
+  if (lab) lab.textContent = zoomLabel(view.k);
+  const out = document.querySelector<HTMLButtonElement>('[data-mapstep="-1"]');
+  const inn = document.querySelector<HTMLButtonElement>('[data-mapstep="1"]');
+  if (out) out.disabled = view.k <= 1;
+  if (inn) inn.disabled = view.k >= 3;
+  document.getElementById('wmclip')?.classList.toggle('zoomed', view.k > 1);
+  renderMapLive(app);
+}
+
 /** Selects a zone (map or list) and zooms in on its own map. */
 export function pickZone(app: App, id: string): void {
+  if (id !== app.ui.mapSel || !app.ui.mapZoom) resetMapView();
   app.ui.mapSel = id;
   const m = app.game.content.worldMap;
   if (!app.ui.mapZoom) {
@@ -231,7 +265,7 @@ function captionHTML(app: App): string {
   const [done, all] = zoneProgress(app.game, z);
   const L = app.game.player.level;
   const tip = `${z.name} ${territoryLabel(z)} · niveau ${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)} · quêtes ${done}/${all}`;
-  return `<div class="wmcap wmzbar"><button class="btn" data-mapzoom="out" title="Clic droit sur la carte aussi">◂ Monde</button><span title="${esc(tip)}">${html}</span></div>`;
+  return `<div class="wmcap wmzbar"><button class="btn" data-mapstep="-1" title="Zoom arrière">−</button><button class="btn" data-mapstep="1" title="Zoom avant">+</button><button class="btn" data-mapzoom="out" title="Clic droit sur la carte aussi">◂ Monde</button><span title="${esc(tip)}">${html}</span></div>`;
 }
 
 /* ---------- the game's world map frame ---------- */
@@ -240,7 +274,7 @@ function captionHTML(app: App): string {
 export const MAP_K = 2;
 
 /** The caption strip's height under the frame, which the zone panel beside it grows by (issue #356): the panel and the strip end on one line. */
-const STRIP_H = 84;
+const STRIP_H = 116;
 
 /** The zone list's columns, as its rows share their width (main.css .mz): each header's word whole in its column tab. */
 const ZONE_COLS: Columns = [
@@ -268,13 +302,15 @@ export function mapFramed(app: App, f: Art): string {
     `<div class="ftitle" style="${at(A.title, k)}">Carte du monde</div>` +
     closeButton('wMap', '', close) +
     `<div class="mband" style="${at(A.band, k)}">${captionHTML(app)}</div>` +
-    `<canvas id="wmapc" style="${at(A.map, k)}"></canvas>` +
+    // The clip (issue #501): the picture, its marks and the world pin, which the zone map's zoom moves and grows inside it.
+    `<div id="wmclip" class="wmclip" style="${at(A.map, k)}">` +
+    `<canvas id="wmapc" style="left:0;top:0"></canvas>` +
     // The hero's zone, when zoomed on: its marks, the hero and its walk over the picture (ui/map-marks.ts).
-    `<div id="wmmk" class="wmmk" style="left:${A.map[0] * k}px;top:${A.map[1] * k}px" hidden></div>` +
+    `<div id="wmmk" class="wmmk" style="left:0;top:0" hidden></div>` +
     // The hero on the whole-world canvas: an image over it, pixelated (the canvas is smoothed by the screen; issue #411).
-    `<img id="wmpin" class="wmhero wmpin" alt="" hidden>` +
+    `<img id="wmpin" class="wmhero wmpin" alt="" hidden></div>` +
     // Under the frame, the zone's flight masters and the trip to it: they were the zone detail's tallest lines, which left the list four rows at 1152.
-    `<div class="wmstrip" style="left:0;top:${f.height * k + 2}px;width:${f.width * k}px;min-height:${STRIP_H - 2}px">${flightsLine(app, selected(app))}</div>` +
+    `<div class="wmstrip" style="left:0;top:${f.height * k + 2}px;width:${f.width * k}px;min-height:${STRIP_H - 2}px">${app.ui.mapZoom ? '<div class="mzi mzgest"><span>Molette : zoom · Glisser : déplacer</span><b id="wmzk">×1</b></div>' : ''}${flightsLine(app, selected(app))}</div>` +
     `<div class="mside" style="left:${f.width * k + 6}px;top:0;height:${f.height * k + STRIP_H}px">` +
     scrollWell('mlist', zoneList(app), `<div class="fcols mcols">${columnTabs(ZONE_COLS)}</div>`) +
     `<div class="mdiv"></div>${zoneDetail(app)}</div>`
@@ -317,17 +353,87 @@ export function bindMap(app: App, onSelect: () => void): void {
       if (loaded && cv.isConnected && app.ui.mapZoom) paint(loaded);
     });
     if (img) paint(img);
-    cv.addEventListener('contextmenu', (e) => {
+    base = { w: parseFloat(cv.style.width), h: parseFloat(cv.style.height) };
+    $('wmclip').addEventListener('contextmenu', (e) => {
       e.preventDefault();
+      resetMapView();
       app.ui.mapZoom = false;
       onSelect();
     });
+    const step = (n: number) => {
+      view = zoomAt(view, n, base.w / 2, base.h / 2, base.w, base.h);
+      hideTip();
+      applyView(app);
+    };
+    document.querySelectorAll<HTMLElement>('[data-mapstep]').forEach((b) => b.addEventListener('click', () => step(Number(b.dataset.mapstep))));
+    const clip = $('wmclip');
+    // The pointer in the frame's own CSS pixels: the screen's scale is read live from the layout.
+    const local = (e: MouseEvent) => {
+      const r = clip.getBoundingClientRect();
+      const s = r.width / clip.offsetWidth || 1;
+      return { px: (e.clientX - r.left) / s, py: (e.clientY - r.top) / s, s };
+    };
+    clip.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        if (e.deltaY === 0) return;
+        const { px, py } = local(e);
+        view = zoomAt(view, e.deltaY < 0 ? 1 : -1, px, py, base.w, base.h);
+        hideTip();
+        applyView(app);
+      },
+      { passive: false },
+    );
+    let drag: { id: number; x: number; y: number; v: MapView; on: boolean } | null = null;
+    let swallow = false;
+    clip.addEventListener('pointerdown', (e) => {
+      swallow = false;
+      if (e.button !== 0) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, v: view, on: false };
+    });
+    clip.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { s } = local(e);
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (!drag.on) {
+        if (Math.hypot(dx, dy) / s < DRAG_PX) return;
+        drag.on = true;
+        clip.classList.add('dragging');
+        clip.setPointerCapture(e.pointerId);
+        hideTip();
+      }
+      view = panBy(drag.v, dx / s, dy / s, base.w, base.h);
+      applyView(app);
+    });
+    const drop = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (drag.on) {
+        swallow = true;
+        clip.classList.remove('dragging');
+      }
+      drag = null;
+    };
+    clip.addEventListener('pointerup', drop);
+    clip.addEventListener('pointercancel', drop);
+    clip.addEventListener(
+      'click',
+      (e) => {
+        if (!swallow) return;
+        swallow = false;
+        e.stopPropagation();
+        e.preventDefault();
+      },
+      true,
+    );
     const layer = bindMapMarks(app, cv);
     if (zoomOrigin) {
       zoomFrom(cv, ...zoomOrigin);
       if (layer && !layer.hidden) zoomFrom(layer, ...zoomOrigin);
     }
     zoomOrigin = null;
+    applyView(app);
     return;
   }
   zoomOrigin = null;
@@ -381,4 +487,5 @@ export function bindMap(app: App, onSelect: () => void): void {
 /** A logout tears the screen down (ui/life.ts): the next game starts from a fresh page's state. */
 onLifeEnd(() => {
   zoomOrigin = null;
+  resetMapView();
 });
