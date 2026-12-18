@@ -55,7 +55,8 @@ describe('a replayed climb session', () => {
     // Before: re-recorded on 2026-12-01 after the world-import batch caught up with main (issues #10, #37, #139 and #19 on top of #5, Frost Armor's chill, the guild's versions), the old record of #5 being: bc66342c8b8c589f564b38a06813960d0800e047.
     // Before: after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
     // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
-    expect(hash(g)).toBe('5fcb2c23ad5fb61cc8250f33ac8d3797371a661a');
+    // Re-recorded on 2026-12-18, step 3 of #481: kill and loot lines walk to the grid's nearest camp, the old record being: 5fcb2c23ad5fb61cc8250f33ac8d3797371a661a.
+    expect(hash(g)).toBe('b2f68c492ca65939879f25af1764ac7bad15ef76');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

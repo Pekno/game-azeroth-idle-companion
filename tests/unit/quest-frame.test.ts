@@ -47,8 +47,9 @@ function questOn(g: Game): QuestPlan {
   Object.assign(g.zone, { track: [{ kind: 'quest', plan }, { kind: 'objective', plan }, { kind: 'quest', plan }, ...fights(7)], outing: 0, task: null, phase: 'wait', t: 0, event: null });
   return plan;
 }
+// 8 minutes since step 3 of #481: the quest's kill walks to the grid's camp (861 yards for Goldtooth's bandits), a longer walk than the importer's place.
 
-function run(g: Game, done: () => boolean, pilot: PilotOptions | null = null, max = 4 * MIN): void {
+function run(g: Game, done: () => boolean, pilot: PilotOptions | null = null, max = 8 * MIN): void {
   for (let t = 0; !done(); t += CONFIG.tickMs) {
     if (t > max) throw new Error(`still waiting (phase ${g.zone.phase}, step ${g.zone.outing}, event ${g.zone.event?.kind})`);
     if (pilot) autopilot(g, pilot);
