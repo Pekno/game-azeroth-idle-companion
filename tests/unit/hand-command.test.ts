@@ -4,6 +4,7 @@ import { CONTENT, trainedSave } from './helpers/content.ts';
 import { dollOf } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
+import { emergencyView, interruptView } from '../../src/sim/hand.ts';
 import { fingerprint, replay } from '../../src/sim/headless.ts';
 import type { Fight, Unit } from '../../src/sim/combat/index.ts';
 
@@ -113,5 +114,55 @@ describe('the commands', () => {
     };
     expect(run()).toBe(run());
     expect(typeof replay).toBe('function');
+  });
+});
+
+describe('the views', () => {
+  function inFight(): { g: Game; f: Fight; u: Unit; foe: Unit } {
+    const g = game();
+    for (let t = 0; g.zone.phase !== 'fight' && t < 180_000; t += CONFIG.tickMs) g.step();
+    const f = g.zone.fight!.combat;
+    const u = f.units.get('hero')!;
+    const foe = [...f.units.values()].find((x) => x.side === 'foe')!;
+    u.target = foe.id;
+    return { g, f, u, foe };
+  }
+
+  it('are empty out of a fight', () => {
+    const g = game();
+    expect(interruptView(g)).toBeNull();
+    expect(emergencyView(g)).toEqual([]);
+  });
+
+  it('the interrupt view names the foe the click cuts, and when the kick is ready', () => {
+    const { g, f, u, foe } = inFight();
+    foe.casting = null;
+    expect(interruptView(g)).toBeNull();
+    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now };
+    const kick = u.rotation.find((x) => x.cond === 'interrupt')!.spell;
+    u.cds.set(kick.id, 0);
+    u.gcdUntil = 0;
+    const v = interruptView(g)!;
+    expect(v.foe).toBe(foe.id);
+    expect(v.until).toBe(foe.casting.until);
+    expect(v.name).toBe(kick.name);
+    expect(v.readyInMs).toBe(0);
+    g.dispatch({ type: 'interruptNow' });
+    expect(f.log.some((r) => r.kind === 'interrupt' && r.to === v.foe)).toBe(true);
+    expect(interruptView(g)?.readyInMs ?? 1).toBeGreaterThan(0);
+  });
+
+  it('the emergency glow is on under the threshold and off above it', () => {
+    const { g, f, u } = inFight();
+    const line = u.rotation.find((x) => x.line === 'Evasion')!;
+    u.cds.set(line.spell.id, 0);
+    u.gcdUntil = 0;
+    u.hp = u.stats.hpMax * 0.49;
+    expect(emergencyView(g).find((e) => e.line === 'Evasion')).toEqual({ line: 'Evasion', ready: true, glow: true });
+    u.hp = u.stats.hpMax * 0.51;
+    expect(emergencyView(g).find((e) => e.line === 'Evasion')).toEqual({ line: 'Evasion', ready: true, glow: false });
+    u.hp = u.stats.hpMax * 0.49;
+    u.cds.set(line.spell.id, f.now + 5000);
+    expect(emergencyView(g).find((e) => e.line === 'Evasion')).toEqual({ line: 'Evasion', ready: false, glow: false });
   });
 });
