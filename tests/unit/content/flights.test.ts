@@ -45,10 +45,14 @@ describe('the world\'s flight network', () => {
     expect(byName('Moonglade', 'alliance').master.name).toBe('Sindrayl');
   });
 
-  it('puts every node in the zone whose box holds it', () => {
-    for (const n of net.nodes) {
-      expect(n.zone, n.name).toBeDefined();
+  it('puts every node in the zone its flight master is listed in, and Moonglade\'s two, whose ground is no zone of the world, in none (#507)', () => {
+    expect(net.nodes.filter((n) => !n.zone).map((n) => n.name)).toEqual(['Moonglade', 'Moonglade']);
+    const zoneOf = (name: string): string | undefined => net.nodes.find((n) => n.name.startsWith(name))!.zone;
+    expect([zoneOf('Darkshire'), zoneOf('Kargath'), zoneOf("Nijel's Point"), zoneOf('Thalanaar'), zoneOf('Tarren Mill')]).toEqual(['zone:10', 'zone:3', 'zone:405', 'zone:357', 'zone:267']);
+    expect([zoneOf('Stormwind'), zoneOf('Orgrimmar'), zoneOf('Thunder Bluff')]).toEqual(['zone:12', 'zone:14', 'zone:215']);
+    for (const n of net.nodes.filter((x) => x.zone)) {
       const z = CONTENT.zones.find((x) => x.id === n.zone)!;
+      expect(z.places!.flights.some((f) => f.entry === n.master.entry), n.name).toBe(true);
       expect(z.extent!.map).toBe(n.map);
       expect(n.at[0]).toBeGreaterThanOrEqual(z.extent!.box[0] - 1);
       expect(n.at[0]).toBeLessThanOrEqual(z.extent!.box[2] + 1);

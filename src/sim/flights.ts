@@ -59,7 +59,7 @@ export function nearestNode(content: Content, side: FlightSide, map: number, at:
 }
 
 /**
- * The flight masters of a zone for a side: the nodes the world puts in the zone (`FlightNode.zone`), else (Duskwood and Badlands, whose masters stand in a neighbour's box) the
+ * The flight masters of a zone for a side: the nodes the world puts in the zone (`FlightNode.zone`), else (a zone the side has no master in) the
  * side's node nearest to the middle of the zone's box on its continent; none for a zone with no position (the synthetic test dump) or a continent the side has no node on.
  */
 export function zoneNodes(content: Content, side: FlightSide, zd: ZoneDef): FlightNode[] {

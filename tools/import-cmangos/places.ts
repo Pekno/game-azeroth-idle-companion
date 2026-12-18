@@ -19,8 +19,8 @@ import type { Value } from './sql.ts';
 
 /** The rules' knobs (config.json `positions`, with their reasons; the clustering's two numbers are `CAMP_RADIUS` and `MAX_CAMPS` of content/camps.ts). */
 export interface PlacesConfig {
-  /** The six capitals (#502): the client's AreaTable id and name of each, checked against the table. A person whose ground is the capital's area, or who stands in its whole-area box of the client's UiMapAssignment, carries the `city` (the terrain's own area chain names Undercity and Ironforge as Tirisfal and Dun Morogh). */
-  cities: Record<CityId, { area: number; name: string }>;
+  /** The six capitals (#502): the client's AreaTable id and name of each, checked against the table. A person whose ground is the capital's area, or who stands in its whole-area box of the client's UiMapAssignment, carries the `city` (the terrain's own area chain names Undercity and Ironforge as Tirisfal and Dun Morogh). `zone` is the zone of the world its people are listed in (#507): the one a player enters it from, whose picture must hold a part of the capital's. */
+  cities: Record<CityId, { area: number; name: string; zone: number }>;
   /** Node places nobody can walk to (config.json `positions.noWay`, #317): the matching cluster of the node is dropped; an entry that matches nothing is an error. */
   noWay?: Array<{ zone: number; node: string; at: readonly [number, number]; tolerance?: number; why: string }>;
   /** Copies filed under the wrong zone (config.json `positions.strays`, #317): the places of these creatures under `zone` are dropped, the terrain proving they stand in `of`. */
@@ -109,8 +109,8 @@ export interface PlacesReport {
   nodes: { total: number; placed: number; spots: number };
   /** The zones' ordinary monsters (`ZoneDef.mobs`): how many have spots, how many have none (no spawn point inside the zone's box), and the spots they became. */
   mobs: { total: number; placed: number; spots: number; unplaced: string[] };
-  /** The people written into the zones (`ZoneDef.people`): how many, by role and by capital. */
-  people: { total: number; roles: Record<string, number>; cities: Record<string, number> };
+  /** The people written into the zones (`ZoneDef.people`): how many, by role and by capital; how many the ground lists in another zone than the boxes and labels would, and who stands on ground the world has no zone for (listed nowhere). */
+  people: { total: number; roles: Record<string, number>; cities: Record<string, number>; moved: number; nowhere: string[] };
   /** The spawn grid written into the zones (`ZoneDef.spawns`): points, the sets of alternatives, the pools of the zones' tables, and how many pools of the dump stand in more than one zone's table. */
   grid: { mobPoints: number; nodePoints: number; sets: number; pools: number; sharedPools: number };
   quests: Record<'alliance' | 'horde', SideTally>;
@@ -357,7 +357,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
     graveyardsOffMap: 0,
     nodes: { total: 0, placed: 0, spots: 0 },
     mobs: { total: 0, placed: 0, spots: 0, unplaced: [] },
-    people: { total: 0, roles: {}, cities: {} },
+    people: { total: 0, roles: {}, cities: {}, moved: 0, nowhere: [] },
     grid: { mobPoints: 0, nodePoints: 0, sets: 0, pools: 0, sharedPools: 0 },
     quests: { alliance: tally(), horde: tally() },
     summary: [],
@@ -556,6 +556,10 @@ export function planPlaces(input: PlacesInput): PlacesReport {
     if (!row || row.AreaName_lang !== want.name) throw new Error(`config.positions.cities.${c}: AreaTable id ${want.area} is "${row?.AreaName_lang ?? 'missing'}", not "${want.name}"`);
     const e = zoneExtents(input.uiMapAssignments, [want.area]).get(want.area)!;
     cityBox.set(c, { map: e.map, box: e.box });
+    const home = zoneIndex.get(want.zone)?.extent;
+    if (!home || home.map !== e.map || home.box[0] > e.box[2] || home.box[2] < e.box[0] || home.box[1] > e.box[3] || home.box[3] < e.box[1]) {
+      throw new Error(`config.positions.cities.${c}.zone: zone:${want.zone} is no zone of the world whose picture holds a part of ${want.name}'s`);
+    }
   }
   const cityOf = (map: number, x: number, y: number): CityId | undefined => {
     const chain = input.areaChain?.(map, x, y) ?? [];
@@ -603,17 +607,38 @@ export function planPlaces(input: PlacesInput): PlacesReport {
     }
   };
   const ROLE_BITS: Record<PersonRole, number> = { vendor: 0x4, flight: 0x8, trainer: 0x10, innkeeper: 0x80, banker: 0x100, guild: 0x200, tabard: 0x400, battlemaster: 0x800, auctioneer: 0x1000, stable: 0x2000, repair: 0x4000 };
+  // Where a person is listed (#507): the zone of the ground they stand on, read from the client's terrain as a capital's people are told apart, not the
+  // zone of the boxes and labels (a town at a border lies in two boxes: Darkshire's gryphon master was filed under Deadwind Pass). A capital's people are
+  // listed in the capital's zone; ground the world has no zone for (Moonglade) lists nobody; where the client has no tile, the boxes' zone stands.
+  // People alone: the same rule over every spawn point was measured and rejected for the monsters (#317, `positions.strays`).
+  const listedIn = (s: PlaceSpawn, l: Located): { zone: (typeof zones)[number] | undefined; city: CityId | undefined } => {
+    const city = cityOf(s.map, l.x, l.y);
+    if (city) return { zone: zoneIndex.get(cfg.cities[city].zone), city };
+    const chain = input.areaChain?.(s.map, l.x, l.y) ?? [];
+    const id = chain.length ? chain.find((a) => zoneIndex.has(a)) : l.zone;
+    return { zone: id == null ? undefined : zoneIndex.get(id), city };
+  };
   for (const s of input.creatures) {
     const l = creatureAt.get(s)!;
-    const zone = l.zone === null ? undefined : zoneIndex.get(l.zone);
-    if (!zone) continue;
+    if (l.zone === null) continue;
+    // Read once a spawn point, and only for a person: each is a read of the terrain.
+    let where: ReturnType<typeof listedIn> | undefined;
     for (const [entry] of s.entries) {
       const r = ctRows.get(entry);
-      if (!r || strayOf.get(s)?.has(entry)) continue;
+      if (!r) continue;
       const kinds: Array<'inns' | 'flights' | 'vendors'> = [];
       if (binds(r)) kinds.push('inns');
       if (flag(r, NPC_FLIGHT)) kinds.push('flights');
       if (flag(r, NPC_VENDOR) && input.sellsSupplies(entry)) kinds.push('vendors');
+      const roles = PERSON_ROLES.filter((role) => (role === 'innkeeper' ? binds(r) : flag(r, ROLE_BITS[role])));
+      if (!kinds.length && !roles.length) continue;
+      where ??= listedIn(s, l);
+      const { zone, city } = where;
+      if (!zone) {
+        report.people.nowhere.push(`${input.nameOf(entry)} (${entry})`);
+        continue;
+      }
+      if (zone !== zoneIndex.get(l.zone)) report.people.moved++;
       for (const k of kinds) {
         const sides = sidesOf(entry);
         const mark: Landmark = { entry, name: input.nameOf(entry), at: [Math.round(l.x), Math.round(l.y)] };
@@ -621,7 +646,6 @@ export function planPlaces(input: PlacesInput): PlacesReport {
         zone.places![k].push(mark);
         report.landmarks[k]++;
       }
-      const roles = PERSON_ROLES.filter((role) => (role === 'innkeeper' ? binds(r) : flag(r, ROLE_BITS[role])));
       if (roles.length) {
         const person: Person = { entry, name: input.nameOf(entry), at: [Math.round(l.x), Math.round(l.y)], roles };
         const title = ct.str(r, 'SubName').trim();
@@ -632,7 +656,6 @@ export function planPlaces(input: PlacesInput): PlacesReport {
           const trains = trainsOf(r, entry);
           if (trains) person.trains = trains;
         }
-        const city = cityOf(s.map, l.x, l.y);
         if (city) person.city = city;
         zone.people!.push(person);
         report.people.total++;
@@ -890,6 +913,7 @@ export function formatPlaces(r: PlacesReport): string[] {
   const sort = (m: Record<string, number>) => Object.entries(m).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k} ${v}`).join(', ');
   L.push(`Quest places: ${r.zones} zones; ${r.points} spawn points became ${r.spots} spots.`);
   L.push(`People: ${r.people.total} who serve (${Object.entries(r.people.roles).map(([k, v]) => `${k} ${v}`).join(', ')}); in a capital: ${Object.entries(r.people.cities).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
+  L.push(`People by the ground: ${r.people.moved} listed in another zone than the boxes and labels give them; ${r.people.nowhere.length} on ground the world has no zone for, listed nowhere${r.people.nowhere.length ? `: ${r.people.nowhere.join(', ')}` : ''}.`);
   L.push(`Spawn grid: ${r.grid.mobPoints} monster points and ${r.grid.nodePoints} node points, ${r.grid.sets} sets of alternatives, ${r.grid.pools} pools in the zones' tables (${r.grid.sharedPools} pools of the dump stand in more than one zone's table).`);
   L.push(`Creature spawn points: ${r.spawns.total}; ${r.spawns.kept} in the zone the build labelled them, ${r.spawns.moved} in another zone's box than their label, ${r.spawns.outside} in no zone's box (capitals' streets and the like: their spots name a map).`);
   L.push(`Landmarks: ${r.landmarks.inns} innkeepers, ${r.landmarks.flights} flight masters, ${r.landmarks.vendors} food or drink vendors, ${r.landmarks.graveyards} graveyards (${r.graveyardsOffMap} more on another continent than the zone's picture, left out). Monsters: ${r.mobs.placed} of ${r.mobs.total} with spots (${r.mobs.spots} spots; the others have no spawn point inside their zone's box, listed in quest-places-missing.txt). Nodes: ${r.nodes.placed} of ${r.nodes.total} with spots (${r.nodes.spots} spots).`);

@@ -16,7 +16,7 @@ export interface FlightNode {
   map: number;
   /** Where the flight master stands (the client's node position). */
   at: [x: number, y: number];
-  /** The world zone whose box holds the node (`zone:<AreaTable id>`); missing when none does. A capital lies in its neighbour's box (Stormwind in Elwynn, Orgrimmar in Durotar). */
+  /** The world zone the node's flight master is listed in (`zone:<AreaTable id>`: the ground he stands on, `ZoneDef.people`; a capital's in the zone it is entered from, Stormwind's in Elwynn, Orgrimmar's in Durotar); missing when the world has no zone for that ground (Moonglade). */
   zone?: string;
   /** The sides that may fly from it: the client's node flags (1 Alliance, 2 Horde), which the dump's flight master (its faction) agrees with. Never empty. */
   sides: FlightSide[];

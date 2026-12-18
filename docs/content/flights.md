@@ -17,7 +17,7 @@ Code: `tools/import-cmangos/flights.ts` (pure; `build.ts` calls it once the zone
 
 `World.flights: FlightNetwork` = `{ speed, nodes, lines }`:
 
-- `nodes` (ordered by TaxiNodes id): `id` `taxi:<TaxiNodes id>`, `name` (the client's English name, « Stormwind, Elwynn »), `map` (0 Eastern Kingdoms, 1 Kalimdor), `at` `[x, y]` in yards, `zone?` (the world zone whose box holds the node, as the transports' docks: Stormwind is in Elwynn's box, Orgrimmar in Durotar's), `sides` (never empty), `master` `{ entry, name }` (the dump's flight master standing there).
+- `nodes` (ordered by TaxiNodes id): `id` `taxi:<TaxiNodes id>`, `name` (the client's English name, « Stormwind, Elwynn »), `map` (0 Eastern Kingdoms, 1 Kalimdor), `at` `[x, y]` in yards, `zone?` (the world zone its flight master is listed in: the ground he stands on, `docs/content/quest-places.md`, « The people », #507; a capital's in the zone it is entered from, Stormwind's in Elwynn, Orgrimmar's in Durotar; none for Moonglade's two, whose ground is no zone of the world), `sides` (never empty), `master` `{ entry, name }` (the dump's flight master standing there).
 - `lines` (ordered by TaxiPath id): `from`, `to`, `fare` (copper, TaxiPath `Cost`), `timeMs`, `yards`. A line can be flown by a side when **both** its nodes list that side. Fares are not symmetric (Thalanaar to Theramore costs more than the way back), so a line and its return are two rows.
 - `speed`: yards a second, 32.
 
