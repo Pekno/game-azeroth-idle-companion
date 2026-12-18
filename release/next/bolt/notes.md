@@ -16,7 +16,7 @@ Closes #492
 - The owner, 2026-12-18: « Why doesn't the Shaman start with Lightning Bolt ? », « Yes we need it », and of the three ways measured below, « Pull only ».
 - The rule is by class and role, like `combat.damageShocks`: every DPS shaman's bolt is his pull, wherever it sits on his bar. A bolt a player placed by hand to cast in a row is now cast once a foe: #12 left that possible (« A player can still place them on the bar »), and it no longer is for Lightning Bolt. Chain Lightning by hand is unchanged.
 - The healer's bolt stays the last-line filler it was.
-- The rule holds between players too (the same rules for everyone): in a battleground a DPS shaman bolts each fresh enemy while he closes on him, which makes the Horde's assaults stronger (« Measured »). Left as it is, for the owner to see; `docs/sim/battlegrounds.md` and `docs/design/balance.md` say what became of the stall `av.crowd` was made for.
+- The rule holds between players too (the same rules for everyone): in a battleground a DPS shaman bolts each enemy no blow has reached. Every battleground pin moved with it, and over 50 Alterac Valley matches no side gains and every match ends (« Measured »). `docs/sim/battlegrounds.md` and `docs/design/balance.md` say what became of the stall `av.crowd` was made for.
 
 ## Rejected
 
@@ -24,6 +24,20 @@ Closes #492
 - A filler for levels 1 to 3 alone, until Earth Shock is learned: an invented gate, not a rule of Classic.
 
 ## Measured
+
+Base: 69ae054b (v0.198.0). Branch: 432da7fd. Blocks: `zone-class` and `class-gear` run on both, 12 seeds, default flags; the gate's `climb` and `routes` against the base's own runs (`main-v0.198.0@69ae054b94`).
+
+| Metric | Before | After | Change | Beyond noise |
+|---|---|---|---|---|
+| `class.Chaman.xpMin` (a new shaman, 10 min from level 1) | 70.6 XP/min | 74.2 | +5.2 % | no (sd 13.9) |
+| `class.Chaman.levelPerMin` | 0.134 | 0.138 | +3.0 % | no (sd 0.017) |
+| `classGear.Chaman.xpMin.10` (level 29 in greens, 10 steps) | 174.9 XP/min | 167.1 | -4.4 % | no (sd 25.1) |
+| `classGear.Chaman.xpMin.30` (level 29 in greens, 30 steps) | 252.8 XP/min | 240.3 | -4.9 % | no (sd 29.0) |
+| `classGear.Chaman.deaths10.30` | 0.083 | 0 | | no |
+| `climb` (1,087 metrics) | | | one moved: `climb.mount.gain` -0.06 → -0.07 share | the climb plays druids and warriors, a shaman is a partner there |
+| `routes` (388 metrics) | | | none moved | |
+
+No metric of another class moved in `zone-class` or `class-gear`. The level-29 rows go the way of the dummy's below: alone, the pull costs the swings of its cast. Not run: the heavy blocks (`pvp`, `bg-full`, `raid`), which the cut's full report measures; the `bg` block was run on both and reads nothing at its 2 to 4 matches a row (182 of its 253 metrics moved both ways; its side-swap check of 100 fights stays at 47 to 56 %), so Alterac Valley was played directly, below.
 
 A DPS shaman of par gear and his build against a dummy that hits back, eight people each (a scratch test, not kept). « Before » is the bar without the bolt.
 
@@ -39,7 +53,18 @@ A DPS shaman of par gear and his build against a dummy that hits back, eight peo
 
 The pull costs about two swings in a fight alone: the monster's walk to the shaman is not modelled, so it stands on him while he casts.
 
-Between players the walk is modelled (a melee fighter closes on an enemy who stands back), so there the bolt is cast at each fresh enemy on the way in. Alterac Valley, a whole match with the crowd rule off (`av.crowd` 41), the minute each tower fell at over 90 minutes (the Horde of seed 1 holds 7 DPS shamans of 40):
+Alterac Valley, 50 whole matches played to their end with the bolt and with main's bar (a scratch test: seeds 1 to 10 with the hero on each side, seeds 11 to 40 with an Alliance hero):
+
+| | Before | After |
+|---|---|---|
+| Alliance wins / Horde wins | 25 / 25 | 24 / 26 |
+| Mean length | 139 min | 150 min |
+| Mean length, seeds 11 to 40 | 138 min | 138 min |
+| Median length, seeds 11 to 40 | 128 min | 137 min |
+| Longest | 288 min | 382 min |
+| Over 300 min | 0 | 3 (309, 379 and 382 min: each goes on losing towers and ends) |
+
+The whole mean's rise is those three matches, all in seeds 1 to 10. Seeds 1 to 3 with the crowd rule off (`av.crowd` 41), the minute each tower fell over 90 minutes (the Horde of seed 1 holds 7 DPS shamans of 40):
 
 | Seed | Before | After |
 |---|---|---|
