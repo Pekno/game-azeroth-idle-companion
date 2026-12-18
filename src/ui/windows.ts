@@ -46,7 +46,7 @@ import { hideTip, placeTip, showTip } from './tooltip.ts';
 import { hideHint, refreshHint, showHint } from './tip-hints.ts';
 import { nextSort } from './sort.ts';
 import type { AdvTab, App, GuildSortCol, RecruitSortCol, WinId } from './types.ts';
-import { bindMap, MAP_K, mapFramed, pickZone } from './worldmap.ts';
+import { bindMap, MAP_K, mapFramed, pickZone, resetMapView } from './worldmap.ts';
 import { contentItem, fitSetRows } from './wishlist.ts';
 import { lifeSignal } from './life.ts';
 import { heroMapZone } from './map-marks.ts';
@@ -100,6 +100,7 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab, opts?: { mapZone?: 
   if (ui.win) {
     // The world map opens zoomed on the zone it is given (no grow: the state is set before the first draw), else on the whole world.
     if (ui.win === 'wMap') {
+      resetMapView();
       ui.mapZoom = !!opts?.mapZone;
       if (opts?.mapZone) ui.mapSel = opts.mapZone;
     }
@@ -677,6 +678,7 @@ export function bindWindowClicks(app: App): void {
       return;
     }
     if (target.closest('[data-mapzoom]')) {
+      resetMapView();
       app.ui.mapZoom = false;
       renderWin(app, 'wMap');
       return;
