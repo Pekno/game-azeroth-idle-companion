@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../helpers/content.ts';
 import { CITIES } from '../../../src/content/types.ts';
-import { buildTowns } from '../../../src/sim/towns.ts';
+import { game } from '../helpers/content.ts';
+import { buildTowns, nearestTown, townPages, townById, zoneTowns, usableTown } from '../../../src/sim/towns.ts';
 
 /* The towns (sim/towns.ts, issue #502): the capitals, the inns and the flight masters' camps, on the real world. */
 
@@ -46,5 +47,48 @@ describe('buildTowns', () => {
 
   it('is memoized', () => {
     expect(buildTowns(CONTENT)).toBe(towns);
+  });
+});
+
+describe('town pages and lookups', () => {
+  const horde = (cls: string, zone: string) => game(1, { race: 'orc', cls, zone } as never);
+  const pagesAt = (g: ReturnType<typeof game>, name: string) => townPages(g, named(name).find((t) => usableTown(g, t))!);
+
+  it("has no trainer page for a warrior at the Crossroads and has one at Razor Hill's inn", () => {
+    const g = horde('Guerrier', 'zone:17');
+    expect(pagesAt(g, 'Crossroads')).not.toContain('trainer');
+    expect(pagesAt(horde('Guerrier', 'zone:14'), 'Innkeeper Grosk')).toContain('trainer');
+    expect(pagesAt(horde('Mage', 'zone:14'), 'Innkeeper Grosk')).not.toContain('trainer');
+  });
+
+  it('gives the Horde a repair town in Westfall and in Western Plaguelands', () => {
+    const g = horde('Guerrier', 'zone:40');
+    for (const z of ['zone:40', 'zone:28']) {
+      expect(zoneTowns(CONTENT, z).some((t) => t.kind === 'repair' && usableTown(g, t)), z).toBe(true);
+    }
+  });
+
+  it('sends a Horde hero of Redridge Mountains to a town of another zone', () => {
+    const g = horde('Guerrier', 'zone:44');
+    expect(zoneTowns(CONTENT, 'zone:44').some((t) => usableTown(g, t))).toBe(false);
+    const t = nearestTown(g, [0, 0], 'zone:44', null);
+    expect(t).not.toBeNull();
+    expect(t!.zone).not.toBe('zone:44');
+    expect(townById(CONTENT, t!.id)).toBe(t);
+  });
+
+  it('opens guild, quartermaster, dummy and trainer in every capital, and the last two nowhere else', () => {
+    const cls: Record<string, string> = { horde: 'Guerrier', alliance: 'Guerrier' };
+    for (const c of towns.filter((t) => t.kind === 'city')) {
+      const g = game(1, { race: c.side === 'horde' ? 'orc' : 'humain', cls: cls[c.side!] } as never);
+      const pages = townPages(g, c);
+      for (const p of ['guild', 'quartermaster', 'dummy', 'trainer']) expect(pages, `${c.name} ${p}`).toContain(p);
+    }
+    const g = horde('Guerrier', 'zone:14');
+    for (const t of towns.filter((x) => x.kind !== 'city')) {
+      const pages = townPages(g, t);
+      expect(pages).not.toContain('dummy');
+      expect(pages).not.toContain('quartermaster');
+    }
   });
 });
