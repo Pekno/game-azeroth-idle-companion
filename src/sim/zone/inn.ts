@@ -1,4 +1,5 @@
-import { nearestTown, townPages } from '../towns.ts';
+import { nearestTown, townById, townPages } from '../towns.ts';
+import { TOWN_PAGES, type InnWhy, type TownPage } from './types.ts';
 import { CONFIG } from '../config.ts';
 import { autoBuyBag, bagsNews } from '../bags.ts';
 import { craftReady } from '../crafting.ts';
@@ -23,9 +24,18 @@ import { cap } from './quests.ts';
 import { homeMs, hearthLeftMs, flightMarksOf, landed } from './trip.ts';
 import { newOuting } from './track.ts';
 import { dropShift } from './cast.ts';
-import type { InnWhy } from './types.ts';
 
 const Z = CONFIG.zone;
+
+/**
+ * The pages open where the group is (issue #502): the night's town (`z.town`) at the inn, else the home town of the zone it landed in.
+ * A content with no town at all opens every page, as before.
+ */
+function pagesHere(g: Game): readonly TownPage[] {
+  const z = g.zone;
+  const town = (z.phase === 'inn' && z.town ? townById(g.content, z.town) : null) ?? homeTown(g);
+  return town ? townPages(g, town) : TOWN_PAGES;
+}
 
 /** The hearthstones cast home, as the chat says it: the hero's alone, or the group's. */
 export const stonesText = (g: Game): string => (g.group.length > 1 ? 'le groupe utilise ses pierres de foyer' : 'tu utilises ta pierre de foyer');
@@ -99,18 +109,22 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
  */
 function errands(g: Game): { sold: InnSale; short: boolean; bought: SupplyBought; spent: number; fix: RepairResult | false | null; train: TrainResult } {
   g.zone.shopDone = true;
+  const open = pagesHere(g);
+  const has = (...pages: TownPage[]): boolean => pages.some((p) => open.includes(p));
   adoptPotions(g);
-  const sold = innSale(g);
+  // Only what the town's people offer (Classic's own towns): any vendor buys the junk, the innkeeper or a merchant sells the food, the blacksmith repairs.
+  const sold = has('inn', 'merchant', 'forge') ? innSale(g) : { n: 0, copper: 0 };
   deliverOrders(g);
   // Short of gold for both (the owner, 2026-11-16): the Forge first; else the provisions first (22 Oct 2026).
-  const forgeFirst = g.player.autoRepair && g.player.gold < repairBill(g) + mealBill(g);
+  const repairs = has('forge') && g.player.autoRepair;
+  const forgeFirst = repairs && g.player.gold < repairBill(g) + mealBill(g);
   const early = forgeFirst ? repairGear(g, true) : null;
-  const meals = restock(g, mealKinds(g));
-  const fix = forgeFirst ? early : g.player.autoRepair ? repairGear(g, true) : null;
-  const potions = restock(g, supplyKinds(g).filter(isPotionKind), potionReserve(g));
+  const meals = has('inn', 'merchant') ? restock(g, mealKinds(g)) : { short: false, bought: {} as SupplyBought, spent: 0 };
+  const fix = forgeFirst ? early : repairs ? repairGear(g, true) : null;
+  const potions = has('merchant') ? restock(g, supplyKinds(g).filter(isPotionKind), potionReserve(g)) : { short: false, bought: {} as SupplyBought, spent: 0 };
   // The trainer, then the bag: what is left of the gold buys the new ranks (trainer.ts autoTrain), then the biggest bag it can pay.
-  const train = autoTrain(g);
-  autoBuyBag(g, potionReserve(g));
+  const train = has('trainer') ? autoTrain(g) : { trained: [], spent: 0, short: false };
+  if (has('merchant')) autoBuyBag(g, potionReserve(g));
   return { sold, short: meals.short, bought: { ...meals.bought, ...potions.bought }, spent: meals.spent + potions.spent, fix, train };
 }
 
@@ -139,7 +153,9 @@ export function openShop(g: Game, always = false): void {
     return true;
   };
   // Before the restock: with « Toujours la meilleure », it takes the new tier tonight.
-  const news = supplyNews(g).filter(fresh);
+  const open = pagesHere(g);
+  const page = (p: TownPage, news: string | null): boolean => open.includes(p) && fresh(news);
+  const news = (open.includes('inn') || open.includes('merchant') ? supplyNews(g) : []).filter(fresh);
   const supplies = news.map((n) => n.split(':')[1] as SupplyKind);
   // (The innkeeper's food and drink, the merchant's potions: each said by its seller.)
   for (const [who, kinds] of [['L’aubergiste', supplies.filter((k) => !isPotionKind(k))], ['Le marchand', supplies.filter(isPotionKind)]] as const) {
@@ -150,19 +166,21 @@ export function openShop(g: Game, always = false): void {
   const repaired = fix ? fix.spent : 0;
   // What the night cost, every night the group spends at the Town (the title card says it when the window stays shut).
   g.emit({ type: 'errands', sold, bought, spent, repaired, short, repairShort, trained: train.trained.length, trainSpent: train.spent, trainShort: train.short });
-  const registrar = fresh(registrarNews(g));
+  const registrar = page('guild', registrarNews(g));
   // The emissary's tabard, then its recipes (a new rank that opens one is news again), each marked once.
-  const tabardNews = fresh(emissaryNews(g));
-  const recipes = fresh(recipeNews(g));
+  const tabardNews = page('emissary', emissaryNews(g));
+  const recipes = page('emissary', recipeNews(g));
   const emissary = tabardNews || recipes;
-  const quartermaster = fresh(quartermasterNews(g));
-  const stables = fresh(stablesNews(g));
-  const merchant = fresh(bagsNews(g));
+  const quartermaster = page('quartermaster', quartermasterNews(g));
+  const stables = page('stables', stablesNews(g));
+  const merchant = page('merchant', bagsNews(g));
   // A craft waiting in the queue plays at the Town: the window opens for it (crafting.ts).
   const crafting = craftReady(g);
   // The player came for a tab (goTown): this night's window is theirs, and the ask is spent.
   const asked = z.townAsk;
   z.townAsk = null;
+  // A town with no page open opens no window (Classic's camp has nothing to show); the errands event above still fired.
+  if (!open.length) return;
   if (!always && !asked && !g.settings.innShop && !short && !repairShort && !train.short && !registrar && !emissary && !quartermaster && !stables && !merchant && !crafting && !supplies.length) return;
   z.shop = { t: 0, sold, short, repairShort, trainShort: train.short, trained: train.trained.length, trainSpent: train.spent, repaired, bought, spent, registrar, emissary, quartermaster, stables, merchant, crafting, supplies, ...(asked ? { asked } : {}) };
   g.emit({ type: 'shop' });

@@ -11,6 +11,7 @@ import { defaultSave } from '../../src/sim/player.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
 import { nextGoals } from '../../src/sim/goals.ts';
 import { autopilot } from '../../src/sim/headless.ts';
+import { buildTowns } from '../../src/sim/towns.ts';
 import { openShop } from '../../src/sim/zone/inn.ts';
 import { factionPoints } from '../../src/sim/reputation.ts';
 import { itemCount } from '../../src/sim/player.ts';
@@ -220,6 +221,9 @@ describe('the news and the goal', () => {
   it('opens the Town window once a session for each key', () => {
     const g = withMarks(3, { gold: 0 });
     const shop = () => g.zone.shop;
+    // The quartermaster stands in the capitals only (issue #502): the night is spent in one.
+    g.zone.phase = 'inn';
+    g.zone.town = buildTowns(CONTENT).find((t) => t.kind === 'city' && (!t.side || t.side === 'horde'))!.id;
     openShop(g, true);
     expect(shop()?.quartermaster).toBe(true);
     g.zone.shop = null;
