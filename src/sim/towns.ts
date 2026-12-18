@@ -1,5 +1,10 @@
 import type { CityId, Content, Person } from '../content/types.ts';
 import { CONFIG } from './config.ts';
+import type { Game } from './game.ts';
+import { sideOf } from './zone/walk.ts';
+import type { TownPage } from './zone/types.ts';
+import { TOWN_PAGES } from './zone/types.ts';
+import { factionOfZone } from './reputation.ts';
 
 /*
  * The towns (issue #502, docs/sim/towns.md): every inn, every flight master's camp and the six capitals, each with the people of service who stand in it.
@@ -103,6 +108,7 @@ export function buildTowns(content: Content): Town[] {
     const free = (z.people ?? []).filter((p) => !p.city);
     const inns: Town[] = [];
     const camps: Town[] = [];
+    const repairs: Town[] = [];
     const used = new Set<Person>();
     // Inns: every innkeeper outside a capital.
     for (const p of free) {
@@ -122,10 +128,93 @@ export function buildTowns(content: Content): Town[] {
     // Everyone else joins the nearest town within peopleYd.
     for (const p of free) {
       if (used.has(p)) continue;
-      nearest(here, p, peopleYd)?.people.push(p);
+      const t = nearest(here, p, peopleYd);
+      if (t) {
+        t.people.push(p);
+        used.add(p);
+      }
+    }
+    // A side with neither an inn nor a flight master here: a repairer's camp is its town, with the people left standing around it.
+    for (const side of ['alliance', 'horde'] as const) {
+      if (here.some((t) => compatible(t.side, side))) continue;
+      for (const p of free) {
+        if (used.has(p) || !has(p, 'repair') || !compatible(p.side, side)) continue;
+        const camp = nearest(repairs, p, peopleYd);
+        if (camp) {
+          camp.people.push(p);
+          used.add(p);
+          continue;
+        }
+        const t: Town = { id: `town:repair:${p.entry}`, zone: z.id, kind: 'repair', name: p.name, at: [p.at[0], p.at[1]], side: p.side, people: [p] };
+        used.add(p);
+        repairs.push(t);
+        here.push(t);
+        for (const q of free) if (!used.has(q) && compatible(t.side, q.side) && dist(t.at, q.at) <= peopleYd) { t.people.push(q); used.add(q); }
+      }
     }
     out.push(...here);
   }
   cache.set(content, out);
   return out;
+}
+
+export const zoneTowns = (content: Content, zoneId: string): Town[] => buildTowns(content).filter((t) => t.zone === zoneId);
+export const townById = (content: Content, id: string): Town | null => buildTowns(content).find((t) => t.id === id) ?? null;
+
+/** A town the hero's side may use: it has no side, or his. */
+export const usableTown = (g: Game, t: Town): boolean => !t.side || t.side === sideOf(g);
+/** A person the hero's side may use. */
+export const usablePerson = (g: Game, p: Person): boolean => !p.side || p.side === sideOf(g);
+
+const trainsOf = (p: Person) => p.trains;
+
+/** The Town window's pages open in a town: each is open when a person the hero may use stands there (Classic's own towns offer only what stands in them). */
+export function townPages(g: Game, town: Town): TownPage[] {
+  const who = town.people.filter((p) => usablePerson(g, p));
+  const role = (r: Person['roles'][number]): boolean => who.some((p) => has(p, r));
+  const open = (page: TownPage): boolean => {
+    switch (page) {
+      case 'inn': return role('innkeeper');
+      case 'forge': return role('repair');
+      case 'merchant': return role('vendor');
+      case 'guild': return role('guild');
+      case 'emissary': return factionOfZone(g, g.content.zones.find((z) => z.id === town.zone)) !== null;
+      case 'quartermaster': return town.kind === 'city';
+      case 'stables': return role('stable');
+      case 'trainer': return who.some((p) => { const t = trainsOf(p); return !!t && typeof t === 'object' && 'class' in t && t.class === g.player.cls; });
+      case 'professions': return who.some((p) => { const t = trainsOf(p); return !!t && typeof t === 'object' && ('profession' in t || 'skill' in t); });
+      case 'dummy': return town.kind === 'city';
+    }
+  };
+  return TOWN_PAGES.filter(open);
+}
+
+type Pt = readonly [number, number];
+
+/**
+ * The nearest town the hero may use that holds `need` (null: any). First in the zone, then in the zones of the same continent, then anywhere.
+ * `from` is a point of the zone `zoneId`'s own continent.
+ */
+export function nearestTown(g: Game, from: Pt, zoneId: string, need: TownPage | null): Town | null {
+  const zones = g.content.zones;
+  const mapOf = (id: string) => zones.find((z) => z.id === id)?.extent?.map;
+  const map = mapOf(zoneId);
+  const pool = buildTowns(g.content).filter((t) => usableTown(g, t) && (need === null || townPages(g, t).includes(need)));
+  const pick = (list: Town[]): Town | null => {
+    let best: Town | null = null;
+    let bestD = Infinity;
+    for (const t of list) {
+      const d = dist(t.at, from);
+      if (d < bestD) {
+        best = t;
+        bestD = d;
+      }
+    }
+    return best;
+  };
+  return (
+    pick(pool.filter((t) => t.zone === zoneId)) ??
+    pick(pool.filter((t) => map !== undefined && mapOf(t.zone) === map)) ??
+    pick(pool)
+  );
 }
