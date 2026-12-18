@@ -72,12 +72,12 @@ export function withCamps(zones: readonly ZoneDef[]): ZoneDef[] {
     const gather = (rows: unknown, size: number, ofSet: boolean): Pt[][] => {
       const out: Pt[][] = Array.from({ length: size }, () => []);
       for (const r of Array.isArray(rows) ? rows : []) {
-        if (!Array.isArray(r) || r.length < 6) continue;
+        if (!Array.isArray(r) || r.length < 7) continue;
         const who = r[0] as number;
         const alts = who >= 0 ? [who] : ofSet ? (Array.isArray(sets[-who - 1]) ? sets[-who - 1].map((a) => a?.[0]) : []) : [];
         for (const a of alts) {
           if (!out[a]) continue;
-          for (let i = 4; i + 1 < r.length; i += 2) out[a].push([r[i] as number, r[i + 1] as number]);
+          for (let i = 5; i + 1 < r.length; i += 2) out[a].push([r[i] as number, r[i + 1] as number]);
         }
       }
       return out;

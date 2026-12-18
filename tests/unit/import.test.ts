@@ -501,7 +501,8 @@ describe('import build', () => {
   });
 
   it('takes the innkeepers’ bread and water by level, named in the locale, with what one restores and over how long', () => {
-    expect(report.innkeepers).toBe(2);
+    // The vendor 105 carries the innkeeper flag too, but his menu has no binder option: only 110 is an innkeeper (`innkeeperRule`).
+    expect(report.innkeepers).toBe(1);
     // Their spells' Food and Drink auras: floor((points + dice) × seconds / 5 s). The milk's spell is missing: neither.
     expect(world.supplies).toEqual({
       food: [{ level: 1, name: "Pain d'essai", heal: 61, seconds: 18, item: 'item:3001' }, { level: 5, name: 'Pain tout frais', heal: 243, seconds: 21, item: 'item:3004' }],
@@ -877,7 +878,7 @@ describe('the world and its config', () => {
     // No innkeeper's food and drink from level 1: the world has no supplies.
     const tables = new Map(dump.tables);
     tables.delete('npc_vendor');
-    expect(() => buildWorld(tables, CONFIG, 'test')).toThrow(/supplies: the 2 innkeepers' goods \(npc_vendor, npc_vendor_template\) lack a food or a drink sold from level 1/);
+    expect(() => buildWorld(tables, CONFIG, 'test')).toThrow(/supplies: the 1 innkeepers' goods \(npc_vendor, npc_vendor_template\) lack a food or a drink sold from level 1/);
   });
 
   it('commits one config with the real ids, levels and names, which --config overrides key by key', () => {

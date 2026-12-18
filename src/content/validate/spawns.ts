@@ -4,8 +4,8 @@ import { PLACE_TOLERANCE } from './places.ts';
 
 /*
  * The zones' spawn grid (`ZoneDef.spawns`, issue #497, types/spawns.ts; optional until the import has run): the exact points of the monsters and nodes, in rows that
- * share who spawns there, a pool and a respawn time. Every number is whole; every point lies inside its zone's picture (the places' tolerance); a row's `who`, a set's
- * alternatives and a pool's mother resolve; the chances are in (0, 1]; the respawn's minimum is not above its maximum; the pools have no cycle.
+ * share who spawns there, a pool, its chance and a respawn time. Every coordinate is whole; every point lies inside its zone's picture (the places' tolerance); a row's `who`, a set's
+ * alternatives and a pool's mother resolve; the sets' chances are in (0, 1]; a point's chance in its pool and a pool's in its mother are percents in [0, 100] (as the dump stores them), non-zero only for a point in a pool and a pool with a mother; the respawn's minimum is not above its maximum; the pools have no cycle.
  * The monsters' and nodes' camps (`at`) are derived from these points when the content is built, and checked by `places`.
  */
 export const spawns: Validator = (ctx) => {
@@ -25,12 +25,15 @@ export const spawns: Validator = (ctx) => {
 
     /* --- the pools --- */
     const pools = s.pools === undefined ? [] : s.pools;
-    if (!Array.isArray(pools)) err(`${at}.pools`, 'expected a list of [limit, parent]');
+    if (!Array.isArray(pools)) err(`${at}.pools`, 'expected a list of [limit, parent, chance]');
     else {
       let shaped = true;
       pools.forEach((pl, k) => {
-        if (!Array.isArray(pl) || pl.length !== 2 || !whole(pl[0]) || pl[0] < 0 || !whole(pl[1]) || pl[1] < -1 || pl[1] >= pools.length || pl[1] === k) {
-          err(`${at}.pools[${k}]`, `expected [limit >= 0, parent: a pool index or -1 (not itself)] of whole numbers (got ${JSON.stringify(pl)})`);
+        if (!Array.isArray(pl) || pl.length !== 3 || !whole(pl[0]) || pl[0] < 0 || !whole(pl[1]) || pl[1] < -1 || pl[1] >= pools.length || pl[1] === k) {
+          err(`${at}.pools[${k}]`, `expected [limit >= 0, parent: a pool index or -1 (not itself), chance] (got ${JSON.stringify(pl)})`);
+          shaped = false;
+        } else if (!isNum(pl[2]) || pl[2] < 0 || pl[2] > 100 || (pl[1] === -1 && pl[2] !== 0)) {
+          err(`${at}.pools[${k}]`, `the chance ${JSON.stringify(pl[2])} is not a percent in [0, 100], or is not 0 for a pool with no mother`);
           shaped = false;
         }
       });
@@ -63,11 +66,12 @@ export const spawns: Validator = (ctx) => {
     const rows = (name: 'mobs' | 'nodes', list: unknown[], who: (w: number) => boolean, what: string): void => {
       list.forEach((r, k) => {
         const a = `${at}.${name}[${k}]`;
-        if (!Array.isArray(r) || r.length < 6 || r.length % 2 !== 0 || !r.every(whole)) return err(a, 'expected [who, pool, respawnMin, respawnMax, x, y, ...] of whole numbers, at least one point');
+        if (!Array.isArray(r) || r.length < 7 || r.length % 2 !== 1 || !r.every((n, i) => (i === 2 ? isNum(n) : whole(n)))) return err(a, 'expected [who, pool, chance, respawnMin, respawnMax, x, y, ...] of whole numbers (the chance is a number), at least one point');
         if (!who(r[0] as number)) err(a, `who ${r[0]} is ${what}`);
         if ((r[1] as number) < -1 || (r[1] as number) >= poolCount) err(a, `pool ${r[1]} is not -1 or a pool of the zone (${poolCount})`);
-        if ((r[2] as number) < 0 || (r[2] as number) > (r[3] as number)) err(a, `the respawn ${r[2]}..${r[3]} is not 0 <= min <= max`);
-        for (let i = 4; box && i < r.length; i += 2) {
+        if ((r[2] as number) < 0 || (r[2] as number) > 100 || (r[1] === -1 && r[2] !== 0)) err(a, `the chance ${r[2]} is not a percent in [0, 100], or is not 0 for a point in no pool`);
+        if ((r[3] as number) < 0 || (r[3] as number) > (r[4] as number)) err(a, `the respawn ${r[3]}..${r[4]} is not 0 <= min <= max`);
+        for (let i = 5; box && i < r.length; i += 2) {
           const x = r[i] as number;
           const y = r[i + 1] as number;
           if (x < box[0] - PLACE_TOLERANCE || x > box[2] + PLACE_TOLERANCE || y < box[1] - PLACE_TOLERANCE || y > box[3] + PLACE_TOLERANCE) err(a, `the point (${x}, ${y}) lies outside the extent of ${String(z.id)}`);

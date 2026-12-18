@@ -18,8 +18,8 @@ export function zonePlaces(z: ZoneDef): Place[] {
   }
   // Each exact spawn point of a monster or a node is a place (the clusters are derived from them, content/camps.ts); a point of several possible monsters is the first one's.
   const sp = z.spawns;
-  for (const r of sp?.mobs ?? []) for (let i = 4; i < r.length; i += 2) add(r[i], r[i + 1], 'mob', z.mobs[r[0] >= 0 ? r[0] : sp!.sets![-r[0] - 1][0][0]].name);
-  for (const r of sp?.nodes ?? []) for (let i = 4; i < r.length; i += 2) add(r[i], r[i + 1], 'node', z.nodes[r[0]].name);
+  for (const r of sp?.mobs ?? []) for (let i = 5; i < r.length; i += 2) add(r[i], r[i + 1], 'mob', z.mobs[r[0] >= 0 ? r[0] : sp!.sets![-r[0] - 1][0][0]].name);
+  for (const r of sp?.nodes ?? []) for (let i = 5; i < r.length; i += 2) add(r[i], r[i + 1], 'node', z.nodes[r[0]].name);
   for (const k of ['inns', 'flights', 'vendors'] as const) for (const l of z.places?.[k] ?? []) add(l.at[0], l.at[1], 'service', l.name);
   return out;
 }

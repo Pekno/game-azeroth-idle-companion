@@ -9,6 +9,7 @@ export * from './types/flights.ts';
 export * from './types/gathering.ts';
 export * from './types/item-sets.ts';
 export * from './types/monsters.ts';
+export * from './types/people.ts';
 export * from './types/places.ts';
 export * from './types/pvp.ts';
 export * from './types/quests.ts';

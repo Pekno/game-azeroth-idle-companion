@@ -16,6 +16,7 @@ import { creatureLooks } from './validate/looks.ts';
 import { levelTables } from './validate/levels.ts';
 import { lootRows, lootTables } from './validate/loot.ts';
 import { lootConditions } from './validate/loot-conditions.ts';
+import { people } from './validate/people.ts';
 import { places } from './validate/places.ts';
 import { pvp } from './validate/pvp.ts';
 import { validateQuests } from './validate/quests.ts';
@@ -98,6 +99,7 @@ const VALIDATORS: readonly Validator[] = [
   walkGrids,
   transports,
   flights,
+  people,
   spawns,
 ];
 

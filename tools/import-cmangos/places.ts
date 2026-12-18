@@ -1,5 +1,6 @@
 import { campsOf, CAMP_RADIUS, clusterSpots, MAX_CAMPS } from '../../src/content/camps.ts';
-import type { Landmark, Place, QuestAt, QuestDef, QuestGoal, Spot, ZoneDef, ZoneExtent } from '../../src/content/types.ts';
+import { CITIES, PERSON_ROLES } from '../../src/content/types.ts';
+import type { CityId, Landmark, Person, PersonRole, Place, QuestAt, QuestDef, QuestGoal, Spot, ZoneDef, ZoneExtent } from '../../src/content/types.ts';
 import type { Table as ClientTable } from '../lib/item-icons.ts';
 import { areaAt } from '../walk-grids/areas.ts';
 import type { Cols } from './cols.ts';
@@ -18,6 +19,8 @@ import type { Value } from './sql.ts';
 
 /** The rules' knobs (config.json `positions`, with their reasons; the clustering's two numbers are `CAMP_RADIUS` and `MAX_CAMPS` of content/camps.ts). */
 export interface PlacesConfig {
+  /** The six capitals (#502): the client's AreaTable id and name of each, checked against the table. A person whose ground is the capital's area, or who stands in its whole-area box of the client's UiMapAssignment, carries the `city` (the terrain's own area chain names Undercity and Ironforge as Tirisfal and Dun Morogh). */
+  cities: Record<CityId, { area: number; name: string }>;
   /** Node places nobody can walk to (config.json `positions.noWay`, #317): the matching cluster of the node is dropped; an entry that matches nothing is an error. */
   noWay?: Array<{ zone: number; node: string; at: readonly [number, number]; tolerance?: number; why: string }>;
   /** Copies filed under the wrong zone (config.json `positions.strays`, #317): the places of these creatures under `zone` are dropped, the terrain proving they stand in `of`. */
@@ -46,15 +49,23 @@ export interface PlaceSpawn {
   respawnRange?: readonly [number, number];
   /** The pool it belongs to (`pool:<pool_template entry>` or `group:<spawn group id>`), none when it is in no pool. */
   pool?: string | null;
+  /** The point's own chance in that pool (pool_creature, pool_gameobject and their template tables), 0 when none. */
+  poolChance?: number;
 }
 
-/** The pools of the dump: how many of a pool's members are up at once (`limit`, 0 for no limit) and its mother pool. */
+/** The pools of the dump: how many of a pool's members are up at once (`limit`, 0 for no limit), its mother pool and its own chance in it (`pool_pool.chance`, 0 when none). */
 export interface PoolBook {
   limit: (pool: string) => number;
   parent: (pool: string) => string | null;
+  chance: (pool: string) => number;
 }
 
 export interface PlacesInput {
+  /** AreaTable.csv: the capitals' names are checked against it. */
+  areas: ClientTable;
+  /** The dump's class ids → the game's (config.json `classes`), and the client's SkillLine ids → the game's profession and craft ids: what a trainer teaches. */
+  classes: Record<string, string>;
+  skills: ReadonlyMap<number, string>;
   /** The pools the spawn points name. */
   pools: PoolBook;
   cfg: PlacesConfig;
@@ -98,6 +109,8 @@ export interface PlacesReport {
   nodes: { total: number; placed: number; spots: number };
   /** The zones' ordinary monsters (`ZoneDef.mobs`): how many have spots, how many have none (no spawn point inside the zone's box), and the spots they became. */
   mobs: { total: number; placed: number; spots: number; unplaced: string[] };
+  /** The people written into the zones (`ZoneDef.people`): how many, by role and by capital. */
+  people: { total: number; roles: Record<string, number>; cities: Record<string, number> };
   /** The spawn grid written into the zones (`ZoneDef.spawns`): points, the sets of alternatives, the pools of the zones' tables, and how many pools of the dump stand in more than one zone's table. */
   grid: { mobPoints: number; nodePoints: number; sets: number; pools: number; sharedPools: number };
   quests: Record<'alliance' | 'horde', SideTally>;
@@ -303,6 +316,23 @@ export function planNodeStrays(
 const NPC_VENDOR = 4;
 const NPC_FLIGHT = 8;
 const NPC_INNKEEPER = 128;
+/** GossipDef.h: the gossip option that binds the hearthstone. */
+const GOSSIP_OPTION_INNKEEPER = 8;
+
+/**
+ * What an innkeeper is, the one definition (the inns and the `innkeeper` role here, the innkeepers' goods in build.ts): a creature template with the innkeeper flag whose
+ * gossip menu holds the innkeeper option. CMaNGOS offers that option (`option_id` 8, GossipDef.h) when the option's `npc_option_npcflag` is among the creature's flags
+ * (Player::PrepareGossipMenu), and the binder opcode asks the flag (NPCHandler.cpp). The flag alone is not enough: nine creatures of the dump carry it (the horse, ram, raptor,
+ * kodo and saber sellers, the Kennel Master, Bashana Runetotem) and have no such option in their menu, so a hero cannot make their stand his home. Every creature that has
+ * one is titled « Innkeeper » (45 of 45).
+ */
+export function innkeeperRule(T: (name: string) => Cols): (template: Value[]) => boolean {
+  const ct = T('creature_template');
+  const menus = new Set<number>();
+  const g = T('gossip_menu_option');
+  for (const r of g.rows) if (g.num(r, 'option_id') === GOSSIP_OPTION_INNKEEPER && (g.num(r, 'npc_option_npcflag') & NPC_INNKEEPER)) menus.add(g.num(r, 'menu_id'));
+  return (r) => (ct.num(r, 'NpcFlags') & NPC_INNKEEPER) !== 0 && menus.has(ct.num(r, 'GossipMenuId'));
+}
 const ZONE_ID = (n: number): string => `zone:${n}`;
 const entryOf = (id: string): number => Number(/(\d+)/.exec(id)![1]);
 
@@ -327,6 +357,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
     graveyardsOffMap: 0,
     nodes: { total: 0, placed: 0, spots: 0 },
     mobs: { total: 0, placed: 0, spots: 0, unplaced: [] },
+    people: { total: 0, roles: {}, cities: {} },
     grid: { mobPoints: 0, nodePoints: 0, sets: 0, pools: 0, sharedPools: 0 },
     quests: { alliance: tally(), horde: tally() },
     summary: [],
@@ -510,8 +541,68 @@ export function planPlaces(input: PlacesInput): PlacesReport {
 
   /* --- the zones' service NPCs --- */
   const zoneIndex = new Map(zones.map((z) => [Number(z.id.slice('zone:'.length)), z] as const));
-  for (const z of zones) z.places = { inns: [], flights: [], vendors: [], graveyards: [] };
+  for (const z of zones) {
+    z.places = { inns: [], flights: [], vendors: [], graveyards: [] };
+    z.people = [];
+  }
   const flag = (r: Value[], bit: number): boolean => (ct.num(r, 'NpcFlags') & bit) !== 0;
+  const binds = innkeeperRule(T);
+  // The capitals: each one's area is checked against the client's AreaTable, its whole-area box (UiMapAssignment) read once.
+  const cityBox = new Map<CityId, { map: number; box: number[] }>();
+  for (const c of CITIES) {
+    const want = cfg.cities?.[c];
+    if (!want) throw new Error(`config.positions.cities has no ${c}`);
+    const row = input.areas.rows.find((a) => Number(a.ID) === want.area);
+    if (!row || row.AreaName_lang !== want.name) throw new Error(`config.positions.cities.${c}: AreaTable id ${want.area} is "${row?.AreaName_lang ?? 'missing'}", not "${want.name}"`);
+    const e = zoneExtents(input.uiMapAssignments, [want.area]).get(want.area)!;
+    cityBox.set(c, { map: e.map, box: e.box });
+  }
+  const cityOf = (map: number, x: number, y: number): CityId | undefined => {
+    const chain = input.areaChain?.(map, x, y) ?? [];
+    return CITIES.find((c) => {
+      const b = cityBox.get(c)!;
+      return chain.includes(cfg.cities[c].area) || (b.map === map && x >= b.box[0] && x <= b.box[2] && y >= b.box[1] && y <= b.box[3]);
+    });
+  };
+  // What a trainer teaches: TrainerType (0 a class's, 1 riding, 2 a trade skill, 3 a hunter's pets: read from how CMaNGOS's Creature::IsTrainerOf uses it and the dump's own trainers); a trade skill is the skill line most of its trainer rows ask (`reqskill`), from its own rows and its template's.
+  const trainerRows = (name: string): Map<number, Map<number, number>> => {
+    const t = T(name);
+    const out = new Map<number, Map<number, number>>();
+    for (const r of t.rows) {
+      const skill = t.num(r, 'reqskill');
+      if (!skill) continue;
+      const m = out.get(t.num(r, 'entry')) ?? out.set(t.num(r, 'entry'), new Map()).get(t.num(r, 'entry'))!;
+      m.set(skill, (m.get(skill) ?? 0) + 1);
+    }
+    return out;
+  };
+  const ownSkills = trainerRows('npc_trainer');
+  const templateSkills = trainerRows('npc_trainer_template');
+  const trainsOf = (r: Value[], entry: number): Person['trains'] => {
+    switch (ct.num(r, 'TrainerType')) {
+      case 0: {
+        const id = ct.num(r, 'TrainerClass');
+        if (!id) return undefined;
+        if (!input.classes[id]) throw new Error(`creature ${entry}: TrainerClass ${id} is no class of config.json \`classes\``);
+        return { class: input.classes[id] };
+      }
+      case 1:
+        return 'riding';
+      case 3:
+        return 'pets';
+      case 2: {
+        const tally = new Map<number, number>();
+        for (const m of [ownSkills.get(entry), templateSkills.get(ct.num(r, 'TrainerTemplateId'))]) for (const [k, n] of m ?? []) tally.set(k, (tally.get(k) ?? 0) + n);
+        const best = [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+        if (!best) return undefined;
+        const profession = input.skills.get(best[0]);
+        return profession ? { profession } : { skill: best[0] };
+      }
+      default:
+        throw new Error(`creature ${entry}: TrainerType ${ct.num(r, 'TrainerType')} is unknown`);
+    }
+  };
+  const ROLE_BITS: Record<PersonRole, number> = { vendor: 0x4, flight: 0x8, trainer: 0x10, innkeeper: 0x80, banker: 0x100, guild: 0x200, tabard: 0x400, battlemaster: 0x800, auctioneer: 0x1000, stable: 0x2000, repair: 0x4000 };
   for (const s of input.creatures) {
     const l = creatureAt.get(s)!;
     const zone = l.zone === null ? undefined : zoneIndex.get(l.zone);
@@ -520,7 +611,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
       const r = ctRows.get(entry);
       if (!r || strayOf.get(s)?.has(entry)) continue;
       const kinds: Array<'inns' | 'flights' | 'vendors'> = [];
-      if (flag(r, NPC_INNKEEPER)) kinds.push('inns');
+      if (binds(r)) kinds.push('inns');
       if (flag(r, NPC_FLIGHT)) kinds.push('flights');
       if (flag(r, NPC_VENDOR) && input.sellsSupplies(entry)) kinds.push('vendors');
       for (const k of kinds) {
@@ -529,6 +620,24 @@ export function planPlaces(input: PlacesInput): PlacesReport {
         if (sides.length === 1) mark.side = sides[0];
         zone.places![k].push(mark);
         report.landmarks[k]++;
+      }
+      const roles = PERSON_ROLES.filter((role) => (role === 'innkeeper' ? binds(r) : flag(r, ROLE_BITS[role])));
+      if (roles.length) {
+        const person: Person = { entry, name: input.nameOf(entry), at: [Math.round(l.x), Math.round(l.y)], roles };
+        const title = ct.str(r, 'SubName').trim();
+        if (title) person.title = title;
+        const sides = sidesOf(entry);
+        if (sides.length === 1) person.side = sides[0];
+        if (roles.includes('trainer')) {
+          const trains = trainsOf(r, entry);
+          if (trains) person.trains = trains;
+        }
+        const city = cityOf(s.map, l.x, l.y);
+        if (city) person.city = city;
+        zone.people!.push(person);
+        report.people.total++;
+        for (const role of roles) report.people.roles[role] = (report.people.roles[role] ?? 0) + 1;
+        if (city) report.people.cities[city] = (report.people.cities[city] ?? 0) + 1;
       }
     }
   }
@@ -557,6 +666,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
       report.landmarks.graveyards++;
     }
   }
+  for (const z of zones) z.people!.sort((a, b) => a.entry - b.entry || a.at[0] - b.at[0] || a.at[1] - b.at[1]);
   for (const z of zones) for (const k of ['inns', 'flights', 'vendors', 'graveyards'] as const) z.places![k].sort((a, b) => a.entry - b.entry || a.at[0] - b.at[0] || a.at[1] - b.at[1]);
 
   /* --- the zones' spawn grid: the exact points of the resource nodes and of the ordinary monsters (the camps are derived from them, content/camps.ts) --- */
@@ -575,6 +685,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
     who: [...s.who].sort((a, b) => a[0] - b[0]),
     respawn: [Math.round(s.spawn.respawnRange![0]), Math.round(s.spawn.respawnRange![1])],
     pool: s.spawn.pool ?? null,
+    chance: s.spawn.poolChance ?? 0,
   });
   const dropped = new Set<number>();
   const poolZones = new Map<string, Set<number>>();
@@ -778,6 +889,7 @@ export function formatPlaces(r: PlacesReport): string[] {
   const L: string[] = [];
   const sort = (m: Record<string, number>) => Object.entries(m).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k} ${v}`).join(', ');
   L.push(`Quest places: ${r.zones} zones; ${r.points} spawn points became ${r.spots} spots.`);
+  L.push(`People: ${r.people.total} who serve (${Object.entries(r.people.roles).map(([k, v]) => `${k} ${v}`).join(', ')}); in a capital: ${Object.entries(r.people.cities).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
   L.push(`Spawn grid: ${r.grid.mobPoints} monster points and ${r.grid.nodePoints} node points, ${r.grid.sets} sets of alternatives, ${r.grid.pools} pools in the zones' tables (${r.grid.sharedPools} pools of the dump stand in more than one zone's table).`);
   L.push(`Creature spawn points: ${r.spawns.total}; ${r.spawns.kept} in the zone the build labelled them, ${r.spawns.moved} in another zone's box than their label, ${r.spawns.outside} in no zone's box (capitals' streets and the like: their spots name a map).`);
   L.push(`Landmarks: ${r.landmarks.inns} innkeepers, ${r.landmarks.flights} flight masters, ${r.landmarks.vendors} food or drink vendors, ${r.landmarks.graveyards} graveyards (${r.graveyardsOffMap} more on another continent than the zone's picture, left out). Monsters: ${r.mobs.placed} of ${r.mobs.total} with spots (${r.mobs.spots} spots; the others have no spawn point inside their zone's box, listed in quest-places-missing.txt). Nodes: ${r.nodes.placed} of ${r.nodes.total} with spots (${r.nodes.spots} spots).`);

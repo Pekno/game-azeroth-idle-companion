@@ -150,7 +150,7 @@ describe('the quests\' positions', () => {
 
   it('counts the zones\' landmarks and nodes', () => {
     const total = (k: 'inns' | 'flights' | 'vendors') => zones.reduce((s, z) => s + z.places![k].length, 0);
-    expect([total('inns'), total('flights'), total('vendors')]).toEqual([53, 61, 244]);
+    expect([total('inns'), total('flights'), total('vendors')]).toEqual([45, 61, 244]);
     const nodes = zones.flatMap((z) => z.nodes);
     expect(nodes).toHaveLength(344);
     expect(nodes.filter((n) => n.at).length).toBe(340);

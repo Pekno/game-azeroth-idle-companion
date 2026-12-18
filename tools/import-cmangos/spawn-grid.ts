@@ -3,7 +3,7 @@ import type { PoolBook } from './places.ts';
 
 /*
  * The exact spawn points of a zone's monsters and nodes, as the world holds them (issue #497, types/spawns.ts): one entry per point with who spawns there
- * (one monster or node, or the alternatives and their chances), its respawn time and its pool, packed into rows of points that share all three.
+ * (one monster or node, or the alternatives and their chances), its respawn time, its pool and its chance in it, packed into rows of points that share all four.
  * Pure: called by places.ts with the points it has already put in their zones (strays and the node places nobody can walk to left out).
  */
 
@@ -14,6 +14,8 @@ export interface GridPoint {
   who: Array<[number, number]>;
   respawn: readonly [number, number];
   pool: string | null;
+  /** Its chance in the pool, in percent as the dump stores it; 0 when none (or in no pool). */
+  chance: number;
 }
 
 const poolOrder = (a: string, b: string): number => {
@@ -40,7 +42,7 @@ export function writeGrid(mobs: readonly GridPoint[], nodes: readonly GridPoint[
   const index = new Map(order.map((k, i) => [k, i] as const));
   const pools: SpawnPool[] = order.map((k) => {
     const parent = book.parent(k);
-    return [book.limit(k), parent === null ? -1 : index.get(parent)!];
+    return [book.limit(k), parent === null ? -1 : index.get(parent)!, parent === null ? 0 : book.chance(k)];
   });
 
   const setKeys = new Map<string, SpawnSet>();
@@ -55,19 +57,19 @@ export function writeGrid(mobs: readonly GridPoint[], nodes: readonly GridPoint[
       if (!alone && !withSets) throw new Error(`${what}: a node point at (${p.x}, ${p.y}) has several possible nodes (${JSON.stringify(p.who)})`);
       const who = alone ? p.who[0][0] : -(setIndex.get(JSON.stringify(p.who))! + 1);
       const pool = p.pool === null ? -1 : index.get(p.pool)!;
-      const key = `${who}|${pool}|${p.respawn[0]}|${p.respawn[1]}`;
-      const row = rows.get(key) ?? rows.set(key, [who, pool, p.respawn[0], p.respawn[1]]).get(key)!;
+      const key = `${who}|${pool}|${p.chance}|${p.respawn[0]}|${p.respawn[1]}`;
+      const row = rows.get(key) ?? rows.set(key, [who, pool, p.chance, p.respawn[0], p.respawn[1]]).get(key)!;
       row.push(p.x, p.y);
     }
-    // Rows by who, pool and respawn; the points of a row by x, then y: a rebuild is the same file byte for byte.
+    // Rows by who, pool, chance and respawn; the points of a row by x, then y: a rebuild is the same file byte for byte.
     return [...rows.values()]
       .map((r): SpawnRow => {
         const xy: Array<[number, number]> = [];
-        for (let i = 4; i < r.length; i += 2) xy.push([r[i], r[i + 1]]);
+        for (let i = 5; i < r.length; i += 2) xy.push([r[i], r[i + 1]]);
         xy.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-        return [r[0], r[1], r[2], r[3], ...xy.flat()];
+        return [r[0], r[1], r[2], r[3], r[4], ...xy.flat()];
       })
-      .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]);
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]);
   };
 
   return { mobs: rowsOf(mobs, true), nodes: rowsOf(nodes, false), ...(sets.length ? { sets } : {}), ...(pools.length ? { pools } : {}) };

@@ -1,5 +1,6 @@
 import type { NodeDef } from './gathering.ts';
 import type { MobDef } from './monsters.ts';
+import type { Person } from './people.ts';
 import type { ZoneExtent, ZonePlaces } from './places.ts';
 import type { QuestDef } from './quests.ts';
 import type { ZoneSpawns } from './spawns.ts';
@@ -51,6 +52,8 @@ export interface ZoneDef {
    * race from it, falling back to the side's races.
    */
   townRaces: Record<'alliance' | 'horde', Record<string, number>>;
+  /** The people who serve in it (vendors, trainers, innkeepers, bankers…), one per spawn point (`types/people.ts`). Optional until the import has run. */
+  people?: Person[];
   /** The exact spawn points of its monsters and nodes (`types/spawns.ts`); their `at` camps are derived from it at build. Optional until the import has run. */
   spawns?: ZoneSpawns;
   /** Every monster of the zone, elites included (by rank). */
