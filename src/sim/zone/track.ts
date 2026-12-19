@@ -44,7 +44,7 @@ export function suggestZone(g: Game, level: number = g.player.level): ZoneDef {
   const geared = fit.filter((z) => fightable(g, z, L) && gearedFor(g, z));
   // (A geared zone that is dry, as the grey and the put-off quests leave it, is not a place to stay while another zone of the hero's band has quests: the easier ground among those, 2026-12-06. When their gear reaches none, the easiest zone stays the pick, quests or not.)
   if (geared.length && !left(geared[0])) {
-    const busy = fit.filter((z) => left(z) > 0).sort((a, b) => enemy(a) - enemy(b) || bandMid(a) - bandMid(b) || left(b) - left(a));
+    const busy = fit.filter((z) => left(z) > 0 && fightable(g, z, L)).sort((a, b) => enemy(a) - enemy(b) || bandMid(a) - bandMid(b) || left(b) - left(a));
     if (busy.length) return busy[0];
   }
   if (geared.length) return geared[0];

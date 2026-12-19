@@ -10,7 +10,7 @@ import { encounterWeight, pullPool } from './mobs.ts';
 import { enderSpots, giverSpots, hubSpots, lineSpots, logWork, taskSpots } from './log.ts';
 import { legMs, rideOf, routeAt, routeBetween, routeCut, routeMs, segMs, type Route, type RouteSeg } from './path.ts';
 import { questsReady } from '../quests.ts';
-import { deliverOnly, goalLine, lineMet } from './quests.ts';
+import { deliverOnly, giveUp, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
 import { ghostRunMs, hearthLeftMs, heroGhost, routeNow, walkHome } from './trip.ts';
@@ -195,6 +195,12 @@ function planLeg(g: Game): WalkLeg {
   const z = g.zone;
   if (z.track[z.outing] && checkStuck(g)) z.leg = null;
   if (!routed(g)) return planStop(g);
+  // An objective stop works its own quest (logWork keeps the quest under way): the nearest one may be another, whose spot the route visits at its own stop.
+  const own = z.track[z.outing];
+  if (own?.kind === 'objective' && own.plan && !own.failed) {
+    const mine = z.log.find((t) => t.plan === own.plan && !t.done);
+    if (mine) z.task = mine;
+  }
   const leg = planStop(g);
   const node: OutingNode | undefined = z.track[z.outing];
   if (!node || node.failed || node.met || leg.flat || !realWalks(g)) return leg;
@@ -203,6 +209,9 @@ function planLeg(g: Game): WalkLeg {
   // A stop whose way is none (a zone with a grid and no path to it) is failed; the route goes on.
   if (leg.yd > 0 && leg.from !== leg.to && !leg.route && g.content.walkGrids?.[g.player.zone]) {
     node.failed = true;
+    // Its quest is given up (back after `quest.backLevels` levels, as any quest given up): left in the log, the refresh would make the same stop again at every step.
+    const lost = node.kind === 'objective' ? logWork(g) : null;
+    if (lost) giveUp(g, lost, 'aucun chemin n’y mène');
     return flat(g, 'fight', z.outing);
   }
   if (leg.from[0] === leg.to[0] && leg.from[1] === leg.to[1]) return leg;
@@ -210,8 +219,10 @@ function planLeg(g: Game): WalkLeg {
   const hits = meetAlong(g, pts, z.metPts);
   const found: OutingNode[] = hits.map((h) => ({ kind: 'fight', met: true, mob: h.p.mob, point: h.p.i, at: [Math.round(h.meet[0]), Math.round(h.meet[1])] }));
   for (const h of hits) z.metPts.add(h.p.i);
-  // (The extras of a stop's walk are drawn once: the walk planned again after a fight on the way covers the same ground.)
-  const extras = node.drawn ? [] : extrasFor(g, leg.yd, z.routeYd);
+  // (The extras of a stop's walk are drawn once: the walk planned again after a fight on the way covers the same ground. Only a stop of the route draws them: an extra's own walk, to a rare's or a
+  // node's spot, drew extras again, each with its own walk, and the track grew without end.)
+  const routeStop = !!node.goal || node.kind === 'quest' || node.kind === 'objective' || (node.kind === 'fight' && !!node.grind);
+  const extras = node.drawn || !routeStop ? [] : extrasFor(g, leg.yd, z.routeYd);
   if (!node.drawn) z.routeYd += leg.yd;
   node.drawn = true;
   if (!found.length && !extras.length) return leg;
