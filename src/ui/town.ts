@@ -57,7 +57,7 @@ import { specLabel, spent } from '../sim/talents.ts';
 import { learnable, upcoming, resetBlock, respecPrice, roleBlock, specName, trainBlock, trainerName, type Learnable } from '../sim/trainer.ts';
 import { SUPPLY_KINDS, type Item, type MealKind, type PotionKind, type Role, type SupplyKind } from '../sim/types.ts';
 import { farDamage, hearthBlocked, homeNameOf, nightTown, townNameOf } from '../sim/zone.ts';
-import { townPages } from '../sim/towns.ts';
+import { buildTowns, townPages } from '../sim/towns.ts';
 import { bindBars, frameArt, frameTitle, frameX, ringImg, scrollPart, scrollWidth, setFramed, syncBars } from './frame.ts';
 import { $, artImg, at, cap, cbx, coins, durText, esc, FACTION_COLOR, factionCrest, FRAME_K, frameImg, linkAttr, QC, RANK_COLOR, repBar, RL, slotLine, standingText, TONE, wearCls } from './kit.ts';
 import { dummyBody, dummyDoor } from './dummy.ts';
@@ -337,7 +337,7 @@ const TOWN_TABS: ReadonlyArray<readonly [TownTab, string]> = [
 /** The tabs the night's town opens, in the window's fixed order (every tab in a content with no towns). */
 export function openTabs(g: Game): ReadonlyArray<readonly [TownTab, string]> {
   const town = nightTown(g);
-  if (!town) return TOWN_TABS;
+  if (!town) return buildTowns(g.content).length ? [] : TOWN_TABS;
   const pages = townPages(g, town);
   return TOWN_TABS.filter(([t]) => pages.includes(t));
 }
