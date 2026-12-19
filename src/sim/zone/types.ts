@@ -147,6 +147,8 @@ export interface OutingNode {
   met?: true;
   /** Just added to the route: the bar flashes it once. Runtime, never saved. */
   fresh?: true;
+  /** Runtime only: the extras of the walk to this stop were drawn (once a stop: a walk planned again after a fight on the way draws none). */
+  drawn?: true;
   /** The quest a giver hands out, and its objective. */
   plan?: QuestPlan;
   /** The rare monster a `rare` step holds (rolled with the track). */
