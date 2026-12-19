@@ -995,7 +995,7 @@ describe('a raid night in absence', () => {
 });
 
 describe('the towns in the catch-up (issue #502)', () => {
-  it('ends the nights at the same towns, with the same trips, as the live game on the same seed', () => {
+  it('ends the first trip night at the same town as the live game on the same seed', () => {
     const save = trainerSave();
     const nights = (g: Game, run: ((ms: number) => void)): string[] => {
       const seen: string[] = [];

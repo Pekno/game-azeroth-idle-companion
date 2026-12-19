@@ -110,7 +110,10 @@ export function homeTown(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDe
 export function nightTown(g: Game): Town | null {
   const z = g.zone;
   const t = z.town ? townById(g.content, z.town) : null;
-  return t ?? homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null);
+  if (t) return t;
+  const home = homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null);
+  // A home in another zone with no leg to it (the night stayed here with no town): none, never another zone's street, pages or name.
+  return home && home.zone !== g.player.zone && z.phase === 'inn' ? null : home;
 }
 
 /** The name of the night's town, else the zone's inn as the content names it. For the sim's chat lines. */
