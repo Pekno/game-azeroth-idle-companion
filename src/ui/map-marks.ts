@@ -3,7 +3,8 @@ import { zoneById } from '../content/index.ts';
 import type { ZoneDef } from '../content/types.ts';
 import { sideNodes } from '../sim/flights.ts';
 import { sideOf } from '../sim/zone/walk.ts';
-import { destination, heroPlace, metresText, pathNote, pictureStep, placeOn, walkLine, zoneMapMarks, type MapMark, type MarkKind, type SegKind } from '../render/zone-marks.ts';
+import { routeLine, routeMet } from '../sim/zone/stops.ts';
+import { destination, heroPlace, metresText, pathNote, pictureStep, placeOn, walkLine, zoneMapMarks, MARK_NAME, type MapMark, type MarkKind, type SegKind } from '../render/zone-marks.ts';
 import type { App } from './types.ts';
 import { esc, imTall, imWhole, TONE } from './kit.ts';
 import { hideTip, placeTip } from './tooltip.ts';
@@ -119,11 +120,13 @@ export function zoneDocks(app: App, zd: ZoneDef): (MapMark & { ic: string; dests
 function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
   const g = app.game;
   const own = zd.id === g.player.zone && g.mode === 'zone';
-  return [...(own ? zoneMapMarks(g).filter((m) => m.ic && m.kind !== 'flight') : []), ...zoneFlights(app, zd), ...zoneDocks(app, zd)];
+  // The fights met on the route (#481, step 12): the sword where each is, never every spawn of the zone.
+  const met = own ? routeMet(g).map((at): MapMark => ({ kind: 'met', ic: 'objPack', at, title: MARK_NAME.met, lines: ['Un monstre te voit passer ici.'] })) : [];
+  return [...(own ? zoneMapMarks(g).filter((m) => m.ic && m.kind !== 'flight') : []), ...met, ...zoneFlights(app, zd), ...zoneDocks(app, zd)];
 }
 
 /** Each kind's height on the picture (screen pixels). */
-const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 16, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14, dock: 16 };
+const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 16, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14, dock: 16, met: 12 };
 /** The destination's icon, a little bigger than the marks it may sit on. */
 const DEST_PX = 18;
 
@@ -176,7 +179,7 @@ function build(app: App, layer: HTMLElement): void {
   const { html, sig } = marksHTML(app);
   shown = sig;
   layer.innerHTML =
-    `<svg class="wmline" width="100%" height="100%"><path class="wml land" d=""></path><path class="wml water" d=""></path><path class="wml ride" d=""></path></svg>` +
+    `<svg class="wmline" width="100%" height="100%"><path class="wml route" d=""></path><path class="wml land" d=""></path><path class="wml water" d=""></path><path class="wml ride" d=""></path></svg>` +
     `<div class="wmmarks">${html}</div>` +
     `<i class="wmk wmdest" hidden></i>` +
     `<img class="wmhero" src="${arrow.url}" width="${arrow.width * 2}" height="${arrow.height * 2}" alt="">`;
@@ -257,6 +260,13 @@ export function renderMapLive(app: App): void {
   hero.style.top = `${(v * H).toFixed(1)}px`;
   hero.style.transform = `translate(-50%,-50%) rotate(${lastHeading}rad)`;
   hero.classList.toggle('ghost', place.ghost);
+  // The route of the outing, under the walk's own line and the marks (#481, step 12).
+  let rd = '';
+  routeLine(g).forEach((p, i) => {
+    const [pu, pv] = placeOn(ex.box, p);
+    rd += `${i ? 'L' : 'M'}${(pu * W).toFixed(1)} ${(pv * H).toFixed(1)}`;
+  });
+  layer.querySelector<SVGPathElement>('.wml.route')?.setAttribute('d', rd.includes('L') ? rd : '');
   const dest = destination(g);
   const paths = SEGS.map((k) => layer.querySelector<SVGPathElement>(`.wml.${k}`)!);
   const mark = layer.querySelector<HTMLElement>('.wmdest')!;
@@ -368,6 +378,8 @@ export function legendHTML(app: App): string {
   if (count('ender')) part('questComplete', `${count('ender')} à rendre`);
   if (count('incomplete')) part('questIncomplete', `${count('incomplete')} en cours`);
   if (count('objective')) part('objPack', `${count('objective')} objectif${count('objective') > 1 ? 's' : ''}`);
+  // The route of the outing: its line, the fights on the way, the objectives and the hand-ins it goes through.
+  if (routeLine(g).length > 1) lines.push(`<div class="mzl2"><span class="mzn2"><i class="mzrt"></i>itinéraire</span><span class="mzn2">${icon('objPack', 12)}combat sur le chemin</span><span class="mzn2">${icon('objPack', 12)}objectif</span><span class="mzn2">${icon('questComplete', 12)}à rendre</span></div>`);
   lines.push(`<div class="mzl2">${quests.length ? quests.join('') : esc('Aucune quête à placer ici.')}</div>`);
   // The nearest of each, two to a line (the panel has room for four lines in all; the names are on the marks' tooltips).
   const near: [string | undefined, string][] = [];

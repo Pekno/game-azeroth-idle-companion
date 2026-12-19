@@ -10,7 +10,9 @@ import { mobXp } from '../scale.ts';
 import { enderSpots, hubSpots, hubWork, logReady, logWorkable, taskSpots } from './log.ts';
 import { encounterWeight, meetLevel, pullPool, rareMobs } from './mobs.ts';
 import { nodeShare } from './track.ts';
-import { heroAt, nearestSpot, realWalks, type Pt } from './walk.ts';
+import { heroAt, heroNow, homeSpot, nearestSpot, realWalks, type Pt } from './walk.ts';
+import { routeCut } from './path.ts';
+import { roadK } from '../mount.ts';
 import { nodePoints, zonePoints } from './spawns.ts';
 import { fightable } from './danger.ts';
 import type { OutingNode } from './types.ts';
@@ -319,4 +321,55 @@ export function stopYards(g: Game, i: number): number {
   for (let j = i - 1; j >= 0 && !from; j--) if (!z.track[j].met && z.track[j].at) from = z.track[j].at!;
   from ??= i >= z.outing ? here(g) : null;
   return from ? Math.max(floor, Math.hypot(to[0] - from[0], to[1] - from[1])) : floor;
+}
+
+/**
+ * The nodes of the route the maps show (read-only): from the one at `z.outing` (the leg under way leads to it) up to the `route.ahead`-th stop, the fights met
+ * on the way (`met`) between them included; `walking` is whether the leg under way has a path to draw.
+ */
+function routeAhead(g: Game): { nodes: OutingNode[]; walking: boolean } {
+  const z = g.zone;
+  const leg = z.leg;
+  const walking = !!leg && !leg.done && !leg.flat && z.phase === 'wait' && leg.step === z.outing && !!leg.route;
+  const nodes: OutingNode[] = [];
+  let stops = 0;
+  for (let i = z.outing; i < z.track.length && stops < R.ahead + 1; i++) {
+    const n = z.track[i];
+    if (!n.met) stops++;
+    if (stops <= R.ahead + 1 && n.at && !n.failed) nodes.push(n);
+  }
+  return { nodes, walking };
+}
+
+/**
+ * The route as a polyline for the zone map and the minimap (#481, step 12, read-only, never draws): the path of the leg under way from where the hero
+ * stands (`heroNow`), then straight lines through the next stops' places (`route.ahead` of them, the fights met on the way between), then home
+ * (`homeSpot`, from the last of them). Empty in a world with no positions or out of a zone.
+ */
+export function routeLine(g: Game): Pt[] {
+  if (g.mode !== 'zone' || !realWalks(g)) return [];
+  const z = g.zone;
+  const start = heroNow(g) ?? heroAt(g);
+  const pts: Pt[] = [start];
+  const push = (p: Pt): void => {
+    const l = pts[pts.length - 1];
+    if (l[0] !== p[0] || l[1] !== p[1]) pts.push([p[0], p[1]]);
+  };
+  const { nodes, walking } = routeAhead(g);
+  let skip = 0;
+  if (walking && z.leg?.route) {
+    const r = z.leg.route;
+    for (const p of r.pts.slice(routeCut(r, z.t, roadK(g)).seg + 1)) push(p);
+    // The node at `z.outing` is where that path ends.
+    if (z.track[z.outing]?.at) skip = 1;
+  }
+  for (const n of nodes.slice(skip)) push(n.at!);
+  push(homeSpot(g, pts[pts.length - 1]).at);
+  return pts;
+}
+
+/** The places of the fights met on the route ahead (the swords on the maps): only these, never every spawn of the zone. */
+export function routeMet(g: Game): Pt[] {
+  if (g.mode !== 'zone' || !realWalks(g)) return [];
+  return routeAhead(g).nodes.filter((n) => n.met).map((n): Pt => [n.at![0], n.at![1]]);
 }
