@@ -16,6 +16,7 @@ import { roadK } from '../mount.ts';
 import { nodePoints, zonePoints } from './spawns.ts';
 import { fightable } from './danger.ts';
 import type { OutingNode } from './types.ts';
+import { endOrder } from './order.ts';
 
 /*
  * The route of an outing as a list of stops (#481, step 4): where the hero goes, built from the quest log, never drawing from a stream and never
@@ -247,6 +248,7 @@ export const routed = (g: Game): boolean => g.mode === 'zone' && g.zone.routeTra
 
 /** A stop is the one the other stands for: the same kind, and the same quest, or (a giver's hub) within a hub's reach. */
 function sameStop(a: OutingNode, b: OutingNode): boolean {
+  if (a.order || b.order) return !!a.order && !!b.order;
   if (a.kind !== b.kind) return false;
   if (a.goal || b.goal) return !!a.goal && !!b.goal && a.mob === b.mob && a.point === b.point;
   if (a.kind === 'objective') return !!a.plan && a.plan === b.plan;
@@ -267,9 +269,11 @@ export function refreshRoute(g: Game): void {
   // The grind a stuck route fell back on stays until it is played (or the outing ends): the log's stops do not come back over it.
   if (grindPending(z)) return;
   // What stays: the nodes up to the next route stop, the extras and fights on the way that lead to it included (drawn once), and the stop itself.
-  const isStop = (n: OutingNode): boolean => !!n.goal || n.kind === 'quest' || n.kind === 'objective' || (n.kind === 'fight' && !!n.grind);
+  const isStop = (n: OutingNode): boolean => !!n.order || !!n.goal || n.kind === 'quest' || n.kind === 'objective' || (n.kind === 'fight' && !!n.grind);
   let k = z.outing;
   while (z.track[k] && !isStop(z.track[k])) k++;
+  // An order's nodes (a camp's fights) are one stop: all of them stay.
+  while (z.track[k]?.order && z.track[k + 1]?.order) k++;
   const kept = z.track[k];
   const first = kept ?? null;
   const from = first?.at ?? here(g);
@@ -307,6 +311,8 @@ export function checkStuck(g: Game): boolean {
   const idle = g.time - Math.max(z.lastGainAt, z.lastStopAt) >= R.stuckMs;
   const failed = ahead.length > 0 && ahead.every((n) => n.failed);
   if (!idle && !failed) return false;
+  // An order that makes no progress ends with the rest (the route's own fallback follows).
+  if (g.player.mapOrder) endOrder(g, 'stuck');
   const camp = bestCamp(g);
   z.stuck = failed ? 'chemins impossibles' : 'rien ne progresse';
   z.lastGainAt = z.lastStopAt = g.time;
