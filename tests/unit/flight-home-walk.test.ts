@@ -77,3 +77,17 @@ describe('a reroute during the home walk', () => {
     expect(g2.zone.travel!.route!.legs[0].home).toBe(true);
   });
 });
+
+describe('the lead of a trip while the stone is on its cooldown', () => {
+  it('is the walk home from where the hero stands, whatever the road walked', () => {
+    const g = new Game({ seed: 5, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Voleur' }), gold: 100_000 } });
+    g.player.hearthCd = 60_000;
+    const near = tripTo(g, TO(g))!;
+    // An hour of road walked (a route has no length, #481: the outing's walks add up past the planner's horizon): the lead is still the walk home that is played.
+    g.zone.walked = 3_600_000;
+    const far = tripTo(g, TO(g))!;
+    expect(far.hearth).toBe(false);
+    expect(far.lead).toBe(near.lead);
+    expect(far.lead).toBeLessThan(60_000);
+  });
+});
