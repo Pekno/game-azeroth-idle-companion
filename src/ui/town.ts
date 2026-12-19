@@ -65,6 +65,7 @@ import { dummyRunning } from '../sim/dummy.ts';
 import { effectSummary } from './spell-text.ts';
 import { SHADE_COLOR } from './trade.ts';
 import { bindTip, bindTipOf, hideTip, placeTip } from './tooltip.ts';
+import { GOAL_NAMES } from './goal-model.ts';
 import type { App, TownTab } from './types.ts';
 
 /*
@@ -1621,7 +1622,7 @@ function merchantBand(app: App, r: Rect): string {
     return `<div class="mband" style="${at(r)}">${first}${note}</div>`;
   }
   const tag = price ? `<span class="mtag" style="color:${price.color}" title="${esc(price.say)}">${esc(price.tag)}</span>` : '';
-  return `<div class="mband" style="${at(r)}">${first}<div class="mline">${innShopBox(g)}${tag}</div></div>`;
+  return `<div class="mband" style="${at(r)}">${first}<div class="mline">${innShopBox(g)}${tag}<button class="mgoal" data-act="openGoal" title="Objectif de la sortie : Quêtes, Chasser, Récolter ou Traquer.">Objectif : ${GOAL_NAMES[g.player.outingGoal.kind]} ▾</button></div></div>`;
 }
 
 /**

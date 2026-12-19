@@ -107,6 +107,7 @@
 
 /* new windows (alphabetical) */
 @import './main/bg/bg.css';
+@import './main/goal/goal.css';
 @import './main/guild/calendar.css';
 @import './main/hand/hand.css';
 @import './main/help/help.css';

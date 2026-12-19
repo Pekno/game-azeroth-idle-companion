@@ -32,7 +32,7 @@ export type AchTab = 'ach' | 'stats';
 /** What its left panel shows: the summary, a category, or one of exploration's continents (« Exploration » opens the first). */
 export type AchView = 'sum' | 'general' | 'quests' | 'ek' | 'kalimdor' | 'dungeons' | 'reputation' | 'pvp';
 /** The windows: the micro menu's (and the bag strip's), the Aventure window (A, the outing bar), the Fabrication window (T, the minimap's profession buttons). */
-export type WinId = 'wChar' | 'wQuest' | 'wGuild' | 'wLfg' | 'wBag' | 'wMap' | 'wAch' | 'wAdv' | 'wSpell' | 'wTalent' | 'wTrade' | 'wHelp' | 'wPet';
+export type WinId = 'wChar' | 'wQuest' | 'wGuild' | 'wLfg' | 'wBag' | 'wMap' | 'wAch' | 'wAdv' | 'wSpell' | 'wTalent' | 'wTrade' | 'wHelp' | 'wPet' | 'wGoal';
 
 /** The Town window's tabs: the innkeeper, the blacksmith, the goods vendor (« Fournitures »: the bags), the guild registrar (« Registre »), the faction's emissary, the stables, the class trainer, the professions'. */
 export type TownTab = TownPage;
