@@ -4,6 +4,7 @@
 - The fights on the way are the real spawn points within CMaNGOS's aggro range of the path: `max(5, 18 + min(25, mobLevel - heroLevel))` yards, no cap in yards (18 / 25 / 43 / 5).
 - The bar shows the stops, the goal window picks the goal, the zone map draws the route, a non-modal summary greets the hero back home.
 - Docs of every topic page updated.
+- The e2e the route broke are adapted (QA's first gate, twelve tests): a spec that sets the road by hand takes it off the route (`z.routeTrack = null`, `docs/commands/e2e.md`), the stories no longer count an outing's steps, and two unit tests that play up to 90 minutes of frames get a 60 s timeout.
 
 Closes #481
 
@@ -65,6 +66,7 @@ The same block and seeds on this work caught up with `main`'s towns (#502: the n
 - **The stuck climb's bugs** (no question): the walk to an extra draws no extras (they drew more, each with its walk: a track of 5,395 nodes); an objective stop works its own quest, and a stop no path leads to gives its quest up and is not routed again; an extra or a failed stop is no « stop reached » for the stuck clock; the planner's pardon looks at the zones that hold a quest for the hero, and `suggestZone` no longer hands back a zone he lost (the last two are on `main` too: one seed of eight stuck there).
 - **No distance damage on a route** (`farSteps`, `sim/zone/trip.ts`), chosen by the session in the owner's place, asked back in #514: `far.damage` read the node's index, which on a route counts the fights met and the extras (50 to 130 an outing for 10 to 15 rolled steps), so monsters hit up to three times as hard. The plan removes the length and does not say what the rule becomes. A track set by hand keeps it; the rest's floor and the bar's « Éloignement » line follow.
 - **On a route the death cap counts the deaths of the last 15 minutes** (`death.outingWindowMs`), chosen by the session in the owner's place, asked back in #514: three deaths in one outing closed the zone, sized on outings of 10 to 20 minutes; a route's lasts an hour or more, the zones closed one after the other and the hero ended in a gray one.
+- The Aventure window's worn-gear rule is one line, « Rentrer si l’équipement < [25 %] » (the plan's mock; the goal window says « équipement < » too): on two lines, with « Rentrer quand l’équipement est sous », the left column no longer held without scrolling, and beside that label the threshold showed « 2 ».
 - « Sacs pleins » (`hearthWhenFull`) is on by default, the plan's choice 2: step 1 had left it off « until the route », and it is flipped once the route and the removal of the length are in. `tests/unit/climb-replay.test.ts` plays 6 hours (5 before): its hero has no quest in Durotar, grinds there and leaves in his fifth hour on the route.
 
 ## Open

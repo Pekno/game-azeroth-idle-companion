@@ -49,7 +49,8 @@ function frame(g: Game, w: WalkView, mv: PartyMoves, ticks = 1): void {
 const partner = (g: Game, name: string, extra: Partial<Mate> = {}): Mate => ({ ...g.group[0], me: undefined, temp: true, name, known: [], ...extra });
 
 describe('the group’s comings and goings', () => {
-  it('a stranger who joins walks from where they stood to their slot, and stays there', () => {
+  // (Up to 90 minutes of frames, 5 to 10 s alone: under the whole suite's load it passed the default 20 s.)
+  it('a stranger who joins walks from where they stood to their slot, and stays there', { timeout: 60_000 }, () => {
     const g = heroGame(3);
     const w = newWalk();
     const mv = newMoves();
@@ -84,7 +85,7 @@ describe('the group’s comings and goings', () => {
     expect(ms).toBeLessThanOrEqual(Math.ceil((STOP - tx) / SLOT_SPEED / 20) * 20 + 20);
   });
 
-  it('a partner who leaves casts their hearthstone where they stood, then is gone; a jump plays none of it', () => {
+  it('a partner who leaves casts their hearthstone where they stood, then is gone; a jump plays none of it', { timeout: 60_000 }, () => {
     const g = heroGame(3);
     const w = newWalk();
     const mv = newMoves();

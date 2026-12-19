@@ -11,7 +11,6 @@ export async function questGiver(ctx: Ctx): Promise<void> {
   const quest = await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    const i = z.track.findIndex((n: { kind: string }) => n.kind === 'quest');
     const zd = g.zoneDef();
     const def = zd.quests.find((q: { name: string; goals?: Array<{ kind: string; count: number }> }) => q.name === 'Sarkoth' && q.goals?.[0]?.kind === 'loot');
     const goal = def.goals[0];
@@ -27,9 +26,12 @@ export async function questGiver(ctx: Ctx): Promise<void> {
     const names = ['Vile Familiars', 'A Peon\u2019s Burden', "A Peon's Burden"];
     const keep = new Set([Number(def.id.slice(6)), ...zd.quests.filter((q: { name: string }) => names.includes(q.name)).map((q: { id: string }) => Number(q.id.slice(6)))]);
     for (const q of zd.quests) if (!keep.has(Number(q.id.slice(6)))) g.player.questChoice[Number(q.id.slice(6))] = 'skip';
-    z.track[i].plan = plan;
-    z.track[i + 1].plan = plan;
-    Object.assign(z, { outing: i, phase: 'wait', t: 0, fight: null, task: null, event: null });
+    // The road set by hand, off the outing's route: the giver and its objective next, then plain fights.
+    z.track.splice(0, z.track.length, { kind: 'quest', plan }, { kind: 'objective', plan }, ...Array.from({ length: 8 }, () => ({ kind: 'fight' })));
+    Object.assign(z, { routeTrack: null, outing: 0, phase: 'wait', t: 0, fight: null, task: null, event: null, leg: null });
+    // (The hero stands at Sarkoth's giver, by hand as for the two givers after him below: from where the road left them, the nearest giver is another.)
+    const spot = def.at.giver[0].at[0] as number[];
+    z.at = [spot[0], spot[1]];
     // A run of the quest's turn-in text with nothing for the hero to fill in ($N, $C…), to find on the reward frame.
     const raw: string = def.text?.reward ?? '';
     const words = raw.split(/\$[A-Za-z][^;$]*;?|[<>\n]/).map((s) => s.trim()).sort((a, b) => b.length - a.length)[0] ?? '';
@@ -53,11 +55,12 @@ export async function questGiver(ctx: Ctx): Promise<void> {
       if (z.phase === 'event' && (z.event?.kind === 'offer' || z.event?.kind === 'turnin')) z.event.dur = Math.max(z.event.dur, 600_000);
     }, 4);
   });
-  // (The walk to the giver is the real one of #285, hundreds of yards at 7 a second: hurried at ×8 up to its last seconds, then back to ×1 for the giver's walk up.)
+  // (The walk to the giver is the real one of #285, hundreds of yards at 7 a second: hurried at ×8 up to its last seconds, a pause to eat or drink before it
+  // included, then back to ×1 for the giver's walk up.)
   await page.evaluate(() => (window as any).__ga.setSpeed(8));
   await expect.poll(() => page.evaluate(() => {
     const z = (window as any).__ga.game.zone;
-    return z.phase !== 'wait' || !z.leg || z.t >= (z.leg.yd / 7) * 1000 - 2_000;
+    return z.phase === 'event' || (z.phase === 'wait' && !!z.leg && z.t >= (z.leg.yd / 7) * 1000 - 2_000);
   }), { timeout: 60_000, intervals: [20] }).toBe(true);
   await page.evaluate(() => (window as any).__ga.setSpeed(1));
   await expect.poll(() => page.evaluate(() => {

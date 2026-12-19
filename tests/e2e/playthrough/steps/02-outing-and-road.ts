@@ -10,12 +10,13 @@ export async function outingAndRoad(ctx: Ctx): Promise<void> {
   // (The hero is a saved one here: the welcome of a hero just made is checked by the creation story.)
   await expect(chat).toContainText('Zéphyrin, mage');
   await expect(chat).toContainText('en quête : Durotar.');
-  // The outing bar is the road to the inn: a dot per fight, a pin per quest (its giver and objective), the map arrow.
+  // The outing bar is the route's road: a pin per stop (a giver, an objective, what the walk meets), a tick per fight met on the way, the map arrow.
   const trip = page.locator('#trip');
   await expect(trip).toBeVisible();
   await expect(trip.locator('.tn')).toHaveText(/^\d+\/\d+$/);
-  // Only the first steps are known (CONFIG.zone.outing.seen): the first giver is in view, the second is still fog.
-  await expect(trip.locator('.tk.q[aria-label^="Donneur de quête"]')).toHaveCount(1);
+  // Only the next stops are known (CONFIG.zone.route.ahead): what the walk to the valley's giver meets is in view, the giver itself, the fifth stop, is still fog.
+  await expect(trip.locator('.tk').first()).toBeVisible();
+  await expect(trip.locator('.tk.q')).toHaveCount(0);
   expect(await trip.locator('.td.fog').count()).toBeGreaterThan(0);
   // A fog canvas lies over them (render/road-fog.ts): some of its pixels are drawn.
   const fogA = await trip.locator('canvas.tfog').evaluate((c) => {

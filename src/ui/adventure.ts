@@ -62,14 +62,15 @@ const options = <K extends string>(keys: readonly K[], name: (k: K) => string): 
 const section = (title: string, body: string, hint = '', hintTip = ''): string =>
   `<section class="advs"><div class="advh">${title}${hint ? `<span class="advhn" title="${esc(hintTip)}">${hint}</span>` : ''}</div>${body}</section>`;
 
-/** « Rentrer quand l’équipement < [25 %] »: the box turns the wear threshold off (0) and back to the last value; the dropdown picks it. */
+/** « Rentrer si l’équipement < [25 %] »: the box turns the wear threshold off (0) and back to the last value; the dropdown picks it. */
 function wornBox(app: App): string {
   const p = app.game.player;
   if (p.wornBelow > 0) wornMemory.v = p.wornBelow;
   const opts = CONFIG.zone.route.wornOptions.filter((v) => v > 0).map((v) => ({ value: String(v), label: `${Math.round(v * 100)} %` }));
   const tip = 'Quand une pièce d’équipement est usée sous ce seuil et que « Réparer automatiquement » est activé : la pierre de foyer, pour que le forgeron la répare.';
-  return `<div class="dr advworn" title="${esc(tip)}" data-act="wornOff">${cbx(p.wornBelow > 0)}<span>Rentrer quand l’équipement est sous</span></div>` +
-    `<div class="advl in"><span></span>${ddHTML({ id: 'advWorn', options: opts, value: String(wornMemory.v), ariaLabel: 'Seuil d’usure' })}</div>`;
+  // (One line, the threshold beside its box: a row more and the left column no longer holds without scrolling.)
+  return `<div class="advl in"><div class="dr advworn" title="${esc(tip)}" data-act="wornOff">${cbx(p.wornBelow > 0)}<span>Rentrer si l’équipement &lt;</span></div>` +
+    `${ddHTML({ id: 'advWorn', options: opts, value: String(wornMemory.v), ariaLabel: 'Seuil d’usure' })}</div>`;
 }
 
 /** The dialog's divider between two sections. */

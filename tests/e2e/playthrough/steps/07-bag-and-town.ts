@@ -6,7 +6,6 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
   // The bag, on the client's backpack: its first slots hold the hearthstone, then the food and the drink carried (every
   // class with a mana pool drinks, a mage too: the fights spend their mana), the items after them. A click on the stone opens its box, at the frame's width
   // (an item has no box since #102): its use, « Utiliser », and where the outing's rules are set (the Aventure window), not the rules.
-  const steps = Number(await trip.getAttribute('aria-valuemax'));
   await page.keyboard.press('b');
   const bag = page.locator('#wBag');
   await expect(bag.locator('.btitle')).toHaveText('Sac à dos');
@@ -47,11 +46,12 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
   // The last step of an outing sends the group to the inn for the night. In, the innkeeper restocks the food, the
   // blacksmith repairs the worn gear, and the Town window opens on the client's merchant frame (asked for every night):
   // a purchase restarts its countdown; left alone, it closes and the night goes on.
-  await page.evaluate((n) => {
+  await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    z.track[n - 1] = { kind: 'fight' };
-    Object.assign(z, { outing: n - 1, task: null });
+    // (The road set by hand, off the outing's route: the fight under way is its last step.)
+    z.track.splice(z.outing, z.track.length - z.outing, { kind: 'fight' });
+    Object.assign(z, { routeTrack: null, task: null });
     g.player.supplies.food = 1;
     // The Hearthstone is ready: with it on its cooldown the way home is the walk on foot from where the group stands to the inn (#285), minutes of real distance,
     // and this step looks at the night, not at the road (the walk home has its own tests: unit/real-walks.test.ts, unit/road-home.test.ts).
@@ -63,7 +63,7 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
     const eq = g.player.equipment;
     eq.weapon.dur = Math.round(eq.weapon.maxDur * 0.45);
     eq.chest.dur = Math.round(eq.chest.maxDur * 0.6);
-  }, steps);
+  });
   // Orgrimmar has every page (issue #502: a town offers only what Classic has there; the troll's home inn has no registrar, quartermaster or dummy).
   await nightAt(page, 'Orgrimmar');
   // (At ×8 the bar's « Une nuit » text lasts about 150 ms before the Town window opens and the text says so: either one is the night begun.)
@@ -158,7 +158,6 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
   ctx.tab = tab;
   ctx.tabPage = tabPage;
   ctx.shop = shop;
-  ctx.steps = steps;
   ctx.bag = bag;
   ctx.stone = stone;
   ctx.advWin = advWin;

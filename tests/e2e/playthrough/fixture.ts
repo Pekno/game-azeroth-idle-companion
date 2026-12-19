@@ -315,7 +315,6 @@ export interface State {
   tab: (t: string) => Locator;
   tabPage: Locator;
   shop: Locator;
-  steps: number;
   bag: Locator;
   stone: Locator;
   advWin: Locator;

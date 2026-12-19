@@ -14,8 +14,6 @@ import { travelAndFlight } from './playthrough/steps/12-travel-and-flight.ts';
 test('story: windows, the map and the flight', async ({ page }) => {
   test.setTimeout(STORY_TIMEOUT);
   const ctx = await bootStory(page, windowsSave());
-  // The outing bar's length is the save's (the default and the five steps the Town steps added): `steps` is the default one.
-  ctx.steps = Number(await ctx.trip!.getAttribute('aria-valuemax')) - 5;
   ctx.advWin = page.locator('#wAdv');
   ctx.shop = page.locator('#wTown');
   ctx.dura = page.locator('#dura');

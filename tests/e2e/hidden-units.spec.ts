@@ -17,7 +17,8 @@ for (const [race, cls, line, level, zone] of [['humain', 'Voleur', 'Stealth', 20
       g.touch('party');
       // Fights all the way: a short outing ends (the hero goes back to town) before the phases below come, which timed the test out.
       const z = g.zone;
-      z.track.forEach((n: any, i: number) => { if (i >= z.outing && n.kind !== 'fight') z.track[i] = { kind: 'fight' }; });
+      z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
+      z.routeTrack = null; // a road set by hand: the route's rebuild leaves it alone
       g.touch('tracker');
     });
     // (The chat would cover the partners' slots.)
@@ -63,7 +64,8 @@ test('an enemy rogue and druid come on unseen', async ({ page }) => {
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    z.track.forEach((n: any, i: number) => { if (i >= z.outing && n.kind !== 'fight') z.track[i] = { kind: 'fight' }; });
+    z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
+    z.routeTrack = null; // a road set by hand: the route's rebuild leaves it alone
     z.track.splice(z.outing + 1, 0, { kind: 'pvp', pvp: [
       { name: 'Grumak', race: 'orc', cls: 'Voleur', gender: 'm', role: 'dps', level: 18, gs: 0.2 },
       { name: 'Zogra', race: 'orc', cls: 'Mage', gender: 'f', role: 'dps', level: 17, gs: 0.2 },
@@ -102,7 +104,8 @@ test('a lone enemy rogue comes on unseen', async ({ page }) => {
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    z.track.forEach((n: any, i: number) => { if (i >= z.outing && n.kind !== 'fight') z.track[i] = { kind: 'fight' }; });
+    z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
+    z.routeTrack = null; // a road set by hand: the route's rebuild leaves it alone
     z.track.splice(z.outing + 1, 0, { kind: 'pvp', pvp: [{ name: 'Grumak', race: 'orc', cls: 'Voleur', gender: 'm', role: 'dps', level: 18, gs: 0.2 }] });
     g.touch('tracker');
   });
@@ -139,7 +142,8 @@ test('an enemy druid fights and falls in their beast', async ({ page }) => {
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    z.track.forEach((n: any, i: number) => { if (i >= z.outing && n.kind !== 'fight') z.track[i] = { kind: 'fight' }; });
+    z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
+    z.routeTrack = null; // a road set by hand: the route's rebuild leaves it alone
     z.track.splice(z.outing + 1, 0, { kind: 'pvp', pvp: [{ name: 'Griffe', race: 'tauren', cls: 'Druide', gender: 'f', role: 'dps', level: 20, gs: 0.2 }] });
     g.touch('tracker');
   });

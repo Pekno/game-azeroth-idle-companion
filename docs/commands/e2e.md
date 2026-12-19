@@ -12,7 +12,7 @@ The old « full playthrough » (one test, one hero carried through 18 steps, ≈
 | `story-creation.spec.ts` | 1, 17, 18 | none: the first visit (login, creation of the trollesse mage Zéphyrin, the welcome), then that same hero reloaded (the road kept, the Game Menu, the select), a second hero, the delete dialog, the release notes |
 | `story-zone.spec.ts` | 2-6 | `heroSave()`: that mage at level 1 in Durotar, with the spells creation leaves (`spells: [133, 168]`) |
 | `story-town.spec.ts` | 7-9 | `townSave()`: level 3, the hearthstone on its cooldown (the group walks home) |
-| `story-windows.spec.ts` | 10-12 | `windowsSave()`: the Town's, with the outing five steps longer, the innkeeper's window on and the repairs by hand; the robe broken and the staff worn in the page |
+| `story-windows.spec.ts` | 10-12 | `windowsSave()`: the Town's, with the innkeeper's window on and the repairs by hand; the robe broken and the staff worn in the page |
 | `story-dungeon.spec.ts` | 13-14 | `barrensSave()`: level 14 in The Barrens, every spell of its level; a real queue, proposal, run and rolls, then the road partners; ends on the save's `runs`; boots on `?seed=13` (on the stories' 42 the group gives up at Mr. Smite before any roll for the mage) |
 | `story-guild.spec.ts` | 15-16 | `barrensSave()`, no guild: recruits, the charter, the roster, the raid and recruiting tabs, the trial; ends on the saved guild |
 
@@ -164,6 +164,10 @@ A second test closes the window with two points waiting (dropped) then buys Fury
 ## Retries on GitHub's runners
 
 In CI a failed test is run once more; passing then, it is listed as flaky and the run is green (`docs/commands/pipeline.md`, « Flaky e2e tests »). On a PC there is no retry.
+
+## A road set by hand is taken off the route
+
+Since #481 the outing's track is a route the sim rebuilds after every stop (`refreshRoute`), which takes a step put on it by hand off again, and its first fight can be minutes of walk away. A spec that needs its own steps (plain fights, enemy players two steps ahead, a stranger, a giver and its objective, a last step before the night) writes them over the track in place and sets `z.routeTrack = null`: the track then keeps the rolled steps' rules (`routed(g)` is false, the bar draws even slots). `pvp`, `hidden-units`, `riders-and-partners`, `lasting-marks` and the stories' steps 5, 7 and 14 do so; `outing-route.spec.ts` and the zone story's step 2 look at the route itself (the story's saved hero stands at Razor Hill, so the valley's giver is its fifth stop, under the fog).
 
 ## Short-lived states are awaited inside the page
 
