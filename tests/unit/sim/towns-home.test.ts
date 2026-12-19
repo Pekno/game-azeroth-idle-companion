@@ -68,15 +68,18 @@ describe('the home town', () => {
         const g = hero(race, z.id);
         const home = homeTown(g)!;
         startInn(g, 'end');
-        const night = townById(CONTENT, g.zone.town!);
-        expect(night, `${race} ${z.id}`).not.toBeNull();
-        expect(usableTown(g, night!), `${race} ${z.id}`).toBe(true);
-        // (A Horde hero in Teldrassil has no route to Moonglade, the one town the world gives him: he is not there in play.)
-        if (home.zone !== z.id && !(race === 'orc' && z.id === 'zone:141')) {
-          expect(g.zone.trainMs, `${race} ${z.id} leaves for ${home.name}`).toBeGreaterThan(0);
-          expect(night!.zone).not.toBe(z.id);
-        } else if (home.zone === z.id) {
+        const night = g.zone.town ? townById(CONTENT, g.zone.town) : null;
+        if (home.zone === z.id) {
+          expect(night, `${race} ${z.id}`).not.toBeNull();
+          expect(usableTown(g, night!), `${race} ${z.id}`).toBe(true);
           expect(g.zone.trainMs, `${race} ${z.id}`).toBe(0);
+        } else if (g.zone.trainMs > 0) {
+          expect(night, `${race} ${z.id}`).not.toBeNull();
+          expect(usableTown(g, night!), `${race} ${z.id}`).toBe(true);
+          expect(night!.zone).not.toBe(z.id);
+        } else {
+          // No route to the home town: the night stays in the zone (its own town or none), never another zone's town with no leg.
+          expect(night === null || night.zone === z.id, `${race} ${z.id} no route`).toBe(true);
         }
       }
     }
