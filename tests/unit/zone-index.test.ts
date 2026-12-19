@@ -115,8 +115,6 @@ const EXPECTED = [
   'rezzer',
   'riding',
   'roleOf',
-  'rollNodes',
-  'rollTrack',
   'routeAt',
   'routeBetween',
   'routeCut',

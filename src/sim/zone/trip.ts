@@ -12,8 +12,8 @@ import type { RouteLeg, TravelLeg, TravelRoute, TripLeg, ZoneState } from './typ
 
 const Z = CONFIG.zone;
 
-/** How far ahead the bar, the tracker and the quest log show the road: the steps up to `outing.seen` past the current one. */
-export const stepSeen = (z: ZoneState, i: number): boolean => i <= Math.min(z.outing, z.track.length) + Z.outing.seen;
+/** How far ahead the bar, the tracker and the quest log show the road: the steps up to `route.ahead` past the current one. */
+export const stepSeen = (z: ZoneState, i: number): boolean => i <= Math.min(z.outing, z.track.length) + Z.route.ahead;
 /** How far the group is from the inn, `at` steps done: the blows of the monsters grow with it, from the first step (CONFIG.zone.far). */
 /**
  * The steps from the inn the distance rules read (`far.damage`, the rest's floor): the node's index on a track set by hand, none on a route (#481), whose index counts the fights met on the way and the

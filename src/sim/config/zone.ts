@@ -2,12 +2,9 @@ import type { Quality } from './gear.ts';
 
 export const zone = {
   /**
-   * An outing: the hero's `outingSteps` steps between two nights at the inn (`nodes` by default,
-   * min..max by step), rolled when the group sets off. A quest giver, followed by its objective,
-   * every `questEvery` steps; a chest and an adventurer at those chances every `per` steps (a share
-   * of it for the rest); fights fill the rest.
+   * An outing's extras (sim/zone/stops.ts `extrasFor`): per `per` slots of walk (`route.slotYd` yards each), a chest and an adventurer at those chances.
    */
-  outing: { nodes: 10, min: 5, max: 30, step: 5, questEvery: 5, per: 10, chest: 0.6, adventurer: 0.8,
+  outing: { per: 10, chest: 0.6, adventurer: 0.8,
     /** The outings in a row, in one zone, that gain no experience at all after which the zone is lost to the planner like one he died out of (#339 step 3, danger.ts `startOuting`): a stall, three outings are about ten minutes of play. */
     dryMax: 3,
     /**
@@ -16,9 +13,7 @@ export const zone = {
      * also rolls, per profession and per `per` steps, one node for every `perRoll` of the zone's standing nodes they can
      * gather, at most `max` (`perRoll` turns the dump's count into road steps; the balance block `professions` measures it).
      */
-    gatherer: { perRoll: 15, max: 2 },
-    /** How many steps past the current one the bar, the quest tracker and the quest log reveal; the road beyond stays unknown. */
-    seen: 3 },
+    gatherer: { perRoll: 15, max: 2 } },
   /**
    * The route of an outing (#481): built from the quest log and a goal, fights met along the path.
    * `aggro`: how far from the walked path a monster pulls, CMaNGOS's `Unit::GetAttackDistance` (mangos-classic, `src/game/Entities/Unit.cpp`),
@@ -38,11 +33,11 @@ export const zone = {
    * short outing (zone.ts innLeg).
    * `safe`: the hero's gear « holds » as long as an ordinary same-level fight costs at most `share` of the meal's
    * top (rest.eatBelow, what a meal brings back) on average, so that a bad one (the jitter's top, ×1.2) from where the hero sits down to eat
-   * still leaves them standing; a hero who heals themselves counts `selfHeal` of it (road.ts safeSteps, measured).
+   * still leaves them standing; a hero who heals themselves counts `selfHeal` of it (road.ts safeSteps, measured); `cap`: the most steps it says (30, what the old outing's longest length was).
    * `rare`: past step `from`, each fight has `perStep` per step beyond it (at most `max`) of being the zone's rare,
    * met alone, after the group got ready; it drops its table once, like any monster.
    */
-  far: { damage: 0.015, damageFrom: 0, safe: { share: 0.65, selfHeal: 0.83 }, rare: { from: 10, perStep: 0.02, max: 0.15 } },
+  far: { damage: 0.015, damageFrom: 0, safe: { share: 0.65, selfHeal: 0.83, cap: 30 }, rare: { from: 10, perStep: 0.02, max: 0.15 } },
   /**
    * Events on the track (things come to the group): quest giver, chest, stranger, gathering. `offer` and `turnin`: the
    * giver's frame and the reward frame wait for the player (« Accepter », « Terminer la quête »), or this long.
@@ -207,7 +202,7 @@ export const zone = {
   /**
    * The adventurer met on the track: role, time to answer, how many of their own quests they stay for. One is done
    * with each quest the hero turns in (alongside), else on its own after `questSteps` steps together: a zone whose
-   * quests are all done keeps no one. 2 × outing.questEvery: the hero's turn-ins come every ≈ 8 steps at most, so
+   * quests are all done keeps no one. twice the old quest giver every 5 steps: the hero's turn-ins come every ≈ 8 steps at most, so
    * where quests are left they always come first.
    */
   encounter: {

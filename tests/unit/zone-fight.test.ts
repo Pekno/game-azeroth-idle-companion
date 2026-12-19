@@ -328,7 +328,7 @@ describe('the traits and the race as unit modifiers', () => {
   });
 
   it('the further out, the harder they hit: the distance’s factor is on each monster, from step one', () => {
-    const g = hero('Guerrier', 'humain', 10, { outingSteps: 30 });
+    const g = hero('Guerrier', 'humain', 10, {});
     g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.outing = 20;
     until(g, () => g.zone.phase === 'fight');

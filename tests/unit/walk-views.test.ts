@@ -16,7 +16,7 @@ import { WALK_CELL } from '../../src/content/walk-grids.ts';
 
 const heroGame = (seed: number, zone = 'zone:40'): Game => {
   const save = trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Druide' });
-  const g = new Game({ content: CONTENT, seed, save: { ...save, zone, level: 12, outingSteps: 8 } });
+  const g = new Game({ content: CONTENT, seed, save: { ...save, zone, level: 12 } });
   g.settings.invitePolicy = 'none';
   return g;
 };

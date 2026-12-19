@@ -452,7 +452,7 @@ export const BLOCKS: BlockDef[] = [
     render(c, raws, out) {
       const solo = aggregate<ZoneResult>(c, 'zone:solo', raws);
       const shopper = aggregate<ZoneResult>(c, 'zone:shop', raws);
-      out.line(`Zone, solo, a new hero (level ${CONFIG.player.startLevel}, ${c.zoneMin} min, ${CONFIG.zone.outing.nodes} steps, the inn's shop running out its timer)`);
+      out.line(`Zone, solo, a new hero (level ${CONFIG.player.startLevel}, ${c.zoneMin} min, the inn's shop running out its timer)`);
       out.line(`  XP per minute      ${range(solo.rates, pct)} of a level · ${n(avg(solo.points))} XP`);
       out.line(`  leaving the shop at once: ${range(shopper.rates, pct)}`);
       out.line(`  supplies + repairs ${sinksText(solo)} of ${perHour(solo.goldH)} earned · per 10 min: ${solo.deaths.toFixed(1)} deaths, ${solo.failed.toFixed(1)} quests given up, ${solo.out.toFixed(1)} outings cut short, ${solo.left.toFixed(1)} loot left by a full bag, ${money(Math.round(solo.repairs10))} of repairs`);
@@ -1242,13 +1242,13 @@ export const BLOCKS: BlockDef[] = [
         const done = R.full.filter((x) => !Number.isNaN(x));
         const mid = R.timers[Math.floor(R.timers.length / 2)];
         out.line(
-          `Rares at level ${MAXL} (${c.content.hero.defaultClass} in a full doll of greens, solo, ${CONFIG.zone.outing.max}-step outings, ${c.raresHours} h, ${c.seeds} seeds): ${R.z.name} (${R.z.minLevel}-${R.z.maxLevel}), ${R.total} rares, respawn ${durationText(R.timers[0])} – ${durationText(R.timers[R.timers.length - 1])} (median ${durationText(mid)})`,
+          `Rares at level ${MAXL} (${c.content.hero.defaultClass} in a full doll of greens, solo, ${c.raresHours} h, ${c.seeds} seeds): ${R.z.name} (${R.z.minLevel}-${R.z.maxLevel}), ${R.total} rares, respawn ${durationText(R.timers[0])} – ${durationText(R.timers[R.timers.length - 1])} (median ${durationText(mid)})`,
         );
         out.line(`  rares killed       ${all.toFixed(2)}/h (on rare steps ${R.kills.step.toFixed(2)}, in ordinary fights ${R.kills.ordinary.toFixed(2)}, on quests ${R.kills.quest.toFixed(2)}) · blues from them ${R.blues.toFixed(2)}/h`);
         out.line(`  rare steps         ${R.each.toFixed(2)} an outing that sets off with a rare up (${R.outings.toFixed(2)} outings/h) · ${pct(R.noneUp)} of outings set off with none up · ${pct(R.fell)} of rare steps saw their rare fall before their turn · ≈ ${pct(R.lost)} of the rare steps found none up`);
         const whole = done.length === R.full.length ? `${n(avg(done))} h (${n(Math.min(...done))} – ${n(Math.max(...done))})` : `≈ ${n(avg(R.estimates))} h (${done.length}/${R.full.length} seeds complete within ${c.raresHours} h${done.length ? `, in ${n(avg(done))} h` : ''}; the others extrapolated at their last finds' pace)`;
         out.line(`  the collection     ${range(R.got, (v) => v.toFixed(1))} of ${R.total} after ${c.raresHours} h · complete in ${whole} · its purse ${money(collectionGold(R.z))}${R.f ? ` and +${CONFIG.rare.collection.rep} réputation` : ''}`);
-        const repLine = repRun && repRun.z.id === R.z.id ? ` (the reputation block's, ${CONFIG.zone.outing.nodes}-step outings: ${perHour(avg(repRun.gold))}, ${n(avg(repRun.pts))} points/h)` : '';
+        const repLine = repRun && repRun.z.id === R.z.id ? ` (the reputation block's: ${perHour(avg(repRun.gold))}, ${n(avg(repRun.pts))} points/h)` : '';
         out.line(`  gold kept          ${perHour(avg(R.gold))} · ${R.f ? `${R.f.name} ${n(avg(R.pts))} points/h` : 'no faction'}${repLine}`);
         out.group('Kills', () => {
           out.metric('rares.killsH', 'Rares killed per hour', all, { unit: 'rares/h', col: 'rares/h', headline: true });

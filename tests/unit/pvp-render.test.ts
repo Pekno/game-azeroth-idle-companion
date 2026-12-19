@@ -36,7 +36,7 @@ const ELWYNN = 'zone:12';
 const WESTFALL = 'zone:40';
 
 const hero = (seed: number, zone: string, level: number): Game => {
-  const g = new Game({ seed, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Guerrier' }), zone, level, equipment: dollOf(CONTENT, 'Guerrier', level, 'green'), outingSteps: 30 } });
+  const g = new Game({ seed, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Guerrier' }), zone, level, equipment: dollOf(CONTENT, 'Guerrier', level, 'green') } });
   g.settings.invitePolicy = 'none';
   g.takeEvents();
   return g;

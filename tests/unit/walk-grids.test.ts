@@ -631,7 +631,7 @@ describe('the ships’ stops are reached on dry land (#331)', () => {
 
 describe('a leg of the outing', () => {
   const hero = (seed: number): Game => {
-    const g = new Game({ content: CONTENT, seed, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Druide' }), zone: 'zone:12', level: 8, outingSteps: 8 } });
+    const g = new Game({ content: CONTENT, seed, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Druide' }), zone: 'zone:12', level: 8 } });
     g.settings.invitePolicy = 'none';
     return g;
   };

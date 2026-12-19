@@ -51,19 +51,19 @@ describe('sanitizeV4', () => {
     for (const bad of [undefined, 'x', 1, null]) expect(sanitizeV4({ gender: bad }, DEFAULTS).gender, String(bad)).toBe('m');
   });
 
-  // Added to v4 without a bump too: the outing length, the supplies, the restock and the return when out.
+  // Added to v4 without a bump too: the supplies, the restock and the return when out.
   it('fills in the road fields, clamped, and an older v4 save gets the defaults', () => {
-    expect(DEFAULTS).toMatchObject({ outingSteps: 10, supplies: { food: 5, drink: 5 }, restock: { food: 5, drink: 5 }, hearthWhenOut: true });
-    const s = sanitizeV4({ outingSteps: 22, supplies: { food: 3.4, drink: -2 }, restock: { food: 999, drink: 'x' }, hearthWhenOut: false }, DEFAULTS);
-    expect(s).toMatchObject({ outingSteps: 20, supplies: { food: 3, drink: 0 }, restock: { food: 40, drink: 5 }, hearthWhenOut: false });
-    expect(sanitizeV4({ outingSteps: 1 }, DEFAULTS).outingSteps).toBe(5);
-    expect(sanitizeV4({ outingSteps: 99 }, DEFAULTS).outingSteps).toBe(30);
+    expect(DEFAULTS).toMatchObject({ supplies: { food: 5, drink: 5 }, restock: { food: 5, drink: 5 }, hearthWhenOut: true });
+    const s = sanitizeV4({ supplies: { food: 3.4, drink: -2 }, restock: { food: 999, drink: 'x' }, hearthWhenOut: false }, DEFAULTS);
+    expect(s).toMatchObject({ supplies: { food: 3, drink: 0 }, restock: { food: 40, drink: 5 }, hearthWhenOut: false });
+    // (The outing's length is gone with the rolled track, #481: a saved `outingSteps` is ignored.)
+    expect('outingSteps' in sanitizeV4({ outingSteps: 22 }, DEFAULTS)).toBe(false);
     const old = sanitizeV4({ level: 5 }, DEFAULTS);
-    expect(old).toMatchObject({ outingSteps: 10, supplies: { food: 5, drink: 5 }, hearthWhenOut: true });
+    expect(old).toMatchObject({ supplies: { food: 5, drink: 5 }, hearthWhenOut: true });
     // The runtime player keeps its own copies.
     const p = createPlayer(CONTENT, old);
     p.supplies.food--;
-    expect(toSave(p)).toMatchObject({ outingSteps: 10, supplies: { food: 4, drink: 5 }, restock: { food: 5, drink: 5 } });
+    expect(toSave(p)).toMatchObject({ supplies: { food: 4, drink: 5 }, restock: { food: 5, drink: 5 } });
     expect(old.supplies.food).toBe(5);
   });
 

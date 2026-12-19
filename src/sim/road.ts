@@ -28,11 +28,7 @@ import { POTION_KINDS, SUPPLY_KINDS, type Item, type Mate, type MealKind, type P
  * shop window and the hearthstone live in zone.ts.
  */
 
-const O = CONFIG.zone.outing;
 const S = CONFIG.supplies;
-
-/** An outing length the game accepts (min..max, by step): the save and the setting both go through it. */
-export const outingLength = (n: number): number => clamp(Math.round(n / O.step) * O.step, O.min, O.max);
 
 /** A supply count: whole, 0..max. */
 export const supplyCount = (n: number): number => clamp(Math.round(n), 0, S.max);
@@ -197,15 +193,15 @@ export function restFloor(g: Game, at: number): { hp: number; mana: number } {
  * ordinary fight costs at most far.safe.share (two thirds) of the meal's threshold (rest.hpBelow) on average, so that
  * a bad one from where the hero sits down to eat still leaves them standing (a self-healer's counted at far.safe.selfHeal).
  * Past it, the deaths come: on the waves, the packs and the elites first. 0 when even the first fight costs more,
- * outing.max at most.
+ * far.safe.cap at most.
  */
 export function safeSteps(g: Game): number {
   const margin = F.safe.share * CONFIG.zone.rest.eatBelow;
   const first = fightDamage(g, 0) * (g.hero.style === 'heal' ? F.safe.selfHeal : 1);
   if (first > margin) return 0;
   // The last fight of N steps is at step N − 1 (steps done before it).
-  const last = F.damage > 0 ? Math.floor((margin / first - 1) / F.damage + 1e-9) + F.damageFrom : O.max;
-  return Math.min(O.max, last + 1);
+  const last = F.damage > 0 ? Math.floor((margin / first - 1) / F.damage + 1e-9) + F.damageFrom : F.safe.cap;
+  return Math.min(F.safe.cap, last + 1);
 }
 
 /** The hero spends mana in the zone, and so drinks: every class with a mana pool (the others fight on rage or energy). */

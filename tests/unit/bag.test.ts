@@ -234,7 +234,7 @@ describe('the save', () => {
 describe('the bag replays', () => {
   it('a journal with the setting and a sale', () => {
     const save = trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Guerrier' });
-    const g = new Game({ content: CONTENT, seed: 14, save: { ...save, outingSteps: 20 } });
+    const g = new Game({ content: CONTENT, seed: 14, save: { ...save } });
     g.dispatch({ type: 'setInvitePolicy', policy: 'none' });
     g.dispatch({ type: 'setHearthWhenFull', on: true });
     simulate(g, 30_000);
@@ -243,7 +243,7 @@ describe('the bag replays', () => {
     if (g.player.bag.length) g.dispatch({ type: 'sell', bagIndex: 0 });
     g.dispatch({ type: 'closeShop' });
     simulate(g, 3 * MIN);
-    const again = replay({ seed: 14, content: CONTENT, save: { ...save, outingSteps: 20 } }, g.journal, g.tick);
+    const again = replay({ seed: 14, content: CONTENT, save: { ...save } }, g.journal, g.tick);
     expect(fingerprint(again)).toBe(fingerprint(g));
   });
 });

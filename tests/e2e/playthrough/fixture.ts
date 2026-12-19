@@ -1,8 +1,6 @@
 import { type Page, type Locator, type test, expect } from '@playwright/test';
 import { dollOf } from '../../unit/helpers/gear.ts';
 import { CONTENT } from '../../unit/helpers/content.ts';
-import { CONFIG } from '../../../src/sim/config.ts';
-import { buildTowns } from '../../../src/sim/towns.ts';
 
 /*
  * The stories (tests/e2e/story-*.spec.ts) at ×8 on the game's one world (the CMaNGOS import) and the client's frames: character creation
@@ -359,11 +357,11 @@ export const townSave = () => heroSave({ level: 3, hearthCd: 3_000_000 });
  * The windows story's hero: the Town's, with what the Town steps left on them: the outing a step longer than the default, the innkeeper's
  * window every night on and the repairs left to the player (the story wears the robe and staff out itself, in the page).
  */
-export const windowsSave = () => heroSave({ level: 3, hearthCd: 3_000_000, outingSteps: CONFIG.zone.outing.nodes + 5, autoRepair: false, settings: { innShop: true } });
+export const windowsSave = () => heroSave({ level: 3, hearthCd: 3_000_000, autoRepair: false, settings: { innShop: true } });
 
 /** The dungeon and guild stories' hero: the windows story's, at the level 14 it sets, landed by the flight in The Barrens (the Horde's first dungeons are open). */
 // (Fully trained, as a hero who has been to the trainers on the way to the level 14: `spells` null; still in the starter's outfit, so that the run has items to roll on: a doll of greens of the level rolls on nothing.)
-export const barrensSave = () => heroSave({ level: 14, zone: 'zone:17', spells: null, outingSteps: CONFIG.zone.outing.nodes + 5, autoRepair: false, settings: { innShop: true } });
+export const barrensSave = () => heroSave({ level: 14, zone: 'zone:17', spells: null, autoRepair: false, settings: { innShop: true } });
 
 /**
  * Loads a story's hero from its save and waits for the zone: the context its steps read (the page, the errors watched, the chat and

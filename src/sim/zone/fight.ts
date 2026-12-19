@@ -413,7 +413,7 @@ export function pvpFlee(g: Game, f: ZoneFight): void {
 }
 
 /**
- * A PvP step that came within view (CONFIG.zone.outing.seen steps ahead) is announced once, in red: the player who spots it can
+ * A PvP step that came within view (CONFIG.zone.route.ahead steps ahead) is announced once, in red: the player who spots it can
  * hearth home before it. Read every tick, so a new outing, a stretched one and a reloaded one all say it (`revealed` is saved).
  */
 export function revealPvp(g: Game): void {

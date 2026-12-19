@@ -621,8 +621,6 @@ export interface Player {
   wornBelow: number;
   /** The rares seen in the zone, by monster id: the game time (`Game.time`, ms, the clock of sim/rares.ts) they were last seen; « Traquer » reads it. */
   rareSeen: Record<string, number>;
-  /** Steps of an outing before the hearthstone home (CONFIG.zone.outing, min..max by step). */
-  outingSteps: number;
   /** Food, drink and healing potions carried. Not items: they take no bag slot. */
   supplies: Record<SupplyKind, number>;
   /** What the innkeeper sells back up to, each night. */

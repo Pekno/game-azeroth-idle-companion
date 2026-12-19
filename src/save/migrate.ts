@@ -318,7 +318,6 @@ export function toSave(p: Player, outing: OutingSave | null = null, savedAt = 0)
     questGot: Object.fromEntries(Object.entries(p.questGot).map(([k, v]) => [k, [...v]])),
     questsGaveAt: { ...p.questsGaveAt },
     questChoice: { ...p.questChoice },
-    outingSteps: p.outingSteps,
     outingGoal: { ...p.outingGoal },
     wornBelow: p.wornBelow,
     rareSeen: { ...p.rareSeen },

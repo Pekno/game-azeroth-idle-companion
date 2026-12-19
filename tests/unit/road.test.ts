@@ -88,7 +88,7 @@ describe('distance from the inn', () => {
 
   /** The first fight of a track forced to plain fights, `at` steps from the inn: its damage, and the XP of its kill. */
   const fightAt = (at: number) => {
-    const g = heroGame(5, 'Guerrier', 'zone:40', { outingSteps: 30 });
+    const g = heroGame(5, 'Guerrier', 'zone:40', {});
     g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.outing = at;
     runUntil(g, () => g.zone.phase === 'fight');
@@ -139,7 +139,7 @@ describe('how far the gear holds', () => {
       // The last fight of the outing within the margin, the next one over it.
       const k = g.hero.style === 'heal' ? Z.far.safe.selfHeal : 1;
       if (n > 0) expect(fightDamage(g, n - 1) * k).toBeLessThanOrEqual(margin + 1e-9);
-      if (n < Z.outing.max) expect(fightDamage(g, n) * k).toBeGreaterThan(margin);
+      if (n < Z.far.safe.cap) expect(fightDamage(g, n) * k).toBeGreaterThan(margin);
       return n;
     };
     // The estimate is the engine's (combat/estimate.ts fightCost): a hero in better gear holds at least as far, a bare one
@@ -150,7 +150,7 @@ describe('how far the gear holds', () => {
       const row = [null, 'green', 'blue', 'purple'].map((q) => holds(cls, q as GearQuality | null, 18));
       expect(row, cls).toEqual([...row].sort((a, b) => a - b));
       expect(row[0], cls).toBe(0);
-      expect(row[3], cls).toBe(Z.outing.max);
+      expect(row[3], cls).toBe(Z.far.safe.cap);
     }
     // (A rogue in greens already holds the whole road since the estimate prices a flee and a caster's mana: the gear still lowers the fight's cost.)
     const cost = (quality: GearQuality) => {
@@ -163,7 +163,7 @@ describe('how far the gear holds', () => {
   });
 
   it('the estimate is the engine’s: one solo fight against the zone’s commonest monster, × the distance', () => {
-    const g = heroGame(4, 'Guerrier', 'zone:45', { outingSteps: 30, level: 30 });
+    const g = heroGame(4, 'Guerrier', 'zone:45', { level: 30 });
     g.player.equipment = dollOf(CONTENT, 'Guerrier', 30, 'green', g.hero.role);
     // A tank pulls two (CONFIG.combat.pull.tank); the foe is the zone's commonest at the hero's level.
     expect(soloPull(g)).toBe(CONFIG.combat.pull.tank);

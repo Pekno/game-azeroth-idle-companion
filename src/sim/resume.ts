@@ -1,5 +1,6 @@
 import { zoneById } from '../content/index.ts';
 import { cloneRoute } from './zone/route.ts';
+import { routeStops } from './zone/stops.ts';
 import type { MobDef, ZoneDef } from '../content/types.ts';
 import type { OutingNodeSave, OutingSave, OutingState, QuestLogSave, QuestPlanSave } from '../save/schema.ts';
 import { CONFIG } from './config.ts';
@@ -49,6 +50,10 @@ export function outingSave(g: Game): OutingSave {
     const s: OutingNodeSave = { kind: n.kind };
     if (n.plan) s.plan = planIndex(n.plan);
     if (n.mob) s.mob = n.mob.id;
+    if (n.at) s.at = [Math.round(n.at[0]), Math.round(n.at[1])];
+    if (n.grind) s.grind = true;
+    if (n.met) s.met = true;
+    if (n.point !== undefined) s.point = n.point;
     if (n.pvp) s.pvp = n.pvp.map((e) => ({ ...e }));
     if (n.revealed) s.revealed = true;
     if (n.node) s.node = n.node.id;
@@ -66,6 +71,7 @@ export function outingSave(g: Game): OutingSave {
   const pile = state === 'loot' || state === 'fallen' || state === 'mourn' ? roadPile(g) : null;
   return {
     zone: g.player.zone,
+    route: true,
     plans: plans.map(planSave),
     track,
     at: z.outing,
@@ -141,6 +147,10 @@ function trackOf(g: Game, zd: ZoneDef, s: OutingSave): { track: OutingNode[] } |
       if (!n.pvp?.length || n.pvp.some((e) => !canPlay(content, e.race, e.cls))) return null;
       node.pvp = n.pvp.map((e) => ({ ...e }));
     }
+    if (n.at) node.at = [n.at[0], n.at[1]];
+    if (n.grind) node.grind = true;
+    if (n.met) node.met = true;
+    if (n.point !== undefined) node.point = n.point;
     if (n.revealed) node.revealed = true;
     if (n.ready) node.ready = true;
     if (n.meals) node.meals = n.meals;
@@ -214,7 +224,7 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
   }
   resumeDemon(g, s);
   const zd = g.zoneDef();
-  const read = s.zone === zd.id ? trackOf(g, zd, s) : null;
+  const read = s.zone === zd.id && s.route === true && s.track.length ? trackOf(g, zd, s) : null;
   // A member saved at 0 outside the fallen wait or the ghost run (a save after a fall mid-fight, a pagehide) stands again at
   // rezAt: the fight starts over anyway, and a meal could never end with someone down.
   const fallen = s.state === 'fallen' && !!read && g.group.some((m) => m.hp <= 0);
@@ -231,7 +241,9 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
   const { log, active } = logOf(g, s);
   z.log = log;
   if (read) {
-    z.track = read.track;
+    z.track = z.routeTrack = read.track;
+    // The points already met on this outing are not met again before they respawn (a runtime set, read back from the fights met on the way).
+    for (const n of read.track) if (n.met && n.point !== undefined) z.metPts.add(n.point);
     // (A giver or an objective step of a quest in the log shares its plan, as before the reload.)
     for (const n of z.track) if (n.plan) n.plan = log.find((t) => t.plan.quest === n.plan!.quest && n.plan!.quest >= 1)?.plan ?? n.plan;
     z.outing = clamp(Math.round(s.at), 0, read.track.length);
@@ -243,6 +255,13 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
       z.at = [s.pos[0], s.pos[1]];
       z.atZone = zd.id;
     }
+  }
+  // An outing saved before routes (no `route`, no track): the group stood at `pos`, and the route starts from there.
+  else if (s.zone === zd.id && !s.route && s.pos) {
+    z.at = [s.pos[0], s.pos[1]];
+    z.atZone = zd.id;
+    z.track = z.routeTrack = routeStops(g);
+    z.outing = 0;
   }
   // A trip to a zone of the world; to the hero's own zone, only a flight landed there (at its Town, or walking in): a
   // trip asked to where the hero already is has nothing left to do.

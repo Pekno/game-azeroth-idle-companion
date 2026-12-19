@@ -169,7 +169,7 @@ describe('a reload', () => {
   }));
 
   it('heals no one: a hurt hero comes back hurt, and the far steps stay far', () => {
-    const g = heroGame(7, 'Guerrier', { outingSteps: 20 });
+    const g = heroGame(7, 'Guerrier', {});
     runUntil(g, () => g.zone.outing === 6 && g.zone.phase === 'wait');
     g.group[0].hp = 31;
     const again = reload(g);
@@ -480,14 +480,14 @@ describe('the outing in the save', () => {
     }
   });
 
-  it('keeps its shape: steps at most CONFIG.zone.outing.max, the step on the track, life 0..100, a known state', () => {
+  it('keeps its shape: nodes at most 64, the step on the track, life 0..100, a known state', () => {
     const g = heroGame(2);
     const out: OutingSave = outingSave(g);
     const raw = { ...out, track: Array.from({ length: 99 }, () => ({ kind: 'fight', done: 'yes' })), plans: [], at: 500, state: 'asleep', t: -5, task: { plan: 0 }, life: [{ name: 'Toi', hp: 900, mana: -3 }, { hp: 5 }] };
     const s = sanitizeV4({ ...toSave(g.player), outing: raw }, defaultSave(CONTENT)).outing!;
-    expect(s.track).toHaveLength(CONFIG.zone.outing.max);
+    expect(s.track).toHaveLength(64);
     expect(s.track[0]).toEqual({ kind: 'fight' });
-    expect(s).toMatchObject({ at: CONFIG.zone.outing.max, state: 'road', t: 0, log: [], life: [{ name: 'Toi', hp: 100, mana: 0 }], loot: null });
+    expect(s).toMatchObject({ at: 64, state: 'road', t: 0, log: [], life: [{ name: 'Toi', hp: 100, mana: 0 }], loot: null });
     // At a corpse (the loot window's state, 2026-10-24): its pile, sanitized (sim/loot-window.ts; loot-window.test.ts).
     expect(out.loot).toBeNull();
     const pile = { name: 'Loup', src: 'kill', rows: [{ kind: 'coins', copper: 12 }, { kind: 'item', it: { name: 'Croc', quality: 'gray', kind: 'junk', use: [], level: 0, price: 3, stats: [] }, count: 2 }] };

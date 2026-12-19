@@ -146,7 +146,7 @@ export function distanceText(g: Game): string {
 export function holdsText(g: Game): string {
   const n = safeSteps(g);
   if (n <= 0) return 'Ton équipement ne tient même pas une étape';
-  if (n >= Z.outing.max) return `Ton équipement tient les ${Z.outing.max} étapes`;
+  if (n >= Z.far.safe.cap) return `Ton équipement tient les ${Z.far.safe.cap} étapes`;
   return `Ton équipement tient ≈ ${n} étape${n > 1 ? 's' : ''}`;
 }
 

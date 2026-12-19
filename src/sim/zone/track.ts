@@ -1,17 +1,14 @@
 import type { Game } from '../game.ts';
-import { noRewards, type NodeKind, type OutingNode, type ZoneState } from './types.ts';
-import { planQuest } from './quests.ts';
-import { enderHere, listedZone, offersAt } from './where.ts';
+import { noRewards, type ZoneState } from './types.ts';
+import { enderHere } from './where.ts';
 import { logStale } from './log.ts';
-import { encounterWeight, rareMobs } from './mobs.ts';
-import { PROFESSIONS, type ZoneDef } from '../../content/types.ts';
+import { type ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
-import { gatherNodes } from '../professions.ts';
 import { roadReady } from '../guild.ts';
-import { pvpChance, rollPvp, territory } from '../pvp.ts';
+import { territory } from '../pvp.ts';
 import { bandMid } from '../levels.ts';
 import { fightable, geared as gearedFor, startOuting } from './danger.ts';
-import { questEntry, questsReady } from '../quests.ts';
+import { questsReady } from '../quests.ts';
 import { homeSpot, realWalks, standAt } from './walk.ts';
 import { routeStops } from './stops.ts';
 import { beginSum } from './summary.ts';
@@ -54,84 +51,11 @@ export function suggestZone(g: Game, level: number = g.player.level): ZoneDef {
 }
 
 
-/**
- * `len` steps of an outing, rolled as steps `at..at+len-1` of a track: fights, a quest giver every `questEvery` steps
- * each followed by its objective (one per part of the segment, in quest order, none of `exclude`), maybe a chest and an
- * adventurer every `per` steps, and far out (CONFIG.zone.far.rare) a fight may be the zone's rare (judged on the
- * absolute step). A whole track (`at` 0) starts with a fight; so does every segment.
- */
-export function rollNodes(g: Game, at: number, len: number, exclude: readonly number[]): OutingNode[] {
-  const r = g.rng.zone;
-  const T = Z.outing;
-  const zd = g.zoneDef();
-  const nodes: OutingNode[] = Array.from({ length: len }, () => ({ kind: 'fight' as NodeKind }));
-  // The zone's quests not done yet and open to the hero, once each: none, no giver (the steps stay fights). A quest put off
-  // (no room in the bag, or a skull: takeBlock) isn't offered again until the hero can take it (questsReady), as it says.
-  const left = offersAt(g, zd).filter((q) => !exclude.includes(questEntry(q)));
-  const quests = Math.max(1, Math.floor(len / T.questEvery));
-  const part = Math.floor((len - 1) / quests);
-  for (let q = 0; q < Math.min(quests, left.length) && part >= 2; q++) {
-    const i = 1 + q * part + r.int(part - 1);
-    const plan = planQuest(g, left[q], listedZone(g, left[q]) ?? zd);
-    nodes[i] = { kind: 'quest', plan };
-    nodes[i + 1] = { kind: 'objective', plan };
-  }
-  // One roll of each per `per` steps, a share of the chance for the rest (at 10 steps, one roll each).
-  for (const [kind, chance] of [['chest', T.chest], ['adventurer', T.adventurer]] as const) {
-    for (let u = 0; u < len / T.per; u++) {
-      const free = nodes.map((n, i) => (i > 0 && n.kind === 'fight' ? i : -1)).filter((i) => i > 0);
-      if (free.length && r.chance(chance * Math.min(1, len / T.per - u))) nodes[r.pick(free)] = { kind };
-    }
-  }
-  // Far from the inn, a fight may be the zone's rare (one in reach and up), more often the further: a long outing's meeting.
-  const R = Z.far.rare;
-  const L = g.player.level;
-  const rares = at + len > R.from + 1 ? rareMobs(zd, L, g.player) : [];
-  for (let j = 0; j < len && rares.length; j++) {
-    const i = at + j;
-    if (i <= R.from) continue;
-    if (nodes[j].kind === 'fight' && r.chance(Math.min(R.max, R.perStep * (i - R.from)))) nodes[j] = { kind: 'rare', mob: r.weighted(rares, (m) => encounterWeight(m, L)) };
-  }
-  // Resource nodes, for everyone like a chest: a free fight is one at the zone's real share (who gathers is decided on the spot).
-  const share = nodeShare(zd);
-  for (let j = 1; j < len && share > 0; j++) {
-    if (nodes[j].kind === 'fight' && r.chance(share)) nodes[j] = { kind: 'node', node: r.weighted(zd.nodes, (n) => n.weight) };
-  }
-  // Then, on their own stream (the zone's draws above are the same with or without PvP: an own-territory track never changes):
-  // a free fight step (never the first) may be enemy players (CONFIG.pvp, sim/pvp.ts).
-  const c = pvpChance(g, zd);
-  if (c > 0) {
-    const names: string[] = [];
-    for (let j = 0; j < len; j++) {
-      if (at + j <= 0 || nodes[j].kind !== 'fight' || !g.rng.pvp.chance(c)) continue;
-      const pvp = rollPvp(g, g.rng.pvp, names);
-      pvp.forEach((e) => names.push(e.name));
-      nodes[j] = { kind: 'pvp', pvp };
-    }
-  }
-  // Last, on the gathering stream (a hero without a gathering profession draws nothing): what the zone really holds for a gatherer.
-  const G = T.gatherer;
-  const gr = g.rng.gather;
-  for (const prof of PROFESSIONS) {
-    const { pool, standing } = gatherNodes(g, prof);
-    if (!pool.length) continue;
-    for (let want = (Math.min(G.max, standing / G.perRoll) * len) / T.per; want > 0; want--) {
-      if (!gr.chance(Math.min(1, want))) continue;
-      const free = nodes.map((n, i) => (i > 0 && n.kind === 'fight' ? i : -1)).filter((i) => i > 0);
-      if (free.length) nodes[gr.pick(free)] = { kind: 'node', node: gr.weighted(pool, (n) => n.weight) };
-    }
-  }
-  return nodes;
-}
-
 /** The chance that a road step of this zone is a resource node: the zone's standing nodes among its nodes and creatures (the dump's weights, on one scale). */
 export function nodeShare(zd: ZoneDef): number {
   const nodes = zd.nodes.reduce((s, n) => s + n.weight, 0);
   return nodes > 0 ? nodes / (nodes + zd.mobs.reduce((s, m) => s + (m.weight ?? 1), 0)) : 0;
 }
-
-/** The steps of a new outing, as many as the hero set. The first step is a fight. */
-export const rollTrack = (g: Game): OutingNode[] => rollNodes(g, 0, g.player.outingSteps, []);
 
 /** A new outing: a fresh track from the first step, no quest being worked (the log is kept), the hearthstone put away. */
 export function newOuting(g: Game): void {

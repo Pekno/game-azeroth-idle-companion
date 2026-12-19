@@ -275,7 +275,7 @@ export function stepTip(g: Game, i: number): string {
   const lastNode = z.track[last];
   const passed = last < z.outing || !!lastNode.done;
   if (!stepSeen(z, i) && !passed) {
-    return head(`Étape ${i + 1}/${N} · Encore inconnue`) + line(`Tu verras ce qui t’attend en approchant (${Z.outing.seen} étapes devant toi).`);
+    return head(`Étape ${i + 1}/${N} · Encore inconnue`) + line(`Tu verras ce qui t’attend en approchant (${Z.route.ahead} étapes devant toi).`);
   }
   const ahead = aheadStep(z, i);
   const worked = workedAt(z, i);
@@ -697,7 +697,7 @@ export function renderOuting(app: App, time: number): void {
   P.fill.style.width = `${Math.round(fill)}px`;
   // The fog starts after the last known step (marks() fogs the same steps), eased when the horizon moves.
   if (fogW > 0) {
-    const seen = Z.outing.seen;
+    const seen = Z.route.ahead;
     const tx = k + seen + 1 >= N ? fogW : ((k + seen + 1) * fogW) / N;
     if (fogX === null) fogX = tx;
     else fogX += (tx - fogX) * Math.min(1, Math.min(50, Math.max(0, time - fogAt)) / 150);

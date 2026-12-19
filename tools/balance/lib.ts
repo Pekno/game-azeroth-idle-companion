@@ -479,7 +479,6 @@ export function zoneSeed(c: Ctx, policy: InvitePolicy, run: ZoneRun, s: number):
   let meals = 0;
   let restTicks = 0;
   const save = run.save ? { ...run.save } : run.hero ? heroSave(c, run.hero.cls, run.hero.race, run.hero.zone) : defaultSave(content);
-  if (run.steps) save.outingSteps = run.steps;
   if (run.restock != null) {
     // (The potions keep the hero's own restock: the sweep is about the meals.)
     save.restock = { ...save.restock, food: run.restock, drink: run.restock };
@@ -2340,9 +2339,9 @@ function raresUp(c: Ctx) {
   const z = repZone && zoneRares(repZone).length ? repZone : [...holding].sort((a, b) => zoneRares(b).length - zoneRares(a).length)[0];
   if (!z || !zoneRares(z).length) return null;
   const f = factionOfZone(probe, z);
-  const steps = CONFIG.zone.outing.max;
+  const steps = 30;
   const food = Math.ceil(steps / 2);
-  const save = { ...base, zone: z.id, questsDone: questsDone(z, top), outingSteps: steps, supplies: { ...base.supplies, food, drink: food }, restock: { ...base.restock, food, drink: food } };
+  const save = { ...base, zone: z.id, questsDone: questsDone(z, top), supplies: { ...base.supplies, food, drink: food }, restock: { ...base.restock, food, drink: food } };
   return { z, f, total: zoneRares(z).length, save, top };
 }
 
@@ -3286,7 +3285,7 @@ const pvpDoll = (c: Ctx, cls: ClassId, level: number) => memo(c, `pvpDoll:${cls}
 /** A hero of `cls` at `level` in a full doll of greens (for their solo style), a track whose step 3 is the given PvP step, played to its end. */
 export function pvpPlay(c: Ctx, cls: ClassId, level: number, enemies: PvpEnemy[], seed: number, zone?: string): PvpPlay {
   const doll = pvpDoll(c, cls, level);
-  const base = { ...heroSave(c, cls, raceFor(c, cls)), level, xp: 0, outingSteps: 30, ...(zone ? { zone } : {}) };
+  const base = { ...heroSave(c, cls, raceFor(c, cls)), level, xp: 0, ...(zone ? { zone } : {}) };
   const g = heroGame({ seed, content: c.content, save: { ...base, equipment: JSON.parse(JSON.stringify(doll)) as Player['equipment'] } });
   g.settings.invitePolicy = 'none';
   g.player.autoEquip = false;
@@ -3427,7 +3426,7 @@ export function honorSeed(c: Ctx, arm: HonorArm, s: number): HonorSeed {
   const cls = c.content.hero.defaultClass;
   const zone = honorZone(c, arm);
   const level = CONFIG.levels.max;
-  const base = { ...heroSave(c, cls, raceFor(c, cls), zone.id), level, xp: 0, outingSteps: 30, equipment: JSON.parse(JSON.stringify(pvpDoll(c, cls, level))) as Player['equipment'] };
+  const base = { ...heroSave(c, cls, raceFor(c, cls), zone.id), level, xp: 0, equipment: JSON.parse(JSON.stringify(pvpDoll(c, cls, level))) as Player['equipment'] };
   const g = heroGame({ seed: s, content: c.content, save: base });
   g.settings.invitePolicy = 'none';
   g.player.autoEquip = false;
@@ -4214,7 +4213,7 @@ function bgRoadZone(c: Ctx, level: number): ZoneDef {
 export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number, bgId = BG_ID, pvpMastery?: number, guild?: BgGuildKind, race?: string): BgSeed {
   const zone = bgRoadZone(c, level);
   const make = (seed: number): Game => {
-    const base = { ...heroSave(c, cls, race ?? raceFor(c, cls), zone.id), level, xp: 0, outingSteps: 30, equipment: JSON.parse(JSON.stringify(pvpDoll(c, cls, level))) as Player['equipment'] };
+    const base = { ...heroSave(c, cls, race ?? raceFor(c, cls), zone.id), level, xp: 0, equipment: JSON.parse(JSON.stringify(pvpDoll(c, cls, level))) as Player['equipment'] };
     const g = heroGame({ seed, content: c.content, save: base });
     g.settings.invitePolicy = 'none';
     g.player.autoEquip = false;

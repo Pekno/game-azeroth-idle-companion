@@ -28,7 +28,7 @@ import { gsRefusalChance, gsShortfall } from '../../src/sim/queue.ts';
 import { bandGs, questOpensAt } from '../../src/sim/levels.ts';
 import { SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
 import { fullGreenGs } from '../../src/sim/levels.ts';
-import { currentQuest, ghostRunMs, planQuest, questsFor, questsLeft, questsOpen, questsWaitFor, questsWaitRep, repOpen, rollTrack, zoneProgress } from '../../src/sim/zone.ts';
+import { currentQuest, ghostRunMs, planQuest, questsFor, questsLeft, questsOpen, questsWaitFor, questsWaitRep, offersAt, repOpen, zoneProgress } from '../../src/sim/zone.ts';
 import { assertContent, dungeonById } from '../../src/content/index.ts';
 
 
@@ -84,6 +84,9 @@ function inRun(seed = 1): { g: Game; r: Run } {
 }
 
 const item = (over: Partial<Item>): Item => ({ name: 'Objet test', quality: 'blue', kind: 'mace', slot: 'weapon', use: ['Druide'], level: 40, price: 100, stats: [], ...over });
+
+/** The quests the zone's givers offer the hero now, in order (what a route's hub stop hands out). */
+const givers = (g: Game): number[] => offersAt(g, g.zoneDef()).map(questEntry);
 
 describe('determinism', () => {
   it('same seed and same commands, same game', () => {
@@ -207,7 +210,6 @@ describe('zone', () => {
   it('a zone’s quests are done once each: one given up comes back after the rest, and once all are done no giver comes', () => {
     const g = heroGame(5, 'Druide', 'humain', 'zone:40');
     g.settings.invitePolicy = 'none';
-    g.player.outingSteps = 30;
     const zd = g.zoneDef();
     // A hero every quest of the list is open to (levels.ts questOpensAt); the list's last quest left, the second one given up before.
     const mine = questsFor(g, zd);
@@ -224,8 +226,7 @@ describe('zone', () => {
     expect(entries(questsLeft(g))).toEqual([questEntry(last), questEntry(second)]);
     expect(zoneProgress(g, zd)).toEqual([n - 2, n]);
     expect(currentQuest(g)!.name).toBe(last.name);
-    const givers = () => rollTrack(g).flatMap((x) => (x.kind === 'quest' ? [x.plan!.quest] : []));
-    expect(givers()).toEqual([questEntry(last), questEntry(second)]);
+    expect(givers(g)).toEqual([questEntry(last), questEntry(second)]);
     // Played (a pack each, to be quick): the list's end, then the one given up.
     const play = (q: QuestDef) => {
       const plan = planQuest(g, asKill(q, normalMob(zd)));
@@ -243,9 +244,8 @@ describe('zone', () => {
     expect(g.player.questsGiven).toEqual([]);
     expect(zoneProgress(g, zd)).toEqual([n, n]);
     expect(currentQuest(g)).toBeNull();
-    // All done: no more givers, the steps stay fights.
-    expect(givers()).toEqual([]);
-    expect(rollTrack(g)).toHaveLength(30);
+    // All done: no more givers.
+    expect(givers(g)).toEqual([]);
   });
 
   it('a quest waits for the hero’s level, as in Classic: its MinLevel, and not while it is red to them', () => {
@@ -255,7 +255,6 @@ describe('zone', () => {
     expect(questOpensAt({})).toBe(1);
     const g = heroGame(5, 'Druide', 'humain', 'zone:40');
     g.settings.invitePolicy = 'none';
-    g.player.outingSteps = 30;
     const zd = g.zoneDef();
     // The list runs in the order its quests open (the importer's): the first one past the level-14 hero ends what it offers.
     g.player.level = 14;
@@ -270,20 +269,19 @@ describe('zone', () => {
     expect(questsOpen(g)).toEqual([]);
     expect(currentQuest(g)).toBeNull();
     expect(questsWaitFor(g)).toBe(questOpensAt(next));
-    // No giver meanwhile: the steps stay fights.
-    expect(rollTrack(g).filter((x) => x.kind === 'quest')).toEqual([]);
+    // No giver meanwhile.
+    expect(givers(g)).toEqual([]);
     // At its level, its giver comes.
     g.player.level = questOpensAt(next);
     expect(questsWaitFor(g)).toBe(questsLeft(g).map(questOpensAt).find((l) => l > g.player.level) ?? null);
     expect(currentQuest(g)!.name).toBe(next.name);
-    expect(rollTrack(g).find((x) => x.kind === 'quest')!.plan!.quest).toBe(questEntry(next));
+    expect(givers(g)[0]).toBe(questEntry(next));
   });
 
   it('a quest that asks a standing waits for it, last in the list: the others and those given up don’t wait behind it', () => {
     // Silithus ends on the Cenarion Circle's quests (two at Friendly, then two at Revered); a level-60 hero has done the rest.
     const g = heroGame(5, 'Druide', 'humain', 'zone:1377');
     g.settings.invitePolicy = 'none';
-    g.player.outingSteps = 30;
     g.player.level = 60;
     const zd = g.zoneDef();
     const mine = questsFor(g, zd);
@@ -306,12 +304,12 @@ describe('zone', () => {
     expect(currentQuest(g)).toBeNull();
     expect(questsWaitFor(g)).toBeNull();
     expect(questsWaitRep(g)).toBe('d’être Amical auprès de Cenarion Circle');
-    expect(rollTrack(g).filter((x) => x.kind === 'quest')).toEqual([]);
+    expect(givers(g)).toEqual([]);
     expect(repOpen(g, tail[0])).toBe(false);
     // Friendly: its giver comes, and the list then waits for Revered.
     g.player.reputations[dawn] = 3000;
     expect(currentQuest(g)!.minRep!.min).toBeLessThanOrEqual(3000);
-    expect(rollTrack(g).find((x) => x.kind === 'quest')!.plan!.quest).toBe(questEntry(currentQuest(g)!));
+    expect(givers(g)[0]).toBe(questEntry(currentQuest(g)!));
     for (const q of tail.filter((x) => x.minRep!.min <= 3000)) g.player.questsDone.push(questEntry(q));
     g.player.questsDone.sort((a, b) => a - b);
     expect(questsWaitRep(g)).toBe('d’être Révéré auprès de Cenarion Circle');
@@ -386,9 +384,8 @@ describe('zone', () => {
     // « Ouvrir la boutique chaque nuit » (off by default: then only when the restock falls short).
     g.settings.innShop = true;
     const I = CONFIG.zone.inn;
-    const N = CONFIG.zone.outing.nodes;
-    Object.assign(g.zone, { outing: N - 1, task: null });
-    g.zone.track[N - 1] = { kind: 'fight' };
+    const N = 10;
+    Object.assign(g.zone, { track: Array.from({ length: N }, () => ({ kind: 'fight' as const })), routeTrack: null, outing: N - 1, task: null });
     until(g, () => g.zone.phase === 'inn');
     expect(g.zone.outing).toBe(N);
     expect(g.takeEvents().some((e) => e.type === 'inn' && e.leg === 'hearth')).toBe(true);
