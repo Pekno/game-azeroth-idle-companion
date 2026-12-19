@@ -774,16 +774,6 @@ export function adoptPotions(g: Game): void {
   }
 }
 
-/** The bag's « Rentrer après N étapes »: from the next outing on. */
-export function setOutingSteps(g: Game, n: number): void {
-  const p = g.player;
-  const v = outingLength(n);
-  if (v === p.outingSteps) return;
-  p.outingSteps = v;
-  g.say(`Prochaines sorties : ${v} étapes avant l’auberge.`, 'faint');
-  g.touch('save', 'inventory', 'shop', 'tracker');
-}
-
 /** How much of a supply the innkeeper restocks to each night. */
 export function setRestock(g: Game, kind: SupplyKind, n: number): void {
   g.player.restock[kind] = supplyCount(n);

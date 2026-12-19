@@ -18,7 +18,7 @@ import { beginSum } from './summary.ts';
 import { companionMate, meMate } from '../members.ts';
 import { bootPoisons } from '../poisons.ts';
 import { wantedPosture } from '../posture.ts';
-import { noMeal, outingLength } from '../road.ts';
+import { noMeal } from '../road.ts';
 import { type Mate, type Role } from '../types.ts';
 const Z = CONFIG.zone;
 
@@ -132,44 +132,6 @@ export function nodeShare(zd: ZoneDef): number {
 
 /** The steps of a new outing, as many as the hero set. The first step is a fight. */
 export const rollTrack = (g: Game): OutingNode[] => rollNodes(g, 0, g.player.outingSteps, []);
-
-/** The lengths the outing under way can be stretched or cut to (never behind the step reached, nor its objective), or null at the inn, in flight or in a dungeon. */
-export function stretchRange(g: Game): { lo: number; hi: number } | null {
-  const z = g.zone;
-  if (g.mode !== 'zone' || z.phase === 'inn' || z.phase === 'travel') return null;
-  const O = Z.outing;
-  // A giver whose offer is under way keeps its objective: the offer and the next step read its plan.
-  return { lo: Math.max(O.min, z.outing + (z.track[z.outing]?.kind === 'quest' ? 2 : 1)), hi: O.max };
-}
-
-/**
- * Stretch or cut the outing under way to `n` steps (clamped to stretchRange). The track is changed in place (the walk and
- * the headless tools key on its identity); new steps are rolled past the old end, without the quests already on the
- * track. A giver left at the new last step without its objective becomes a fight. The length is kept for the next
- * outings too (`outingSteps`, as the Aventure window's stepper sets it). Returns false if nothing changed.
- */
-export function stretchOuting(g: Game, n: number): boolean {
-  const range = stretchRange(g);
-  if (!range) return false;
-  const z = g.zone;
-  const N = z.track.length;
-  n = Math.max(range.lo, Math.min(range.hi, Math.round(n)));
-  if (range.lo > range.hi || n === N) return false;
-  if (n > N) {
-    const planned = z.track.flatMap((s) => (s.plan && s.plan.quest >= 0 ? [s.plan.quest] : []));
-    z.track.push(...rollNodes(g, N, n - N, planned));
-  } else {
-    if (z.track[n - 1].kind === 'quest' && z.track[n]?.plan === z.track[n - 1].plan) z.track[n - 1] = { kind: 'fight' };
-    z.track.length = n;
-  }
-  // A cut clamped at the step reached can fall between two of the stepper's lengths: the next outings take the nearest.
-  const next = outingLength(n);
-  g.player.outingSteps = next;
-  const then = next === n ? ', et les prochaines aussi' : ` ; les prochaines : ${next}`;
-  g.say(`${n > N ? 'Tu pousses' : 'Tu raccourcis'} la sortie : ${n} étapes avant l’auberge${then}.`, 'faint');
-  g.touch('tracker', 'save', 'inventory', 'shop');
-  return true;
-}
 
 /** A new outing: a fresh track from the first step, no quest being worked (the log is kept), the hearthstone put away. */
 export function newOuting(g: Game): void {

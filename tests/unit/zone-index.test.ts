@@ -129,8 +129,6 @@ const EXPECTED = [
   'skullFoe',
   'startMourn',
   'stepSeen',
-  'stretchOuting',
-  'stretchRange',
   'suggestZone',
   'takeQuestBack',
   'takesOff',

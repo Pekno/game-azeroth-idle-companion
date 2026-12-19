@@ -76,7 +76,6 @@
 /* the trip to another zone (ui/outing.ts renderRoute, issue #339 step 4): the road is swapped for one segment a stage, as long as it takes */
 .troute{display:none}
 .trip.routed .troad{display:none}
-.trip.routed .tctl .stp{display:none}
 .trip.routed .troute{display:flex;gap:2px;height:38px;align-items:center}
 .trip.routed .tcap{color:#ffd36b}
 .trs{position:relative;box-sizing:border-box;min-width:48px;height:30px;padding:2px 3px;display:flex;flex-direction:column;justify-content:center;overflow:hidden;font-style:normal;text-align:center;line-height:12px;background:#17140e;border:1px solid #5e5442;color:#9aa4b0}

@@ -1265,7 +1265,6 @@ describe('the road replays', () => {
     const g = new Game({ content: CONTENT, seed: 13, save });
     g.dispatch({ type: 'setInvitePolicy', policy: 'none' });
     g.dispatch({ type: 'setInnShop', on: true });
-    g.dispatch({ type: 'setOutingSteps', steps: 15 });
     g.dispatch({ type: 'setRestock', kind: 'food', n: 8 });
     simulate(g, 20_000);
     g.dispatch({ type: 'hearth' });

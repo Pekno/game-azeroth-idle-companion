@@ -250,7 +250,6 @@ describe('collections', () => {
     const live = new Game(init);
     live.dispatch({ type: 'setInvitePolicy', policy: 'none' });
     simulate(live, 3 * MIN);
-    live.dispatch({ type: 'setOutingSteps', steps: 20 });
     simulate(live, 3 * MIN);
     expect(live.player.rares[RARE]).toBeGreaterThan(0);
     expect(rareLeft(live.player, rareOf(live))).toBeGreaterThan(0);

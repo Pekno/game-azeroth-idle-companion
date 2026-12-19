@@ -37,8 +37,6 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
   await stoneBox.locator('[data-act="openAdv"]').click();
   const advWin = page.locator('#wAdv');
   await expect(advWin).toBeVisible();
-  await advWin.locator('[data-act="steps"][data-d="5"]').click();
-  await expect(advWin.locator('.stpr b').first()).toHaveText(String(steps + 5));
   const innShop = advWin.locator('[data-act="innShop"]');
   await expect(innShop.locator('.cbx')).not.toHaveClass(/\bon\b/);
   await innShop.click();

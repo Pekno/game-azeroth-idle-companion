@@ -14,10 +14,9 @@ import type { Game } from '../sim/game.ts';
 import { gathererFor, heroShort, profName } from '../sim/professions.ts';
 import { farDamageAt, safeSteps } from '../sim/road.ts';
 import {
-  ghostRunMs, waitLeftMs, hearthLeftMs, legLeft, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState, type ZoneTask,
-  homeNameOf, townNameOf,
+  ghostRunMs, waitLeftMs, hearthLeftMs, legLeft, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, type OutingNode, type ZoneState, type ZoneTask,
 } from '../sim/zone.ts';
-import { $, artImg, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
+import { $, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
 import { fareText, stageTime, tripView, type TripView } from './route-text.ts';
 import { distanceText, HOLDS_WHY, holdsText } from './town.ts';
@@ -66,7 +65,7 @@ let shownTrack: OutingNode[] | null = null;
 /** The bar's parts, built once. */
 let parts: {
   line: HTMLElement; trail: HTMLElement; fill: HTMLElement; tok: HTMLElement; caption: HTMLElement; inns: HTMLElement[];
-  minus: HTMLButtonElement; plus: HTMLButtonElement; fog: HTMLCanvasElement; fogCtx: Ctx2D;
+  fog: HTMLCanvasElement; fogCtx: Ctx2D;
 } | null = null;
 /** The fog's edge (px in the trail), eased toward the horizon, and when it was last moved (rAF ms); null: snap on the next draw. */
 let fogX: number | null = null;
@@ -202,24 +201,8 @@ function walkText(g: Game): string {
 /** The meals of the outing so far. */
 const mealCount = (z: ZoneState) => z.track.reduce((s, n) => s + (n.meals ?? 0), 0);
 
-/** The − or + of the bar (the game's buttons, as the steppers'): the outing under way and the next ones, by `outing.step`. */
-const stretchBtn = (d: number): string =>
-  `<button class="stp" data-act="stretch" data-d="${d}" aria-label="${d < 0 ? 'Raccourcir' : 'Allonger'} la sortie">${artImg(art(d < 0 ? 'minusButton' : 'plusButton'), 'qpmi')}</button>`;
-
 const line = (s: string, color?: string) => `<div${color ? ` style="color:${color}"` : ''}>${s}</div>`;
 const head = (s: string) => `<div style="color:${TONE.gold};font-weight:700;font-size:14px">${esc(s)}</div>`;
-
-/** A control's tooltip: what it does, or why it is greyed. */
-function controlTip(g: Game, btn: HTMLButtonElement): string {
-  const step = Z.outing.step;
-  const range = stretchRange(g);
-  const N = g.zone.track.length;
-  const grow = Number(btn.dataset.d) > 0;
-  if (!btn.disabled) return grow ? `Allonger la sortie de ${step} étapes, celle-ci et les prochaines (${Z.outing.max} au plus).` : `Raccourcir la sortie de ${step} étapes, celle-ci et les prochaines.`;
-  if (!range) return 'Pas de sortie en cours.';
-  if (grow) return N >= range.hi ? `La sortie est déjà à ${range.hi} étapes.` : `La sortie ne peut pas dépasser ${range.hi} étapes.`;
-  return 'Tu ne peux pas raccourcir en deçà de l’étape en cours.';
-}
 
 function tipFor(app: App, e: Event): void {
   const g = app.game;
@@ -238,8 +221,6 @@ function tipFor(app: App, e: Event): void {
   if (mealEl) return hover(mealTip(g, Number(mealEl.dataset.meal)), mealEl);
   const safeEl = t?.closest('[data-safe]');
   if (safeEl) return hover(line(esc(`${holdsText(g)}.`), TONE.gold) + line(esc(HOLDS_WHY), TONE.dim), safeEl);
-  const btn = t?.closest<HTMLButtonElement>('.stp');
-  if (btn) return hover(esc(controlTip(g, btn)), btn);
   const gear = t?.closest('.tgear');
   if (gear) return hover('Régler ta sortie : la fenêtre Aventure (A).', gear);
   const wait = waitLeftMs(g);
@@ -251,7 +232,7 @@ function build(app: App, T: HTMLElement): NonNullable<typeof parts> {
   // The world map's arrow at a whole multiple of its pixels (main.css turns it to point down at the road).
   const arrow = art('mapArrow');
   T.innerHTML =
-    `<div class="thead"><span class="tcap"></span><span class="tctl">${stretchBtn(-Z.outing.step)}${stretchBtn(Z.outing.step)}` +
+    `<div class="thead"><span class="tcap"></span><span class="tctl">` +
     // No data-act: its click reaches the gear branch (windows.ts), which toggles the Aventure window.
     `<button class="tgear" aria-label="Régler ta sortie (Aventure, A)">${im('roadGear', 16)}</button></span></div>` +
     `<div class="troute"></div>` +
@@ -266,7 +247,6 @@ function build(app: App, T: HTMLElement): NonNullable<typeof parts> {
     hideTip();
   });
   const q = <E extends HTMLElement>(sel: string) => T.querySelector<E>(sel)!;
-  const btns = T.querySelectorAll<HTMLButtonElement>('.stp');
   const fog = q<HTMLCanvasElement>('.tfog');
   return {
     fog,
@@ -277,8 +257,6 @@ function build(app: App, T: HTMLElement): NonNullable<typeof parts> {
     tok: q('.tok'),
     caption: q('.tcap'),
     inns: [...T.querySelectorAll<HTMLElement>('.tinn')],
-    minus: btns[0],
-    plus: btns[1],
   };
 }
 
@@ -594,12 +572,7 @@ export function renderOuting(app: App, time: number): void {
   const mourn = z.phase === 'mourn' ? 'Tu es mort' : '';
   const fighting = z.phase === 'come' || z.phase === 'fight' || z.phase === 'die';
   const p = g.player;
-  // The + and −: greyed at the inn, in flight and at the bounds of the outing under way (stretchRange).
-  const range = stretchRange(g);
-  const step = Z.outing.step;
-  const minusOff = !range || N - step < range.lo;
-  const plusOff = !range || N + step > range.hi;
-  const next = `${k}|${trip?.leg ?? ''}|${z.phase === 'fallen' ? fallen : ''}|${mourn}|${dead}${dead && g.deathRecap ? 'r' : ''}|${fighting}|${stateKey(z)}|${p.zone}|${z.hearth}|${z.shop ? 1 : 0}|${safeSteps(g)}|${minusOff ? 1 : 0}${plusOff ? 1 : 0}`;
+  const next = `${k}|${trip?.leg ?? ''}|${z.phase === 'fallen' ? fallen : ''}|${mourn}|${dead}${dead && g.deathRecap ? 'r' : ''}|${fighting}|${stateKey(z)}|${p.zone}|${z.hearth}|${z.shop ? 1 : 0}|${safeSteps(g)}`;
   if (next !== key || z.track !== shownTrack) {
     T.hidden = false;
     parts ??= build(app, T);
@@ -663,8 +636,6 @@ export function renderOuting(app: App, time: number): void {
         hideTip();
       }
     }
-    P.minus.disabled = minusOff;
-    P.plus.disabled = plusOff;
     T.classList.toggle('dead', dead);
     P.tok.classList.toggle('ghost', dead);
     P.inns[0].classList.toggle('lit', back);

@@ -115,7 +115,6 @@ test('enemy players ride in, with their pets and totems, and ride off', async ({
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    g.dispatch({ type: 'stretchOuting', steps: z.track.length + 10 });
     z.track.forEach((n: any, i: number) => { if (i >= z.outing && n.kind !== 'fight') z.track[i] = { kind: 'fight' }; });
     z.track.splice(z.outing + 1, 0, { kind: 'pvp', pvp: [
       { name: 'Traqueur', race: 'orc', cls: 'Chasseur', gender: 'm', role: 'dps', level: 40, gs: 0.02 },

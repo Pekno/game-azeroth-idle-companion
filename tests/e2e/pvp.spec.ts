@@ -15,7 +15,6 @@ test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honor
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    g.dispatch({ type: 'stretchOuting', steps: z.track.length + 10 });
     // Plain fights only ahead (a quest giver's offer would wait for a click).
     z.track.forEach((n: any, i: number) => { if (i >= z.outing && n.kind !== 'fight' && n.kind !== 'pvp') z.track[i] = { kind: 'fight' }; });
     const k = z.outing + 2;
@@ -81,7 +80,6 @@ test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honor
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    g.dispatch({ type: 'stretchOuting', steps: z.track.length + 10 });
     // Plain fights only ahead (a quest giver's offer would wait for a click).
     z.track.forEach((n: any, i: number) => { if (i >= z.outing && n.kind !== 'fight' && n.kind !== 'pvp') z.track[i] = { kind: 'fight' }; });
     const k = z.outing + 2;
@@ -105,7 +103,6 @@ test('PvP: an enemy player under the engine’s Polymorph is drawn as a sheep', 
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    g.dispatch({ type: 'stretchOuting', steps: z.track.length + 10 });
     z.track.forEach((n: any, i: number) => { if (i >= z.outing && n.kind !== 'fight' && n.kind !== 'pvp') z.track[i] = { kind: 'fight' }; });
     z.track.splice(z.outing + 2, 0, { kind: 'pvp', pvp: [
       { name: 'Grumak', race: 'orc', cls: 'Guerrier', gender: 'm', role: 'dps', level: 15, gs: 0.05 },
