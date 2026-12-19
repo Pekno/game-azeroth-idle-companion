@@ -23,7 +23,7 @@ import { noteDecision, noteGuard, noteTravel } from './walk.ts';
 import { suggestZone, newOuting } from './track.ts';
 import { dropShift } from './cast.ts';
 import { zoneLeave } from './invite.ts';
-import { applyOrder } from './order.ts';
+import { applyOrder, endOrder } from './order.ts';
 import { stonesText, openShop, closeShop } from './inn.ts';
 import { TOWN_PAGES, type TownPage } from './types.ts';
 
@@ -84,6 +84,8 @@ export function travelTo(g: Game, zoneId: string): boolean {
   if (zoneId === g.player.zone) {
     if (!z.travel) return false;
     z.travel = null;
+    // The trip an order for another zone waited on is cancelled: the order goes with it.
+    if (g.player.mapOrder && g.player.mapOrder.zone !== g.player.zone) endOrder(g, 'cancel');
     g.say('Tu restes où tu es.', 'dim');
     g.touch('tracker', 'save');
     return true;
@@ -266,6 +268,8 @@ export function autoTravel(g: Game): void {
   // Asked at a decision point only (`ZoneState.decide`), and never per tick: the planner ranks every zone (plan.ts).
   if (!z.decide) return;
   z.decide = false;
+  // An order pending in this zone holds the hero here (the planner's ban does not bind the player: the order is his).
+  if (g.player.mapOrder?.zone === g.player.zone) return;
   const to = heroKeyPinned(g, () => autoTravelTo(g));
   if (to) z.travel = { to, auto: true };
 }

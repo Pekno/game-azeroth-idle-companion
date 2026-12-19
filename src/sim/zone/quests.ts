@@ -22,6 +22,7 @@ import { zoneLeave, partnerQuest } from './invite.ts';
 import { startEvent, eventEnd } from './events.ts';
 import { skipWalk, tallyOf } from './walk.ts';
 import { enderZones } from './where.ts';
+import { endOrder } from './order.ts';
 import { finishObjective, logDrop, logTask, logWork, refreshLog } from './log.ts';
 
 const O = CONFIG.zone.objectives;
@@ -153,6 +154,7 @@ export function giveUp(g: Game, t: ZoneTask, why: string): void {
   const node = z.track[z.outing];
   if (node?.kind === 'objective') node.failed = true;
   logDrop(g, t);
+  if (g.player.mapOrder?.kind === 'objective' && g.player.mapOrder.quest === t.plan.quest) endOrder(g, 'failed');
   g.touch('save', 'tracker', 'inventory');
 }
 
