@@ -63,6 +63,27 @@ describe('the route keeps the hero going', () => {
     expect(checkStuck(g)).toBe(true);
   });
 
+  it('keeps the grind of the fallback on the track two steps past it (refreshRoute does not bring the log back over it)', () => {
+    // Darkshore, two quests of the log: their stops are what refreshRoute would put back.
+    const g = game(1, { level: 17, zone: 'zone:148' });
+    const z = g.zone;
+    const zd = g.zoneDef();
+    takeQuest(g, planQuest(g, questNamed(CONTENT, 'zone:148', 'Washed Ashore'), zd));
+    takeQuest(g, planQuest(g, questNamed(CONTENT, 'zone:148', 'Cave Mushrooms'), zd));
+    g.time += CONFIG.zone.route.stuckMs + 1;
+    expect(checkStuck(g)).toBe(true);
+    const grind = z.track.slice(z.outing).length;
+    expect(grind).toBeGreaterThan(2);
+    for (let i = 0; i < 2; i++) {
+      z.outing++;
+      refreshRoute(g);
+      expect(z.stuck).toBeTruthy();
+      expect(z.track.slice(z.outing).length).toBe(grind - 1 - i);
+      expect(z.track.slice(z.outing).every((n) => n.kind === 'fight' && n.grind)).toBe(true);
+    }
+    expect(checkStuck(g)).toBe(false);
+  });
+
   it('starts a new outing with no command after one ends at the town', () => {
     const g = game(6, { level: 5 });
     autopilot(g, {});

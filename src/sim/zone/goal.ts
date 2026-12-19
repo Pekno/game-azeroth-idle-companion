@@ -135,7 +135,7 @@ export function goalLines(g: Game): GoalLines {
       const stops = Math.min(mine.length, Math.ceil(R.gatherCount / Math.max(1, use)));
       const span = mine.length > 1 ? Math.hypot(...[0, 1].map((k) => Math.max(...mine.map((p) => p.at[k])) - Math.min(...mine.map((p) => p.at[k])))) / mine.length : 0;
       const walkMs = legMs({ kind: 'objective', from: [0, 0], to: [span, 0], yd: span, step: 0 }, roadK(g)) * stops;
-      gather.push({ target: n.id, name: n.name, min: Math.max(1, Math.round((walkMs + stops * (P.waitMs + 6000)) / 60000)) });
+      gather.push({ target: n.id, name: n.name, min: Math.max(1, Math.round((walkMs + stops * (P.waitMs + R.gatherMs)) / 60000)) });
     }
   }
   // Traquer: the rares of the zone the hero has met (a rare is no use to look for before it was seen).

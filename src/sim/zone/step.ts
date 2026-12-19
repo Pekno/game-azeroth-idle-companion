@@ -96,8 +96,6 @@ export function nextStep(g: Game): void {
   if (node.failed) return stepDone(g);
   if (node.kind === 'fight') return startFight(g);
   if (node.kind === 'rare') {
-    // The group sees it coming: a meal first if anyone is down a bit, as before an objective (not for a rare away since
-    // the track was rolled: the step is an ordinary fight).
     // « Traquer »: the rare is not up. The hero waits at its spot up to `route.trackWaitMs`, then the goal ends (the stop is passed).
     if (node.goal && node.mob && !rareUp(g.player, node.mob)) {
       if (z.waitSince === null) {
@@ -113,6 +111,8 @@ export function nextStep(g: Game): void {
       g.touch('tracker');
       return;
     }
+    // The group sees it coming: a meal first if anyone is down a bit, as before an objective (not for a rare away since
+    // the track was rolled: the step is an ordinary fight).
     if (!node.ready) {
       node.ready = true;
       if (node.mob && rareUp(g.player, node.mob) && (anyBelow(g, Z.rest.prepBelow) || g.group.some((m) => m.mana < Z.rest.prepBelow))) return startMeal(g, Z.rest.prepBelow, `Tu te prépares avant d’affronter ${node.mob.name}`);

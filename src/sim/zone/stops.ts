@@ -264,6 +264,8 @@ function sameStop(a: OutingNode, b: OutingNode): boolean {
 export function refreshRoute(g: Game): void {
   const z = g.zone;
   if (!routed(g) || !fightable(g, g.zoneDef())) return;
+  // The grind a stuck route fell back on stays until it is played (or the outing ends): the log's stops do not come back over it.
+  if (z.stuck && z.track.slice(z.outing).some((n) => n.grind && !n.failed)) return;
   // What stays: the nodes up to the next route stop, the extras and fights on the way that lead to it included (drawn once), and the stop itself.
   const isStop = (n: OutingNode): boolean => !!n.goal || n.kind === 'quest' || n.kind === 'objective' || (n.kind === 'fight' && !!n.grind);
   let k = z.outing;
@@ -278,7 +280,11 @@ export function refreshRoute(g: Game): void {
   }
   const start = kept ? k + 1 : z.outing;
   const tail = z.track.slice(start);
-  if (next.length && next.every((n) => n.grind)) next = tail.some((n) => n.grind) || g.player.outingGoal.kind !== 'hunt' ? (tail.some((n) => n.grind) ? tail : []) : next;
+  // A route that is only a grind: kept where the outing already grinds, dropped (the outing ends) unless the goal is to hunt.
+  const onlyGrind = next.length > 0 && next.every((n) => n.grind);
+  const grindsNow = tail.some((n) => n.grind);
+  const huntGoal = g.player.outingGoal.kind === 'hunt';
+  if (onlyGrind && (grindsNow || !huntGoal)) next = grindsNow ? tail : [];
   if (routeSig(next) === routeSig(tail)) return;
   z.track.splice(start, z.track.length - start, ...next.map((n): OutingNode => ({ ...n, fresh: true })));
   g.touch('tracker', 'save');

@@ -74,4 +74,5 @@ The same block and seeds on this work caught up with `main`'s towns (#502: the n
 
 - **The planner prices a zone change with the road walked** (#520, a bug filed, not fixed here): on a route the road walked passes the planner's horizon while the stone is on its cooldown; the fix did not move the climb (276.9 h without it, 278.7 h with it).
 - **The route's pace** (#514): with the fixes no seed is stuck, and the route is a quarter to a third slower than `main` at levels 11 to 30, with half the quests an hour and more deaths, because the hero fights every monster in aggro range of his path. The plan measures the pace and does not gate it; whether it is the pace wanted, and the two rule choices above, are the owner's to confirm there.
-- Five `road.test.ts` tests fail on the branch before this step too (« with nothing left », two hearthstone tests, the death's wear and the Forge journal): they come from step 5's route and the `hearthWhenFull` default, not from the goals.
+
+- **Measure gap** (#514): the `old-defaults` variant (`hearthWhenFull` off, `wornBelow` 0.4) was not run, and the hours to reach levels 10 to 60 are not in the climb block's output (it prints the minutes a level by bracket only). The gate measures the climb; the variant is for #514 to ask for.
