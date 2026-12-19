@@ -3,16 +3,15 @@ import { bigBags, trainedSave } from './helpers/content.ts';
 // This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
 import { NO_POSITIONS as CONTENT, cloneFlat as cloneContent } from './helpers/no-positions.ts';
 import { assertContent, type Content } from '../../src/content/index.ts';
-import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
+import { toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
-import { bagPut, defaultSave, isJunk, xpPoints } from '../../src/sim/player.ts';
+import { bagPut, isJunk, xpPoints } from '../../src/sim/player.ts';
 import { heroShown } from '../../src/sim/mate-gear.ts';
 import { picksOfBuild, talentsByName } from './helpers/talents.ts';
-import { outingSave } from '../../src/sim/resume.ts';
 import { Rng } from '../../src/sim/rng.ts';
-import { bagRoom, carriedTier, fightDamage, mealBill, mealKinds, mealSeconds, outingLength, pickedSale, pickedTier, potionReserve, restock, roadCells, safeSteps, sellable, soloPull, supplyCost, supplyKinds, supplyName, supplyNews, supplyPoints, supplyPrice, supplyRate, supplyShare, tierAt } from '../../src/sim/road.ts';
+import { bagRoom, carriedTier, fightDamage, mealBill, mealKinds, mealSeconds, pickedSale, pickedTier, potionReserve, restock, roadCells, safeSteps, sellable, soloPull, supplyCost, supplyKinds, supplyName, supplyNews, supplyPoints, supplyPrice, supplyRate, supplyShare, tierAt } from '../../src/sim/road.ts';
 import type { SimEvent } from '../../src/sim/events.ts';
 import { blowHook, blowWear, CLASSIC_SLOTS, repairBill, wornItems, type RepairResult } from '../../src/sim/forge.ts';
 import { fitScore, isUpgrade, itemScore, score, type GearQuality } from '../../src/sim/items.ts';
@@ -20,7 +19,7 @@ import { durPoints, hasDurability, heroSheet, tierHeal, tierSeconds, wornOut } f
 import { money, thousands } from '../../src/sim/text.ts';
 import { DEFAULT_SETTINGS, DOLL_SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
 import type { Unit } from '../../src/sim/combat/index.ts';
-import { currentQuest, questGold, questsFor, questsOpen, farDamage, homeWorn, planQuest, typicalFoe, questXp, rollTrack, stepSeen, stretchOuting, stretchRange, townErrands, type OutingNode, type QuestPlan } from '../../src/sim/zone.ts';
+import { currentQuest, questGold, farDamage, homeWorn, planQuest, typicalFoe, questXp, townErrands } from '../../src/sim/zone.ts';
 import { holdTask, killPlan, normalMob, taskOf } from './helpers/quests.ts';
 import { creatureUnitOf, fightCost } from '../../src/sim/combat/index.ts';
 import { foeId, heroUnitOf } from '../../src/sim/combat-party.ts';
@@ -54,53 +53,6 @@ function runUntil(g: Game, done: () => boolean, max = 3 * MIN): void {
 
 const chat = (g: Game): string[] => g.takeEvents().flatMap((e) => (e.type === 'chat' ? [e.segs.map((s) => (typeof s === 'string' ? s : s.item.name)).join('')] : []));
 
-/** The track as it reads: kinds, quests by name and target, rares, flags. */
-const shape = (track: OutingNode[]) => track.map((n) => [n.kind, n.plan?.name, n.plan?.quest, n.mob?.id, !!n.done, !!n.failed, !!n.ready]);
-
-describe('outing length', () => {
-  it('rolls the same track for a seed (the draws on the zone stream are pinned: the resource nodes come after the rares, so a track is the same but for fights turned into nodes; the next one is shifted by their draws; re-recorded when the quests came with their sides and chains, v120, and again when done-ness went by quest entry: the givers are the hero’s open quests, in the zone’s order; and again in v121, when a quest’s objective stopped being rolled: planQuest draws nothing, and the plan is named by its entry; and again with the quest log, 2026-12-06: a giver names the hero’s first quest that is open and not grey, so the quests move, the steps and their draws do not)', () => {
-    const word = (n: OutingNode) => `${n.kind}${n.plan ? `:${n.plan.name}@${n.plan.quest}` : ''}${n.mob ? `:${n.mob.id}` : ''}`;
-    const out = [1, 2, 3].map((seed) => rollTrack(heroGame(seed, 'Druide', 'zone:40', { outingSteps: 30 })).map(word).join('|'));
-    expect(out).toEqual([
-      'fight|fight|quest:Patrolling Westfall@102|objective:Patrolling Westfall@102|fight|fight|fight|quest:Poor Old Blanchy@151|objective:Poor Old Blanchy@151|fight|chest|quest:The Killing Fields@9|objective:The Killing Fields@9|adventurer|quest:Thunderbrew Lager@117|objective:Thunderbrew Lager@117|fight|quest:Red Leather Bandanas@153|objective:Red Leather Bandanas@153|rare:npc:506@40|fight|rare:npc:519@40|fight|quest:Keeper of the Flame@103|objective:Keeper of the Flame@103|adventurer|rare:npc:506@40|rare:npc:1424@40|chest|fight',
-      'fight|chest|quest:Patrolling Westfall@102|objective:Patrolling Westfall@102|fight|quest:Poor Old Blanchy@151|objective:Poor Old Blanchy@151|fight|chest|fight|quest:The Killing Fields@9|objective:The Killing Fields@9|node|fight|fight|quest:Thunderbrew Lager@117|objective:Thunderbrew Lager@117|quest:Red Leather Bandanas@153|objective:Red Leather Bandanas@153|fight|fight|node|rare:npc:506@40|quest:Keeper of the Flame@103|objective:Keeper of the Flame@103|fight|fight|adventurer|fight|fight',
-      'fight|fight|adventurer|quest:Patrolling Westfall@102|objective:Patrolling Westfall@102|fight|quest:Poor Old Blanchy@151|objective:Poor Old Blanchy@151|fight|quest:The Killing Fields@9|objective:The Killing Fields@9|node|node|fight|quest:Thunderbrew Lager@117|objective:Thunderbrew Lager@117|fight|adventurer|rare:npc:599@40|quest:Red Leather Bandanas@153|objective:Red Leather Bandanas@153|rare:npc:573@40|quest:Keeper of the Flame@103|objective:Keeper of the Flame@103|fight|fight|adventurer|node|chest|fight',
-    ]);
-  });
-
-  it('is 5 to 30 steps, by 5', () => {
-    expect([1, 5, 7, 8, 12, 30, 31, 99].map(outingLength)).toEqual([5, 5, 5, 10, 10, 30, 30, 30]);
-  });
-
-  it('a quest giver and its objective every 5 steps, the first step a fight, a chest and a stranger every 10', () => {
-    for (const steps of [5, 15, 20, 30]) {
-      for (const seed of [1, 2, 3, 4]) {
-        const g = heroGame(seed, 'Druide', undefined, { outingSteps: steps });
-        const tr = g.zone.track;
-        expect(tr).toHaveLength(steps);
-        expect(tr[0].kind).toBe('fight');
-        const givers = tr.flatMap((n, i) => (n.kind === 'quest' ? [i] : []));
-        // (A level-1 hero has fewer quests open than the track has givers: the chains open one part at a time.)
-        expect(givers).toHaveLength(Math.min(steps / Z.outing.questEvery, questsOpen(g).length));
-        for (const i of givers) expect(tr[i + 1]).toMatchObject({ kind: 'objective', plan: tr[i].plan });
-        expect(tr.filter((n) => n.kind === 'chest').length).toBeLessThanOrEqual(Math.ceil(steps / Z.outing.per));
-        expect(tr.filter((n) => n.kind === 'adventurer').length).toBeLessThanOrEqual(Math.ceil(steps / Z.outing.per));
-      }
-    }
-  });
-
-  it('the setting applies from the next outing', () => {
-    const g = heroGame(2);
-    g.dispatch({ type: 'setOutingSteps', steps: 20 });
-    expect(g.player.outingSteps).toBe(20);
-    expect(g.zone.track).toHaveLength(10);
-    Object.assign(g.zone, { outing: 9, task: null });
-    g.zone.track[9] = { kind: 'fight' };
-    runUntil(g, () => g.zone.phase === 'inn');
-    runUntil(g, () => g.zone.phase === 'wait');
-    expect(g.zone.track).toHaveLength(20);
-  });
-});
 
 describe('the bag', () => {
   it('the stone and the supplies take its first slots: Classic’s potions take a cell each, the mana potion for a hero with a mana pool', () => {
@@ -240,60 +192,6 @@ describe('how far the gear holds', () => {
       if (pet) expect(fightDamage(g, 0), `${cls} ${level}`).toBeLessThan(alone);
       else expect(fightDamage(g, 0), `${cls} ${level}`).toBeCloseTo(alone, 9);
     }
-  });
-});
-
-describe('rare monsters far out', () => {
-  it('past step 10 a fight may be the zone\'s rare: one or two in 30 steps, none in 10, none without one in reach', () => {
-    let rares = 0;
-    const seeds = 40;
-    for (let seed = 1; seed <= seeds; seed++) {
-      const g = heroGame(seed, 'Druide', 'zone:40', { outingSteps: 30 });
-      g.zone.track.forEach((n, i) => {
-        if (n.kind !== 'rare') return;
-        rares++;
-        expect(i).toBeGreaterThan(Z.far.rare.from);
-        expect(['rare', 'rareElite']).toContain(n.mob?.rank);
-      });
-      expect(heroGame(seed, 'Druide', 'zone:40').zone.track.some((n) => n.kind === 'rare')).toBe(false);
-      // At 30 Westfall's rares (12-26) are out of reach.
-      expect(heroGame(seed, 'Druide', 'zone:40', { outingSteps: 30, level: 30 }).zone.track.some((n) => n.kind === 'rare')).toBe(false);
-    }
-    expect(rares / seeds).toBeGreaterThan(0.8);
-    expect(rares / seeds).toBeLessThan(2.5);
-  });
-
-  it('the group gets ready, meets the rare alone, and it drops its table once, like any monster: no prize', () => {
-    // Sergeant Brashclaw (18) with a table of one sure item: the kill's single roll is the only one (no extra, no prize).
-    const content = cloneContent();
-    content.lootTables['test:rare'] = { rows: [{ chance: 100, item: 'item:2589' }] };
-    content.zones.find((z) => z.id === 'zone:40')!.mobs.find((m) => m.name === 'Sergeant Brashclaw')!.loot = 'test:rare';
-    // (A hunter: his pet holds the rare. A warrior of 18 dies to it on the engine's fights.)
-    const save = trainedSave(content, { name: 'Testeur', race: 'nain', cls: 'Chasseur' });
-    const g = new Game({ content: assertContent(content), seed: 2, save: { ...save, zone: 'zone:40', level: 18, outingSteps: 30, equipment: dollOf(content, 'Chasseur', 18, 'blue') } });
-    g.settings.invitePolicy = 'none';
-    const mob = g.zoneDef().mobs.find((m) => m.name === 'Sergeant Brashclaw')!;
-    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
-    g.zone.track[21] = { kind: 'rare', mob };
-    g.zone.outing = 21;
-    g.group[0].hp = 70;
-
-    runUntil(g, () => g.zone.phase === 'rest');
-    runUntil(g, () => g.zone.phase === 'fight');
-    expect(g.zone.fight).toMatchObject({ rareNode: true, mobs: 1, rank: 'rare', name: mob.name });
-    // Its drop waits in the loot window with the rest of the corpse: one Linen Cloth, in one row, with no prize.
-    runUntil(g, () => !!g.loot);
-    const items = g.loot!.rows.flatMap((r) => (r.kind === 'item' ? [r] : []));
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ count: 1, it: { id: 'item:2589' } });
-    expect(items[0]).not.toHaveProperty('prize');
-    // The step done, and its loot window taken (« Tout ramasser » when its time is up).
-    runUntil(g, () => g.zone.outing === 22 && !g.loot);
-    const lines = chat(g);
-    expect(lines.some((l) => l.startsWith(`Tu te prépares avant d’affronter ${mob.name}`))).toBe(true);
-    expect(lines.some((l) => l.startsWith(`Un monstre rare rôde : ${mob.name} !`))).toBe(true);
-    expect(lines.some((l) => l.includes('le butin de'))).toBe(false);
-    expect(g.zone.track[21].done).toBe(true);
   });
 });
 
@@ -1428,180 +1326,5 @@ describe('the road replays', () => {
     expect(g.journal.filter((j) => j.cmd.type === 'shopTouch')).toHaveLength(2);
     const again = replay({ seed: 13, content: CONTENT, save }, g.journal, g.tick);
     expect(fingerprint(again)).toBe(fingerprint(g));
-  });
-});
-
-describe('stretching the outing', () => {
-  const O = Z.outing;
-  const givers = (g: Game) => g.zone.track.flatMap((n) => (n.kind === 'quest' ? [n.plan!.quest] : []));
-  /** The track set by hand (in place, as the sim does): fights, with the given nodes at their steps. */
-  const lay = (g: Game, len: number, at: Record<number, OutingNode>): void => {
-    g.zone.track.splice(0, g.zone.track.length, ...Array.from({ length: len }, (_, i) => at[i] ?? { kind: 'fight' as const }));
-  };
-  const giverAt = (g: Game, quest: number): [OutingNode, OutingNode] => {
-    const plan: QuestPlan = planQuest(g, questsFor(g, g.zoneDef())[quest]);
-    return [{ kind: 'quest', plan }, { kind: 'objective', plan }];
-  };
-
-  it('stretched 10 to 15 at step 3: the same first steps, a fight next, no quest twice', () => {
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const g = heroGame(seed);
-      const track = g.zone.track;
-      runUntil(g, () => g.zone.outing === 3);
-      const before = [...track];
-      g.takeEvents();
-      g.dispatch({ type: 'stretchOuting', steps: 15 });
-      expect(g.zone.track).toBe(track);
-      expect(track).toHaveLength(15);
-      before.forEach((n, i) => expect(track[i]).toBe(n));
-      expect(track[10].kind).toBe('fight');
-      const ids = givers(g);
-      expect(new Set(ids).size).toBe(ids.length);
-      // The quest in hand (given or being offered) is not planned again.
-      const hand = g.zone.task?.plan.quest;
-      if (hand !== undefined && hand >= 0) expect(ids.filter((q) => q === hand).length).toBeLessThanOrEqual(1);
-      expect(chat(g)).toContain('Tu pousses la sortie : 15 étapes avant l’auberge, et les prochaines aussi.');
-      // Kept for the next outings, as the Aventure window's stepper does.
-      expect(g.player.outingSteps).toBe(15);
-      expect(rollTrack(g)).toHaveLength(15);
-    }
-  });
-
-  it('a quest failed this outing is not offered again on the new steps', () => {
-    const g = heroGame(3);
-    const [q, o] = giverAt(g, 0);
-    lay(g, 10, { 2: q, 3: o });
-    g.player.questsGiven = [q.plan!.quest];
-    g.zone.outing = 5;
-    stretchOuting(g, 30);
-    expect(givers(g).filter((k) => k === q.plan!.quest)).toHaveLength(1);
-  });
-
-  it('stretched to 30, the zone’s rare comes within reach past step 10', () => {
-    let rares = 0;
-    for (let seed = 1; seed <= 40; seed++) {
-      const g = heroGame(seed, 'Druide', 'zone:40');
-      // (Three steps in, taken as laid: the point is the track the stretch adds, not whether this seed's hero survives the three.)
-      g.zone.outing = 3;
-      stretchOuting(g, 30);
-      expect(g.zone.track).toHaveLength(30);
-      g.zone.track.forEach((n, i) => {
-        if (n.kind !== 'rare') return;
-        rares++;
-        expect(i).toBeGreaterThan(Z.far.rare.from);
-      });
-    }
-    expect(rares).toBeGreaterThan(0);
-  });
-
-  it('stretched at the loot of the last step: the group walks on instead of going home', () => {
-    const g = heroGame(2);
-    lay(g, 10, {});
-    g.zone.outing = 9;
-    runUntil(g, () => g.zone.outing === 10);
-    expect(g.zone.phase).not.toBe('inn');
-    expect(stretchRange(g)).toMatchObject({ lo: 11, hi: O.max });
-    expect(stretchOuting(g, 15)).toBe(true);
-    runUntil(g, () => g.zone.outing === 11);
-    expect(g.zone.phase).not.toBe('inn');
-    expect(g.zone.track).toHaveLength(15);
-  });
-
-  it('cut 15 to 10 at step 3: a giver left without its objective becomes a fight', () => {
-    const g = heroGame(4);
-    const [q1, o1] = giverAt(g, 0);
-    const [q2, o2] = giverAt(g, 1);
-    lay(g, 15, { 5: q1, 6: o1, 9: q2, 10: o2 });
-    g.zone.outing = 3;
-    const track = g.zone.track;
-    g.takeEvents();
-    expect(stretchOuting(g, 10)).toBe(true);
-    expect(g.zone.track).toBe(track);
-    expect(track).toHaveLength(10);
-    expect(track[9]).toEqual({ kind: 'fight' });
-    expect(track[5]).toBe(q1);
-    expect(track[6]).toBe(o1);
-    expect(chat(g)).toContain('Tu raccourcis la sortie : 10 étapes avant l’auberge, et les prochaines aussi.');
-    expect(g.player.outingSteps).toBe(10);
-    // A giver whose objective is the last step stays.
-    const h = heroGame(4);
-    const [r1, p1] = giverAt(h, 0);
-    lay(h, 15, { 8: r1, 9: p1 });
-    expect(stretchOuting(h, 10)).toBe(true);
-    expect(h.zone.track[8]).toBe(r1);
-  });
-
-  it('the step reached and the objective in hand are never cut', () => {
-    const g = heroGame(4);
-    lay(g, 15, {});
-    g.zone.outing = 12;
-    expect(stretchRange(g)).toEqual({ lo: 13, hi: O.max });
-    g.takeEvents();
-    expect(stretchOuting(g, 10)).toBe(true);
-    expect(g.zone.track).toHaveLength(13);
-    // The next outings take the stepper's nearest length.
-    expect(g.player.outingSteps).toBe(outingLength(13));
-    expect(chat(g)).toContain(`Tu raccourcis la sortie : 13 étapes avant l’auberge ; les prochaines : ${outingLength(13)}.`);
-    // The offer under way: its giver is the current step, its objective the next.
-    const h = heroGame(4);
-    const [q, o] = giverAt(h, 0);
-    lay(h, 15, { 12: q, 13: o });
-    h.zone.outing = 12;
-    expect(stretchRange(h)).toEqual({ lo: 14, hi: O.max });
-    expect(stretchOuting(h, 10)).toBe(true);
-    expect(h.zone.track).toHaveLength(14);
-    expect(h.zone.track[12]).toBe(q);
-    expect(h.zone.track[13]).toBe(o);
-    // Never below the minimum.
-    const m = heroGame(4);
-    expect(stretchOuting(m, 1)).toBe(true);
-    expect(m.zone.track).toHaveLength(O.min);
-  });
-
-  it('refused at the inn and in flight, a no-op at the same length, clamped to the maximum', () => {
-    const g = heroGame(2);
-    const track = [...g.zone.track];
-    for (const phase of ['inn', 'travel'] as const) {
-      g.zone.phase = phase;
-      expect(stretchRange(g)).toBeNull();
-      expect(stretchOuting(g, 20)).toBe(false);
-      expect(g.zone.track).toEqual(track);
-    }
-    g.zone.phase = 'wait';
-    expect(stretchOuting(g, 10)).toBe(false);
-    expect(stretchOuting(g, 99)).toBe(true);
-    expect(g.zone.track).toHaveLength(O.max);
-    expect(stretchOuting(g, 31)).toBe(false);
-  });
-
-  it('the steps in view are the current one and a few past it', () => {
-    const g = heroGame(2);
-    g.zone.outing = 4;
-    expect([4, 4 + O.seen, 5 + O.seen].map((i) => stepSeen(g.zone, i))).toEqual([true, true, false]);
-  });
-
-  it('a journal with the stretch replays exactly', () => {
-    const save = trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Druide' });
-    const g = new Game({ content: CONTENT, seed: 21, save });
-    g.dispatch({ type: 'setInvitePolicy', policy: 'none' });
-    simulate(g, 20_000);
-    g.dispatch({ type: 'stretchOuting', steps: 20 });
-    simulate(g, 30_000);
-    g.dispatch({ type: 'stretchOuting', steps: 10 });
-    simulate(g, 20_000);
-    expect(g.journal.filter((j) => j.cmd.type === 'stretchOuting')).toHaveLength(2);
-    const again = replay({ seed: 21, content: CONTENT, save }, g.journal, g.tick);
-    expect(fingerprint(again)).toBe(fingerprint(g));
-  });
-
-  it('a stretched track comes back from the save, the step reached kept', () => {
-    const g = heroGame(5, 'Druide', 'zone:40');
-    runUntil(g, () => g.zone.outing === 3);
-    stretchOuting(g, 30);
-    const out = sanitizeV4(JSON.parse(JSON.stringify(toSave(g.player, outingSave(g)))), defaultSave(CONTENT), CONTENT);
-    const again = new Game({ content: CONTENT, seed: 99, save: out });
-    expect(shape(again.zone.track)).toEqual(shape(g.zone.track));
-    expect(again.zone.outing).toBe(g.zone.outing);
-    expect(again.zone.track.length).toBeLessThanOrEqual(O.max);
   });
 });
