@@ -14,6 +14,7 @@ import { fightable, geared as gearedFor, startOuting } from './danger.ts';
 import { questEntry, questsReady } from '../quests.ts';
 import { homeSpot, realWalks, standAt } from './walk.ts';
 import { routeStops } from './stops.ts';
+import { beginSum } from './summary.ts';
 import { companionMate, meMate } from '../members.ts';
 import { bootPoisons } from '../poisons.ts';
 import { wantedPosture } from '../posture.ts';
@@ -199,11 +200,13 @@ export function newOuting(g: Game): void {
   z.track = z.routeTrack = routeStops(g);
   // A zone he cannot fight in (the planner sent him for the hand-ins of its Town, plan.ts): one giver's step, no pull. The hand-ins are made there, then he goes home and the planner sends him on.
   if (!fightable(g, g.zoneDef()) && z.log.some((t) => t.done && enderHere(g, t.plan.def, t.zone))) { z.track = [{ kind: 'quest' }]; z.routeTrack = null; }
+  beginSum(g);
   g.touch('tracker');
 }
 
 export function createZone(g: Game): ZoneState {
   return {
+    sum: null,
     down: new Map(),
     stuck: null,
     routeTrack: null,

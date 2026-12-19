@@ -275,6 +275,8 @@ export interface ZoneInvite {
 }
 
 export interface ZoneState {
+  /** The outing under way's start (sim/zone/summary.ts), until its end is said; null between two. Runtime. */
+  sum: OutingSum | null;
   /** The spawn points killed, by index: the game clock when each is up again. Runtime, not saved (#499 saves it). */
   down: Map<number, number>;
   /** Why the route was dropped (the bar says it), else null. */
@@ -445,6 +447,27 @@ export type TownPage = (typeof TOWN_PAGES)[number];
 
 /** Why the group goes back to the inn: the end of the outing, the hearthstone, nothing left to eat, a full bag, or worn-out gear. */
 export type InnWhy = 'end' | 'hearth' | 'out' | 'full' | 'worn';
+
+/**
+ * Why an outing ended: its goal was met (`goal`: the route's last stop for « Quêtes », the count or the rare), the bags were full, the provisions ran out,
+ * the gear was worn, the hearthstone was used, the route was dropped for a grind and ran out (`stuck`), or the log had nothing to work and the grind ran out (`dry`).
+ */
+export type OutingEnd = 'goal' | 'full' | 'out' | 'worn' | 'hearth' | 'stuck' | 'dry';
+
+/** What the outing under way began with (the summary at its end is the difference): the game clock, the XP points (the genre's, from level 1), the gold, and the counts it adds to. Runtime. */
+export interface OutingSum {
+  goal: OutingGoal;
+  t: number;
+  xp: number;
+  gold: number;
+  handedIn: number;
+  rares: number;
+  /** The hero's own gatherings this outing (a node, a corpse skinned) and the item ids they and the fights gave. */
+  gathers: number;
+  loot: string[];
+  /** The log had nothing to work at the start: the outing is a grind (Quêtes fell back). */
+  dry: boolean;
+}
 
 /**
  * One stretch of the way between two zones (issue #339, step 2, sim/zone/route.ts), played during the flight's `fly` leg, one after the other, one way: on foot (`walk`: across a zone's

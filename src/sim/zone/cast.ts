@@ -311,6 +311,7 @@ export function gatherUse(g: Game, c: ZoneCast, gt: ZoneGather): void {
   const z = g.zone;
   gt.uses++;
   if (gt.who.me) {
+    if (z.sum) z.sum.gathers++;
     // The goal « Récolter » counts the uses of its material.
     if (gt.src === 'node' && gt.node && (!g.player.outingGoal.target || g.player.outingGoal.target === gt.node.id)) z.gathered++;
     for (const d of rollLoot(g.rng.loot, g.content, gt.loot, heroLooter(g))) {

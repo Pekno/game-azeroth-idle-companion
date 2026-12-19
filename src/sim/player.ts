@@ -1204,6 +1204,7 @@ export function addBag(g: Game, it: Item, quiet = false): boolean {
     if (up && !left) waiting.set(g, [...(waiting.get(g) ?? []), p.bag[p.bag.length - 1]]);
   }
   g.emit({ type: 'item', item: it });
+  if (it.id) g.zone?.sum?.loot.push(it.id);
   gotItem(g, it);
   g.touch('inventory', 'save');
   return true;
