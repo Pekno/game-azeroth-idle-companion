@@ -106,13 +106,22 @@ export function homeTown(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDe
   return nearestTown(g, from2, zd.id, null);
 }
 
-/** The town the night is spent in: `ZoneState.town`, else the home town, else the zone's inn as the content names it. For the sim's chat lines. */
-export function townNameOf(g: Game): string {
+/** The town the night is spent in: `ZoneState.town` resolved, else the hero's home town, else null (a content with no towns). */
+export function nightTown(g: Game): Town | null {
   const z = g.zone;
   const t = z.town ? townById(g.content, z.town) : null;
-  if (t) return t.name;
-  const home = homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null);
-  return home ? home.name : innOf(g.zoneDef());
+  return t ?? homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null);
+}
+
+/** The name of the night's town, else the zone's inn as the content names it. For the sim's chat lines. */
+export function townNameOf(g: Game): string {
+  return nightTown(g)?.name ?? innOf(g.zoneDef());
+}
+
+/** The name of the hero's home town (where the way home ends), else the zone's inn. */
+export function homeNameOf(g: Game): string {
+  const z = g.zone;
+  return homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null)?.name ?? innOf(g.zoneDef());
 }
 
 /** The nearest vendor of food or drink the hero's side may use in the zone, from `from`, or null. */
