@@ -56,7 +56,8 @@ describe('a replayed climb session', () => {
     // Before: after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
     // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
     // Re-recorded on 2026-12-18, step 3 of #481: kill and loot lines walk to the grid's nearest camp, the old record being: 5fcb2c23ad5fb61cc8250f33ac8d3797371a661a.
-    expect(hash(g)).toBe('b2f68c492ca65939879f25af1764ac7bad15ef76');
+    // Re-recorded on 2026-12-19, step 5 of #481: the route replaces the rolled track, the old record being: b2f68c492ca65939879f25af1764ac7bad15ef76.
+    expect(hash(g)).toBe('4f2eb89ff7994371039d4da26e509f623b93a2e1');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {
