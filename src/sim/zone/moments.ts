@@ -225,3 +225,23 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
   }
   return null;
 }
+
+/**
+ * The pick of the bot that answers well (the climb's moments arm, #482), by the frame's own numbers: the first option that is not the default, no riskier than
+ * `bot.maxRisk`, and that pays: a monster when its XP per second of time added is at least `bot.ratio` times the hero's XP per second this outing (any reward
+ * when that is not above 0), a node when it adds `bot.nodeMaxMs` or less, a camp's fight at that risk. Else the default.
+ */
+export function answerWell(g: Game, m: RoadMoment): RoadPick {
+  const z = g.zone;
+  const B = M.bot;
+  const elapsed = z.sum ? (g.time - z.sum.t) / 1000 : 0;
+  const rate = z.sum && elapsed > 0 ? (xpTotal(g.player.level, g.player.xp) - z.sum.xp) / elapsed : 0;
+  for (const o of m.options) {
+    if (o.pick === m.defaultPick || o.pick === 'wait' || o.risk > B.maxRisk) continue;
+    if (m.kind === 'node') { if (o.addMs <= B.nodeMaxMs) return o.pick; continue; }
+    if (m.kind === 'camp') return o.pick;
+    if (o.xp <= 0) continue;
+    if (rate <= 0 || o.xp / Math.max(1, o.addMs / 1000) >= B.ratio * rate) return o.pick;
+  }
+  return m.defaultPick;
+}
