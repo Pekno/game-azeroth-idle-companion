@@ -173,6 +173,8 @@ describe('the fight is the engine’s', () => {
   it('starts from the Mates’ life: a hero who comes hurt fights hurt', () => {
     // (A mage: a warrior's Bloodrage opens the fight by paying a share of his life.)
     const g = hero('Mage', 'gnome');
+    // (A track of fights set by hand: a route's walk to its first camp is long enough to regenerate the hero.)
+    g.zone.track = Array.from({ length: 5 }, () => ({ kind: 'fight' as const }));
     g.group[0].hp = 41;
     g.group[0].mana = 100;
     until(g, () => g.zone.fight !== null);

@@ -39,6 +39,11 @@ const heroGame = (seed: number, cls: ClassId = 'Druide', over: Partial<SaveV4> =
   return g;
 };
 
+/** A track of `n` fights set by hand (a route has no fixed length: these tests count steps). */
+const fights = (g: Game, n: number): void => {
+  g.zone.track = Array.from({ length: n }, () => ({ kind: 'fight' as const }));
+};
+
 function runUntil(g: Game, done: () => boolean, max = 3 * MIN): void {
   for (let t = 0; !done(); t += CONFIG.tickMs) {
     if (t > max) throw new Error(`still waiting (phase ${g.zone.phase}, step ${g.zone.outing})`);
@@ -114,6 +119,7 @@ describe('back from a dungeon', () => {
 
   it('the hearthstone asked before the run still takes the group home, from that step', () => {
     const g = heroGame(5);
+    fights(g, 10);
     runUntil(g, () => g.zone.phase === 'fight' && g.zone.outing > 0);
     const at = g.zone.outing;
     g.dispatch({ type: 'hearth' });
@@ -170,6 +176,7 @@ describe('a reload', () => {
 
   it('heals no one: a hurt hero comes back hurt, and the far steps stay far', () => {
     const g = heroGame(7, 'Guerrier', {});
+    fights(g, 20);
     runUntil(g, () => g.zone.outing === 6 && g.zone.phase === 'wait');
     g.group[0].hp = 31;
     const again = reload(g);
@@ -457,7 +464,8 @@ describe('a reload', () => {
 
   it('a session started from a save with an outing replays', () => {
     const g = heroGame(12);
-    // The first fight from the 4th step on (seed 12's 4th is a stranger).
+    fights(g, 10);
+    // The first fight from the 4th step on.
     const at = g.zone.track.findIndex((n, i) => i >= 3 && n.kind === 'fight');
     runUntil(g, () => g.zone.outing === at && g.zone.phase === 'fight');
     const save = saveOf(g);
@@ -475,7 +483,7 @@ describe('the outing in the save', () => {
     const base = toSave(heroGame(1).player);
     expect(base.outing).toBeNull();
     const d = defaultSave(CONTENT);
-    for (const outing of [undefined, 3, 'x', {}, { zone: 'zone:12', track: [] }, { zone: 'zone:12', plans: [], track: [{ kind: 'quest', plan: 0 }] }, { zone: 'zone:12', track: [{ kind: 'boss' }] }]) {
+    for (const outing of [undefined, 3, 'x', {}, { zone: 'zone:12', route: true, track: [] }, { zone: 'zone:12', route: true, plans: [], track: [{ kind: 'quest', plan: 0 }] }, { zone: 'zone:12', route: true, track: [{ kind: 'boss' }] }]) {
       expect(sanitizeV4({ ...base, outing }, d).outing).toBeNull();
     }
   });

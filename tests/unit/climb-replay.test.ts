@@ -61,7 +61,8 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-18, step 3 of #481: kill and loot lines walk to the grid's nearest camp, the old record being: 5fcb2c23ad5fb61cc8250f33ac8d3797371a661a.
     // Re-recorded on 2026-12-19, step 5 of #481: the route replaces the rolled track, the old record being: b2f68c492ca65939879f25af1764ac7bad15ef76.
     // Re-recorded on 2026-12-19 on #481's stuck-climb fixes (no extras on an extra's walk, a stop with no path given up, no distance damage on a route, the death cap's window, the planner's pardon) and the horizon of 8 hours, the old record being: 4f2eb89ff7994371039d4da26e509f623b93a2e1.
-    expect(hash(g)).toBe('22eb187a3d7e7b559d4e3204469f6e69b9e201fe');
+    // Re-recorded on 2026-12-19, step 9 part B of #481: the fingerprint loses `outingSteps` (the length is gone), the old record being: 22eb187a3d7e7b559d4e3204469f6e69b9e201fe.
+    expect(hash(g)).toBe('50a52edac4232968db693754b2dd3e9c00597ea3');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

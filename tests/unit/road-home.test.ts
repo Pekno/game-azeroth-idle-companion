@@ -25,11 +25,12 @@ const COOLDOWN = CONTENT.hearthstone.cooldownMs;
 const I = CONFIG.zone.inn;
 const WAIT = CONFIG.zone.pace.waitMs;
 
-/** A level-18 druid in Westfall (a doll of blues), (the outing is a route: the step count of before is ignored). */
-const heroGame = (seed: number, _steps = 5, over: Record<string, unknown> = {}) => {
+/** A level-18 druid in Westfall (a doll of blues), (its track set by hand, `steps` fights: a route has no fixed length). */
+const heroGame = (seed: number, steps = 5, over: Record<string, unknown> = {}) => {
   const save = trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Druide' });
   const g = new Game({ content: CONTENT, seed, save: { ...save, zone: 'zone:40', level: 18, equipment: dollOf(CONTENT, 'Druide', 18, 'blue'), ...over } });
   g.settings.invitePolicy = 'none';
+  g.zone.track = Array.from({ length: steps }, () => ({ kind: 'fight' as const }));
   return g;
 };
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 // This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
 import { NO_POSITIONS as CONTENT, flatGame as game } from './helpers/no-positions.ts';
-import { killPlan, taskOf } from './helpers/quests.ts';
+import { CONTENT as REAL, game as realGame } from './helpers/content.ts';
+import { holdTask, killPlan, taskOf } from './helpers/quests.ts';
 import { dollOf } from './helpers/gear.ts';
 import { PROFESSIONS, type NodeDef, type ProfessionId } from '../../src/content/types.ts';
 import { spellById } from '../../src/content/index.ts';
@@ -600,7 +601,9 @@ describe('skinning', () => {
     f.mob = { ...f.mob!, skin: 'skin:113' };
     // The fight stands for a pack objective whose turn-in waits.
     f.obj = 'kill';
-    g.zone.task = taskOf(killPlan(g, f.mob!.id));
+    // The quest is in the log (ready: the fight stands for its last kill), and a turn-in is made at a giver's step: one follows this fight, as the route's hub stop would.
+    const held = holdTask(g, taskOf(killPlan(g, f.mob!.id)));
+    g.zone.track.splice(1, 0, { kind: 'quest', plan: held.plan });
     const order: string[] = [];
     for (let t = 0; t < 5 * MIN && !order.includes('turnin'); t += CONFIG.tickMs) {
       autopilot(g, { loot: 'take' });
@@ -624,7 +627,9 @@ describe('the save', () => {
 
 describe('the absence', () => {
   it('the offline report counts the nodes gathered and the skill gained', () => {
-    const g = heroAt(11, { professions: MINING });
+    // (The real world: a flat one has no places to walk between, so a walk meets no resource node.)
+    const g = realGame(11, { zone: ELWYNN, level: 10, equipment: dollOf(REAL, defaultSave(REAL).cls, 10, 'blue'), professions: MINING });
+    g.settings.invitePolicy = 'none';
     const report = catchUp(g, 2 * 60 * MIN, { minMs: 0 })!;
     expect(report.nodes).toBeGreaterThan(0);
     expect(report.professions).toHaveLength(1);

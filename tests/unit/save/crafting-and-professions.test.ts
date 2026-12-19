@@ -60,7 +60,7 @@ describe('professions (no version bump)', () => {
   });
 
   it('a node step keeps its node id; a node step without one gives no outing; other kinds drop it', () => {
-    const outing = (track: unknown[]) => sanitizeV4({ outing: { zone: 'zone:12', plans: [], track, at: 0, state: 'road' } }, DEFAULTS).outing;
+    const outing = (track: unknown[]) => sanitizeV4({ outing: { zone: 'zone:12', route: true, plans: [], track, at: 0, state: 'road' } }, DEFAULTS).outing;
     expect(outing([{ kind: 'fight' }, { kind: 'node', node: 'node:1731@12' }])!.track[1]).toEqual({ kind: 'node', node: 'node:1731@12' });
     expect(outing([{ kind: 'fight' }, { kind: 'node' }])).toBeNull();
     expect(outing([{ kind: 'fight' }, { kind: 'node', node: 12 }])).toBeNull();
@@ -69,7 +69,7 @@ describe('professions (no version bump)', () => {
 
   it('a pile of a node or a skinned corpse is kept; another source reads as a kill', () => {
     const rows = [{ kind: 'coins', copper: 5 }];
-    const src = (v: unknown) => sanitizeV4({ outing: { zone: 'zone:12', plans: [], track: [{ kind: 'fight' }], at: 1, state: 'loot', t: 0, loot: { name: 'Copper Vein', src: v, rows } } }, DEFAULTS).outing!.loot!.src;
+    const src = (v: unknown) => sanitizeV4({ outing: { zone: 'zone:12', route: true, plans: [], track: [{ kind: 'fight' }], at: 1, state: 'loot', t: 0, loot: { name: 'Copper Vein', src: v, rows } } }, DEFAULTS).outing!.loot!.src;
     expect(src('node')).toBe('node');
     expect(src('skin')).toBe('skin');
     expect(src('chest')).toBe('chest');
