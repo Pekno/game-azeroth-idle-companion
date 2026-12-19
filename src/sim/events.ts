@@ -63,7 +63,7 @@ export type SimEvent =
    * nothing to work; `stuck`: the route was dropped), what it met (quests handed in and still in the log, the fights on the way, gatherings, rares killed),
    * its game time, the XP points and the copper it gave, and the ids of the items got.
    */
-  | { type: 'outingEnd'; goal: OutingGoal; why: OutingEnd; fell: 'dry' | 'stuck' | null; met: { handedIn: number; inLog: number; fights: number; gathers: number; rares: number }; ms: number; xp: number; gold: number; loot: string[] }
+  | { type: 'outingEnd'; goal: OutingGoal; why: OutingEnd; fell: 'dry' | 'stuck' | null; met: { handedIn: number; inLog: number; fights: number; gathers: number; rares: number }; ms: number; xp: number; gold: number; loot: string[]; roads: { n: number; good: number; xp: number } }
   /** In at the inn: the innkeeper's window opens (it waits for the player, or its timer). */
   | { type: 'shop' }
   /**

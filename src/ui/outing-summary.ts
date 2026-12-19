@@ -41,8 +41,15 @@ export function metText(e: OutingEndEvent): string {
   return bits.join(' · ');
 }
 
+/** The road moments' line (« Choix sur la route : 4 (2 bons détours, +600 XP) »), null when none was made. */
+export function roadsLine(r: OutingEndEvent['roads']): string | null {
+  if (!r.n) return null;
+  const good = r.good ? ` (${r.good} ${r.good > 1 ? 'bons détours' : 'bon détour'}, +${thousands(r.xp)} XP)` : '';
+  return `Choix sur la route : ${r.n}${good}`;
+}
+
 /** The card's lines, pure: the title's place, the goal, the reason, the time, XP and gold, and the loot ids grouped with their counts. */
-export function outingSummaryModel(e: OutingEndEvent, place: string): { title: string; goal: string; reason: string; stats: string; loot: Array<{ id: string; n: number }> } {
+export function outingSummaryModel(e: OutingEndEvent, place: string): { title: string; goal: string; reason: string; stats: string; roads: string | null; loot: Array<{ id: string; n: number }> } {
   const counts = new Map<string, number>();
   for (const id of e.loot) counts.set(id, (counts.get(id) ?? 0) + 1);
   const loot = [...counts].map(([id, n]) => ({ id, n }));
@@ -52,6 +59,7 @@ export function outingSummaryModel(e: OutingEndEvent, place: string): { title: s
     goal,
     reason: `Fin : ${REASON_LINE[e.why].toLowerCase()}${e.fell === 'dry' && e.why !== 'dry' ? ' (chasse faute de quête)' : ''}`,
     stats: `Temps : ${durationText(Math.max(60_000, Math.round(e.ms / 60_000) * 60_000))} · XP : ${thousands(e.xp)} · Or : ${money(e.gold)}`,
+    roads: roadsLine(e.roads),
     loot,
   };
 }
@@ -91,6 +99,7 @@ export function showOutingSummary(g: Game, e: OutingEndEvent): void {
   }).filter(Boolean);
   const more = m.loot.length > LOOT_SHOWN ? ` +${m.loot.length - LOOT_SHOWN}` : '';
   el.innerHTML = `<div class="ostitle">${esc(m.title)}</div><div class="osline">${esc(m.goal)}</div><div class="osline">${esc(m.reason)}</div><div class="osline">${esc(m.stats)}</div>` +
+    `${m.roads ? `<div class="osline">${esc(m.roads)}</div>` : ''}` +
     `${items.length ? `<div class="osline osloot">Butin : ${items.join(' ')}${more}</div>` : ''}<div class="osbtn"><button class="btn" data-osok="1" tabindex="-1">D’accord</button></div>`;
   el.hidden = false;
   el.querySelector('[data-osok]')?.addEventListener('mousedown', (ev) => ev.preventDefault());

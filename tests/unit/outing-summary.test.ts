@@ -5,7 +5,7 @@ import type { OfflineReport } from '../../src/sim/offline.ts';
 
 const ev = (o: Partial<OutingEndEvent> = {}): OutingEndEvent => ({
   type: 'outingEnd', goal: { kind: 'quests' }, why: 'full', fell: null,
-  met: { handedIn: 3, inLog: 1, fights: 9, gathers: 0, rares: 0 }, ms: 21 * 60_000, xp: 4320, gold: 11200, loot: ['a', 'b', 'a'], ...o,
+  met: { handedIn: 3, inLog: 1, fights: 9, gathers: 0, rares: 0 }, ms: 21 * 60_000, xp: 4320, gold: 11200, loot: ['a', 'b', 'a'], roads: { n: 0, good: 0, xp: 0 }, ...o,
 });
 
 describe('the summary back home', () => {
@@ -18,6 +18,12 @@ describe('the summary back home', () => {
     expect(m.stats).toContain('21 min');
     expect(m.stats).toContain('4');
     expect(m.stats).toContain('1 po 12 pa');
+  });
+
+  it('counts the road choices, and says nothing when there were none', () => {
+    expect(outingSummaryModel(ev(), 'x').roads).toBeNull();
+    expect(outingSummaryModel(ev({ roads: { n: 2, good: 0, xp: 0 } }), 'x').roads).toBe('Choix sur la route : 2');
+    expect(outingSummaryModel(ev({ roads: { n: 4, good: 2, xp: 600 } }), 'x').roads).toBe('Choix sur la route : 4 (2 bons détours, +600 XP)');
   });
 
   it('groups the loot with its counts', () => {
