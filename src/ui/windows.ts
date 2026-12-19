@@ -593,7 +593,7 @@ export function bindWindowClicks(app: App): void {
     if (target.closest('#wAch') && achClick(app, target, () => renderWin(app, 'wAch'))) return;
     // The outing bar's gear alone opens the outing's rules (the Aventure window); its + and − (data-act) stretch or cut the
     // outing under way, in the branch below. The rest of the bar is inert; its markers carry tooltips (ui/outing.ts), no titles.
-    if (target.closest('.tgear')) {
+    if (target.closest('.tgear, .tgoal')) {
       hideTip();
       toggleWin(app, 'wAdv', 'rules');
       return;

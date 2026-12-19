@@ -85,3 +85,11 @@
 .trs.done{opacity:.6;border-color:#6f8f6a;color:#6f8f6a}
 .trs.now{border-color:var(--gold);color:#ffd36b;background:linear-gradient(90deg,#4a3a14 var(--p,0%),#17140e var(--p,0%))}
 .trs.wait.now,.trs.ride.now{border-color:#8fd0ff}
+/* the route's bar (ui/outing.ts, #481 step 10): a fight met on the way is a smaller tick; a stop that just joined the route flashes once (--fd: how far in a rebuild finds it) */
+.td.met{width:2px;height:6px;margin-left:-1px;top:27px}
+.tk.fresh{animation:tkfresh .9s ease-out calc(var(--fd,0ms) * -1) 1}
+@keyframes tkfresh{0%{scale:1.8;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 6px #fff3cf)}100%{scale:1}}
+/* the goal's button beside the gear: never shrinks, never hides (the caption gives way first) */
+.tgoal{flex:none;box-sizing:border-box;height:14px;margin:0 2px 0 0;padding:0 4px;border:1px solid #6a5a3a;background:rgba(9,9,26,.6);color:#ffd36b;font-size:11px;line-height:12px;white-space:nowrap;cursor:pointer}
+.tgoal:hover{color:#fff3cf;border-color:var(--gold)}
+.trip.routed .tgoal{display:none}

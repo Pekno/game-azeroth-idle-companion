@@ -304,3 +304,19 @@ export function checkStuck(g: Game): boolean {
   g.touch('tracker', 'save');
   return true;
 }
+
+/**
+ * The yards of the walk to the stop at track index `i` (the outing bar's width for it, read-only): from the previous stop's `at` (a met fight is no
+ * stop), or from the hero when it is the first one still to come, to its own `at`; at least `pace.walkYards`, which is also what a stop with no place
+ * (an extra met on the way, a quest played where the hero stands) gets.
+ */
+export function stopYards(g: Game, i: number): number {
+  const z = g.zone;
+  const floor = CONFIG.zone.pace.walkYards;
+  const to = z.track[i]?.at;
+  if (!to) return floor;
+  let from: Pt | null = null;
+  for (let j = i - 1; j >= 0 && !from; j--) if (!z.track[j].met && z.track[j].at) from = z.track[j].at!;
+  from ??= i >= z.outing ? here(g) : null;
+  return from ? Math.max(floor, Math.hypot(to[0] - from[0], to[1] - from[1])) : floor;
+}

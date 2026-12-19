@@ -3,6 +3,9 @@ import { game } from './helpers/content.ts';
 import { goalLine } from '../../src/sim/zone.ts';
 import type { OutingNode, ZoneTask } from '../../src/sim/zone.ts';
 import { keepForward, questFraction, stepTip, stretchFraction } from '../../src/ui/outing.ts';
+import { routeBar, routeCaption } from '../../src/ui/outing-route.ts';
+import { stopYards } from '../../src/sim/zone/stops.ts';
+import { CONFIG } from '../../src/sim/config.ts';
 
 /* The quest's fraction on the outing bar: the whole quest's count, the stretch it applies to, and the arrow that never goes back. */
 
@@ -91,5 +94,81 @@ describe('stepTip counts', () => {
     expect(stepTip(g, 0)).toContain('journal : 0/');
     expect(stepTip(g, 1)).toContain('quête de ton journal');
     expect(stepTip(g, 1)).not.toContain('N0');
+  });
+});
+
+/** A route set by hand: stops at the given places (x, y), `met` the fights met on the way, in the order of the list. */
+function routeGame(list: Array<{ at?: [number, number]; met?: boolean; kind?: OutingNode['kind'] }>) {
+  const g = game(1);
+  const z = g.zone;
+  z.track = z.routeTrack = list.map((n) => ({ kind: n.kind ?? 'fight', ...(n.at ? { at: n.at } : {}), ...(n.met ? { met: true as const } : {}) }) as OutingNode);
+  z.outing = 0;
+  return g;
+}
+
+describe('the route on the bar', () => {
+  const list = [
+    { kind: 'quest' as const, at: [100, 100] as [number, number] },
+    { kind: 'fight' as const, met: true, at: [150, 100] as [number, number] },
+    { kind: 'fight' as const, met: true, at: [200, 100] as [number, number] },
+    { kind: 'objective' as const, at: [500, 100] as [number, number] },
+    { kind: 'quest' as const, at: [600, 100] as [number, number] },
+  ];
+
+  it('gives each stop a width that follows stopYards', () => {
+    const g = routeGame(list);
+    const bar = routeBar(g)!;
+    const stops = bar.stops;
+    expect(stops).toEqual([0, 3, 4]);
+    const yd = stops.map((i) => stopYards(g, i));
+    expect(yd[1]).toBeCloseTo(400);
+    expect(yd[2]).toBeCloseTo(100);
+    const total = yd.reduce((a, b) => a + b, 0);
+    expect(bar.x[3] - bar.x[0]).toBeCloseTo(yd[1] / total);
+    expect(bar.x[4] - bar.x[3]).toBeCloseTo(yd[2] / total);
+    expect(bar.x[4]).toBeCloseTo(1);
+  });
+
+  it('floors a short walk at pace.walkYards', () => {
+    const g = routeGame([{ kind: 'quest', at: [10, 10] }, { kind: 'objective', at: [11, 10] }]);
+    expect(stopYards(g, 1)).toBe(CONFIG.zone.pace.walkYards);
+  });
+
+  it('puts the met fights on their stop’s segment and adds no pin', () => {
+    const g = routeGame(list);
+    const bar = routeBar(g)!;
+    const pins = bar.pins.filter((p) => p.kind === 'stop');
+    expect(pins).toHaveLength(3);
+    expect(pins.some((p) => g.zone.track[p.i].met)).toBe(false);
+    for (const m of [1, 2]) {
+      expect(bar.x[m]).toBeGreaterThan(bar.x[0]);
+      expect(bar.x[m]).toBeLessThan(bar.x[3]);
+    }
+    expect(bar.x[1]).toBeLessThan(bar.x[2]);
+  });
+
+  it('ends with home, and fogs the stops past route.ahead', () => {
+    const g = routeGame([...list, ...Array.from({ length: 6 }, (_, i) => ({ kind: 'objective' as const, at: [600 + 50 * i, 100] as [number, number] }))]);
+    const bar = routeBar(g)!;
+    expect(bar.pins[bar.pins.length - 1]).toMatchObject({ kind: 'home', x: 1 });
+    expect(bar.seen[bar.stops[CONFIG.zone.route.ahead]]).toBe(true);
+    expect(bar.seen[bar.stops[CONFIG.zone.route.ahead + 1]]).toBe(false);
+    expect(bar.edge).toBeCloseTo(bar.x[bar.stops[CONFIG.zone.route.ahead]]);
+  });
+
+  it('is none on a track set by hand', () => {
+    const g = routeGame(list);
+    g.zone.track = [...g.zone.track];
+    expect(routeBar(g)).toBeNull();
+  });
+
+  it('captions a grind that replaced the log, and a stuck route', () => {
+    const g = routeGame([{ kind: 'quest', at: [1, 1] }]);
+    expect(routeCaption(g)).toBeNull();
+    const mob = { name: 'Kobold Vermin' } as never;
+    g.zone.track.splice(0, 1, { kind: 'fight', grind: true, mob });
+    expect(routeCaption(g)).toBe('Chasse : Kobold Vermin (rien à faire au journal)');
+    g.zone.stuck = 'rien ne progresse';
+    expect(routeCaption(g)).toBe('Itinéraire bloqué : chasse Kobold Vermin');
   });
 });
