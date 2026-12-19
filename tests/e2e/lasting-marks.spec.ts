@@ -12,7 +12,7 @@ test('a damage over time keeps its mark on the monster while it lasts', async ({
     // Plain fights ahead, off the outing's route: at this level the zone's quests are hand-ins, and its monsters do not come at the hero on the way.
     const z = w.__ga.game.zone;
     z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
-    z.routeTrack = null;
+    Object.assign(z, { routeTrack: null, leg: null });
     w.__ga.setSpeed(1);
   });
   // Until Corruption (15 s) holds on the monster in the fight, then a few seconds more.

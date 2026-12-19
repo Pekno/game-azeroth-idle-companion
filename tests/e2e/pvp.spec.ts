@@ -17,7 +17,7 @@ test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honor
     const z = g.zone;
     // Plain fights only ahead (a quest giver's offer would wait for a click).
     z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
-    z.routeTrack = null; // a road set by hand: the route's rebuild leaves it alone
+    Object.assign(z, { routeTrack: null, leg: null }); // a road set by hand: the route's rebuild leaves it alone, and its walk under way (to a stop minutes away) is dropped
     const k = z.outing + 2;
     z.track.splice(k, 0, { kind: 'pvp', pvp: [
       { name: 'Grumak', race: 'orc', cls: 'Guerrier', gender: 'm', role: 'dps', level: 15, gs: 0.05 },
@@ -83,7 +83,7 @@ test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honor
     const z = g.zone;
     // Plain fights only ahead (a quest giver's offer would wait for a click).
     z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
-    z.routeTrack = null; // a road set by hand: the route's rebuild leaves it alone
+    Object.assign(z, { routeTrack: null, leg: null }); // a road set by hand: the route's rebuild leaves it alone, and its walk under way (to a stop minutes away) is dropped
     const k = z.outing + 2;
     z.track.splice(k, 0, { kind: 'pvp', pvp: [{ name: 'Edric', race: 'orc', cls: 'Voleur', gender: 'm', role: 'dps', level: 32, ganker: true }] });
     g.touch('tracker');
@@ -106,7 +106,7 @@ test('PvP: an enemy player under the engine’s Polymorph is drawn as a sheep', 
     const g = (window as any).__ga.game;
     const z = g.zone;
     z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
-    z.routeTrack = null; // a road set by hand: the route's rebuild leaves it alone
+    Object.assign(z, { routeTrack: null, leg: null }); // a road set by hand: the route's rebuild leaves it alone, and its walk under way (to a stop minutes away) is dropped
     z.track.splice(z.outing + 2, 0, { kind: 'pvp', pvp: [
       { name: 'Grumak', race: 'orc', cls: 'Guerrier', gender: 'm', role: 'dps', level: 15, gs: 0.05 },
       { name: 'Zogra', race: 'orc', cls: 'Chasseur', gender: 'f', role: 'dps', level: 14, gs: 0.05 },

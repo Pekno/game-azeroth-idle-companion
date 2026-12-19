@@ -18,7 +18,7 @@ for (const [race, cls, line, level, zone] of [['humain', 'Voleur', 'Stealth', 20
       // Fights all the way: a short outing ends (the hero goes back to town) before the phases below come, which timed the test out.
       const z = g.zone;
       z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
-      z.routeTrack = null; // a road set by hand: the route's rebuild leaves it alone
+      Object.assign(z, { routeTrack: null, leg: null }); // a road set by hand: the route's rebuild leaves it alone, and its walk under way (to a stop minutes away) is dropped
       g.touch('tracker');
     });
     // (The chat would cover the partners' slots.)
@@ -65,7 +65,7 @@ test('an enemy rogue and druid come on unseen', async ({ page }) => {
     const g = (window as any).__ga.game;
     const z = g.zone;
     z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
-    z.routeTrack = null; // a road set by hand: the route's rebuild leaves it alone
+    Object.assign(z, { routeTrack: null, leg: null }); // a road set by hand: the route's rebuild leaves it alone, and its walk under way (to a stop minutes away) is dropped
     z.track.splice(z.outing + 1, 0, { kind: 'pvp', pvp: [
       { name: 'Grumak', race: 'orc', cls: 'Voleur', gender: 'm', role: 'dps', level: 18, gs: 0.2 },
       { name: 'Zogra', race: 'orc', cls: 'Mage', gender: 'f', role: 'dps', level: 17, gs: 0.2 },
@@ -105,7 +105,7 @@ test('a lone enemy rogue comes on unseen', async ({ page }) => {
     const g = (window as any).__ga.game;
     const z = g.zone;
     z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
-    z.routeTrack = null; // a road set by hand: the route's rebuild leaves it alone
+    Object.assign(z, { routeTrack: null, leg: null }); // a road set by hand: the route's rebuild leaves it alone, and its walk under way (to a stop minutes away) is dropped
     z.track.splice(z.outing + 1, 0, { kind: 'pvp', pvp: [{ name: 'Grumak', race: 'orc', cls: 'Voleur', gender: 'm', role: 'dps', level: 18, gs: 0.2 }] });
     g.touch('tracker');
   });
@@ -143,7 +143,7 @@ test('an enemy druid fights and falls in their beast', async ({ page }) => {
     const g = (window as any).__ga.game;
     const z = g.zone;
     z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
-    z.routeTrack = null; // a road set by hand: the route's rebuild leaves it alone
+    Object.assign(z, { routeTrack: null, leg: null }); // a road set by hand: the route's rebuild leaves it alone, and its walk under way (to a stop minutes away) is dropped
     z.track.splice(z.outing + 1, 0, { kind: 'pvp', pvp: [{ name: 'Griffe', race: 'tauren', cls: 'Druide', gender: 'f', role: 'dps', level: 20, gs: 0.2 }] });
     g.touch('tracker');
   });

@@ -51,7 +51,7 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
     const z = g.zone;
     // (The road set by hand, off the outing's route: the fight under way is its last step.)
     z.track.splice(z.outing, z.track.length - z.outing, { kind: 'fight' });
-    Object.assign(z, { routeTrack: null, task: null });
+    Object.assign(z, { routeTrack: null, task: null, leg: null });
     g.player.supplies.food = 1;
     // The Hearthstone is ready: with it on its cooldown the way home is the walk on foot from where the group stands to the inn (#285), minutes of real distance,
     // and this step looks at the night, not at the road (the walk home has its own tests: unit/real-walks.test.ts, unit/road-home.test.ts).
