@@ -3,6 +3,7 @@ import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { underGeared } from '../levels.ts';
 import { listedZone } from './where.ts';
+import { endOrder } from './order.ts';
 import { noteGuard } from './walk.ts';
 
 const Z = CONFIG.zone;
@@ -48,6 +49,10 @@ export const geared = (g: Game, z: ZoneDef): boolean => !underGeared(g.gearScore
 /** The hero died in a fight of the outing: after `death.outingMax` of them the outing is over (the hearthstone's trip home) and the zone is lost to the planner. */
 export function noteOutingDeath(g: Game): void {
   const s = scarOf(g);
+  // An order pending here counts its own deaths (saved with it: a reload keeps the count) and ends at the outing's third (issue #500).
+  const o = g.player.mapOrder;
+  const ordered = !!o && o.zone === g.player.zone;
+  if (ordered && ++o.deaths >= Z.death.outingMax) endOrder(g, 'deaths');
   // On a route the deaths that count are those of the last `death.outingWindowMs` of game time: a route's outing lasts an hour or more where a rolled one lasted 10 to 20 minutes, the span the cap was sized on.
   const routed = g.zone.routeTrack !== null && g.zone.track === g.zone.routeTrack;
   if (routed) {

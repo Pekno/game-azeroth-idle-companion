@@ -245,6 +245,8 @@ export function zoneReset(g: Game): void {
   Object.assign(z, { phase: 'wait', t: 0, walk: 0, trainMs: 0, fight: null, event: null, moment: null, aroundMs: 0, invite: null, offer: null, shop: null, town: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
   if (home) newOuting(g);
   if (z.travel) arrive(g);
+  // A pending order is kept across the dungeon: its nodes are still on the track, or a fresh outing put them back (never twice: applyOrder does nothing while one is ahead).
+  applyOrder(g);
   g.touch('party', 'pops', 'tracker');
 }
 

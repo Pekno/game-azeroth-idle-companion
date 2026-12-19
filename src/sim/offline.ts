@@ -5,6 +5,7 @@ import type { OutingEnd, OutingGoal } from './zone/types.ts';
 import { CONFIG } from './config.ts';
 import { eventName } from './calendar.ts';
 import type { SimEvent } from './events.ts';
+import { orderLabel, type OrderEnd } from './zone/order.ts';
 import type { Game } from './game.ts';
 import { stopDummy } from './dummy.ts';
 import { autopilot, type PilotOptions } from './headless.ts';
@@ -79,6 +80,8 @@ export interface OfflineReport {
   ends: Record<OutingEnd, number>;
   fell: { dry: number; stuck: number };
   handedIn: number;
+  /** The map order (issue #500): the label of the one pending when the absence began, and how it ended (null: still pending). */
+  order: { given: string | null; ended: OrderEnd | null };
   deaths: number;
   /** The road's PvP steps (CONFIG.pvp): the fights played, the deaths in them (counted in `deaths` too) and the honorable kills. */
   pvp: { fights: number; deaths: number; hks: number; honor: number };
@@ -203,6 +206,7 @@ export interface CatchUpRun {
   ends: Record<OutingEnd, number>;
   fell: { dry: number; stuck: number };
   handedIn: number;
+  order: OfflineReport['order'];
   /** The hero's own gatherings (the `gather` events): nodes, and corpses skinned. */
   nodes: number;
   skins: number;
@@ -271,7 +275,7 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   if (goal.kind !== 'quests') setOutingGoal(g, { kind: 'quests' });
   // The level's highlight first, whenever it comes.
   const highlights = new Map<string, Seg[]>([['level', []]]);
-  return { game: g, goal, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, travel: { n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, ends: { goal: 0, full: 0, out: 0, worn: 0, hearth: 0, stuck: 0, dry: 0 }, fell: { dry: 0, stuck: 0 }, handedIn: 0, nodes: 0, skins: 0, petFrom: g.player.hunterPet?.level ?? 0, petTo: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
+  return { game: g, goal, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, travel: { n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, ends: { goal: 0, full: 0, out: 0, worn: 0, hearth: 0, stuck: 0, dry: 0 }, fell: { dry: 0, stuck: 0 }, handedIn: 0, order: { given: g.player.mapOrder ? orderLabel(g, g.player.mapOrder) : null, ended: null }, nodes: 0, skins: 0, petFrom: g.player.hunterPet?.level ?? 0, petTo: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
 }
 
 function count(run: CatchUpRun, e: SimEvent): void {
@@ -305,6 +309,9 @@ function count(run: CatchUpRun, e: SimEvent): void {
       break;
     case 'inn':
       if (e.leg === 'stay') run.outings++;
+      break;
+    case 'order':
+      if (e.state !== 'given') run.order.ended = e.state;
       break;
     case 'outingEnd':
       run.ends[e.why]++;
@@ -644,6 +651,7 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     ends: { ...run.ends },
     fell: { ...run.fell },
     handedIn: run.handedIn,
+    order: { ...run.order },
     deaths: run.deaths,
     pvp: { fights: statOf(g, 'pvpFights') - b.pvp.fights, deaths: statOf(g, 'pvpDeaths') - b.pvp.deaths, hks: statOf(g, 'honorKills') - b.pvp.hks, honor: p.honor.points - b.pvp.honor },
     settled: [...run.settled],
