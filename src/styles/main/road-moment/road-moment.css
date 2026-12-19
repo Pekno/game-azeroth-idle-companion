@@ -1,0 +1,14 @@
+/* The « Sur la route » frame (ui/road-moment.ts): the confirmation popup's look, centred over the scene, clear of the party and target frames. */
+.pop.roadmoment{position:absolute;left:calc(50% - 215px);top:74px;width:430px;z-index:41;gap:8px;padding:10px 12px;text-align:center;font-size:14px;box-sizing:border-box}
+.pop.roadmoment .h{font-size:16px;position:relative}
+.pop.roadmoment .rmx{position:absolute;right:0;top:-2px;background:none;border:0;color:inherit;font:inherit;font-size:16px;cursor:pointer;padding:0 4px}
+.pop.roadmoment .rml{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop.roadmoment .rmrow{display:flex;gap:10px;justify-content:center}
+.pop.roadmoment .rmopt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;align-items:stretch}
+.pop.roadmoment .rmn{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop.roadmoment .rmr{color:inherit}
+.pop.roadmoment .pips{letter-spacing:1px}
+.pop.roadmoment .btn.default{outline:1px solid #ffd100;outline-offset:1px}
+.pop.roadmoment .bar{height:6px}
+.pop.roadmoment .bar>i{transition:none}
+.pop.roadmoment .rmc{font-size:12px;color:var(--muted)}
