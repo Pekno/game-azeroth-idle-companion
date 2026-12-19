@@ -73,7 +73,7 @@ export function markStep(g: Game): void {
     }
   }
   // The route is made again from what the log holds now (a stuck one falls back to a grind), then the step reached is saved (sim/resume.ts): a reload goes on from there.
-  z.lastStopAt = g.time;
+  if (node && !node.failed && (node.goal || node.kind === 'quest' || node.kind === 'objective' || (node.kind === 'fight' && node.grind))) z.lastStopAt = g.time;
   if (!checkStuck(g)) refreshRoute(g);
   g.touch('tracker', 'save');
 }

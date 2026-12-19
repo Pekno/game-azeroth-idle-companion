@@ -269,7 +269,7 @@ export function refreshRoute(g: Game): void {
   const kept = z.track[k];
   const first = kept ?? null;
   const from = first?.at ?? here(g);
-  let next = routeStops(g, from, { hub: false });
+  let next = routeStops(g, from, { hub: false }).filter((n) => !z.track.some((o) => o.failed && sameStop(o, n)));
   if (first) {
     const i = next.findIndex((n) => sameStop(first, n));
     if (i >= 0) next.splice(i, 1);

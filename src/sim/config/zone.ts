@@ -153,8 +153,10 @@ export const zone = {
    * `outingMax` (#339 step 3): the deaths of one outing after which the group stops it (the hearthstone's trip home, as a player gives up a bad evening) and the zone is lost to the planner until the hero has gained
    * `quest.backLevels` levels (the same two as a quest given up, #281): a hero who dies again and again on the same ground has no fight a rule of the loop could price, and without this the loop itself would hold
    * him there for as long as the planner said « stay » (a trace of the first planner: 24 hours of fight, rest, dead in Silverpine).
+   * `outingWindowMs` (#481): on a route the deaths that count are those of the last 15 minutes of game time. The cap was sized on a rolled outing, 10 to 20 minutes long; a route's outing lasts an hour
+   * or more, and three deaths spread over it closed a zone after the other until the hero had none left of his level (four climb seeds of eight stuck in a gray zone).
    */
-  death: { rezAt: 50, rezCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10, outingMax: 3 },
+  death: { rezAt: 50, rezCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10, outingMax: 3, outingWindowMs: 900_000 },
   /**
    * The walk between two pulls (#105, 2026-11-15): `walkYards` at Classic's run speed `runYps` (7 yards a second on foot; the mounts' +60 % /
    * +100 % and the road spells divide it: mount.ts stepWaitMs). 40 yards is measured on the dump: over the 39 zones, the median distance from a
