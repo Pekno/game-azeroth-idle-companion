@@ -5,6 +5,8 @@ import { homeMs, innLeg } from '../../../src/sim/zone/trip.ts';
 import { learnable, trainSpell, trainWaits } from '../../../src/sim/trainer.ts';
 import { townById, townPages } from '../../../src/sim/towns.ts';
 import { statOf } from '../../../src/sim/stats.ts';
+import { replay } from '../../../src/sim/headless.ts';
+import { trainerGame, trainerSave } from '../helpers/towns.ts';
 
 /* The trip to a class trainer (issue #502). */
 
@@ -69,11 +71,35 @@ describe('the trip to a class trainer', () => {
     expect(g.zone.trainMs).toBe(0);
   });
 
-  it('replays the same', () => {
-    const a = warrior(7);
-    const b = warrior(7);
-    startInn(a, 'end');
-    startInn(b, 'end');
-    expect([a.zone.town, a.zone.trainMs, a.player.gold]).toEqual([b.zone.town, b.zone.trainMs, b.player.gold]);
+  it('replays the same: the journal gives the same night, the same trip and the same purse', () => {
+    const save = trainerSave();
+    const a = trainerGame(7, save);
+    a.dispatch({ type: 'setAutoTrain', on: true });
+    // (Until a night with a trip: the first outings end on supplies or a full bag, which go home.)
+    for (let i = 0; i < 1_500_000 && !(a.zone.phase === 'inn' && a.zone.trainMs > 0); i++) a.step();
+    expect(a.zone.phase).toBe('inn');
+    expect(a.zone.trainMs).toBeGreaterThan(0);
+    const b = replay({ seed: 7, content: CONTENT, save }, a.journal, a.tick);
+    expect([b.tick, b.zone.town, b.zone.trainMs, b.player.gold]).toEqual([a.tick, a.zone.town, a.zone.trainMs, a.player.gold]);
+  });
+
+  it('goes once per batch of ranks: the next outing goes home until a new rank is learnable and affordable', () => {
+    const g = warrior();
+    startInn(g, 'end');
+    expect(statOf(g, 'trainTrips')).toBe(1);
+    for (let i = 0; i < 20_000 && g.zone.phase === 'inn'; i++) g.advance(20);
+    expect(trainWaits(g)).toBe(false);
+    g.zone.phase = 'wait';
+    startInn(g, 'end');
+    expect(statOf(g, 'trainTrips')).toBe(1);
+    expect(g.zone.trainMs).toBe(0);
+    // A new rank (the hero is two levels higher) and the purse for it: the trip is again.
+    g.player.level += 4;
+    g.player.gold = 500_000;
+    expect(trainWaits(g)).toBe(true);
+    g.zone.phase = 'wait';
+    startInn(g, 'end');
+    expect(statOf(g, 'trainTrips')).toBe(2);
+    expect(g.zone.trainMs).toBeGreaterThan(0);
   });
 });

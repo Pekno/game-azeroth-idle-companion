@@ -454,7 +454,8 @@ describe('a partner’s fallen demon is summoned anew, as the hero’s is', () =
     fall(g, m);
     g.dispatch({ type: 'hearth' });
     until(g, () => g.zone.phase === 'inn');
-    until(g, () => !m.demonGone);
+    // (The hero stands in Redridge: the Horde's town is another zone's, and the night begins after the trip there, which takes minutes.)
+    until(g, () => !m.demonGone, 30 * MIN);
     expect(g.zone.cast?.who).toBeUndefined();
     expect(petsOf(g).find((p) => p.owner === m.name)).toMatchObject({ hp: 100 });
   });

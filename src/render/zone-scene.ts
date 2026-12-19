@@ -1431,6 +1431,12 @@ function flightMapLayer(g: Ctx2D): HTMLCanvasElement | null {
   return cv;
 }
 
+/** The trip to a class trainer's town (issue #502) goes to another zone: a map to cross, not a road to walk. */
+function trainFar(game: Game): boolean {
+  const t = nightTown(game);
+  return !!t && t.zone !== game.player.zone;
+}
+
 /**
  * The flight to another zone (`p` 0..1 of it): the destination's native map picture fades in behind the scene (a smoothed
  * canvas under `#sc`, cropped to cover it), and a dotted trail grows from the edge the hero comes from (where the zones
@@ -1439,12 +1445,6 @@ function flightMapLayer(g: Ctx2D): HTMLCanvasElement | null {
  * (`flightSlots`), each on its own bob and beat, the hero drawn last on top. A hero with no sheet leaves the empty
  * flyer; a mate with none, or whose sheet is loading, is skipped.
  */
-/** The trip to a class trainer's town (issue #502) goes to another zone: a map to cross, not a road to walk. */
-function trainFar(game: Game): boolean {
-  const t = nightTown(game);
-  return !!t && t.zone !== game.player.zone;
-}
-
 function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, p: number, now: number, people: readonly Mate[]): void {
   g.clearRect(0, 0, W, H);
   // The black ground stays until the picture has loaded, then the map fades in over 600 ms from its arrival.

@@ -154,8 +154,8 @@ export function standAt(g: Game, at: Pt): void {
   g.zone.at = [at[0], at[1]];
   g.zone.atZone = g.player.zone;
   // The first time the hero stands at an inn of its side, it binds there (Classic's innkeeper): the starting spot is its home no more.
-  if (g.player.startBind && zoneTowns(g.content, g.player.zone).some((t) => (t.kind === 'inn' || t.kind === 'city') && usableTown(g, t) && dist(at, t.at) <= W.hubRadius)
-    || (g.zoneDef().places?.inns ?? []).some((i) => usable(g)(i) && dist(at, i.at) <= W.hubRadius)) {
+  if (g.player.startBind && (zoneTowns(g.content, g.player.zone).some((t) => (t.kind === 'inn' || t.kind === 'city') && usableTown(g, t) && dist(at, t.at) <= W.hubRadius)
+    || (g.zoneDef().places?.inns ?? []).some((i) => usable(g)(i) && dist(at, i.at) <= W.hubRadius))) {
     g.player.startBind = null;
     g.touch('save');
   }

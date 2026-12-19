@@ -73,8 +73,10 @@ export function drawYard(g: Ctx2D, game: Game, now: number, ox: number, v: TownS
   const L = townOf(game, game.zoneDef().id);
   const d = game.dummy;
   const f = d.fight;
+  // No Mannequin page open in this town: no dummy on the street.
+  if (L.spots.dummy === undefined) return false;
   const look: FoeSpec = { display: game.content.dummy.display };
-  const dx = Math.round(L.spots.dummy ?? 0) - ox;
+  const dx = Math.round(L.spots.dummy) - ox;
   const name = game.content.dummy.name;
   v.totems.begin(now, 'town');
   if (!f || hero === null) {

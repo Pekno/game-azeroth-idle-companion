@@ -59,11 +59,11 @@ describe("the night's errands", () => {
   });
 
   it('open no window in a town with no page', () => {
-    const g = hero('orc', 'zone:14');
-    const town = buildTowns(CONTENT).find((t) => townPages(g, t).length === 0 && (!t.side || t.side === 'horde'));
-    if (!town) return;
+    const g = hero('human', 'zone:12');
+    const town = buildTowns(CONTENT).find((t) => townPages(g, t).length === 0 && (!t.side || t.side === 'alliance'));
+    expect(town).toBeTruthy();
     g.zone.phase = 'inn';
-    g.zone.town = town.id;
+    g.zone.town = town!.id;
     g.zone.townAsk = 'forge';
     openShop(g, true);
     expect(g.zone.shop).toBeNull();
@@ -76,5 +76,14 @@ describe("the night's errands", () => {
     const t = townById(CONTENT, g.zone.town!)!;
     expect(townPages(g, t)).toContain('guild');
     expect(t.name).toBe('Orgrimmar');
+  });
+
+  it('send the night to Stormwind City for the guild from Elwynn Forest', () => {
+    const g = hero('human', 'zone:12');
+    expect(goTown(g, 'guild')).toBe(true);
+    startInn(g, 'end');
+    const t = townById(CONTENT, g.zone.town!)!;
+    expect(townPages(g, t)).toContain('guild');
+    expect(t.name).toBe('Stormwind City');
   });
 });
