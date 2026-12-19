@@ -313,11 +313,15 @@ export function gatherUse(g: Game, c: ZoneCast, gt: ZoneGather): void {
   gt.uses++;
   if (gt.who.me) {
     if (z.sum) z.sum.gathers++;
-    // The goal « Récolter » counts the uses of its material.
-    if (gt.src === 'node' && gt.node && (!g.player.outingGoal.target || g.player.outingGoal.target === gt.node.id)) z.gathered++;
+    // The goal « Récolter » counts the items its material gives: the goal's node (its target, or, with none, the nodes the route walks to for it).
+    const goal = g.player.outingGoal;
+    const counts = gt.src === 'node' && gt.node && goal.kind === 'gather' && (goal.target ? goal.target === gt.node.id : !!z.track[z.outing]?.goal);
     for (const d of rollLoot(g.rng.loot, g.content, gt.loot, heroLooter(g))) {
       const it = instantiate(g.content, d.id, g.rng.loot);
-      if (it) heroDrop(g, it, d.count, gt.pickup);
+      if (it) {
+        heroDrop(g, it, d.count, gt.pickup);
+        if (counts) z.gathered += d.count;
+      }
     }
     gatherSkillUp(g, gt.prof, gt.req);
   }

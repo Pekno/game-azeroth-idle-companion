@@ -59,7 +59,10 @@ The same block and seeds on this work caught up with `main`'s towns (#502: the n
 ## Decisions
 
 - `setOutingGoal` (journaled) validates the kind and keeps a `target`, a `count` (gather) and an `at` (a hunt's camp, optional, added to `OutingGoal` and its sanitizer); `setWornBelow` snaps to `route.wornOptions`. A goal changed under way calls `refreshRoute`: only what follows the node under way changes.
-- « Récolter » counts the hero's own uses of the goal's material at the gathering (`ZoneState.gathered`, runtime), not the bag: the bag holds a material's items under ids the node's loot table rolls, so counting uses is the same number without reading the loot. Say if the count must come from the bag.
+- « Récolter » counts the items the goal's node gives at the gathering (`ZoneState.gathered`, runtime), not the bag and not the uses (a departure from plan step 7, which counts the bag: a count from the gathering is not thrown off by items already in the bags). With a target, only that node counts; with none, only the nodes the route walked to for the goal.
+- `OutingGoal.at` (a hunt's camp picked on the map) is a plan addition, not in step 1's shape list.
+- A goal changed while a stuck route's grind is pending takes effect once those grind fights (at most `route.grindPulls`) are played, not at the next stop.
+- With no camp, a stuck route ends the outing through the track's end (`z.stuck` gives the reason), not through `goHome(g, 'stuck')` as the plan words it.
 - « Traquer » waits at the rare's spot in short walks until `trackWaitMs`, then the stop is passed and the goal ends; a rare killed passes it too. With no rare of the goal's target in the zone, the route is the log's.
 - `repair.homeBelow` is gone: `Player.wornBelow` (25 % by default) is the one threshold, `homeWorn` reads it for the hero (the partners share the hero's gear check; none has their own).
 - The offline catch-up plays « Quêtes » and puts the player's goal back (`CatchUpRun.goal`).

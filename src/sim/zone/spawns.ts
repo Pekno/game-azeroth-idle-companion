@@ -72,8 +72,8 @@ export function nodePoints(zd: ZoneDef): NodePoint[] {
 }
 
 /**
- * How far from a monster the hero is pulled: `max(min, detect + min(levels, mobLevel - heroLevel))` yards. No cap in yards (43 at most), none on a
- * level difference below. The monster's level is the middle of its range: Classic rolls it per spawn, so this is a stand-in.
+ * How far from a monster the hero is pulled: `max(min, detect + min(levels, mobLevel - heroLevel))` yards. No cap in yards (43 at most); a floor of `min` yards and no other cap
+ * on the level difference below. The monster's level is the middle of its range: Classic rolls it per spawn, so this is a stand-in.
  */
 export function aggroYd(mobLevel: number, heroLevel: number): number {
   const A = R.aggro;
