@@ -1,0 +1,100 @@
+import type { SimEvent } from '../sim/events.ts';
+import type { Game } from '../sim/game.ts';
+import { durationText, money, thousands } from '../sim/text.ts';
+import type { OutingEnd, OutingGoal } from '../sim/zone/types.ts';
+import { $, esc, link } from './kit.ts';
+
+/*
+ * The summary back home (#481, step 13): « Retour à <lieu> », the outing's facts against its goal, drawn from the sim's `outingEnd` event.
+ * It is not a window of the shell: it is a small card that never takes the focus or the game's attention, closes by itself after 8 s
+ * (real time), on « D'accord » or on Escape, and is never shown on the return from an offline catch-up (there the events went to the report,
+ * whose lines say the same by cause: ui/offline.ts). The facts stay in the chat line and the loot tab.
+ */
+
+export type OutingEndEvent = Extract<SimEvent, { type: 'outingEnd' }>;
+
+export const SUMMARY_MS = 8000;
+
+const GOAL_NAME: Record<OutingGoal['kind'], string> = { quests: 'Quêtes', hunt: 'Chasser', gather: 'Récolter', track: 'Traquer' };
+
+/** The reason line: why the outing ended, in the player's words. */
+export const REASON_LINE: Record<OutingEnd, string> = {
+  goal: 'Objectif atteint',
+  full: 'Sacs pleins',
+  out: 'Provisions épuisées',
+  worn: 'Équipement usé',
+  hearth: 'Pierre de foyer',
+  stuck: 'Itinéraire bloqué',
+  dry: 'Rien à faire au journal',
+};
+
+const plural = (n: number, one: string, many: string): string => `${thousands(n)} ${n > 1 ? many : one}`;
+
+/** What the outing did against its goal, as words (« 3 quêtes rendues · 1 en cours »). */
+export function metText(e: OutingEndEvent): string {
+  const m = e.met;
+  const bits: string[] = [];
+  if (e.goal.kind === 'quests') bits.push(`${thousands(m.handedIn)} ${m.handedIn > 1 ? 'rendues' : 'rendue'} · ${m.inLog} en cours`);
+  if (m.gathers) bits.push(plural(m.gathers, 'récolte', 'récoltes'));
+  if (m.rares) bits.push(plural(m.rares, 'rare', 'rares'));
+  if (m.fights && e.goal.kind !== 'quests') bits.push(plural(m.fights, 'combat en chemin', 'combats en chemin'));
+  return bits.join(' · ');
+}
+
+/** The card's lines, pure: the title's place, the goal, the reason, the time, XP and gold, and the loot ids grouped with their counts. */
+export function outingSummaryModel(e: OutingEndEvent, place: string): { title: string; goal: string; reason: string; stats: string; loot: Array<{ id: string; n: number }> } {
+  const counts = new Map<string, number>();
+  for (const id of e.loot) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const loot = [...counts].map(([id, n]) => ({ id, n }));
+  const goal = `Objectif : ${GOAL_NAME[e.goal.kind]}${metText(e) ? ` · ${metText(e)}` : ''}`;
+  return {
+    title: `Retour à ${place}`,
+    goal,
+    reason: `Fin : ${REASON_LINE[e.why].toLowerCase()}${e.fell === 'dry' && e.why !== 'dry' ? ' (chasse faute de quête)' : ''}`,
+    stats: `Temps : ${durationText(Math.max(60_000, Math.round(e.ms / 60_000) * 60_000))} · XP : ${thousands(e.xp)} · Or : ${money(e.gold)}`,
+    loot,
+  };
+}
+
+const LOOT_SHOWN = 6;
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+/** Is the card on screen? */
+export const outingSummaryOpen = (): boolean => !!document.getElementById('osummary') && !document.getElementById('osummary')!.hidden;
+
+/** Closes the card; false when it was not open (so Escape can go on to its other uses). */
+export function closeOutingSummary(): boolean {
+  const el = document.getElementById('osummary');
+  if (timer) clearTimeout(timer);
+  timer = null;
+  if (!el || el.hidden) return false;
+  el.hidden = true;
+  el.innerHTML = '';
+  return true;
+}
+
+/** Shows the card for an outing that ended. It takes no focus; a new one replaces the old. */
+export function showOutingSummary(g: Game, e: OutingEndEvent): void {
+  const screen = $('screen');
+  let el = document.getElementById('osummary');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'osummary';
+    el.className = 'osummary';
+    el.setAttribute('role', 'status');
+    screen.appendChild(el);
+  }
+  const m = outingSummaryModel(e, g.zoneDef().name);
+  const items = m.loot.slice(0, LOOT_SHOWN).map((x) => {
+    const it = g.content.items[x.id];
+    return it ? `${link(it)}${x.n > 1 ? ` ×${x.n}` : ''}` : '';
+  }).filter(Boolean);
+  const more = m.loot.length > LOOT_SHOWN ? ` +${m.loot.length - LOOT_SHOWN}` : '';
+  el.innerHTML = `<div class="ostitle">${esc(m.title)}</div><div class="osline">${esc(m.goal)}</div><div class="osline">${esc(m.reason)}</div><div class="osline">${esc(m.stats)}</div>` +
+    `${items.length ? `<div class="osline osloot">Butin : ${items.join(' ')}${more}</div>` : ''}<div class="osbtn"><button class="btn" data-osok="1" tabindex="-1">D’accord</button></div>`;
+  el.hidden = false;
+  el.querySelector('[data-osok]')?.addEventListener('mousedown', (ev) => ev.preventDefault());
+  el.querySelector('[data-osok]')?.addEventListener('click', () => closeOutingSummary());
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(closeOutingSummary, SUMMARY_MS);
+}

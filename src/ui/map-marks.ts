@@ -379,7 +379,7 @@ export function legendHTML(app: App): string {
   if (count('incomplete')) part('questIncomplete', `${count('incomplete')} en cours`);
   if (count('objective')) part('objPack', `${count('objective')} objectif${count('objective') > 1 ? 's' : ''}`);
   // The route of the outing: its line, the fights on the way, the objectives and the hand-ins it goes through.
-  if (routeLine(g).length > 1) lines.push(`<div class="mzl2"><span class="mzn2"><i class="mzrt"></i>itinéraire</span><span class="mzn2">${icon('objPack', 12)}combat sur le chemin</span><span class="mzn2">${icon('objPack', 12)}objectif</span><span class="mzn2">${icon('questComplete', 12)}à rendre</span></div>`);
+  if (routeLine(g).length > 1) lines.push(`<div class="mzl2 mzwrap mzroute"><span class="mzn2"><i class="mzrt"></i>itinéraire</span><span class="mzn2">${icon('objPack', 12)}combat sur le chemin</span><span class="mzn2">${icon('objPack', 12)}objectif</span><span class="mzn2">${icon('questComplete', 12)}à rendre</span></div>`);
   lines.push(`<div class="mzl2">${quests.length ? quests.join('') : esc('Aucune quête à placer ici.')}</div>`);
   // The nearest of each, two to a line (the panel has room for four lines in all; the names are on the marks' tooltips).
   const near: [string | undefined, string][] = [];

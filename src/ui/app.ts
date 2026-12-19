@@ -19,6 +19,7 @@ import { newSceneZone, SNAP_MS } from '../render/scene-zone.ts';
 import { newWalk } from '../render/walk.ts';
 import { ACH_FX_MS } from '../render/ach-fx.ts';
 import { DING_MS } from '../render/ding-fx.ts';
+import { closeOutingSummary, showOutingSummary } from './outing-summary.ts';
 import { showDing } from './ding.ts';
 import { POP_MS } from '../render/events.ts';
 import { dungeonBackdrop, drawZone, hideFlightMap } from '../render/zone-scene.ts';
@@ -464,6 +465,10 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       case 'questOffer':
       case 'questTurnIn':
         renderGiver(app);
+        break;
+      case 'outingEnd':
+        // Not on the return from an absence: its events went to the report (ui/offline.ts says the same by cause).
+        if (!absence && !busy) showOutingSummary(game, e);
         break;
       case 'levelUp':
         view.ding = DING_MS;
@@ -982,6 +987,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     }
     // The client's question goes first (« Non »), then an item's card, over whatever it was opened from.
     if (e.key === 'Escape' && (closeDropdown() || closeConfirm() || closeUnitMenu() || closeItemCard())) return;
+    if (e.key === 'Escape' && closeOutingSummary()) return;
     if (e.key === 'Escape') {
       // As in the client, Escape closes whatever is open, and with nothing open it opens the Game Menu. A prompt on the
       // veil (a dungeon proposal, a summary) is answered by its own buttons: Escape leaves it be.

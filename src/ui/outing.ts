@@ -436,7 +436,7 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number,
     const ic =
       !quest ? (node.kind === 'chest' ? 'roadChest' : node.kind === 'rare' ? 'objRare' : node.kind === 'node' && node.node ? NODE_PIN[node.node.prof].ic : node.kind === 'pvp' && side ? (side === 'horde' ? 'pvpHorde' : 'pvpAlliance') : 'roadStranger')
         : node.kind === 'quest' && !c && k < i ? 'roadQuest'
-          : objOf(node.plan!).ic;
+          : node.plan ? objOf(node.plan).ic : 'roadQuest';
     // The pair's pin names the quest the objective works once the step has begun (the sim's pick), else the track's preview, said in general terms.
     const worked = workedAt(z, i + n - 1);
     const p = worked ?? last.plan ?? node.plan;
@@ -444,7 +444,8 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number,
     // `i` moves past a pair's objective below: the pin's tooltip is its first step's.
     const i0 = i;
     const title = quest
-      ? aheadStep(z, i + n - 1) && !worked
+      ? !p ? cap(nodeTitle(node, g.content))
+      : aheadStep(z, i + n - 1) && !worked
         ? 'Donneur de quête, puis un objectif de ton journal'
         : `Quête « ${p!.name} » — ${objOf(p!).n} : ${objectiveText(p!)}${failed ? ' (abandonnée)' : done ? ' (terminée)' : ''}`
       : cap(nodeTitle(node, g.content));
