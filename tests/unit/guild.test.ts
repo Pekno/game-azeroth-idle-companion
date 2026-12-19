@@ -362,7 +362,7 @@ describe('the charter', () => {
     g.player.guild.members.push(...FIVE.map((m) => ({ ...m })));
     g.player.gold = 50_000;
     const night = () => {
-      g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+      g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
       Object.assign(g.zone, { outing: g.zone.track.length - 1, phase: 'wait', t: 0 });
       runUntil(g, () => g.zone.phase === 'inn');
       runUntil(g, () => g.zone.shopDone);
@@ -516,7 +516,7 @@ describe('the hero’s role in the zone', () => {
   const firstFight = (cls: ClassId, race = 'humain') => {
     const g = new Game({ content: CONTENT, seed: 11, save: trainedSave(CONTENT, { name: 'Testeur', race, cls }) });
     g.settings.invitePolicy = 'none';
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'fight');
     return g;
   };
@@ -542,7 +542,7 @@ describe('the hero’s role in the zone', () => {
     g.settings.invitePolicy = 'none';
     const tank = { ...newMember(g, g.rng.zone, 'tank', true), temp: true, questsLeft: 9 };
     g.group.push(tank);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'fight');
     const f = g.zone.fight!;
     const me = g.group[0];
@@ -570,7 +570,7 @@ describe('partial deaths in the zone', () => {
     const g = new Game({ content: CONTENT, seed, save: trainedSave(CONTENT, { name: 'Testeur', race, cls, role: cls === 'Druide' ? 'heal' : undefined }) });
     g.settings.invitePolicy = 'none';
     for (const [role, name, over] of partners) g.group.push({ ...newMember(g, g.rng.zone, role, true), name, gender: 'm' as const, temp: true, questsLeft: 9, traits: [], ...over });
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'fight');
     const f = g.zone.fight!;
     f.mob = { ...f.mob!, gold: [50, 50] };
@@ -1018,7 +1018,7 @@ describe('the hero’s role and the traits in runs', () => {
     const withPartner = (traits: Trait[]) => {
       const g = new Game({ content: CONTENT, seed: 14, save: trainedSave(CONTENT, { name: 'Testeur', race: 'gnome', cls: 'Mage' }) });
       g.settings.invitePolicy = 'none';
-      g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+      g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
       const mate: Mate = { ...lowJcJ(g, new Rng(5), 'dps'), traits, temp: true, questsLeft: traits.includes('carry') ? 1 : 3, level: 6 };
       g.zone.invite = { mate, quest: 'Essai', t: 0, dur: 15_000 };
       g.dispatch({ type: 'acceptInvite' });

@@ -35,6 +35,7 @@ import { markStep } from './step.ts';
 import { creatureName, nextLine, giveUp, creditKills, cap } from './quests.ts';
 import { logWork, refreshLog } from './log.ts';
 import { stepSeen, farDamage, rezzer } from './trip.ts';
+import { killPoint } from './spawns.ts';
 import { meetLevel, rollLevel, encounterWeight, questTargets, pullPool, skullFoe } from './mobs.ts';
 import { noteOutingDeath } from './danger.ts';
 import { zoneMate } from './track.ts';
@@ -616,6 +617,9 @@ export function fightEnd(g: Game): void {
   // window (lootDone), which reads the bag for the items a quest asks and finds the objective met. An objective met
   // waits for its turn-in (the reward frame, after the loot window), which counts the step.
   const t = f.obj ? z.task : null;
+  // A fight on the way (met at a spawn point of the grid) puts that point down for its respawn.
+  const met = z.track[z.outing];
+  if (met?.kind === 'fight' && met.point !== undefined) killPoint(g, met.point);
   if (t) {
     t.turns++;
     if (f.obj === 'escort' && f.line >= 0) t.got[f.line] = (t.got[f.line] ?? 0) + 1;

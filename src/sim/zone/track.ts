@@ -13,6 +13,7 @@ import { bandMid } from '../levels.ts';
 import { fightable, geared as gearedFor, startOuting } from './danger.ts';
 import { questEntry, questsReady } from '../quests.ts';
 import { homeSpot, realWalks, standAt } from './walk.ts';
+import { routeStops } from './stops.ts';
 import { companionMate, meMate } from '../members.ts';
 import { bootPoisons } from '../poisons.ts';
 import { wantedPosture } from '../posture.ts';
@@ -187,9 +188,13 @@ export function newOuting(g: Game): void {
   if (realWalks(g)) standAt(g, homeSpot(g, z.atZone === g.player.zone ? z.at : null).at);
   // The quests of a zone the hero outgrew leave the log (the zone they arrive in is already theirs: landing).
   logStale(g);
-  z.track = rollTrack(g);
+  z.stuck = null;
+  z.metPts.clear();
+  z.routeYd = 0;
+  z.lastGainAt = z.lastStopAt = g.time;
+  z.track = z.routeTrack = routeStops(g);
   // A zone he cannot fight in (the planner sent him for the hand-ins of its Town, plan.ts): one giver's step, no pull. The hand-ins are made there, then he goes home and the planner sends him on.
-  if (!fightable(g, g.zoneDef()) && z.log.some((t) => t.done && enderHere(g, t.plan.def, t.zone))) z.track = [{ kind: 'quest' }];
+  if (!fightable(g, g.zoneDef()) && z.log.some((t) => t.done && enderHere(g, t.plan.def, t.zone))) { z.track = [{ kind: 'quest' }]; z.routeTrack = null; }
   g.touch('tracker');
 }
 
@@ -197,6 +202,11 @@ export function createZone(g: Game): ZoneState {
   return {
     down: new Map(),
     stuck: null,
+    routeTrack: null,
+    metPts: new Set(),
+    routeYd: 0,
+    lastGainAt: 0,
+    lastStopAt: 0,
     phase: 'wait',
     t: 0,
     // The posture the hero wants is in effect at boot, free (as the long buffs are at the pull); a reload drops a pending cast.
@@ -211,7 +221,8 @@ export function createZone(g: Game): ZoneState {
     leg: null,
     mobX: Z.pace.mobStartX,
     fight: null,
-    track: rollTrack(g),
+    // The route is built by the Game's constructor once the zone exists (routeStops reads the log): `newOuting` makes every other one.
+    track: [],
     outing: 0,
     log: [],
     task: null,

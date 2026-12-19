@@ -78,7 +78,7 @@ function healed(seed = 21): Game {
   const g = new Game({ seed, content: CONTENT, save });
   g.settings.invitePolicy = 'none';
   g.group.push({ ...newMember(g, g.rng.zone, 'heal', true), name: 'Soigneur', gender: 'm' as const, temp: true, questsLeft: 9, traits: [], hp: 100 });
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   for (let i = 0; g.zone.phase !== 'fight'; i++) {
     if (i > 20000) throw new Error('no fight');
     g.step();

@@ -28,7 +28,7 @@ const P = CONFIG.pet;
 function fighter(cls: ClassId = 'Chasseur', level = 10, race = 'nain', seed = 31): Game {
   const g = new Game({ content: CONTENT, seed, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls }), level, equipment: dollOf(CONTENT, cls, level, 'blue') } });
   g.settings.invitePolicy = 'none';
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   return g;
 }
 

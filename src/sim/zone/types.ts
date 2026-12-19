@@ -273,6 +273,15 @@ export interface ZoneState {
   down: Map<number, number>;
   /** Why the route was dropped (the bar says it), else null. */
   stuck: string | null;
+  /** The track the route made (`routeStops`): the route's rules (refresh, the fights on the way, the stuck rule) apply only while `track` is this very array, so a track set by hand is left as it is. Runtime. */
+  routeTrack: OutingNode[] | null;
+  /** The spawn points already met on this outing's legs (spliced in as fights on the way): a point is met once an outing. Runtime. */
+  metPts: Set<number>;
+  /** The yards of the legs planned this outing (the extras' `absYd`). Runtime. */
+  routeYd: number;
+  /** The game clock of the last XP gained and of the last stop reached: the stuck rule's two clocks (stops.ts `checkStuck`). Runtime. */
+  lastGainAt: number;
+  lastStopAt: number;
   phase: ZonePhase;
   t: number;
   /** The class's posture in effect (a line of sim/posture.ts, or null for none): set when its cast ends, kept between fights and across a dungeon. */

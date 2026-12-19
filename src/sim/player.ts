@@ -762,6 +762,7 @@ export function gainXP(g: Game, points: number, text?: string | Seg[], tone: Ton
   if (text) g.say(text, tone, cat);
   let left = Math.max(0, points);
   let frac = 0;
+  if (left > 0 && g.zone) g.zone.lastGainAt = g.time;
   while (left > 0 && p.level < CONFIG.levels.max) {
     const need = xpToLevel(p.level);
     const room = (1 - p.xp) * need;

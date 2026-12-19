@@ -25,6 +25,7 @@ import { ensureLeg, finishLeg, tallyTime, vendorStop } from './walk.ts';
 import { homeMs, ghostRunMs, rezBody, rezzer, fallenMs } from './trip.ts';
 import { questTargets, skullFoe, skullBlock } from './mobs.ts';
 import { newOuting, zoneGroupInit } from './track.ts';
+import { checkStuck, refreshRoute } from './stops.ts';
 import { fightStart, revealPvp, frontTarget, pvpFlee, fightEnd, groupFell } from './fight.ts';
 import { startInn, closeShop, innStep } from './inn.ts';
 import { restOrWait, queueShift, queueArrival, dropShift, beginCast, finishCast, startNode, startMeal } from './cast.ts';
@@ -65,7 +66,9 @@ export function markStep(g: Game): void {
       g.touch('party');
     }
   }
-  // The step reached is saved (sim/resume.ts): a reload goes on from there.
+  // The route is made again from what the log holds now (a stuck one falls back to a grind), then the step reached is saved (sim/resume.ts): a reload goes on from there.
+  z.lastStopAt = g.time;
+  if (!checkStuck(g)) refreshRoute(g);
   g.touch('tracker', 'save');
 }
 

@@ -32,6 +32,7 @@ import { runStep, type Run } from './run.ts';
 import type { ChatCat, Seg, Tone } from './text.ts';
 import type { GuildMember, Mate, MissedNight, Player, Role, Settings } from './types.ts';
 import type { DeathRecap } from './death-recap.ts';
+import { routeStops } from './zone/stops.ts';
 import { createZone, zoneGroupInit, zoneStep, type ZoneState } from './zone.ts';
 
 export interface GameInit {
@@ -166,6 +167,7 @@ export class Game {
     initPresence(this);
     this.zone = createZone(this);
     zoneGroupInit(this);
+    this.zone.track = this.zone.routeTrack = routeStops(this);
     // The outing under way when the game was saved: the same road, the same life (sim/resume.ts).
     resumeOuting(this, init.save?.outing);
     // What a save already meets is earned, quietly (sim/achievements.ts).

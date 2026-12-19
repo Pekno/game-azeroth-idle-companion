@@ -6,11 +6,12 @@ import { gatherNodes } from '../professions.ts';
 import { pvpChance, rollPvp } from '../pvp.ts';
 import { foeSeconds } from '../road.ts';
 import { mobXp } from '../scale.ts';
-import { enderSpots, hubSpots, hubWork, logWorkable, taskSpots } from './log.ts';
+import { enderSpots, hubSpots, hubWork, logReady, logWorkable, taskSpots } from './log.ts';
 import { encounterWeight, meetLevel, pullPool, rareMobs } from './mobs.ts';
 import { nodeShare } from './track.ts';
 import { heroAt, nearestSpot, realWalks, type Pt } from './walk.ts';
 import { zonePoints } from './spawns.ts';
+import { fightable } from './danger.ts';
 import type { OutingNode } from './types.ts';
 
 /*
@@ -74,23 +75,25 @@ const at2 = (p: Pt): [number, number] => [p[0], p[1]];
  * each the nearest to the one before, then a hub stop at the ender of each of those quests; a quest with no spot is played where the hero stands (a
  * stop with no `at`). There is no home node: `endOuting` makes the last hand-ins and the walk home. With nothing to do, a grind on the best camp.
  */
-export function routeStops(g: Game, from: Pt = here(g)): OutingNode[] {
+export function routeStops(g: Game, from: Pt = here(g), opts: { hub?: boolean } = {}): OutingNode[] {
   const out: OutingNode[] = [];
   let cur = from;
   const hub: OutingNode = { kind: 'quest' };
-  if (hubWork(g, hub)) {
+  // (`hub: false`, a route rebuilt on the way: what is ready is handed in at the end, with the enders, not by a trip back to the giver after each quest.)
+  if (opts.hub !== false && hubWork(g, hub)) {
     const n = nearestSpot(cur, hubSpots(g, hub) ?? []);
     out.push(n ? { kind: 'quest', at: at2(n.at) } : { kind: 'quest' });
     if (n) cur = n.at;
   }
   const open = g.zone.log.filter((t) => !t.done && logWorkable(g, t));
   const ends: Spot[][] = [];
+  if (opts.hub === false) for (const t of logReady(g)) ends.push(enderSpots(g, t.plan.def, t.zone));
   while (open.length) {
     let pick = 0;
     let pickAt: Pt | null = null;
     let pickD = Infinity;
     open.forEach((t, i) => {
-      const spots = taskSpots(g, t)?.spots;
+      const spots = realWalks(g) ? taskSpots(g, t)?.spots : undefined;
       const n = spots ? nearestSpot(cur, spots) : null;
       const d = n ? n.d : 0;
       if (d < pickD) [pick, pickAt, pickD] = [i, n ? n.at : null, d];
@@ -173,4 +176,68 @@ export function extrasFor(g: Game, yd: number, absYd = 0): OutingNode[] {
     for (let k = rolls((Math.min(G.max, standing / G.perRoll) * slots) / T.per, (p) => gr.chance(p)); k > 0; k--) out.push({ kind: 'node', node: gr.weighted(pool, (n) => n.weight) });
   }
   return out;
+}
+
+/* ---------- the route on the way (#481, step 5) ---------- */
+
+/** The outing's track is the one the route made (a track set by hand keeps its own rules). */
+export const routed = (g: Game): boolean => g.mode === 'zone' && g.zone.routeTrack !== null && g.zone.track === g.zone.routeTrack;
+
+/** A stop is the one the other stands for: the same kind, and the same quest, or (a giver's hub) within a hub's reach. */
+function sameStop(a: OutingNode, b: OutingNode): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'objective') return !!a.plan && a.plan === b.plan;
+  if (a.kind !== 'quest') return false;
+  const W = CONFIG.zone.walk;
+  return !a.at || !b.at || Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) <= W.hubRadius;
+}
+
+/**
+ * The route rebuilt from the log as it stands, after a stop: the stops past the one at `z.outing` (and the met fights that lead to it) are made again from
+ * where it leaves the hero, and when their `routeSig` differs `z.track` is spliced **in place** (the walk and the tools key on its identity). The steps
+ * done and the node at `z.outing` are kept, whether it is a route stop or an order of #500's; the leg under way is never re-routed. The new nodes are marked
+ * `fresh`. A route that would be only a grind (nothing left in the log) ends the outing, except where the outing already is a grind. Never draws.
+ */
+export function refreshRoute(g: Game): void {
+  const z = g.zone;
+  if (!routed(g) || !fightable(g, g.zoneDef())) return;
+  let k = z.outing;
+  while (z.track[k]?.met) k++;
+  const kept = z.track[k];
+  const first = kept && kept.met ? null : kept;
+  const from = first?.at ?? here(g);
+  let next = routeStops(g, from, { hub: false });
+  if (first) {
+    const i = next.findIndex((n) => sameStop(first, n));
+    if (i >= 0) next.splice(i, 1);
+  }
+  const start = kept ? k + 1 : z.outing;
+  const tail = z.track.slice(start);
+  if (next.length && next.every((n) => n.grind)) next = tail.some((n) => n.grind) ? tail : [];
+  if (routeSig(next) === routeSig(tail)) return;
+  z.track.splice(start, z.track.length - start, ...next.map((n): OutingNode => ({ ...n, fresh: true })));
+  g.touch('tracker', 'save');
+}
+
+/**
+ * The route is stuck when `route.stuckMs` of game time pass with no XP gained and no stop reached, or when every stop ahead is failed (its path is none).
+ * Then the stops ahead become a grind on the best camp (said in the chat, `z.stuck` set for the bar); with no camp the outing ends there and the planner
+ * sends the hero on. Cleared at the next outing. True when it fired.
+ */
+export function checkStuck(g: Game): boolean {
+  const z = g.zone;
+  if (z.stuck || !routed(g) || z.phase === 'inn' || z.travel) return false;
+  const ahead = z.track.slice(z.outing).filter((n) => !n.met);
+  const idle = g.time - Math.max(z.lastGainAt, z.lastStopAt) >= R.stuckMs;
+  const failed = ahead.length > 0 && ahead.every((n) => n.failed);
+  if (!idle && !failed) return false;
+  const camp = bestCamp(g);
+  z.stuck = failed ? 'chemins impossibles' : 'rien ne progresse';
+  z.lastGainAt = z.lastStopAt = g.time;
+  z.task = null;
+  z.track.splice(z.outing, z.track.length - z.outing, ...(camp ? grindStops(camp).map((n): OutingNode => ({ ...n, fresh: true })) : []));
+  z.leg = null;
+  g.say(camp ? `Itinéraire bloqué (${z.stuck}) : tu chasses ${camp.mob.name} en attendant.` : `Itinéraire bloqué (${z.stuck}) : tu rentres.`, 'faint');
+  g.touch('tracker', 'save');
+  return true;
 }

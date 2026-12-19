@@ -135,7 +135,7 @@ describe('the enemy players of a PvP step, as characters', () => {
 
   it('has an enemy mage and a healer hold their spot (and stand back) while the warrior walks in on the party’s caster', () => {
     const g = hero(6, ELWYNN, 20);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.task = null;
     g.zone.track[2] = { kind: 'pvp', pvp: [enemy({ cls: 'Prêtre', role: 'heal', level: 15 }), enemy({ cls: 'Mage', level: 15 }), enemy({ cls: 'Guerrier', level: 15 })] };
     g.zone.outing = 2;
@@ -159,7 +159,7 @@ describe('the enemy players of a PvP step, as characters', () => {
 
   it('a track with a PvP step walks up to it and fights it as it does a monster, and the road after it is clear', () => {
     const g = hero(3, ELWYNN, 20);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.task = null;
     g.zone.track[2] = { kind: 'pvp', pvp: [enemy({ cls: 'Guerrier', level: 15 })] };
     g.zone.outing = 2;
@@ -237,7 +237,7 @@ describe('the enemy players on the road ahead', () => {
 describe('an enemy player who hides, unseen until their opener', () => {
   beforeAll(() => initSheetTiming(JSON.parse(readFileSync('src/assets/sheets/timing.json', 'utf8'))));
   const g = hero(7, ELWYNN, 20);
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   g.zone.task = null;
   g.zone.track[2] = { kind: 'pvp', pvp: [enemy({ cls: 'Voleur', level: 18 }), enemy({ cls: 'Mage', level: 17 })] };
   g.zone.outing = 2;
