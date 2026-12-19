@@ -1238,7 +1238,7 @@ describe('durability and the Forge', () => {
     simulate(poor, 20_000);
     expect(poor.zone.phase).not.toBe('inn');
     // Above the threshold, or « Réparer automatiquement » off: no trip.
-    expect(homeWorn(geared(26, { gold: 10_000 }, { dur: Math.round((CONFIG.repair.homeBelow + 0.05) * 100) }))).toBe(false);
+    expect(homeWorn(geared(26, { gold: 10_000 }, { dur: Math.round((CONFIG.zone.route.wornBelow + 0.05) * 100) }))).toBe(false);
     const off = geared(26, { gold: 10_000 }, { dur: 15 });
     off.dispatch({ type: 'setAutoRepair', on: false });
     expect(homeWorn(off)).toBe(false);

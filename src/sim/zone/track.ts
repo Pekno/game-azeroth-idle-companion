@@ -191,6 +191,10 @@ export function newOuting(g: Game): void {
   z.stuck = null;
   z.metPts.clear();
   z.routeYd = 0;
+  z.gathered = 0;
+  z.nodePts.clear();
+  z.waitSince = null;
+  z.goalPassed = false;
   z.lastGainAt = z.lastStopAt = g.time;
   z.track = z.routeTrack = routeStops(g);
   // A zone he cannot fight in (the planner sent him for the hand-ins of its Town, plan.ts): one giver's step, no pull. The hand-ins are made there, then he goes home and the planner sends him on.
@@ -207,6 +211,10 @@ export function createZone(g: Game): ZoneState {
     routeYd: 0,
     lastGainAt: 0,
     lastStopAt: 0,
+    gathered: 0,
+    nodePts: new Set(),
+    waitSince: null,
+    goalPassed: false,
     phase: 'wait',
     t: 0,
     // The posture the hero wants is in effect at boot, free (as the long buffs are at the pull); a reload drops a pending cast.

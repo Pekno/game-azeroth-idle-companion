@@ -25,7 +25,7 @@ import { gainXP } from '../player.ts';
 import { petGainXP } from '../hunter-pet.ts';
 import { isHeroPet, ofOwner, petsSet } from '../pet.ts';
 import { stonePockets } from '../stones.ts';
-import { isRareRank, rareKilled, rareUp } from '../rares.ts';
+import { isRareRank, rareKilled, rareNow, rareUp } from '../rares.ts';
 import { foeCost, heroKeyPinned, potionPocket, zonePull } from '../road.ts';
 import { Rng } from '../rng.ts';
 import { mobXp } from '../scale.ts';
@@ -219,6 +219,8 @@ export function fightStart(g: Game): void {
   const you = g.group.length > 1 ? 'vous' : 'toi';
   const summon = task && line >= 0 ? summonOf(task.plan.goals[line], mob.id) : undefined;
   if (summon) g.say(summonLine(g, g.zoneDef(), summon, mob.name), 'dim');
+  // A rare fought is a rare seen (the goal « Traquer » lists those).
+  if (rareNode || isRareRank(rank)) g.player.rareSeen[mob.id] = rareNow(g.player);
   if (rareNode) g.say(`Un monstre rare rôde : ${mob.name}${elite ? ' (élite)' : ''} !`, 'gold');
   else if (elite) g.say(`${mob.name} se dresse devant ${you} : un élite !`, 'gold');
   else if (isRareRank(rank)) g.say(`Un monstre rare rôde : ${mob.name} !`, 'gold');

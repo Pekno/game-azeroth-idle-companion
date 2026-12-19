@@ -22,6 +22,7 @@ export function goalFields(o: Record<string, unknown>, d: SaveV4, content?: Ctx[
     if (!ok || ok.has(raw.target)) goal.target = raw.target;
   }
   if (typeof raw.count === 'number' && Number.isFinite(raw.count) && kind === 'gather') goal.count = Math.min(99, Math.max(1, Math.round(raw.count)));
+  if (kind === 'hunt' && goal.target && Array.isArray(raw.at) && raw.at.length === 2 && raw.at.every((v) => typeof v === 'number' && Number.isFinite(v))) goal.at = [Math.round(raw.at[0] as number), Math.round(raw.at[1] as number)];
   const options = CONFIG.zone.route.wornOptions;
   const worn = typeof o.wornBelow === 'number' && Number.isFinite(o.wornBelow) ? o.wornBelow : d.wornBelow;
   const wornBelow = options.reduce((best, v) => (Math.abs(v - worn) < Math.abs(best - worn) ? v : best), options[0]);
