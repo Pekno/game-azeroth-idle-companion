@@ -2,6 +2,9 @@ import { isEliteRank, type MobDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { roadK } from '../mount.ts';
+import { mourning } from './mourn.ts';
+import { afterStep, markStep } from './step.ts';
+import { xpTotal } from './summary.ts';
 import { foeCost, foeSeconds } from '../road.ts';
 import { mobXp } from '../scale.ts';
 import { meetLevel, pullPool } from './mobs.ts';
@@ -14,9 +17,83 @@ import { homeSpot, type Pt } from './walk.ts';
 const M = CONFIG.zone.roadMoments;
 const O = CONFIG.zone.objectives;
 
-/** The player's answer to the open « Sur la route » frame (issue #482). Behaviour comes in a later step: for now nothing happens. */
-export function roadChoice(_g: Game, _id: number, _pick: RoadPick): void {
-  return;
+/** The player's answer to the open « Sur la route » frame (issue #482): ignored unless it names the open moment and one of its options; « Attendre » closes the frame. */
+export function roadChoice(g: Game, id: number, pick: RoadPick): void {
+  const m = g.zone.moment;
+  if (!m || m.id !== id || m.waitUntil !== undefined || !m.options.some((o) => o.pick === pick)) return;
+  resolve(g, pick);
+}
+
+/** The words the chat says the moment's subject with. */
+const subject = (m: RoadMoment): string => (m.kind === 'camp' ? 'les joueurs ennemis' : m.name);
+
+/**
+ * Raises the moment the node at `z.outing` makes on the walk just planned to it (called from the zone step's `wait` phase). One timed frame at a time: not
+ * while an invite, an offer, a loot window, the night's shop, a trip, the release popup or a finder proposal is open, and not with no budget left: the node then
+ * plays as it does without moments. Marks the node asked, nothing is drawn.
+ */
+export function raiseMoment(g: Game): boolean {
+  const z = g.zone;
+  if (g.mode !== 'zone' || z.moment || z.travel || z.hearth || z.shop || z.invite || z.offer || g.loot || mourning(g)) return false;
+  if (g.queue?.phase === 'prop' || g.bgQueue?.phase === 'prop') return false;
+  const node = z.track[z.outing];
+  const leg = z.leg;
+  if (!node || !leg || leg.done || leg.step !== z.outing || !roadKindOf(g, node) || budgetLeft(g) <= 0) return false;
+  const m = priceMoment(g, node, leg);
+  if (!m) return false;
+  node.asked = true;
+  z.moment = m;
+  z.roads.raised++;
+  z.roads.lastAt = g.time;
+  z.roads.seq++;
+  g.emit({ type: 'roadMoment' });
+  g.touch('pops');
+  return true;
+}
+
+/** An open moment's tick: the walk stands still. The timer runs to its default; « Attendre » runs to its end, then the players are gone or still there. */
+export function momentStep(g: Game, dt: number): void {
+  const m = g.zone.moment;
+  if (!m) return;
+  if (m.waitUntil !== undefined) {
+    if (g.time < m.waitUntil) return;
+    if (g.rng.pvp.chance(M.pvpLeave)) {
+      if (g.zone.sum) g.zone.sum.roads.n++;
+      return resolve(g, 'skip', 'Les joueurs sont partis.');
+    }
+    return resolve(g, 'fight');
+  }
+  m.t += dt;
+  if (m.t >= m.dur) resolve(g, m.defaultPick);
+}
+
+function resolve(g: Game, pick: RoadPick, line?: string): void {
+  const z = g.zone;
+  const m = z.moment;
+  if (!m) return;
+  const opt = m.options.find((o) => o.pick === pick);
+  if (pick === 'wait') {
+    m.waitUntil = g.time + M.pvpWaitMs;
+    g.say(`Tu attends : ${subject(m)}.`, 'faint');
+    g.touch('pops');
+    return;
+  }
+  const node = z.track[z.outing];
+  z.moment = null;
+  g.touch('pops', 'tracker');
+  if (pick === 'go' || pick === 'fight') {
+    if (node && z.sum) node.roadPick = { xp0: xpTotal(g.player.level, g.player.xp), gathers0: z.sum.gathers };
+    g.say(pick === 'go' ? `Tu vas vers ${subject(m)}.` : `Tu engages ${subject(m)}.`, 'faint');
+    return;
+  }
+  // skip, around: the node is passed unplayed.
+  if (pick === 'around') {
+    z.aroundMs = opt?.addMs ?? 0;
+    g.say(`Tu contournes ${subject(m)} (+${Math.round(z.aroundMs / 1000)} s).`, 'faint');
+  } else g.say(line ?? 'Tu continues ta route.', 'faint');
+  markStep(g);
+  z.leg = null;
+  afterStep(g);
 }
 
 /**

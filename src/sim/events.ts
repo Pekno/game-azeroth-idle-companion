@@ -54,6 +54,8 @@ export type SimEvent =
   | { type: 'questOffer' }
   /** The objective is met: the reward frame opens (it waits for « Terminer la quête », or its time: zone.ts completeQuest). */
   | { type: 'questTurnIn' }
+  /** A « Sur la route » moment is raised: the frame opens (sim/zone/moments.ts, issue #482). */
+  | { type: 'roadMoment' }
   /** The outing is over: the hearthstone cast to the inn starts (`hearth`), or, with the stone on its cooldown, the walk home along the road (`walk`), the night (`stay`), the walk back out (`back`). */
   | { type: 'inn'; leg: InnLeg }
   /**

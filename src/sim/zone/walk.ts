@@ -319,7 +319,13 @@ function planStop(g: Game): WalkLeg {
 export function ensureLeg(g: Game): WalkLeg {
   const z = g.zone;
   if (z.leg && !z.leg.done && z.leg.step === z.outing) return z.leg;
-  return (z.leg = planLeg(g));
+  const leg = (z.leg = planLeg(g));
+  // A way around (a « Contourner » pick) lengthens the walk that follows it.
+  if (z.aroundMs > 0) {
+    leg.aroundMs = z.aroundMs;
+    z.aroundMs = 0;
+  }
+  return leg;
 }
 
 /** The walk's end: the hero stands where it led (the tally counts it); what the walk was for (`then`) is returned for the step to do. */
@@ -336,7 +342,7 @@ export function legProgress(g: Game): number {
   const z = g.zone;
   const leg = z.leg;
   if (!leg || leg.yd <= 0) return 1;
-  const ms = legMs(leg, roadK(g));
+  const ms = legMs(leg, roadK(g)) + (leg.aroundMs ?? 0);
   return Math.max(0, Math.min(1, ms > 0 ? z.t / ms : 1));
 }
 
