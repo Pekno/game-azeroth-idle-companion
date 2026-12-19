@@ -9,7 +9,7 @@ import { mapOfZone, type PlaceAt } from './places.ts';
 import { boardWaitMs, boardingPoint, ridable, type Place } from './transport.ts';
 import type { Town } from '../towns.ts';
 import type { RouteLeg, TravelRoute } from './types.ts';
-import { heroAt, homeSpot, realWalks, sideOf, type Pt } from './walk.ts';
+import { heroAt, homeSpot, homeWalk, realWalks, sideOf, type Pt } from './walk.ts';
 
 const F = CONFIG.zone.flight;
 const RUN = CONFIG.zone.pace.runYps;
@@ -265,7 +265,7 @@ export function planZoneRoute(g: Game, from: ZoneDef, to: ZoneDef, startMs: numb
 export interface Trip {
   /** The whole time, the lead included. */
   ms: number;
-  /** The time before the route starts: the hearthstone's cast (`hearth`) or the walk home along the road walked, and the Town's street to the flight master (zero for a goal in the hero's own zone). */
+  /** The time before the route starts: the hearthstone's cast (`hearth`) or the walk home from where the hero stands (`homeWalk`), and the Town's street to the flight master (zero for a goal in the hero's own zone). */
   lead: number;
   /** The Hearthstone is cast for the lead. */
   hearth: boolean;
@@ -284,7 +284,7 @@ const spotsOf = (p: PlaceAt): Pt[] => [...p.spots].sort((a, b) => b[3] - a[3]).s
 
 /**
  * What it takes to be there, from where the hero stands now: for a place of the hero's own zone, the walk over the grid; for a zone's Town or a place elsewhere, the lead of a zone change (the
- * Hearthstone to the inn when it is ready, else the walk back along the road walked; then the Town's street to the flight master) and the route from this zone's Town: flights over the lines of the masters
+ * Hearthstone to the inn when it is ready, else the walk home from where he stands; then the Town's street to the flight master) and the route from this zone's Town: flights over the lines of the masters
  * he knows, boats with their real wait, ground between zones, and the last walk to the spot. The time is the real one (`ms`), the fare in copper. Null when no way exists, or the world has no positions.
  * A zone's Town as the destination is the arrival a zone change plays: the same legs, so the price is what the leg takes.
  */
@@ -321,7 +321,9 @@ export function tripTo(g: Game, dest: Dest): Trip | null {
   if (!start) return null;
   const hearth = g.player.hearthCd <= 0;
   const homeLegMs = homeLeg(g, here, start);
-  const lead = (hearth ? CONFIG.zone.inn.hearthMs : homeWalkMs(g)) + (homeLegMs ? 0 : F.townMs);
+  // The walk home is the one played (`homeWalk`: the path from where he stands), not the road walked out: on a route the outing has no length, so the road
+  // walked grows past the planner's horizon and no zone was ever worth the trip while the stone was on its cooldown (#481).
+  const lead = (hearth ? CONFIG.zone.inn.hearthMs : homeWalk(g, homeWalkMs(g))) + (homeLegMs ? 0 : F.townMs);
   const t0 = g.time + lead + (homeLegMs?.ms ?? 0);
   let found = routeFrom(g, start, goals, t0, true);
   let walkedFor: Trip['walkedFor'];

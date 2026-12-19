@@ -57,7 +57,8 @@ function rowHTML(r: GoalRow, picked: boolean): string {
 }
 
 function boxHTML(b: GoalModel['boxes'][number]): string {
-  const dd = b.options ? ddHTML({ id: 'goal-worn', options: b.options, value: b.value ?? '', ariaLabel: 'Seuil d’usure', cls: ' goalworn' }) : '';
+  // (The box off: the threshold it turns back on, the last one picked, as the Aventure window shows it.)
+  const dd = b.options ? ddHTML({ id: 'goal-worn', options: b.options, value: b.on ? b.value ?? '' : String(wornMemory.v), ariaLabel: 'Seuil d’usure', cls: ' goalworn' }) : '';
   return `<div class="gbox${b.off ? ' off' : ''}"><div class="dr" data-gbox="${b.act}"${b.off ? ` title="${esc(b.off)}"` : ''}>${cbx(b.on)}<span>${b.label}</span></div>${dd}` +
     `${b.off ? `<div class="gnote">${esc(b.off)}</div>` : ''}</div>`;
 }

@@ -49,16 +49,15 @@ function frame(g: Game, w: WalkView, mv: PartyMoves, ticks = 1): void {
 const partner = (g: Game, name: string, extra: Partial<Mate> = {}): Mate => ({ ...g.group[0], me: undefined, temp: true, name, known: [], ...extra });
 
 describe('the group’s comings and goings', () => {
-  // (Up to 90 minutes of frames, 5 to 10 s alone: under the whole suite's load it passed the default 20 s.)
-  it('a stranger who joins walks from where they stood to their slot, and stays there', { timeout: 60_000 }, () => {
-    const g = heroGame(3);
+  // (Seed 13: on a route its first stranger joins 3 minutes in and leaves at 7; seed 3's came after 68 minutes, 9 s of frames.)
+  it('a stranger who joins walks from where they stood to their slot, and stays there', () => {
+    const g = heroGame(13);
     const w = newWalk();
     const mv = newMoves();
     frame(g, w, mv);
     let names = g.group.map((m) => m.name);
     let joiner: Mate | undefined;
-    // (90 minutes since step 9 of #481: a route's outing meets its first stranger later than the rolled track's.)
-    for (let t = 0; t < 90 * MIN && !joiner; t += 20) {
+    for (let t = 0; t < 15 * MIN && !joiner; t += 20) {
       frame(g, w, mv);
       joiner = g.group.find((m) => !names.includes(m.name));
       names = g.group.map((m) => m.name);
@@ -85,14 +84,14 @@ describe('the group’s comings and goings', () => {
     expect(ms).toBeLessThanOrEqual(Math.ceil((STOP - tx) / SLOT_SPEED / 20) * 20 + 20);
   });
 
-  it('a partner who leaves casts their hearthstone where they stood, then is gone; a jump plays none of it', { timeout: 60_000 }, () => {
-    const g = heroGame(3);
+  it('a partner who leaves casts their hearthstone where they stood, then is gone; a jump plays none of it', () => {
+    const g = heroGame(13);
     const w = newWalk();
     const mv = newMoves();
     frame(g, w, mv);
     let names = g.group.map((m) => m.name);
     let gone: string | undefined;
-    for (let t = 0; t < 90 * MIN && !gone; t += 20) {
+    for (let t = 0; t < 15 * MIN && !gone; t += 20) {
       const was = new Map([...mv.spots].map(([n, s]) => [n, { x: s.x, feet: s.feet, k: s.k }]));
       frame(g, w, mv);
       gone = names.find((n) => !g.group.some((m) => m.name === n));
