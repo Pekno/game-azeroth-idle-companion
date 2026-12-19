@@ -163,11 +163,11 @@ function town(): HelpSection {
       },
       {
         head: 'Les réparations',
-        body: `Avec « Réparer automatiquement » (activé par défaut), le forgeron répare ton équipement chaque nuit. L’écran t’avertit quand la durabilité moyenne passe sous ${pc(R.warnBelow)}, et une pièce sous ${pc(R.homeBelow)} renvoie le groupe en ville. Une mort use ton équipement de ${pc(CONFIG.wear.death)}.`,
+        body: `Avec « Réparer automatiquement » (activé par défaut), le forgeron répare ton équipement chaque nuit. L’écran t’avertit quand la durabilité moyenne passe sous ${pc(R.warnBelow)}, et une pièce sous ${pc(CONFIG.zone.route.wornBelow)} (réglable dans l’Aventure) renvoie le groupe en ville. Une mort use ton équipement de ${pc(CONFIG.wear.death)}.`,
       },
       {
         head: '',
-        body: `Exemple : une pièce de ${EXAMPLE_DURABILITY} points de durabilité en perd ${Math.trunc(EXAMPLE_DURABILITY * CONFIG.wear.death)} quand ton héros meurt ; sous ${Math.round(EXAMPLE_DURABILITY * R.homeBelow)} points, elle renvoie le groupe en ville.`,
+        body: `Exemple : une pièce de ${EXAMPLE_DURABILITY} points de durabilité en perd ${Math.trunc(EXAMPLE_DURABILITY * CONFIG.wear.death)} quand ton héros meurt ; sous ${Math.round(EXAMPLE_DURABILITY * CONFIG.zone.route.wornBelow)} points, elle renvoie le groupe en ville.`,
       },
       {
         head: 'L’entraîneur',

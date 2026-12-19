@@ -285,8 +285,8 @@ function planStop(g: Game): WalkLeg {
       const pull = pullFrom(g, from);
       return (pull && legTo(g, 'fight', step, pull.spots, P.walkYards, { mob: pull.mob })) ?? flat(g, 'fight', step);
     }
-    case 'rare': return (node.mob?.at && legTo(g, 'fight', step, node.mob.at, P.walkYards)) || flat(g, 'fight', step);
-    case 'node': return (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
+    case 'rare': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], P.walkYards)) || (node.mob?.at && legTo(g, 'fight', step, node.mob.at, P.walkYards)) || flat(g, 'fight', step);
+    case 'node': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], 0)) || (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
     case 'quest': {
       const spots = hubSpots(g, node);
       if (spots) return legTo(g, 'giver', step, spots, 0) || flat(g, 'giver', step);

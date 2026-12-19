@@ -391,12 +391,12 @@ export function homeFull(g: Game): boolean {
 
 /**
  * « Réparer automatiquement chaque nuit » also takes worn gear home before it breaks (an item under
- * CONFIG.repair.homeBelow: dungeon after dungeon, the nights at the Town are skipped): by hearthstone, once the gold and
+ * `Player.wornBelow` (« équipement < », 0 is off; CONFIG.zone.route.wornBelow by default): dungeon after dungeon, the nights at the Town are skipped): by hearthstone, once the gold and
  * the junk for the innkeeper pay the Forge's bill. Short of it, the group hunts on: it would go home after every fight.
  */
 export function homeWorn(g: Game): boolean {
   const p = g.player;
-  if (!p.autoRepair || homeBlocked(g)) return false;
-  if (!SLOTS.some((k) => { const it = p.equipment[k]; return !!it && hasDurability(it) && durOf(it) < CONFIG.repair.homeBelow; })) return false;
+  if (!p.autoRepair || p.wornBelow <= 0 || homeBlocked(g)) return false;
+  if (!SLOTS.some((k) => { const it = p.equipment[k]; return !!it && hasDurability(it) && durOf(it) < p.wornBelow; })) return false;
   return purse(g) >= repairBill(g);
 }

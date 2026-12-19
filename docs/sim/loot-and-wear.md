@@ -51,7 +51,7 @@ Part of the simulation's docs (docs/sim.md).
   `repairGear(g, auto)` (the `repair` command, « Réparer tout », only while the Town window is open; or the night's) is Player::DurabilityRepairAll: the worn items in Classic's slot order, then the bag's (they keep the durability they had when taken off), each repaired in full only if the gold covers its whole price, else it waits and the next is tried (no repair in part), one chat line (the items that waited are named), and adds to `z.repaired`;
   `repairBill` is the worn items' and the bag's together;
   `setAutoRepair` sets `player.autoRepair`.
-  With it, `homeWorn` sends the group home by hearthstone (`startInn(g, 'worn')`) when an item falls under `repair.homeBelow` (40 %) and the gold plus the junk pay the bill (else the group hunts on); `potionReserve` keeps what the gear broken to 0 would cost.
+  With it, `homeWorn` sends the group home by hearthstone (`startInn(g, 'worn')`) when an item falls under the hero's `wornBelow` (« équipement < », 25 % by default, 0 is off; #481) and the gold plus the junk pay the bill (else the group hunts on); `potionReserve` keeps what the gear broken to 0 would cost.
   `wornOut` (average under `repair.warnBelow`, 20 %, or an item broken) is the HUD's warning.
   A run keeps `repairs` (its blows' and deaths' bill), `wipeRepairs` (the hero's death in the fights that wiped) and `chest` (the end chest) for the summary and the balance script.
   Measured 2026-11-02 for a level 60 in blues: a full repair from 0 is ≈ 5.20 g (ours was 13.03 g), greens of 25-35 ≈ 0.49 g, purples of 66-80 ≈ 17.42 g, and the blows alone wear a few points an hour.

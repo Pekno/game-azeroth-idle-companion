@@ -1,4 +1,6 @@
 import { PROFESSIONS, QUALITIES, type ProfessionId } from '../content/types.ts';
+import { setOutingGoal } from './zone/goal.ts';
+import type { OutingGoal } from './zone/types.ts';
 import { CONFIG } from './config.ts';
 import { eventName } from './calendar.ts';
 import type { SimEvent } from './events.ts';
@@ -147,6 +149,8 @@ interface Snapshot {
 /** A catch-up under way: its game, how much it plays, and what it has counted so far. */
 export interface CatchUpRun {
   readonly game: Game;
+  /** The player's outing goal: the absence plays « Quêtes » with the default stops and puts it back at the end (#481). */
+  readonly goal: OutingGoal;
   readonly absent: number;
   /** The cap it was given, and the game ms to play (the absence, capped, in whole ticks). */
   readonly cap: number;
@@ -261,9 +265,11 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   if (leftQueue) g.dispatch({ type: 'leaveQueue' });
   // A rival guild courts at most `awayMax` members in an absence.
   g.dispatch({ type: 'poachCap', left: CONFIG.rivals.poach.awayMax });
+  const goal = g.player.outingGoal;
+  if (goal.kind !== 'quests') setOutingGoal(g, { kind: 'quests' });
   // The level's highlight first, whenever it comes.
   const highlights = new Map<string, Seg[]>([['level', []]]);
-  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, travel: { n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, petFrom: g.player.hunterPet?.level ?? 0, petTo: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
+  return { game: g, goal, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, travel: { n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, petFrom: g.player.hunterPet?.level ?? 0, petTo: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
 }
 
 function count(run: CatchUpRun, e: SimEvent): void {
@@ -554,6 +560,7 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
   const p = g.player;
   const b = run.before;
   g.dispatch({ type: 'poachCap', left: null });
+  if (run.goal.kind !== 'quests') setOutingGoal(g, run.goal);
   g.dispatch({ type: 'guildAway', hours: run.played / 3_600_000 });
   // The nights played, copied before the return's clock rolls the calendar over.
   const nights: OfflineReport['nights'] = p.calendar.events

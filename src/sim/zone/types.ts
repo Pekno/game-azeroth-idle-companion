@@ -133,6 +133,8 @@ export interface OutingGoal {
   kind: (typeof OUTING_GOALS)[number];
   target?: string;
   count?: number;
+  /** « Chasser »: the camp of the target the hero hunts at (a row of the goal window); missing: its biggest. */
+  at?: [number, number];
 }
 
 export interface OutingNode {
@@ -143,6 +145,8 @@ export interface OutingNode {
   grind?: true;
   /** The spawn point (an index into the zone's points, sim/zone/spawns.ts) a fight on the way was met at. */
   point?: number;
+  /** A stop the player's goal made (a node to gather, the rare tracked): the route keeps it while it is the one under way. */
+  goal?: true;
   /** A fight on the way, not a stop of the route. */
   met?: true;
   /** Just added to the route: the bar flashes it once. Runtime, never saved. */
@@ -284,6 +288,13 @@ export interface ZoneState {
   /** The game clock of the last XP gained and of the last stop reached: the stuck rule's two clocks (stops.ts `checkStuck`). Runtime. */
   lastGainAt: number;
   lastStopAt: number;
+  /** The goal « Récolter »: the uses gathered this outing, and the node points (sim/zone/spawns.ts `nodePoints`) already visited. Runtime. */
+  gathered: number;
+  nodePts: Set<number>;
+  /** The goal « Traquer »: the game clock the hero began to wait for the rare at its spot (null: not waiting). Runtime. */
+  waitSince: number | null;
+  /** The goal « Traquer »: the rare's stop was passed this outing (killed, or the wait over). Runtime. */
+  goalPassed: boolean;
   phase: ZonePhase;
   t: number;
   /** The class's posture in effect (a line of sim/posture.ts, or null for none): set when its cast ends, kept between fights and across a dungeon. */

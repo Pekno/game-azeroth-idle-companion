@@ -1,5 +1,6 @@
 import { CAMP_RADIUS, MAX_CAMPS, campsOf } from '../../content/camps.ts';
 import { PROFESSIONS, isEliteRank, type MobDef, type Spot } from '../../content/types.ts';
+import { isRareRank } from '../rares.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { gatherNodes } from '../professions.ts';
@@ -10,7 +11,7 @@ import { enderSpots, hubSpots, hubWork, logReady, logWorkable, taskSpots } from 
 import { encounterWeight, meetLevel, pullPool, rareMobs } from './mobs.ts';
 import { nodeShare } from './track.ts';
 import { heroAt, nearestSpot, realWalks, type Pt } from './walk.ts';
-import { zonePoints } from './spawns.ts';
+import { nodePoints, zonePoints } from './spawns.ts';
 import { fightable } from './danger.ts';
 import type { OutingNode } from './types.ts';
 
@@ -76,6 +77,8 @@ const at2 = (p: Pt): [number, number] => [p[0], p[1]];
  * stop with no `at`). There is no home node: `endOuting` makes the last hand-ins and the walk home. With nothing to do, a grind on the best camp.
  */
 export function routeStops(g: Game, from: Pt = here(g), opts: { hub?: boolean } = {}): OutingNode[] {
+  const byGoal = goalStops(g, from);
+  if (byGoal) return byGoal;
   const out: OutingNode[] = [];
   let cur = from;
   const hub: OutingNode = { kind: 'quest' };
@@ -123,6 +126,63 @@ export function routeStops(g: Game, from: Pt = here(g), opts: { hub?: boolean } 
   }
   if (out.length) return out;
   return grindStops(bestCamp(g));
+}
+
+/**
+ * The stops of the player's goal when it is not « Quêtes » (#481, step 7); null when the goal has none to make (no camp to hunt is still a grind: a hunt
+ * always has stops; no material the hero can gather, no point of it, no rare of the zone with a place: the route is the log's, as « Quêtes »).
+ *  - `hunt`: `grindStops` on the target's biggest camp, or on `bestCamp`; refreshRoute extends it when its last stop is reached.
+ *  - `gather`: node stops on the nearest points of the material (the target, or any the hero can gather), one per use still to gather (`count`, or `route.gatherCount`).
+ *  - `track`: the one `rare` stop at the rare's spot (none again once it was passed this outing).
+ */
+function goalStops(g: Game, from: Pt): OutingNode[] | null {
+  const goal = g.player.outingGoal;
+  const z = g.zone;
+  const zd = g.zoneDef();
+  if (goal.kind === 'hunt') {
+    const mob = goal.target ? pullPool(g).find((m) => m.id === goal.target) : undefined;
+    const at = mob ? (goal.at ? at2(goal.at) : campOf(g, mob, from)) : null;
+    return grindStops(mob && at ? { mob, at } : bestCamp(g));
+  }
+  if (goal.kind === 'gather') {
+    const want = new Set<string>();
+    for (const prof of PROFESSIONS) for (const n of gatherNodes(g, prof).pool) if (!goal.target || n.id === goal.target) want.add(n.id);
+    const all = nodePoints(zd).filter((p) => want.has(p.node.id));
+    if (!all.length) return null;
+    const left = (goal.count ?? R.gatherCount) - z.gathered;
+    const pts = all.filter((p) => !z.nodePts.has(p.i));
+    const out: OutingNode[] = [];
+    let cur = from;
+    while (out.length < left && pts.length) {
+      let k = 0;
+      for (let i = 1; i < pts.length; i++) if (Math.hypot(pts[i].at[0] - cur[0], pts[i].at[1] - cur[1]) < Math.hypot(pts[k].at[0] - cur[0], pts[k].at[1] - cur[1])) k = i;
+      const [p] = pts.splice(k, 1);
+      out.push({ kind: 'node', goal: true, node: p.node, point: p.i, at: at2(p.at) });
+      cur = p.at;
+    }
+    return out;
+  }
+  if (goal.kind === 'track') {
+    const mob = zd.mobs.find((m) => m.id === goal.target && isRareRank(m.rank));
+    if (!mob) return null;
+    if (z.goalPassed) return [];
+    const n = mob.at?.length ? nearestSpot(from, mob.at) : null;
+    return [{ kind: 'rare', goal: true, mob, ...(n ? { at: at2(n.at) } : {}) }];
+  }
+  return null;
+}
+
+/**
+ * Whether the outing's goal is met (read in `afterStep`; the outing then ends): « Récolter » when the count is gathered, « Traquer » once the rare's stop is passed
+ * (it was killed, or the wait at its spot is over); « Quêtes » ends when its route does, « Chasser » never.
+ */
+export function goalMet(g: Game): boolean {
+  const z = g.zone;
+  const goal = g.player.outingGoal;
+  if (!routed(g)) return false;
+  if (goal.kind === 'gather') return z.gathered >= (goal.count ?? R.gatherCount);
+  if (goal.kind === 'track') return z.goalPassed;
+  return false;
 }
 
 /** The route's shape as one string: its kinds, plans and spots, so that a rebuilt route is told from the one under way. */
@@ -186,6 +246,7 @@ export const routed = (g: Game): boolean => g.mode === 'zone' && g.zone.routeTra
 /** A stop is the one the other stands for: the same kind, and the same quest, or (a giver's hub) within a hub's reach. */
 function sameStop(a: OutingNode, b: OutingNode): boolean {
   if (a.kind !== b.kind) return false;
+  if (a.goal || b.goal) return !!a.goal && !!b.goal && a.mob === b.mob && a.point === b.point;
   if (a.kind === 'objective') return !!a.plan && a.plan === b.plan;
   if (a.kind !== 'quest') return false;
   const W = CONFIG.zone.walk;
@@ -202,7 +263,7 @@ export function refreshRoute(g: Game): void {
   const z = g.zone;
   if (!routed(g) || !fightable(g, g.zoneDef())) return;
   // What stays: the nodes up to the next route stop, the extras and fights on the way that lead to it included (drawn once), and the stop itself.
-  const isStop = (n: OutingNode): boolean => n.kind === 'quest' || n.kind === 'objective' || (n.kind === 'fight' && !!n.grind);
+  const isStop = (n: OutingNode): boolean => !!n.goal || n.kind === 'quest' || n.kind === 'objective' || (n.kind === 'fight' && !!n.grind);
   let k = z.outing;
   while (z.track[k] && !isStop(z.track[k])) k++;
   const kept = z.track[k];
@@ -215,7 +276,7 @@ export function refreshRoute(g: Game): void {
   }
   const start = kept ? k + 1 : z.outing;
   const tail = z.track.slice(start);
-  if (next.length && next.every((n) => n.grind)) next = tail.some((n) => n.grind) ? tail : [];
+  if (next.length && next.every((n) => n.grind)) next = tail.some((n) => n.grind) || g.player.outingGoal.kind !== 'hunt' ? (tail.some((n) => n.grind) ? tail : []) : next;
   if (routeSig(next) === routeSig(tail)) return;
   z.track.splice(start, z.track.length - start, ...next.map((n): OutingNode => ({ ...n, fresh: true })));
   g.touch('tracker', 'save');

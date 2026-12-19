@@ -32,6 +32,8 @@ import { exchange } from './exchange.ts';
 import { setKeepFor, turnIn } from './turnin.ts';
 import { runRelease } from './run.ts';
 import { acceptProposal, enterDungeon, leaveQueue, startQueue, type QueueRequest } from './queue.ts';
+import type { OutingGoal } from './zone/types.ts';
+import { setOutingGoal, setWornBelow } from './zone/goal.ts';
 import { buySupply, pickSupply, setHearthWhenFull, setHearthWhenOut, setInnShop, setOutingSteps, setRestock } from './road.ts';
 import { gameWeek, raidChoose, setLootRule, startRaid } from './raid.ts';
 import { buyTabard, wearTabard } from './reputation.ts';
@@ -141,6 +143,8 @@ export type Command =
   /** The outing under way, stretched or cut to `steps` steps in all (the bar's + and −). */
   | { type: 'stretchOuting'; steps: number }
   | { type: 'setRestock'; kind: SupplyKind; n: number }
+  | { type: 'setOutingGoal'; goal: OutingGoal }
+  | { type: 'setWornBelow'; v: number }
   | { type: 'setHearthWhenOut'; on: boolean }
   | { type: 'setHearthWhenFull'; on: boolean }
   /** « Acheter » at the innkeeper's: `n` of the tier sold from `level` (missing: the one carried). */
@@ -408,6 +412,8 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'setOutingSteps': return setOutingSteps(g, c.steps);
     case 'stretchOuting': stretchOuting(g, c.steps); return;
     case 'setRestock': return setRestock(g, c.kind, c.n);
+    case 'setOutingGoal': return setOutingGoal(g, c.goal);
+    case 'setWornBelow': return setWornBelow(g, c.v);
     case 'setHearthWhenOut': return setHearthWhenOut(g, c.on);
     case 'setHearthWhenFull': return setHearthWhenFull(g, c.on);
     case 'buy': return buySupply(g, c.kind, c.n, c.level);

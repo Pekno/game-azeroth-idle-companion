@@ -1,5 +1,5 @@
 import { CAMP_RADIUS, MAX_CAMPS, campsOf } from '../../content/camps.ts';
-import type { MobDef, Spot, ZoneDef } from '../../content/types.ts';
+import type { MobDef, NodeDef, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { isRareRank } from '../rares.ts';
@@ -45,6 +45,29 @@ export function zonePoints(zd: ZoneDef): SpawnPoint[] {
     for (let k = 5; k + 1 < r.length; k += 2) out.push({ i: out.length, mob, at: [r[k], r[k + 1]], respawnS: r[3] });
   }
   cache.set(zd, out);
+  return out;
+}
+
+/** One resource node's spawn point: `i` its index in the zone's node points, `node` what grows there, `at` where. */
+export interface NodePoint {
+  i: number;
+  node: NodeDef;
+  at: Pt;
+}
+
+const nodeCache = new WeakMap<ZoneDef, NodePoint[]>();
+
+/** Decodes `zd.spawns.nodes` (a row's `who` is an index into `ZoneDef.nodes`) into points, cached per zone; a row that does not resolve is skipped. */
+export function nodePoints(zd: ZoneDef): NodePoint[] {
+  const hit = nodeCache.get(zd);
+  if (hit) return hit;
+  const out: NodePoint[] = [];
+  for (const r of zd.spawns?.nodes ?? []) {
+    const node = zd.nodes[r[0]];
+    if (!node) continue;
+    for (let k = 5; k + 1 < r.length; k += 2) out.push({ i: out.length, node, at: [r[k], r[k + 1]] });
+  }
+  nodeCache.set(zd, out);
   return out;
 }
 
