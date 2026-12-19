@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, trainedSave } from './helpers/content.ts';
+import { CONTENT, game, trainedSave } from './helpers/content.ts';
 import { clipToRim, easeHeading, rimPins } from '../../src/render/minimap.ts';
 import { tripWalk } from '../../src/render/trip-walk.ts';
 import { destination, heroPlace, metresText, onRoute, pathNote, pictureStep, placeOn, walkLine, walkWords, zoneMapMarks } from '../../src/render/zone-marks.ts';
@@ -88,6 +88,19 @@ describe('the hero on its walk', () => {
       expect(m.at[0]).toBeLessThan(Math.max(box[0], box[2]) + 800);
     }
     expect(zoneMapMarks(g).some((m) => m.kind === 'inn')).toBe(true);
+  });
+});
+
+describe('the towns on the map', () => {
+  it('shows each town of the zone by name with its open pages, a capital on its neighbour’s map', () => {
+    const g = game(3, { race: 'orc', cls: 'Guerrier', zone: 'zone:14' } as never);
+    const marks = zoneMapMarks(g, 0);
+    const orgrimmar = marks.find((m) => m.title.includes('Orgrimmar'));
+    expect(orgrimmar?.lines).toContain('Capitale');
+    expect(orgrimmar?.lines.join(' ')).toContain('Mannequin');
+    const razor = marks.find((m) => m.title.includes('Razor Hill'));
+    expect(razor).toBeTruthy();
+    expect(razor).not.toBe(orgrimmar);
   });
 });
 

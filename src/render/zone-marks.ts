@@ -3,7 +3,9 @@ import type { Game } from '../sim/game.ts';
 import { sideNodes } from '../sim/flights.ts';
 import { roadK } from '../sim/mount.ts';
 import { ghostRoute, ghostRunMs, graveyardSpot, HEARTH_JUMP, heroAt, heroGhost, heroNow, legLeft, legOf, questMarks, routeNow, routeCut, routeMs, usableMark, type LegLeft, type Route, type RouteSeg } from '../sim/zone.ts';
+import { townPages, zoneTowns } from '../sim/towns.ts';
 import { homeMs } from '../sim/zone/trip.ts';
+import type { TownPage } from '../sim/zone/types.ts';
 import { sideOf } from '../sim/zone/walk.ts';
 import { tripWalk, type TripGoal } from './trip-walk.ts';
 
@@ -185,6 +187,12 @@ const SPOTS_PER_LINE = 2;
 /** The most lines a tooltip lists of a merged mark. */
 const MAX_LINES = 6;
 
+/** The Town window's tab names (ui/town.ts: render cannot import from ui), for a town mark's line. */
+const PAGE_NAME: Record<TownPage, string> = {
+  inn: 'Aubergiste', forge: 'Forgeron', merchant: 'Fournitures', guild: 'Registre', emissary: 'Émissaire',
+  quartermaster: 'Intendant', stables: 'Écuries', trainer: 'Entraîneur', professions: 'Métiers', dummy: 'Mannequin',
+};
+
 interface Raw {
   kind: MarkKind;
   ic: string | null;
@@ -195,18 +203,19 @@ interface Raw {
 
 /** Marks of one kind and one picture within `MERGE_YD` of each other become one, its lines in order (the first title names it, « et n autres » past the cap). */
 function merge(raws: readonly Raw[]): MapMark[] {
-  const out: { raw: Raw; lines: string[] }[] = [];
+  const out: { raw: Raw; lines: string[]; titles: string[] }[] = [];
   for (const r of raws) {
     const into = out.find((m) => m.raw.kind === r.kind && m.raw.ic === r.ic && Math.hypot(m.raw.at[0] - r.at[0], m.raw.at[1] - r.at[1]) <= MERGE_YD);
     if (into) {
       if (!into.lines.includes(r.line)) into.lines.push(r.line);
-    } else out.push({ raw: r, lines: [r.line] });
+      if (!into.titles.includes(r.title)) into.titles.push(r.title);
+    } else out.push({ raw: r, lines: [r.line], titles: [r.title] });
   }
-  return out.map(({ raw, lines }) => ({
+  return out.map(({ raw, lines, titles }) => ({
     kind: raw.kind,
     ic: raw.ic,
     at: raw.at,
-    title: lines.length > 1 && raw.kind !== 'inn' && raw.kind !== 'flight' && raw.kind !== 'vendor' && raw.kind !== 'graveyard' ? `${MARK_NAME[raw.kind]} (${lines.length})` : raw.title,
+    title: lines.length > 1 && raw.kind !== 'inn' && raw.kind !== 'flight' && raw.kind !== 'vendor' && raw.kind !== 'graveyard' ? `${MARK_NAME[raw.kind]} (${lines.length})` : raw.kind === 'inn' || raw.kind === 'flight' ? titles.join(' · ') : raw.title,
     lines: lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES), `… et ${lines.length - MAX_LINES} autres`] : lines,
   }));
 }
@@ -219,8 +228,17 @@ function build(g: Game): MapMark[] {
   const landmark = (kind: MarkKind, list: readonly Landmark[] | undefined): void => {
     for (const l of list ?? []) if (ok(l)) raws.push({ kind, ic: KIND_IC[kind], at: [l.at[0], l.at[1]], title: l.name, line: MARK_NAME[kind] });
   };
-  landmark('inn', zd.places?.inns);
-  landmark('flight', zd.places?.flights);
+  // One mark per town of the hero's side (an inn, a flight master's camp, a repairer's camp, a capital on its neighbour's map): its name, then its open pages.
+  for (const t of zoneTowns(g.content, zd.id)) {
+    if (t.side && t.side !== sideOf(g)) continue;
+    const pages = townPages(g, t).map((p) => PAGE_NAME[p]);
+    const kind: MarkKind = t.kind === 'flight' ? 'flight' : 'inn';
+    const lines = [...(t.kind === 'city' ? ['Capitale'] : []), pages.length ? pages.join(' · ') : 'Rien ici'];
+    for (const line of lines) raws.push({ kind, ic: KIND_IC[kind], at: [t.at[0], t.at[1]], title: t.name, line });
+  }
+  // A flight master's own mark stays, unless a flight town's mark already stands on it.
+  const campAt = raws.filter((r) => r.kind === 'flight');
+  landmark('flight', (zd.places?.flights ?? []).filter((l) => !campAt.some((r) => Math.hypot(r.at[0] - l.at[0], r.at[1] - l.at[1]) <= MERGE_YD)));
   landmark('vendor', zd.places?.vendors);
   landmark('graveyard', zd.places?.graveyards);
   for (const q of questMarks(g)) {
