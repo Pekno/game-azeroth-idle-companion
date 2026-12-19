@@ -16,10 +16,10 @@ const Z = CONFIG.zone;
  * The zones the hero died out of (`CONFIG.zone.death.outingMax` deaths in one outing), by the level he was, and the deaths of the outing under way. Not read from the save (a reload forgets them, which is
  * only a second chance). A zone is lost until he has gained `quest.backLevels` levels, the rule of a quest given up (#281).
  */
-const scars = new WeakMap<Game, { outing: number; lost: Map<string, number>; zone: string; progress: number; dry: number }>();
+const scars = new WeakMap<Game, { outing: number; lost: Map<string, number>; zone: string; progress: number; dry: number; at: number[] }>();
 const scarOf = (g: Game) => {
   let s = scars.get(g);
-  if (!s) scars.set(g, (s = { outing: 0, lost: new Map(), zone: '', progress: 0, dry: 0 }));
+  if (!s) scars.set(g, (s = { outing: 0, lost: new Map(), zone: '', progress: 0, dry: 0, at: [] }));
   return s;
 };
 const lost = (g: Game, z: ZoneDef, level: number): boolean => level < (scarOf(g).lost.get(z.id) ?? -Infinity) + Z.quest.backLevels;
@@ -48,7 +48,14 @@ export const geared = (g: Game, z: ZoneDef): boolean => !underGeared(g.gearScore
 /** The hero died in a fight of the outing: after `death.outingMax` of them the outing is over (the hearthstone's trip home) and the zone is lost to the planner. */
 export function noteOutingDeath(g: Game): void {
   const s = scarOf(g);
-  if (++s.outing < Z.death.outingMax) return;
+  // On a route the deaths that count are those of the last `death.outingWindowMs` of game time: a route's outing lasts an hour or more where a rolled one lasted 10 to 20 minutes, the span the cap was sized on.
+  const routed = g.zone.routeTrack !== null && g.zone.track === g.zone.routeTrack;
+  if (routed) {
+    s.at = s.at.filter((t) => g.time - t < Z.death.outingWindowMs);
+    s.at.push(g.time);
+    s.outing = s.at.length;
+    if (s.outing < Z.death.outingMax) return;
+  } else if (++s.outing < Z.death.outingMax) return;
   s.lost.set(g.player.zone, g.player.level);
   if (s.outing === Z.death.outingMax) noteGuard(g, 'guardDeaths');
   if (g.zone.hearth) return;
@@ -65,6 +72,7 @@ export function noteOutingDeath(g: Game): void {
 export function startOuting(g: Game): void {
   const s = scarOf(g);
   s.outing = 0;
+  s.at = [];
   const progress = g.player.level + g.player.xp;
   const zone = g.player.zone;
   if (zone !== s.zone || g.player.level >= CONFIG.levels.max || progress > s.progress + 1e-9) s.dry = 0;

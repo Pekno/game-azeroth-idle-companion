@@ -35,8 +35,8 @@ export interface FlightsInput {
   creatures: Cols;
   spawnEntries: Cols;
   objects: Cols;
-  /** The zone (its AreaTable id) whose box holds a point of a continent, or null. */
-  zoneOf: (map: number, x: number, y: number) => number | null;
+  /** The zone (its AreaTable id) the flight master `entry` standing by (x, y) is listed in (places.ts, `places.flights`), or null: a node is of its master's zone (#507). */
+  zoneOf: (entry: number, x: number, y: number) => number | null;
 }
 
 export interface FlightsReport {
@@ -123,7 +123,7 @@ export function planFlights(input: FlightsInput): { flights: FlightNetwork; repo
     const own = sideOfMaster(best.entry);
     const agree = own.length === 0 || own.length === 2 ? sides.length === 2 : sides.length === 1 && sides[0] === own[0];
     if (!agree) mismatches.push(`${n.id} "${n.name}": the client's flags say ${sides.join('+')}, ${masters.get(best.entry)!.name} (${best.entry}) is ${own.join('+') || 'neutral'}`);
-    const zone = zoneOf(n.map, n.x, n.y);
+    const zone = zoneOf(best.entry, best.x, best.y);
     nodes.push({
       id: `taxi:${n.id}`,
       name: n.name,

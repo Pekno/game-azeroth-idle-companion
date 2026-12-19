@@ -1,6 +1,6 @@
 import type { ClassSpellLine, SpellDef } from '../content/types.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
-import { conditionOf, spellPreview, type Unit } from '../sim/combat/index.ts';
+import { conditionOf, EMERGENCY_CONDS, spellPreview, type Unit } from '../sim/combat/index.ts';
 import { racialLinesOf } from '../sim/combat/racials.ts';
 import { heroUnitOf } from '../sim/combat-party.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -69,6 +69,13 @@ export function spellTipHTML(g: Game, unit: Unit, line: ClassSpellLine, spell: S
   if (uses.has('rotation')) {
     const c = conditionText(conditionOf(spell), CONFIG.combat.damageShocks[`${p.cls}:${p.role}`]?.includes(spell.line) ?? false, CONFIG.combat.pullLines[`${p.cls}:${p.role}`]?.includes(spell.line) ?? false);
     if (c) h += `<div>${esc(c)}</div>`;
+    const cond = conditionOf(spell);
+    if (EMERGENCY_CONDS.includes(cond)) {
+      const glowPct = Math.round(CONFIG.emergency.glowBelow * 100);
+      const when = cond === 'manaGift' ? `brille quand un soigneur passe sous ${Math.round(CONFIG.emergency.manaGlowBelow * 100)} % de mana`
+        : cond === 'protect' ? `brille quand un allié passe sous ${glowPct} % de vie` : `brille sous ${glowPct} % de vie`;
+      h += `<div style="color:#a8b0c8">${esc(`Urgence : un clic la lance tout de suite (${when})`)}</div>`;
+    }
   }
   const utility = utilityOf(spell);
   if (uses.has('utility') && utility) h += `<div>${esc(`Hors combat : ${UTILITIES[utility].text}`)}</div>`;

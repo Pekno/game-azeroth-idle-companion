@@ -39,6 +39,11 @@ const heroGame = (seed: number, cls: ClassId = 'Druide', over: Partial<SaveV4> =
   return g;
 };
 
+/** A track of `n` fights set by hand (a route has no fixed length: these tests count steps). */
+const fights = (g: Game, n: number): void => {
+  g.zone.track = Array.from({ length: n }, () => ({ kind: 'fight' as const }));
+};
+
 function runUntil(g: Game, done: () => boolean, max = 3 * MIN): void {
   for (let t = 0; !done(); t += CONFIG.tickMs) {
     if (t > max) throw new Error(`still waiting (phase ${g.zone.phase}, step ${g.zone.outing})`);
@@ -114,6 +119,7 @@ describe('back from a dungeon', () => {
 
   it('the hearthstone asked before the run still takes the group home, from that step', () => {
     const g = heroGame(5);
+    fights(g, 10);
     runUntil(g, () => g.zone.phase === 'fight' && g.zone.outing > 0);
     const at = g.zone.outing;
     g.dispatch({ type: 'hearth' });
@@ -169,7 +175,8 @@ describe('a reload', () => {
   }));
 
   it('heals no one: a hurt hero comes back hurt, and the far steps stay far', () => {
-    const g = heroGame(7, 'Guerrier', { outingSteps: 20 });
+    const g = heroGame(7, 'Guerrier', {});
+    fights(g, 20);
     runUntil(g, () => g.zone.outing === 6 && g.zone.phase === 'wait');
     g.group[0].hp = 31;
     const again = reload(g);
@@ -225,7 +232,7 @@ describe('a reload', () => {
     const g = heroGame(9, 'Druide');
     const tank = { ...newMember(g, g.rng.zone, 'tank', true), temp: true, questsLeft: 9, traits: [] };
     g.group.push(tank);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'fight' && g.zone.outing === 2);
     const f = g.zone.fight!;
     f.mob = { ...f.mob!, gold: [50, 50] };
@@ -278,7 +285,7 @@ describe('a reload', () => {
     const heal = { ...newMember(g, g.rng.zone, 'heal', true), temp: true, questsLeft: 9, traits: [] };
     const tank = { ...newMember(g, g.rng.zone, 'tank', true), temp: true, questsLeft: 9, traits: [] };
     g.group.push(heal, tank);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'fight' && g.zone.outing === 2);
     fell(g, g.group[0]);
     runUntil(g, () => g.zone.phase === 'fallen');
@@ -292,7 +299,7 @@ describe('a reload', () => {
 
   it('a companion saved at 0 life (a save after a fall mid-fight) comes back at rezAt on the road', () => {
     const g = heroGame(9, 'Mage');
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'fight');
     g.group[0].hp = 0;
     g.group[0].mana = 0;
@@ -457,7 +464,8 @@ describe('a reload', () => {
 
   it('a session started from a save with an outing replays', () => {
     const g = heroGame(12);
-    // The first fight from the 4th step on (seed 12's 4th is a stranger).
+    fights(g, 10);
+    // The first fight from the 4th step on.
     const at = g.zone.track.findIndex((n, i) => i >= 3 && n.kind === 'fight');
     runUntil(g, () => g.zone.outing === at && g.zone.phase === 'fight');
     const save = saveOf(g);
@@ -475,19 +483,19 @@ describe('the outing in the save', () => {
     const base = toSave(heroGame(1).player);
     expect(base.outing).toBeNull();
     const d = defaultSave(CONTENT);
-    for (const outing of [undefined, 3, 'x', {}, { zone: 'zone:12', track: [] }, { zone: 'zone:12', plans: [], track: [{ kind: 'quest', plan: 0 }] }, { zone: 'zone:12', track: [{ kind: 'boss' }] }]) {
+    for (const outing of [undefined, 3, 'x', {}, { zone: 'zone:12', route: true, track: [] }, { zone: 'zone:12', route: true, plans: [], track: [{ kind: 'quest', plan: 0 }] }, { zone: 'zone:12', route: true, track: [{ kind: 'boss' }] }]) {
       expect(sanitizeV4({ ...base, outing }, d).outing).toBeNull();
     }
   });
 
-  it('keeps its shape: steps at most CONFIG.zone.outing.max, the step on the track, life 0..100, a known state', () => {
+  it('keeps its shape: nodes at most 64, the step on the track, life 0..100, a known state', () => {
     const g = heroGame(2);
     const out: OutingSave = outingSave(g);
     const raw = { ...out, track: Array.from({ length: 99 }, () => ({ kind: 'fight', done: 'yes' })), plans: [], at: 500, state: 'asleep', t: -5, task: { plan: 0 }, life: [{ name: 'Toi', hp: 900, mana: -3 }, { hp: 5 }] };
     const s = sanitizeV4({ ...toSave(g.player), outing: raw }, defaultSave(CONTENT)).outing!;
-    expect(s.track).toHaveLength(CONFIG.zone.outing.max);
+    expect(s.track).toHaveLength(64);
     expect(s.track[0]).toEqual({ kind: 'fight' });
-    expect(s).toMatchObject({ at: CONFIG.zone.outing.max, state: 'road', t: 0, log: [], life: [{ name: 'Toi', hp: 100, mana: 0 }], loot: null });
+    expect(s).toMatchObject({ at: 64, state: 'road', t: 0, log: [], life: [{ name: 'Toi', hp: 100, mana: 0 }], loot: null });
     // At a corpse (the loot window's state, 2026-10-24): its pile, sanitized (sim/loot-window.ts; loot-window.test.ts).
     expect(out.loot).toBeNull();
     const pile = { name: 'Loup', src: 'kill', rows: [{ kind: 'coins', copper: 12 }, { kind: 'item', it: { name: 'Croc', quality: 'gray', kind: 'junk', use: [], level: 0, price: 3, stats: [] }, count: 2 }] };

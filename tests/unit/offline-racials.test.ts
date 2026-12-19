@@ -19,7 +19,7 @@ const content = buildContent(BASE, { ...(WORLD as object), spells: { ...world.sp
 
 const hero = (awayDungeons: boolean) => ({
   ...defaultSave(content), cls: 'Guerrier' as const, race: 'orc', role: 'tank' as const, level: 45, zone: 'zone:33',
-  equipment: dollOf(content, 'Guerrier', 45, 'green'), autoEquip: false, outingSteps: 20,
+  equipment: dollOf(content, 'Guerrier', 45, 'green'), autoEquip: false,
   settings: { ...defaultSave(content).settings, awayDungeons },
 });
 

@@ -3,6 +3,7 @@
 import type { CraftSkillId, ProfessionId, School, TotemElement } from '../content/types.ts';
 import type { LootEntry } from './player.ts';
 import { CONFIG } from './config.ts';
+import type { OutingGoal } from './zone/types.ts';
 
 export type Role = 'tank' | 'heal' | 'dps';
 
@@ -614,8 +615,12 @@ export interface Player {
    * grey: quests.ts questWanted). Cleared when the quest is done. Quests with no entry here follow the rule (a grey one is not taken by itself).
    */
   questChoice: Record<string, QuestChoice>;
-  /** Steps of an outing before the hearthstone home (CONFIG.zone.outing, min..max by step). */
-  outingSteps: number;
+  /** The goal of the outing: what the route is built for (sim/zone/stops.ts). */
+  outingGoal: OutingGoal;
+  /** The hero goes home when the worn gear falls below this share of durability; 0 is off. */
+  wornBelow: number;
+  /** The rares seen in the zone, by monster id: the game time (`Game.time`, ms, the clock of sim/rares.ts) they were last seen; « Traquer » reads it. */
+  rareSeen: Record<string, number>;
   /** Food, drink and healing potions carried. Not items: they take no bag slot. */
   supplies: Record<SupplyKind, number>;
   /** What the innkeeper sells back up to, each night. */

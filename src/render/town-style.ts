@@ -106,12 +106,14 @@ export interface Point {
 /** The street of one style, from the pieces' widths and marks: everything in world px (x along the street, y down the screen). */
 export interface TownLayout {
   style: string;
+  /** The pages open on this street (the inn and the flight master always). */
+  open: ReadonlySet<TownSpot>;
   /** The street's length. */
   width: number;
   /** Every piece, in painting order. */
   stood: Stood[];
   /** Where each of the Town's people stands (their middle) on the street. */
-  spots: Readonly<Record<TownSpot, number>>;
+  spots: Readonly<Partial<Record<TownSpot, number>>>;
   /** The inn's door, and its middle: where the group goes in and comes out. */
   door: Rect;
   doorCx: number;
@@ -120,13 +122,13 @@ export interface TownLayout {
   bedroom: Rect;
   chimneys: Point[];
   /** The forge: its furnace, its anvil's face (the hammer's head comes down on it, the sparks fly from it). */
-  furnace: Rect;
-  anvil: { x: number; top: number };
+  furnace: Rect | null;
+  anvil: { x: number; top: number } | null;
   /** The services' signs, where their pictures' top-left corners go, and where the class trainer's sign goes (its piece is the hero's class's, classSign). */
   signs: Array<{ key: string; x: number; y: number }>;
-  trainerSign: Point;
+  trainerSign: Point | null;
   /** The mount standing in the stables' stall. */
-  stall: number;
+  stall: number | null;
   /** The lanterns' lights. */
   lamps: Point[];
   /** The flight master's perch: the roost's extent and the line the flyers' feet stand on, the first flyer's x, the second's. */
@@ -134,7 +136,7 @@ export interface TownLayout {
   perchX: number;
   perchX2: number;
   /** Where the banners hang (their middle top): the class trainer's, the registrar's, the emissary's. */
-  banners: { trainer: Point; guild: Point; emissary: Point };
+  banners: { trainer: Point | null; guild: Point | null; emissary: Point | null };
   /** The view's offset with the Town window shut: the inn's door at screen x INN_DOOR_X, where the inn always stood. */
   readonly ox: number;
 }
@@ -161,11 +163,22 @@ const YARD_W = 190;
 const PERCH_DX2 = 30;
 
 const layouts = new Map<string, TownLayout>();
+/** Every page of the Town window: the street of a Town that has them all. */
+export const ALL_PAGES: readonly TownSpot[] = SPOT_ORDER.filter((s) => s !== 'flight');
 
-/** The street of `style` (made once: every piece's info must be registered, assets/sheets.ts initTownInfo). Throws on a piece or a mark missing. */
-export function townLayout(style: string): TownLayout {
-  const hit = layouts.get(style);
+/**
+ * The street of `style` with the Town window's `pages` open (made once for the style and the open pages: every piece's info must be registered,
+ * assets/sheets.ts initTownInfo). A page that is not open has no building, no sign, no banner and no person on the street; the inn's building
+ * (the night's shelter, its door and marks) and the flight master's perch always stand. The quartermaster stands by the emissary's tent, which
+ * stays up for him. Throws on a piece or a mark missing.
+ */
+export function townLayout(style: string, pages: readonly TownSpot[] = ALL_PAGES): TownLayout {
+  const open = new Set<TownSpot>(['inn', 'flight']);
+  for (const p of pages) open.add(p);
+  const cacheKey = `${style}|${SPOT_ORDER.filter((s) => open.has(s)).join(',')}`;
+  const hit = layouts.get(cacheKey);
   if (hit) return hit;
+  const tent = open.has('emissary') || open.has('quartermaster');
   const stood: Stood[] = [];
   const at = {} as Record<TownPiece, Stood>;
   let x = START;
@@ -195,33 +208,47 @@ export function townLayout(style: string): TownLayout {
   put('well', 50);
   put('cart', 20);
   x += 60;
-  put('professions');
-  between(true);
-  put('trainer');
-  between(false);
+  if (open.has('professions')) {
+    put('professions');
+    between(true);
+  }
+  if (open.has('trainer')) {
+    put('trainer');
+    between(false);
+  }
   // The training yard: room for the hero and their pet, the dummy before a fence along its back.
   const yard = x;
-  put('fence', YARD_FENCE);
-  put('fence', 0);
-  x = Math.max(x, yard + YARD_W);
-  between(false);
-  put('stables');
-  put('fence', 14);
-  put('fence', 0);
-  between(false);
-  put('forge');
-  between(true);
+  if (open.has('dummy')) {
+    put('fence', YARD_FENCE);
+    put('fence', 0);
+    x = Math.max(x, yard + YARD_W);
+    between(false);
+  }
+  if (open.has('stables')) {
+    put('stables');
+    put('fence', 14);
+    put('fence', 0);
+    between(false);
+  }
+  if (open.has('forge')) {
+    put('forge');
+    between(true);
+  }
   put('inn');
   between(true);
-  put('merchant');
-  between(false);
-  put('registrar');
-  between(false);
-  const emissary = put('emissary');
+  if (open.has('merchant')) {
+    put('merchant');
+    between(false);
+  }
+  if (open.has('guild')) {
+    put('registrar');
+    between(false);
+  }
+  const emissary = tent ? put('emissary') : null;
   // The quartermaster has no building: he stands beside the emissary's tent, which the street makes room for when it is narrower than that.
-  const emDoor = emissary.info.marks.door;
-  if (emDoor) x = Math.max(x, Math.round(emissary.x + emDoor[0] + emDoor[2] / 2) + QM_DX + QM_CLEAR);
-  between(true);
+  const emDoor = emissary?.info.marks.door;
+  if (emissary && emDoor) x = Math.max(x, Math.round(emissary.x + emDoor[0] + emDoor[2] / 2) + QM_DX + QM_CLEAR);
+  if (tent) between(true);
   put('flight');
   x += END;
 
@@ -233,14 +260,16 @@ export function townLayout(style: string): TownLayout {
   };
   const doorOf = (piece: TownPiece): Rect => rect(at[piece], need(at[piece], 'door', at[piece].info.marks.door));
 
-  const spots = {} as Record<TownSpot, number>;
+  const spots: Partial<Record<TownSpot, number>> = {};
   for (const spot of SPOT_ORDER) {
+    if (!open.has(spot)) continue;
     if (spot === 'dummy') {
       spots.dummy = yard + YARD_DUMMY;
       continue;
     }
     if (spot === 'quartermaster') {
-      spots.quartermaster = spots.emissary + QM_DX;
+      const d = doorOf('emissary');
+      spots.quartermaster = Math.round(d.x + d.w / 2 + (SHIFT.emissary ?? 0)) + QM_DX;
       continue;
     }
     const d = doorOf(SERVICE_PIECE[spot]);
@@ -255,15 +284,19 @@ export function townLayout(style: string): TownLayout {
   if (!windows.length) throw new Error(`the town piece ${inn.key} has no window`);
   // The bedroom is the window lowest on the street: the one that shows.
   const bedroom = windows.reduce((a, b) => (b.y > a.y ? b : a));
-  const chimneys = (['inn', 'forge', 'professions'] as const).map((p) => point(at[p], need(at[p], 'chimney', at[p].info.marks.chimney)));
-  const furnace = rect(at.forge, need(at.forge, 'furnace', at.forge.info.marks.furnace));
-  const forgeSpot = spots.forge;
-  // The anvil stands in front of the forge's door, its face under the hammer: the blacksmith's, a step from the hero.
-  const anvilInfo = townInfo(pieceKey(style, 'anvil'));
-  const strike = need({ key: pieceKey(style, 'anvil') }, 'strike', anvilInfo.marks.strike);
-  const anvilX = Math.round(forgeSpot - ANVIL_DX - strike[0]);
-  stood.push({ key: pieceKey(style, 'anvil'), piece: 'anvil', x: anvilX, y: GROUND_ROW - anvilInfo.ground, info: anvilInfo });
-  const signs = SERVICE_SIGNS.map((k) => {
+  const chimneys = (['inn', 'forge', 'professions'] as const).filter((p) => at[p]).map((p) => point(at[p], need(at[p], 'chimney', at[p].info.marks.chimney)));
+  let furnace: Rect | null = null;
+  let anvil: TownLayout['anvil'] = null;
+  if (at.forge) {
+    furnace = rect(at.forge, need(at.forge, 'furnace', at.forge.info.marks.furnace));
+    // The anvil stands in front of the forge's door, its face under the hammer: the blacksmith's, a step from the hero.
+    const anvilInfo = townInfo(pieceKey(style, 'anvil'));
+    const strike = need({ key: pieceKey(style, 'anvil') }, 'strike', anvilInfo.marks.strike);
+    const anvilX = Math.round(spots.forge! - ANVIL_DX - strike[0]);
+    stood.push({ key: pieceKey(style, 'anvil'), piece: 'anvil', x: anvilX, y: GROUND_ROW - anvilInfo.ground, info: anvilInfo });
+    anvil = { x: anvilX + strike[0], top: GROUND_ROW - anvilInfo.ground + strike[1] };
+  }
+  const signs = SERVICE_SIGNS.filter((k) => at[SIGN_ON[k]]).map((k) => {
     const on = at[SIGN_ON[k]];
     const p = point(on, need(on, 'sign', on.info.marks.sign));
     return { key: pieceKey(style, k), x: p.x, y: p.y };
@@ -271,9 +304,10 @@ export function townLayout(style: string): TownLayout {
   const flight = at.flight;
   const perchMark = point(flight, need(flight, 'perch', flight.info.marks.perch));
   const lamps = stood.filter((s) => s.piece === 'lamp').map((s) => point(s, need(s, 'light', s.info.marks.light)));
-  const banner = (piece: TownPiece): Point => point(at[piece], need(at[piece], 'banner', at[piece].info.marks.banner));
+  const banner = (piece: TownPiece): Point | null => (at[piece] ? point(at[piece], need(at[piece], 'banner', at[piece].info.marks.banner)) : null);
   const layout: TownLayout = {
     style,
+    open,
     width: Math.round(x),
     stood,
     spots,
@@ -283,20 +317,20 @@ export function townLayout(style: string): TownLayout {
     bedroom,
     chimneys,
     furnace,
-    anvil: { x: anvilX + strike[0], top: GROUND_ROW - anvilInfo.ground + strike[1] },
+    anvil,
     signs,
-    trainerSign: point(at.trainer, need(at.trainer, 'sign', at.trainer.info.marks.sign)),
-    stall: spots.stables + STALL_DX,
+    trainerSign: at.trainer ? point(at.trainer, need(at.trainer, 'sign', at.trainer.info.marks.sign)) : null,
+    stall: spots.stables === undefined ? null : spots.stables + STALL_DX,
     lamps,
     perch: { x0: flight.x, x1: flight.x + flight.info.w, top: perchMark.y },
     perchX: Math.round(perchMark.x),
     perchX2: Math.round(perchMark.x) - PERCH_DX2,
-    banners: { trainer: banner('trainer'), guild: banner('registrar'), emissary: banner('emissary') },
+    banners: { trainer: banner('trainer'), guild: banner('registrar'), emissary: open.has('emissary') ? banner('emissary') : null },
     // (Read at each use: INN_DOOR_X follows the view's width.)
     get ox(): number {
       return Math.max(0, Math.round(door.x + door.w / 2) - INN_DOOR_X);
     },
   };
-  layouts.set(style, layout);
+  layouts.set(cacheKey, layout);
   return layout;
 }

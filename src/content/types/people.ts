@@ -1,14 +1,15 @@
 /*
  * The people who stand in a zone and serve (issue #502, the import of 2026-12-18; docs/content/quest-places.md, « The people »): every spawn point of a
  * creature the dump flags as a vendor, a flight master, a trainer, an innkeeper, a banker, a guild petitioner, a tabard designer, a battlemaster, an auctioneer,
- * a stable master or a repairer. Data only: nothing in `src/sim` reads it yet. The Town offers what Classic has in a town, and this says who stands where.
+ * a stable master or a repairer, listed in the zone of the ground they stand on (the client's terrain, #507: a town at a border lies in two zones' boxes; ground the
+ * world has no zone for, Moonglade's, lists nobody). Data only: nothing in `src/sim` reads it yet. The Town offers what Classic has in a town, and this says who stands where.
  */
 
 /** What the dump's `NpcFlags` say a person does, in this order: vendor 0x4, flight master 0x8, trainer 0x10, innkeeper 0x80 (one who can bind a hearthstone), banker 0x100, guild petitions 0x200, tabard designer 0x400, battlemaster 0x800, auctioneer 0x1000, stable master 0x2000, repair 0x4000. */
 export const PERSON_ROLES = ['vendor', 'flight', 'trainer', 'innkeeper', 'banker', 'guild', 'tabard', 'battlemaster', 'auctioneer', 'stable', 'repair'] as const;
 export type PersonRole = (typeof PERSON_ROLES)[number];
 
-/** The six capitals. Their people stand inside the neighbouring zone's box (Orgrimmar in Durotar's), the capital being no zone of the world. */
+/** The six capitals. A capital is no zone of the world: its people are all listed in the zone it is entered from (Orgrimmar's in Durotar), whose picture its far streets reach beyond. */
 export const CITIES = ['orgrimmar', 'undercity', 'thunderbluff', 'stormwind', 'ironforge', 'darnassus'] as const;
 export type CityId = (typeof CITIES)[number];
 

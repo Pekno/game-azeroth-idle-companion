@@ -64,6 +64,20 @@ describe('the content', () => {
     expect(all.filter((m) => m.rank === 'rare' || m.rank === 'rareElite').every((m) => m.respawn! > 0)).toBe(true);
   });
 
+  it('a monster carries its detection range only when it is not the usual 18 yards: 79 of the zones\' do, Elwynn\'s Kobold Vermin 10 and Dun Morogh\'s Starving Winter Wolf 30', () => {
+    const all = CONTENT.zones.flatMap((z) => [...z.mobs, ...(z.questMobs ?? [])]);
+    const odd = all.filter((m) => m.detect !== undefined);
+    expect(odd).toHaveLength(79);
+    expect([...new Set(odd.map((m) => m.detect))].sort((a, b) => a! - b!)).toEqual([10, 25, 30, 40, 50]);
+    expect(all.find((m) => m.name === 'Kobold Vermin')!.detect).toBe(10);
+    expect(all.find((m) => m.name === 'Starving Winter Wolf')!.detect).toBe(30);
+    expect(all.find((m) => m.name === 'Kobold Tunneler')!.detect).toBeUndefined();
+    const p = loose();
+    const at = zoneIndex(p, 'zone:12');
+    p.zones[at].mobs[0].detect = 0;
+    expect(validateContent(p).join('\n')).toContain(`zones[${at}].mobs[0].detect: expected a positive whole number of yards`);
+  });
+
   it('every dungeon and raid has its map, its packs, its bosses, each with its loot table and its level', () => {
     const p = loose();
     delete p.dungeons[0].layout;

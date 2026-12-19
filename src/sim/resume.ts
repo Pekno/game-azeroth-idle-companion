@@ -1,5 +1,6 @@
 import { zoneById } from '../content/index.ts';
 import { cloneRoute } from './zone/route.ts';
+import { routeStops } from './zone/stops.ts';
 import type { MobDef, ZoneDef } from '../content/types.ts';
 import type { OutingNodeSave, OutingSave, OutingState, QuestLogSave, QuestPlanSave } from '../save/schema.ts';
 import { CONFIG } from './config.ts';
@@ -11,6 +12,7 @@ import { petsOf } from './pet.ts';
 import { demonOf, postureChanged, postureDef, queuePostureCast, wantedPosture } from './posture.ts';
 import { questById, questOfEntry, questZone } from './quests.ts';
 import { clamp } from './text.ts';
+import { townById } from './towns.ts';
 import type { Mate } from './types.ts';
 import { planQuest, rezzer, type OutingNode, type QuestPlan, type ZoneState, type ZoneTask } from './zone.ts';
 
@@ -48,6 +50,10 @@ export function outingSave(g: Game): OutingSave {
     const s: OutingNodeSave = { kind: n.kind };
     if (n.plan) s.plan = planIndex(n.plan);
     if (n.mob) s.mob = n.mob.id;
+    if (n.at) s.at = [Math.round(n.at[0]), Math.round(n.at[1])];
+    if (n.grind) s.grind = true;
+    if (n.met) s.met = true;
+    if (n.point !== undefined) s.point = n.point;
     if (n.pvp) s.pvp = n.pvp.map((e) => ({ ...e }));
     if (n.revealed) s.revealed = true;
     if (n.node) s.node = n.node.id;
@@ -65,6 +71,7 @@ export function outingSave(g: Game): OutingSave {
   const pile = state === 'loot' || state === 'fallen' || state === 'mourn' ? roadPile(g) : null;
   return {
     zone: g.player.zone,
+    route: true,
     plans: plans.map(planSave),
     track,
     at: z.outing,
@@ -86,10 +93,12 @@ export function outingSave(g: Game): OutingSave {
     ...(z.released && state === 'fallen' ? { released: true as const } : {}),
     ...(g.deathRecap ? { recap: { max: round2(g.deathRecap.max), hits: g.deathRecap.hits.map((h) => ({ ...h })) } } : {}),
     ...(z.walk > 0 ? { walk: Math.round(z.walk) } : {}),
+    ...(z.trainMs > 0 && state === 'inn' ? { train: Math.round(z.trainMs) } : {}),
     ...(z.walked > 0 ? { walked: Math.round(z.walked) } : {}),
     // Where the group stands in the zone, yards (real walks, #285).
     ...(z.at && z.atZone === g.player.zone ? { pos: [Math.round(z.at[0]), Math.round(z.at[1])] as [number, number] } : {}),
     // The Town window open: its errands run again on load (nothing left to sell or buy), and it opens again.
+    ...(z.town && state === 'inn' ? { town: z.town } : {}),
     shopDone: z.shopDone && !z.shop,
     travel: z.travel ? { ...z.travel, ...(z.travel.route ? { route: cloneRoute(z.travel.route) } : {}) } : null,
     // The non-temporary members and their pets (a stranger's pet, like the stranger, doesn't stay).
@@ -138,6 +147,10 @@ function trackOf(g: Game, zd: ZoneDef, s: OutingSave): { track: OutingNode[] } |
       if (!n.pvp?.length || n.pvp.some((e) => !canPlay(content, e.race, e.cls))) return null;
       node.pvp = n.pvp.map((e) => ({ ...e }));
     }
+    if (n.at) node.at = [n.at[0], n.at[1]];
+    if (n.grind) node.grind = true;
+    if (n.met) node.met = true;
+    if (n.point !== undefined) node.point = n.point;
     if (n.revealed) node.revealed = true;
     if (n.ready) node.ready = true;
     if (n.meals) node.meals = n.meals;
@@ -211,7 +224,7 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
   }
   resumeDemon(g, s);
   const zd = g.zoneDef();
-  const read = s.zone === zd.id ? trackOf(g, zd, s) : null;
+  const read = s.zone === zd.id && s.route === true && s.track.length ? trackOf(g, zd, s) : null;
   // A member saved at 0 outside the fallen wait or the ghost run (a save after a fall mid-fight, a pagehide) stands again at
   // rezAt: the fight starts over anyway, and a meal could never end with someone down.
   const fallen = s.state === 'fallen' && !!read && g.group.some((m) => m.hp <= 0);
@@ -228,7 +241,9 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
   const { log, active } = logOf(g, s);
   z.log = log;
   if (read) {
-    z.track = read.track;
+    z.track = z.routeTrack = read.track;
+    // The points already met on this outing are not met again before they respawn (a runtime set, read back from the fights met on the way).
+    for (const n of read.track) if (n.met && n.point !== undefined) z.metPts.add(n.point);
     // (A giver or an objective step of a quest in the log shares its plan, as before the reload.)
     for (const n of z.track) if (n.plan) n.plan = log.find((t) => t.plan.quest === n.plan!.quest && n.plan!.quest >= 1)?.plan ?? n.plan;
     z.outing = clamp(Math.round(s.at), 0, read.track.length);
@@ -240,6 +255,13 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
       z.at = [s.pos[0], s.pos[1]];
       z.atZone = zd.id;
     }
+  }
+  // An outing saved before routes (no `route`, no track): the group stood at `pos`, and the route starts from there.
+  else if (s.zone === zd.id && !s.route && s.pos) {
+    z.at = [s.pos[0], s.pos[1]];
+    z.atZone = zd.id;
+    z.track = z.routeTrack = routeStops(g);
+    z.outing = 0;
   }
   // A trip to a zone of the world; to the hero's own zone, only a flight landed there (at its Town, or walking in): a
   // trip asked to where the hero already is has nothing left to do.
@@ -264,6 +286,9 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
       z.t = s.t;
       z.walk = s.walk ?? 0;
       z.shopDone = s.shopDone;
+      // (A town the world no longer holds is none: the night is the home town's.)
+      z.town = s.town && townById(g.content, s.town) ? s.town : null;
+      z.trainMs = z.town ? (s.train ?? 0) : 0;
       break;
     case 'travel':
       // The flight goes on from its leg; landed, the Town's errands done or not (its window opens again: zone.ts travelStep).

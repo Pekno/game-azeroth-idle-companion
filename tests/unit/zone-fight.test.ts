@@ -173,6 +173,8 @@ describe('the fight is the engine’s', () => {
   it('starts from the Mates’ life: a hero who comes hurt fights hurt', () => {
     // (A mage: a warrior's Bloodrage opens the fight by paying a share of his life.)
     const g = hero('Mage', 'gnome');
+    // (A track of fights set by hand: a route's walk to its first camp is long enough to regenerate the hero.)
+    g.zone.track = Array.from({ length: 5 }, () => ({ kind: 'fight' as const }));
     g.group[0].hp = 41;
     g.group[0].mana = 100;
     until(g, () => g.zone.fight !== null);
@@ -328,8 +330,8 @@ describe('the traits and the race as unit modifiers', () => {
   });
 
   it('the further out, the harder they hit: the distance’s factor is on each monster, from step one', () => {
-    const g = hero('Guerrier', 'humain', 10, { outingSteps: 30 });
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    const g = hero('Guerrier', 'humain', 10, {});
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.outing = 20;
     until(g, () => g.zone.phase === 'fight');
     const foe = g.zone.fight!.combat.units.get('foe0')!;

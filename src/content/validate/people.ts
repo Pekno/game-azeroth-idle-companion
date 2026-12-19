@@ -5,7 +5,7 @@ import { PLACE_TOLERANCE } from './places.ts';
 
 /*
  * The people who serve in a zone (`ZoneDef.people`, issue #502, types/people.ts; optional until the import has run): each has an entry, a name, whole-yard
- * coordinates inside the zone's picture (the places' tolerance), at least one known role once each (in the order of `PERSON_ROLES`), a `trains` only when a trainer
+ * coordinates inside the zone's picture (the places' tolerance; a capital's person is listed in the zone the capital is entered from, whose picture its streets reach beyond), at least one known role once each (in the order of `PERSON_ROLES`), a `trains` only when a trainer
  * and naming a class, a profession or a craft of the game, a skill line, pets or riding, and a `city` that is one of the six capitals.
  */
 export const people: Validator = (ctx) => {
@@ -30,7 +30,7 @@ export const people: Validator = (ctx) => {
       if (!whole(q.entry) || !isStr(q.name)) err(a, 'expected an entry (whole) and a name');
       if (q.title !== undefined && !isStr(q.title)) err(`${a}.title`, 'expected a title or none');
       if (!Array.isArray(q.at) || q.at.length !== 2 || !q.at.every(whole)) err(`${a}.at`, 'expected [x, y] of whole yards');
-      else if (box && (q.at[0] < box[0] - PLACE_TOLERANCE || q.at[0] > box[2] + PLACE_TOLERANCE || q.at[1] < box[1] - PLACE_TOLERANCE || q.at[1] > box[3] + PLACE_TOLERANCE)) {
+      else if (box && q.city === undefined && (q.at[0] < box[0] - PLACE_TOLERANCE || q.at[0] > box[2] + PLACE_TOLERANCE || q.at[1] < box[1] - PLACE_TOLERANCE || q.at[1] > box[3] + PLACE_TOLERANCE)) {
         err(a, `${String(q.name)} (${q.at.join(', ')}) lies outside the extent of ${String(z.id)}`);
       }
       if (q.side !== undefined && q.side !== 'alliance' && q.side !== 'horde') err(`${a}.side`, `expected alliance or horde (got ${String(q.side)})`);

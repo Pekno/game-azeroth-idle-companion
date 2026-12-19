@@ -74,7 +74,7 @@ function runUntil(g: Game, done: () => boolean, limit = 3 * MIN): void {
 
 /** Every step of the road a fight (no giver, no visitor). */
 const fightsOnly = (g: Game) => {
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
 };
 
 /** A guild member as a run's or a zone group's mate. */

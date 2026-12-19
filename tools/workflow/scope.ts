@@ -143,7 +143,8 @@ export const SCOPE: readonly ScopeRule[] = [
   { paths: ['src/ui/finder.ts', 'src/styles/main/finder/finder*.css'], e2e: ['story-dungeon', 'story-windows', 'raid', 'save-migration', 'dropdowns'], why: 'the dungeon finder (the raid specs start from it)' },
   { paths: ['src/ui/chat.ts', 'src/styles/main/chat/chat.css'], e2e: ['story-zone', 'raid', 'wipe-rest', 'stancebar'], why: 'the chat, which the layout specs keep room for' },
   { paths: ['src/ui/overlays.ts', 'src/styles/main/group/overlays.css', 'src/styles/main/group/summary*.css', 'src/styles/main/loot/loot-rolls.css'], e2e: ['story-dungeon', 'raid', 'rival-guilds'], why: 'the group overlays: invitation, rolls, summary' },
-  { paths: ['src/ui/outing.ts', 'src/ui/route-text.ts', 'src/styles/main/outing/outing*.css'], e2e: ['story-zone', 'story-town', 'story-windows', 'pvp', 'bags-and-items', 'walk-views', 'zone-loop-screens'], why: 'the outing bar and its gear' },
+  { paths: ['src/ui/goal.ts', 'src/ui/goal-model.ts', 'src/ui/outing-summary.ts', 'src/styles/main/outing-summary/outing-summary*.css', 'src/styles/main/goal/goal*.css'], e2e: ['outing-route', 'story-zone', 'story-town', 'story-windows'], why: 'the goal window (Objectif de la sortie) and the summary back home' },
+  { paths: ['src/ui/outing.ts', 'src/ui/outing-route.ts', 'src/ui/route-text.ts', 'src/styles/main/outing/outing*.css'], e2e: ['outing-route', 'story-zone', 'story-town', 'story-windows', 'pvp', 'bags-and-items', 'walk-views', 'zone-loop-screens'], why: 'the outing bar and its gear' },
   { paths: ['src/ui/loot-window.ts', 'src/styles/main/loot/loot-window.css'], e2e: ['story-zone', 'gathering'], why: 'the loot window' },
   { paths: ['src/ui/worldmap.ts', 'src/ui/map-marks.ts', 'src/ui/map-travel.ts', 'src/ui/map-zoom.ts', 'src/ui/dock-icon.ts', 'src/styles/main/world-map/world-map*.css', 'src/styles/main/world-map/map-frame.css', 'src/styles/main/minimap/minimap.css'], e2e: ['story-windows', 'bar', 'raid', 'wipe-rest', 'walk-views', 'zone-loop-screens'], why: 'the world map and the minimap' },
   {
@@ -180,7 +181,7 @@ export const SCOPE: readonly ScopeRule[] = [
     why: 'the hero, the genre numbers (XP curve, levels, stats), classes and races: the 1→60 climb’s pace',
   },
   {
-    paths: ['src/sim/zone.ts', 'src/sim/zone/**', 'src/sim/flights.ts', 'src/sim/road.ts', 'src/sim/explore.ts', 'src/sim/map.ts', 'src/sim/quests.ts', 'src/sim/quest-items.ts', 'src/sim/quest-group.ts', 'src/sim/quest-text.ts', 'src/sim/turnin.ts', 'src/sim/config/zone.ts', 'src/sim/config/explore.ts'],
+    paths: ['src/sim/zone.ts', 'src/sim/zone/**', 'src/sim/flights.ts', 'src/sim/towns.ts', 'src/sim/config/towns.ts', 'src/sim/road.ts', 'src/sim/explore.ts', 'src/sim/map.ts', 'src/sim/quests.ts', 'src/sim/quest-items.ts', 'src/sim/quest-group.ts', 'src/sim/quest-text.ts', 'src/sim/turnin.ts', 'src/sim/config/zone.ts', 'src/sim/config/explore.ts'],
     e2e: ['story-zone', 'story-town', 'quest-group'],
     blocks: ['zone', 'zone-grouped', 'outing-length', 'zones', 'climb'],
     why: 'zone play: the road, outings, quests and their turn-ins, what the 1→60 climb is made of',
@@ -191,6 +192,7 @@ export const SCOPE: readonly ScopeRule[] = [
   { paths: ['src/sim/group-kick.ts'], e2e: ['story-zone', 'story-dungeon', 'raid'], blocks: ['rolls', 'dungeons', 'climb'], why: 'the kick votes (the climb’s dungeon arm): the finder’s (the ninja’s, the group’s on the hero), the zone group’s and the raid’s seat' },
   { paths: ['src/sim/loot.ts', 'src/sim/loot-conditions.ts', 'src/sim/commission.ts', 'src/sim/loot-table.ts', 'src/sim/loot-window.ts', 'src/sim/config/loot.ts', 'src/sim/wishlist.ts', 'src/sim/config/wishlist.ts'], e2e: ['story-zone', 'story-dungeon', 'gathering'], blocks: ['rolls', 'dungeons', 'set', 'climb'], why: 'loot tables, rolls and the wishlist: the climb’s gear and gold (the set farm is heavy)' },
   { paths: ['src/sim/combat/**', 'src/sim/config/combat.ts', 'src/sim/config/racials.ts', 'src/sim/config/crit.ts', 'src/sim/combat-party.ts', 'src/sim/combat-log.ts', 'src/sim/death-recap.ts', 'src/sim/auras.ts', 'src/sim/battle-rez.ts', 'src/sim/regen.ts', 'src/sim/bar.ts', 'src/sim/known.ts', 'src/sim/uses.ts', 'src/sim/posture.ts', 'src/sim/potion.ts', 'src/sim/stones.ts'], e2e: ['poisons', 'polymorph', 'bar-state', 'stancebar'], blocks: ['combat', 'bosses', 'routes', 'gear', 'class-gear', 'dungeons', 'climb'], why: 'the fight engine, spells, auras and the bar rotation: every fight of the climb and of the routes' },
+  { paths: ['src/sim/hand.ts', 'src/sim/config/emergency.ts', 'src/styles/main/hand/hand.css'], e2e: ['hand-fight', 'bar-state'], blocks: ['combat', 'dungeons', 'climb'], why: 'the hero’s interrupt and emergency cooldowns by hand: a click casts through the fight’s own path' },
   { paths: ['src/sim/poisons.ts'], e2e: ['poisons', 'bar-state'], blocks: ['combat', 'class-gear', 'climb'], why: 'rogue poisons (the rogues of the climb’s dungeon groups and its enemy players)' },
   { paths: ['src/sim/bar-cells.ts', 'src/sim/bar-state.ts'], e2e: BAR, why: 'what the action bar cells show' },
   { paths: ['src/ui/pet-window.ts', 'src/ui/pet-pane.ts', 'src/styles/main/pet/pet.css'], e2e: ['pet-tame', 'riders-and-partners'], blocks: ['combat', 'dungeons', 'climb'], why: 'the Familier window and its pane' },

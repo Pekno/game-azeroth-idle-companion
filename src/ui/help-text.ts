@@ -50,7 +50,6 @@ export const money = (c: number): string => nb(copper(c));
 /** A number the French way (0,5). */
 const dec = (x: number): string => String(Math.round(x * 100) / 100).replace('.', ',');
 /** A share with its decimals (« 1,5 % »): what a step adds to the monsters’ damage is a few thousandths. */
-const pcd = (x: number): string => nb(`${dec(x * 100)} %`);
 /** « 3 étapes », « 1 étape ». */
 const pl = (n: number, one: string, many = `${one}s`): string => `${n} ${n > 1 ? many : one}`;
 /** The quality names of the loot rules, in French. */
@@ -105,8 +104,6 @@ function begin(c: Content): HelpSection {
 }
 
 function outings(c: Content): HelpSection {
-  const O = Z.outing;
-  const far = Z.far;
   const M = CONFIG.mount;
   const food = CONFIG.supplies.restock;
   return {
@@ -114,15 +111,7 @@ function outings(c: Content): HelpSection {
     parts: [
       {
         head: 'Une sortie',
-        body: `Ton héros part pour une sortie de ${pl(O.nodes, 'étape')} (de ${O.min} à ${O.max}, de ${O.step} en ${O.step}) : des combats, des quêtes, des coffres, des rencontres, puis une nuit à l’auberge. Tu règles sa longueur dans Aventure (A) ou avec le + et le − de la barre de sortie : ils allongent ou raccourcissent la sortie en cours et les suivantes. L’engrenage de la barre ouvre Aventure. Seules les ${pl(O.seen, 'étape')} devant le groupe sont connues : le reste de la route est sous le brouillard.`,
-      },
-      {
-        head: 'Plus loin, plus dur',
-        body: `Plus la sortie s’éloigne de l’auberge, plus les monstres frappent fort : ${pcd(far.damage)} de plus à chaque étape. La distance ne rapporte pas d’XP en plus. À partir de l’étape ${far.rare.from}, un monstre rare peut se montrer, avec ${pcd(far.rare.perStep)} de chances de plus à chaque étape, ${pc(far.rare.max)} au plus.`,
-      },
-      {
-        head: '',
-        body: `Exemple : à l’étape ${O.nodes}, les monstres frappent ${pcd(far.damage * O.nodes)} plus fort ; à l’étape ${O.max}, ${pcd(far.damage * O.max)}.`,
+        body: `Ton héros part pour une sortie : il suit un itinéraire sur les lieux réels de la zone, bâti d’après son journal de quêtes et l’objectif choisi (quêtes, chasse, récolte ou traque). Les monstres qui se trouvent près du chemin le rejoignent au passage ; coffres, rencontres et ressources se croisent en route. Il rentre à l’auberge quand l’objectif est atteint, que les sacs sont pleins, que les provisions sont épuisées ou que l’équipement est trop usé. Les ${pl(Z.route.ahead, 'étape')} devant le groupe sont connues : le reste de la route est sous le brouillard.`,
       },
       {
         head: 'Entre deux combats',
@@ -163,11 +152,11 @@ function town(): HelpSection {
       },
       {
         head: 'Les réparations',
-        body: `Avec « Réparer automatiquement » (activé par défaut), le forgeron répare ton équipement chaque nuit. L’écran t’avertit quand la durabilité moyenne passe sous ${pc(R.warnBelow)}, et une pièce sous ${pc(R.homeBelow)} renvoie le groupe en ville. Une mort use ton équipement de ${pc(CONFIG.wear.death)}.`,
+        body: `Avec « Réparer automatiquement » (activé par défaut), le forgeron répare ton équipement chaque nuit. L’écran t’avertit quand la durabilité moyenne passe sous ${pc(R.warnBelow)}, et une pièce sous ${pc(CONFIG.zone.route.wornBelow)} (réglable dans l’Aventure) renvoie le groupe en ville. Une mort use ton équipement de ${pc(CONFIG.wear.death)}.`,
       },
       {
         head: '',
-        body: `Exemple : une pièce de ${EXAMPLE_DURABILITY} points de durabilité en perd ${Math.trunc(EXAMPLE_DURABILITY * CONFIG.wear.death)} quand ton héros meurt ; sous ${Math.round(EXAMPLE_DURABILITY * R.homeBelow)} points, elle renvoie le groupe en ville.`,
+        body: `Exemple : une pièce de ${EXAMPLE_DURABILITY} points de durabilité en perd ${Math.trunc(EXAMPLE_DURABILITY * CONFIG.wear.death)} quand ton héros meurt ; sous ${Math.round(EXAMPLE_DURABILITY * CONFIG.zone.route.wornBelow)} points, elle renvoie le groupe en ville.`,
       },
       {
         head: 'L’entraîneur',
@@ -206,20 +195,19 @@ function fight(c: Content): HelpSection {
 }
 
 function quests(): HelpSection {
-  const O = Z.outing;
   const below = Z.questGroup.levelBelow;
   return {
     title: 'Les quêtes',
     parts: [
       {
         head: 'Donneurs et objectifs',
-        body: `Toutes les ${pl(O.questEvery, 'étape')} de la sortie, un donneur de quête attend le groupe ; son objectif tombe à l’étape suivante. Il peut demander de tuer des monstres, de ramasser des objets qu’ils laissent, de cueillir ou d’ouvrir quelque chose, d’utiliser un objet, d’en apporter un, d’explorer un lieu, d’escorter quelqu’un, ou d’avoir assez de réputation.`,
+        body: `Le donneur de quête se trouve à son vrai lieu : l’itinéraire passe par chez lui pour la prise et le retour, et son objectif a son propre arrêt. Il peut demander de tuer des monstres, de ramasser des objets qu’ils laissent, de cueillir ou d’ouvrir quelque chose, d’utiliser un objet, d’en apporter un, d’explorer un lieu, d’escorter quelqu’un, ou d’avoir assez de réputation.`,
       },
       {
         head: 'Échecs et attente',
         body: `Après ${pl(Z.quest.maxTries, 'mort')} sur un même objectif, la quête est abandonnée ; elle revient quand le héros a gagné un niveau. Une quête dont le sac n’a plus de place, dont l’or manque ou dont tous les monstres sont trop forts attend : le journal de quêtes (L) la range sous « En attente », avec sa raison. Une chaîne de quêtes dit où tu en es : « étape x sur y ».`,
       },
-      { head: '', body: `Exemple : un donneur de quête à l’étape ${O.questEvery} ; si ton héros meurt ${Z.quest.maxTries} fois sur son objectif, il l’abandonne, et la quête revient au prochain niveau.` },
+      { head: '', body: `Exemple : si ton héros meurt ${Z.quest.maxTries} fois sur son objectif, il l’abandonne, et la quête revient au prochain niveau.` },
       {
         head: 'Les quêtes de groupe',
         body: `Une quête marquée « (Groupe) » dans le journal de quêtes, le suivi et la fenêtre du donneur est trop dure pour un héros seul. « Chercher un groupe » (le bouton du milieu du journal de quêtes, ou la fenêtre du donneur quand la quête est trop forte) appelle d’abord les membres de ta guilde en ligne, qui disent toujours oui, puis tes contacts, qui peuvent refuser, jusqu’à ${Z.party.max} dans le groupe, aucun à plus de ${pl(below, 'niveau', 'niveaux')} sous le tien. Ils font cette quête avec toi et s’en vont quand elle est finie. Un rechargement de la page ou une absence repart sans eux, et le jeu ne le fait jamais à ta place.`,

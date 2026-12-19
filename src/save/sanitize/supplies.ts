@@ -1,5 +1,5 @@
 import type { Content } from '../../content/types.ts';
-import { outingLength, supplyCount } from '../../sim/road.ts';
+import { supplyCount } from '../../sim/road.ts';
 import type { SupplyKind } from '../../sim/types.ts';
 import { SUPPLY_KINDS } from '../../sim/types.ts';
 import type { SaveV4 } from '../schema.ts';
@@ -34,8 +34,7 @@ export function kit(raw: unknown, d: Record<SupplyKind, number>, absent: Partial
   return out;
 }
 
-export const sanitizeSupplies = ({ o, d, content }: Ctx): Pick<SaveV4, 'outingSteps' | 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag'> => ({
-  outingSteps: outingLength(num(o.outingSteps, d.outingSteps)),
+export const sanitizeSupplies = ({ o, d, content }: Ctx): Pick<SaveV4, 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag'> => ({
   // A save from before the healing or the mana potions has none of them, and the default restock (kit's `absent`).
   supplies: kit(o.supplies, d.supplies, { potion: 0, mana: 0 }),
   restock: kit(o.restock, d.restock),

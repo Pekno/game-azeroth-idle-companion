@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, openDoors } from './helpers/content.ts';
+import { trainerSave } from './helpers/towns.ts';
 import { NO_POSITIONS } from './helpers/no-positions.ts';
 import { dollOf, veteranSave } from './helpers/gear.ts';
 import { toSave } from '../../src/save/migrate.ts';
@@ -41,7 +42,7 @@ const O = CONFIG.offline;
  * quests, items, a faction.
  */
 const zoneOnly = <T extends { settings: object }>(save: T): T => ({ ...save, settings: { ...save.settings, awayDungeons: false, autoTravel: false } });
-const HARD = { ...zoneOnly(defaultSave(CONTENT)), cls: 'Chasseur', level: 25, zone: 'zone:331', equipment: dollOf(CONTENT, 'Chasseur', 25, 'blue'), autoEquip: false, outingSteps: 20 };
+const HARD = { ...zoneOnly(defaultSave(CONTENT)), cls: 'Chasseur', level: 25, zone: 'zone:331', equipment: dollOf(CONTENT, 'Chasseur', 25, 'blue'), autoEquip: false };
 
 const member = (name: string, role: Role, cls: ClassId, over: Partial<GuildMember> = {}): GuildMember => ({
   name, cls, race: 'humain', gender: 'm', role, level: 20, loyalty: 60, gs: 100, xp: 0, traits: [], online: true, nextToggle: 1e12, dkp: 0, pace: 1, ...over,
@@ -236,7 +237,7 @@ describe('what runs in absence', () => {
     const inZone = new Set(mine.map(questEntry));
     const before = new Set(mine.slice(0, k).map(questEntry));
     for (const q of mine) for (const id of [...(q.prev ?? []), ...(q.prevOne ?? [])]) if (!inZone.has(Number(id.slice(6)))) before.add(Number(id.slice(6)));
-    const g = new Game({ content: CONTENT, seed: 4, save: { ...zoneOnly(defaultSave(CONTENT)), level: 42, zone: STV, equipment: {}, outingSteps: 20, questsDone: [...before].sort((a, b) => a - b) } });
+    const g = new Game({ content: CONTENT, seed: 4, save: { ...zoneOnly(defaultSave(CONTENT)), level: 42, zone: STV, equipment: {}, questsDone: [...before].sort((a, b) => a - b) } });
     const run = beginCatchUp(g, 2 * H)!;
     let done = false;
     while (!done) {
@@ -268,7 +269,7 @@ describe('what runs in absence', () => {
 });
 
 /** A level-45 hunter in Stranglethorn Vale in greens: the dungeons are open to them. */
-const MID = { ...defaultSave(CONTENT), cls: 'Chasseur', level: 45, zone: 'zone:33', equipment: dollOf(CONTENT, 'Chasseur', 45, 'green'), autoEquip: false, outingSteps: 20 };
+const MID = { ...defaultSave(CONTENT), cls: 'Chasseur', level: 45, zone: 'zone:33', equipment: dollOf(CONTENT, 'Chasseur', 45, 'green'), autoEquip: false };
 const withSettings = <T extends { settings: object }>(save: T, settings: object): T => ({ ...save, settings: { ...save.settings, ...settings } });
 const sent = (g: Game): Set<string> => new Set(g.journal.map((j) => j.cmd.type));
 
@@ -474,7 +475,7 @@ describe('the travel of an absence (#339)', () => {
 describe('PvP in absence', () => {
   it('the road’s PvP steps are played like any other, and the report counts them (fights, deaths, honorable kills)', () => {
     // A level-20 orc in Westfall (the Alliance's: frequent PvP steps), in a doll of blues.
-    const save = { ...zoneOnly(defaultSave(CONTENT)), race: 'orc', cls: 'Guerrier', level: 20, zone: 'zone:40', equipment: dollOf(CONTENT, 'Guerrier', 20, 'blue'), autoEquip: false, outingSteps: 20 };
+    const save = { ...zoneOnly(defaultSave(CONTENT)), race: 'orc', cls: 'Guerrier', level: 20, zone: 'zone:40', equipment: dollOf(CONTENT, 'Guerrier', 20, 'blue'), autoEquip: false };
     const g = new Game({ content: CONTENT, seed: 4, save });
     const r = catchUp(g, 3 * H)!;
     expect(r.pvp.fights).toBe(statOf(g, 'pvpFights'));
@@ -714,7 +715,7 @@ describe('the calendar nights missed in absence', () => {
 });
 
 describe('the honor week in absence', () => {
-  const hero = () => ({ ...zoneOnly(defaultSave(CONTENT)), race: 'orc', cls: 'Guerrier', level: 20, zone: 'zone:40', equipment: dollOf(CONTENT, 'Guerrier', 20, 'blue'), autoEquip: false, outingSteps: 20 });
+  const hero = () => ({ ...zoneOnly(defaultSave(CONTENT)), race: 'orc', cls: 'Guerrier', level: 20, zone: 'zone:40', equipment: dollOf(CONTENT, 'Guerrier', 20, 'blue'), autoEquip: false });
   it('a catch-up one week later settles first: the old week is in `last`, the absence’s honor in the new week, the report says both', () => {
     const g = new Game({ content: CONTENT, seed: 4, save: hero() });
     Object.assign(g.player.honor, { week: '2026-W10', kills: 20, points: 3000 });
@@ -991,4 +992,35 @@ describe('a raid night in absence', () => {
     while (j < g.journal.length) back.dispatch(g.journal[j++]!.cmd);
     expect(fingerprint(back)).toBe(fingerprint(g));
   }, 240_000);
+});
+
+describe('the towns in the catch-up (issue #502)', () => {
+  it('ends the first trip night at the same town as the live game on the same seed', () => {
+    const save = trainerSave();
+    const nights = (g: Game, run: ((ms: number) => void)): string[] => {
+      const seen: string[] = [];
+      let last = '';
+      for (let i = 0; i < 90; i++) {
+        run(60_000);
+        const z = g.zone;
+        const key = z.phase === 'inn' && z.town ? `${z.town}:${z.trainMs}` : '';
+        if (key && key !== last) seen.push(key);
+        last = key;
+      }
+      return seen;
+    };
+    const live = new Game({ seed: 11, content: CONTENT, save });
+    const liveNights = nights(live, (ms) => simulate(live, ms, OFFLINE_PILOT));
+    const away = new Game({ seed: 11, content: CONTENT, save });
+    const caught = beginCatchUp(away, 90 * 60_000, { minMs: 0 })!;
+    expect(caught).not.toBeNull();
+    const awayNights = nights(away, (ms) => void playCatchUp(caught, ms));
+    expect(liveNights.length).toBeGreaterThan(0);
+    expect(liveNights.some((n) => !n.endsWith(':0'))).toBe(true);
+    // (Up to the first trip's night and the one after it: the catch-up's own clock commands and away flag part the two streams later on.)
+    const trip = liveNights.findIndex((n) => !n.endsWith(':0'));
+    expect(awayNights.length).toBeGreaterThan(trip + 1);
+    expect(awayNights.slice(0, trip + 2)).toEqual(liveNights.slice(0, trip + 2));
+    expect(awayNights[trip]!.endsWith(':0')).toBe(false);
+  });
 });

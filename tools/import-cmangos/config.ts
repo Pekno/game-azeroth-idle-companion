@@ -278,8 +278,8 @@ export interface ImportConfig {
    * (a camp's size, the most clusters a place keeps) are `CAMP_RADIUS` and `MAX_CAMPS` of src/content/camps.ts, read by the importer and by the content's build alike. Absent: the build writes no positions.
    */
   positions?: {
-    /** The six capitals (#502): the client's AreaTable id and name of each; the importer checks both. A person standing in a capital carries its `city`. */
-    cities: Record<CityId, { area: number; name: string }>;
+    /** The six capitals (#502): the client's AreaTable id and name of each; the importer checks both. A person standing in a capital carries its `city` and is listed in `zone`, the zone of the world a player enters the capital from (#507). */
+    cities: Record<CityId, { area: number; name: string; zone: number }>;
     /** Node places nobody can walk to (#317): the cluster of `node` in `zone` whose centre is within `tolerance` yards (default 2) of `at` is dropped, with the evidence in `why`. An entry that matches nothing is an error. */
     noWay?: Array<{ zone: number; node: string; at: [number, number]; tolerance?: number; why: string }>;
     /** Copies filed under the wrong zone (#317, the owner, 2026-12-14): the places of these `monsters` or `npcs` (creature entries) filed under `zone` are dropped, the client's terrain proving each stands in `of` (an AreaTable id, up through its parents) and not in `zone`; for `nodes` (the template entry of `node:<entry>@<zone>`) only the places the terrain puts in `of` go, the zone's own stay. For a monster `of` is a world zone that already holds it. An entry that matches nothing, or a claim the terrain denies, fails the import. */

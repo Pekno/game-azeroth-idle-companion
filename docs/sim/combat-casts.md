@@ -99,6 +99,10 @@ The importer's new kinds (`docs/content/importer-spells.md` « The talent data �
 
 New `RecordKind`: `reflect`. New `ConditionKind`s: `manaFoe`, `ward`, `magicBuff`, `protect`, `breakFree` (`docs/sim/spells-and-rotation.md`).
 
+## Casts by hand (issue #483)
+
+`Fight.castByHand(what)` (`combat/fight.ts`, beside `drinkByHand`) is the hero's click: `{ kind: 'interrupt' }` or `{ kind: 'emergency', line }`, journaled as the commands `interruptNow` and `emergency` (`sim/hand.ts`, which turns a refusal into one red French line). It acts on the unit `HERO_ID` and checks in order, drawing no rng before the cast: over or dead (`dead`), stunned, casting (`busy`), no such line on the rotation (`none`), not ready (`cooldown`), `castBlock` (`blocked`: power, lock, silence, range, form), `pickTarget(…, true)` null (`noTarget`), then `startCast`. A refusal changes nothing: a click on a cooldown is **not queued**, and the same tick's automatic rule sees the cooldown `startCast` set, so one click casts once. A zone's fight, a dungeon's and a raid's are the same fight; battlegrounds are out. `interruptView` and `emergencyView` (`sim/hand.ts`) read the same unit and target for the UI.
+
 ## Cooldowns between fights (#67)
 
 A pull is a new engine, but a spell's cooldown (`Unit.cds`) and its category's (`catCds`) outlive it, for the hero, every mate and stranger and their pets, on the game's clock (`sim/battle-rez.ts`, the rez's ledger generalised; session state, not saved): Evocation, Innervate, Icy Veins, Shield Wall, Lay on Hands, Rapid Fire… are not ready again at the next pull until their time has passed in game time, the walk, the rest and the loot included. The global cooldown (`gcdUntil`) does not carry. A pet's cooldowns are kept under its owner (`<owner>:pet`), and a fight dropped unfinished (an abandoned run) is written back when the next one is built. A break's utilities read the same ledger: Evocation reads and writes it; Life Tap and the conjurings read it and write it only if their spell has a cooldown (in Classic they have none, only the global cooldown, so nothing is carried for them).

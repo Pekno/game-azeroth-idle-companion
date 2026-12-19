@@ -1,6 +1,7 @@
 import { lineOf, spellById } from '../../content/index.ts';
 import { type SpellDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
+import { farSteps } from './trip.ts';
 import { stat } from '../stats.ts';
 import { castMs, castSpell, gathererFor, gathererRank, gatherSkillUp, heroShort, profName } from '../professions.ts';
 import { holderOf, talentSetOf } from '../combat/mods.ts';
@@ -65,7 +66,7 @@ export function restOrWait(g: Game, stood = 0, chain = 0): void {
     return;
   }
   // The hero sits down under what the next fight costs them (road.ts restFloor), the others under the meal's floors.
-  const floor = restFloor(g, z.outing);
+  const floor = restFloor(g, farSteps(z));
   const tired = z.rezzed || g.group.some((m) => m.hp < (m.me ? floor.hp : R.hpBelow)) || petsOf(g).some((p) => p.hp < R.hpBelow)
     || g.group.some((m) => hasMana(g.content, m.cls) && m.mana < (m.me ? floor.mana : R.manaBelow));
   z.t = 0;
@@ -311,6 +312,9 @@ export function gatherUse(g: Game, c: ZoneCast, gt: ZoneGather): void {
   const z = g.zone;
   gt.uses++;
   if (gt.who.me) {
+    if (z.sum) z.sum.gathers++;
+    // The goal « Récolter » counts the uses of its material.
+    if (gt.src === 'node' && gt.node && (!g.player.outingGoal.target || g.player.outingGoal.target === gt.node.id)) z.gathered++;
     for (const d of rollLoot(g.rng.loot, g.content, gt.loot, heroLooter(g))) {
       const it = instantiate(g.content, d.id, g.rng.loot);
       if (it) heroDrop(g, it, d.count, gt.pickup);

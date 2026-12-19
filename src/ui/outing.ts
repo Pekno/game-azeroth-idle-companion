@@ -1,7 +1,6 @@
 import { clockText } from './buffs-model.ts';
 import { recapState } from './release.ts';
 import { art, im } from '../assets/index.ts';
-import { innOf, townOf } from '../content/index.ts';
 import { reduced } from '../fx/anim.ts';
 import type { Ctx2D } from '../render/pixel.ts';
 import { drawRoadFog } from '../render/road-fog.ts';
@@ -14,10 +13,13 @@ import type { Content } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
 import { gathererFor, heroShort, profName } from '../sim/professions.ts';
 import { farDamageAt, safeSteps } from '../sim/road.ts';
+import { routed } from '../sim/zone/stops.ts';
+import { routeBar, routeCaption, type RouteBar } from './outing-route.ts';
 import {
-  ghostRunMs, waitLeftMs, hearthLeftMs, legLeft, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState, type ZoneTask,
+  ghostRunMs, waitLeftMs, hearthLeftMs, legLeft, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, type OutingNode, type ZoneState, type ZoneTask,
+  homeNameOf, townNameOf,
 } from '../sim/zone.ts';
-import { $, artImg, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
+import { $, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
 import { fareText, stageTime, tripView, type TripView } from './route-text.ts';
 import { distanceText, HOLDS_WHY, holdsText } from './town.ts';
@@ -53,6 +55,11 @@ const STRANGER = 10;
 const PVP = 12;
 /** The pin's « out of the fog » burst (ms: main.css .tk.pvp.reveal), and its beat: calm, and quick when the step is the next one or the group is on it. */
 const BURST = 900;
+/** A stop that just joined the route flashes once (main.css .tk.fresh): ms, and the ticks closer than this many px merge into one. */
+const FLASH = 900;
+const TICK_MERGE = 3;
+/** The goals' names on the bar's button. */
+const GOAL_NAME = { quests: 'Quêtes', hunt: 'Chasser', gather: 'Récolter', track: 'Traquer' } as const;
 const BEAT = 1100;
 const BEAT_SOON = 600;
 const MEAL = 12;
@@ -65,12 +72,16 @@ let key = '';
 let shownTrack: OutingNode[] | null = null;
 /** The bar's parts, built once. */
 let parts: {
-  line: HTMLElement; trail: HTMLElement; fill: HTMLElement; tok: HTMLElement; caption: HTMLElement; inns: HTMLElement[];
-  minus: HTMLButtonElement; plus: HTMLButtonElement; fog: HTMLCanvasElement; fogCtx: Ctx2D;
+  line: HTMLElement; goal: HTMLElement; trail: HTMLElement; fill: HTMLElement; tok: HTMLElement; caption: HTMLElement; inns: HTMLElement[];
+  fog: HTMLCanvasElement; fogCtx: Ctx2D;
 } | null = null;
 /** The fog's edge (px in the trail), eased toward the horizon, and when it was last moved (rAF ms); null: snap on the next draw. */
 let fogX: number | null = null;
 let fogAt = 0;
+/** The route's fog edge (0..1 of the trail), null on a track that is not a route (the rolled steps' own). */
+let routeEdge: number | null = null;
+/** When each fresh stop first showed (ms, performance.now): its flash plays once, and survives the bar's rebuilds. */
+const flashAt = new WeakMap<OutingNode, number>();
 /** The trail's width the edge was last placed for. */
 let fogW = 0;
 /** The step whose tooltip shows (data-i), to place it again when the markers are rebuilt under the pointer. */
@@ -148,6 +159,9 @@ export function spreadPins(xs: readonly number[], ws: readonly number[], width: 
 /** Fight, objective done or failed, the meals: what the current step looks like right now. */
 const stateKey = (z: ZoneState) => z.track.map((n, i) => (n.failed ? 'x' : n.done ? '1' : '0') + (n.meals ?? '') + (n.kind === 'pvp' && stepSeen(z, i) ? 's' : '')).join(',') + (z.task ? `${z.task.plan.name}:${z.task.got.join('.')}` : '');
 
+/** What the route's bar shows besides the nodes: the goal on its button and the stuck reason. */
+const routeKey = (g: Game) => `${g.player.outingGoal.kind}|${g.zone.stuck ?? ''}`;
+
 /** The count under the pin of the objective step under way (« 7/10 »): the first counted line still to do of the quest it works; '' for a place, an item to take, a met objective or another step. */
 function progress(g: Game): string {
   const z = g.zone;
@@ -202,24 +216,8 @@ function walkText(g: Game): string {
 /** The meals of the outing so far. */
 const mealCount = (z: ZoneState) => z.track.reduce((s, n) => s + (n.meals ?? 0), 0);
 
-/** The − or + of the bar (the game's buttons, as the steppers'): the outing under way and the next ones, by `outing.step`. */
-const stretchBtn = (d: number): string =>
-  `<button class="stp" data-act="stretch" data-d="${d}" aria-label="${d < 0 ? 'Raccourcir' : 'Allonger'} la sortie">${artImg(art(d < 0 ? 'minusButton' : 'plusButton'), 'qpmi')}</button>`;
-
 const line = (s: string, color?: string) => `<div${color ? ` style="color:${color}"` : ''}>${s}</div>`;
 const head = (s: string) => `<div style="color:${TONE.gold};font-weight:700;font-size:14px">${esc(s)}</div>`;
-
-/** A control's tooltip: what it does, or why it is greyed. */
-function controlTip(g: Game, btn: HTMLButtonElement): string {
-  const step = Z.outing.step;
-  const range = stretchRange(g);
-  const N = g.zone.track.length;
-  const grow = Number(btn.dataset.d) > 0;
-  if (!btn.disabled) return grow ? `Allonger la sortie de ${step} étapes, celle-ci et les prochaines (${Z.outing.max} au plus).` : `Raccourcir la sortie de ${step} étapes, celle-ci et les prochaines.`;
-  if (!range) return 'Pas de sortie en cours.';
-  if (grow) return N >= range.hi ? `La sortie est déjà à ${range.hi} étapes.` : `La sortie ne peut pas dépasser ${range.hi} étapes.`;
-  return 'Tu ne peux pas raccourcir en deçà de l’étape en cours.';
-}
 
 function tipFor(app: App, e: Event): void {
   const g = app.game;
@@ -238,8 +236,8 @@ function tipFor(app: App, e: Event): void {
   if (mealEl) return hover(mealTip(g, Number(mealEl.dataset.meal)), mealEl);
   const safeEl = t?.closest('[data-safe]');
   if (safeEl) return hover(line(esc(`${holdsText(g)}.`), TONE.gold) + line(esc(HOLDS_WHY), TONE.dim), safeEl);
-  const btn = t?.closest<HTMLButtonElement>('.stp');
-  if (btn) return hover(esc(controlTip(g, btn)), btn);
+  const goalBtn = t?.closest('.tgoal');
+  if (goalBtn) return hover('Objectif de la sortie : Quêtes, Chasser, Récolter ou Traquer.', goalBtn);
   const gear = t?.closest('.tgear');
   if (gear) return hover('Régler ta sortie : la fenêtre Aventure (A).', gear);
   const wait = waitLeftMs(g);
@@ -251,9 +249,9 @@ function build(app: App, T: HTMLElement): NonNullable<typeof parts> {
   // The world map's arrow at a whole multiple of its pixels (main.css turns it to point down at the road).
   const arrow = art('mapArrow');
   T.innerHTML =
-    `<div class="thead"><span class="tcap"></span><span class="tctl">${stretchBtn(-Z.outing.step)}${stretchBtn(Z.outing.step)}` +
+    `<div class="thead"><span class="tcap"></span><span class="tctl">` +
     // No data-act: its click reaches the gear branch (windows.ts), which toggles the Aventure window.
-    `<button class="tgear" aria-label="Régler ta sortie (Aventure, A)">${im('roadGear', 16)}</button></span></div>` +
+    `<button class="tgoal" aria-label="Objectif de la sortie"></button><button class="tgear" aria-label="Régler ta sortie (Aventure, A)">${im('roadGear', 16)}</button></span></div>` +
     `<div class="troute"></div>` +
     `<div class="troad"><i class="trl"></i><i class="trf"></i><span class="tinn">${inn}</span><div class="trail"></div><span class="tinn">${inn}</span>` +
     `<span class="tok"><img class="tarrow" src="${arrow.url}" width="${arrow.width * ARROW}" height="${arrow.height * ARROW}" alt=""></span>` +
@@ -266,19 +264,17 @@ function build(app: App, T: HTMLElement): NonNullable<typeof parts> {
     hideTip();
   });
   const q = <E extends HTMLElement>(sel: string) => T.querySelector<E>(sel)!;
-  const btns = T.querySelectorAll<HTMLButtonElement>('.stp');
   const fog = q<HTMLCanvasElement>('.tfog');
   return {
     fog,
     fogCtx: fog.getContext('2d')!,
     line: q('.trl'),
+    goal: q('.tgoal'),
     trail: q('.trail'),
     fill: q('.trf'),
     tok: q('.tok'),
     caption: q('.tcap'),
     inns: [...T.querySelectorAll<HTMLElement>('.tinn')],
-    minus: btns[0],
-    plus: btns[1],
   };
 }
 
@@ -297,13 +293,13 @@ export function stepTip(g: Game, i: number): string {
   const lastNode = z.track[last];
   const passed = last < z.outing || !!lastNode.done;
   if (!stepSeen(z, i) && !passed) {
-    return head(`Étape ${i + 1}/${N} · Encore inconnue`) + line(`Tu verras ce qui t’attend en approchant (${Z.outing.seen} étapes devant toi).`);
+    return head(`Étape ${i + 1}/${N} · Encore inconnue`) + line(`Tu verras ce qui t’attend en approchant (${Z.route.ahead} étapes devant toi).`);
   }
   const ahead = aheadStep(z, i);
   const worked = workedAt(z, i);
   let h = head(`Étape ${i + 1}/${N} · ${nodeTitle(node, g.content, { ahead, worked })}`);
   const p = (node.kind === 'objective' && worked) || node.plan;
-  if (node.kind === 'fight') h += line('Un combat ordinaire contre les monstres de la zone.');
+  if (node.kind === 'fight') h += line(node.met ? `Un combat sur le chemin : ${node.mob ? esc(node.mob.name) : 'un monstre'} te voit passer.` : node.grind ? `Chasse${node.mob ? ` : ${esc(node.mob.name)}` : ''}.` : 'Un combat ordinaire contre les monstres de la zone.');
   else if (node.kind === 'quest') {
     // The giver hands in the quests met and offers the ones the log lacks (several of each); the objective after it works one quest of the log.
     h += line(`Un donneur de quête : il prend les quêtes terminées de la zone et te propose celles qui te manquent (journal : ${z.log.length}/${Z.quest.logMax}), tu acceptes ou refuses chacune. L’objectif vient juste après.`);
@@ -327,7 +323,8 @@ export function stepTip(g: Game, i: number): string {
   else if (node.kind === 'rare') {
     h += line(`${node.mob ? `${esc(node.mob.name)} : ` : ''}plus coriace ; le groupe mange avant s’il le faut.`);
   }
-  const dmg = Math.round((farDamageAt(i) - 1) * 100);
+  // (None on a route, whose steps are no distance: sim/zone/trip.ts farSteps.)
+  const dmg = z.routeTrack !== null && z.track === z.routeTrack ? 0 : Math.round((farDamageAt(i) - 1) * 100);
   // A PvP step has none (the players' own numbers).
   if (dmg && node.kind !== 'pvp') h += line(`Éloignement : monstres +${dmg} %`, TONE.dim);
   const now = (i === z.outing || last === z.outing) && z.phase !== 'inn' && z.phase !== 'travel';
@@ -397,31 +394,39 @@ interface Stretch {
   cls: string;
 }
 
-function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number): { dots: string; pins: Mark[]; stretches: Stretch[] } {
+function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number, rb: RouteBar | null): { dots: string; pins: Mark[]; stretches: Stretch[] } {
   const g = app.game;
   const z = g.zone;
   const N = z.track.length;
-  const x = (i: number) => ((i + 0.5) * W) / N;
+  // A route: each stop as wide as its walk (outing-route.ts); else the rolled steps' even slots.
+  const x = (i: number) => (rb ? rb.x[i] * W : ((i + 0.5) * W) / N);
+  const seen = (i: number) => (rb ? rb.seen[i] : stepSeen(z, i));
+  let lastTick = -Infinity;
   const cur = (i: number, n = 1) => !trip && k >= i && k < i + n;
   // Where the gear stops holding: between its last safe step and the next.
-  const safe = safeSteps(g);
+  const safe = rb ? N : safeSteps(g);
   let dots = safe < N ? `<i class="tsafe" data-safe style="left:${Math.round((safe * W) / N)}px" aria-label="${esc(holdsText(g))}"></i>` : '';
   const pins: Mark[] = [];
   const pairs: { tick: Mark; pin: Mark; cls: string }[] = [];
   for (let i = 0; i < N; i++) {
     const node = z.track[i];
     // Past the horizon (and not done), whatever the step is: a faint dot, one per step (a pair gives two).
-    if (!stepSeen(z, i) && i >= k) {
+    if (!seen(i) && i >= k) {
+      if (rb && Math.abs(x(i) - lastTick) < TICK_MERGE) continue;
+      lastTick = x(i);
       dots += `<i class="td fog" data-i="${i}" style="left:${Math.round(x(i))}px" aria-label="Étape ${i + 1} : encore inconnue"></i>`;
       continue;
     }
     if (node.kind === 'fight') {
       const c = cur(i);
-      dots += `<i class="td${i < k ? ' done' : ''}${c ? ` cur${fighting ? ' fight' : ''}` : ''}" data-i="${i}" style="left:${Math.round(x(i))}px" aria-label="${esc(nodeTitle(node, g.content))}"></i>`;
+      // A fight met on the way is a tick on its stop's segment: ticks closer than TICK_MERGE px are one (a dense zone), the current one always shows.
+      if (rb && node.met && !c && Math.abs(x(i) - lastTick) < TICK_MERGE) continue;
+      lastTick = x(i);
+      dots += `<i class="td${node.met ? ' met' : ''}${i < k ? ' done' : ''}${c ? ` cur${fighting ? ' fight' : ''}` : ''}" data-i="${i}" style="left:${Math.round(x(i))}px" aria-label="${esc(nodeTitle(node, g.content))}"></i>`;
       continue;
     }
     // A quest: its giver and the objective right after it share one pin, « ! » until the group reaches it.
-    const both = node.kind === 'quest' && z.track[i + 1]?.kind === 'objective';
+    const both = !rb && node.kind === 'quest' && z.track[i + 1]?.kind === 'objective';
     const n = both ? 2 : 1;
     const last = z.track[i + n - 1];
     const c = cur(i, n);
@@ -432,7 +437,7 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
     const ic =
       !quest ? (node.kind === 'chest' ? 'roadChest' : node.kind === 'rare' ? 'objRare' : node.kind === 'node' && node.node ? NODE_PIN[node.node.prof].ic : node.kind === 'pvp' && side ? (side === 'horde' ? 'pvpHorde' : 'pvpAlliance') : 'roadStranger')
         : node.kind === 'quest' && !c && k < i ? 'roadQuest'
-          : objOf(node.plan!).ic;
+          : node.plan ? objOf(node.plan).ic : 'roadQuest';
     // The pair's pin names the quest the objective works once the step has begun (the sim's pick), else the track's preview, said in general terms.
     const worked = workedAt(z, i + n - 1);
     const p = worked ?? last.plan ?? node.plan;
@@ -440,7 +445,8 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
     // `i` moves past a pair's objective below: the pin's tooltip is its first step's.
     const i0 = i;
     const title = quest
-      ? aheadStep(z, i + n - 1) && !worked
+      ? !p ? cap(nodeTitle(node, g.content))
+      : aheadStep(z, i + n - 1) && !worked
         ? 'Donneur de quête, puis un objectif de ton journal'
         : `Quête « ${p!.name} » — ${objOf(p!).n} : ${objectiveText(p!)}${failed ? ' (abandonnée)' : done ? ' (terminée)' : ''}`
       : cap(nodeTitle(node, g.content));
@@ -468,12 +474,24 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
         } else pvpVars = `;--pd:-${Math.round(now % period)}ms`;
       }
     }
-    const cls = `tk${quest ? ' q' : ''}${failed ? ' failed' : done ? ' done' : ''}${gone ? ' gone' : ''}${c ? ` cur${fighting ? ' fight' : ''}` : ''}${pvpCls}`;
+    // A stop that just joined the route flashes once; the phase is the clock's, so a rebuild goes on where it was.
+    let fresh = '';
+    let freshVars = '';
+    if (node.fresh) {
+      const now = performance.now();
+      if (!flashAt.has(node)) flashAt.set(node, now);
+      const since = now - flashAt.get(node)!;
+      if (since < FLASH) {
+        fresh = ' fresh';
+        freshVars = `;--fd:${Math.round(since)}ms`;
+      }
+    }
+    const cls = `tk${fresh}${quest ? ' q' : ''}${failed ? ' failed' : done ? ' done' : ''}${gone ? ' gone' : ''}${c ? ` cur${fighting ? ' fight' : ''}` : ''}${pvpCls}`;
     const pin: Mark = {
       x: x(i + n - 1),
       w: gone ? DOT : side && !mark ? pvpW(side) : wholeSide(shown, px),
       steps: [i + n - 1],
-      html: (at) => `<i class="${cls}" data-i="${i0}" style="left:${Math.round(at)}px${pvpVars}" aria-label="${esc(title)}">${gone ? '' : side && !mark ? pvpIcon(side, PVP) : imWhole(shown, px)}${prog && !mark ? `<b class="tkp">[${prog}]</b>` : ''}</i>`,
+      html: (at) => `<i class="${cls}" data-i="${i0}" style="left:${Math.round(at)}px${pvpVars}${freshVars}" aria-label="${esc(title)}">${gone ? '' : side && !mark ? pvpIcon(side, PVP) : imWhole(shown, px)}${prog && !mark ? `<b class="tkp">[${prog}]</b>` : ''}</i>`,
     };
     if (both) {
       // A pair is a stretch of road: a tick where the giver is, the pin at the objective's end (renderOuting draws the segment between them).
@@ -488,7 +506,7 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
   const meals: Mark[] = [];
   z.track.forEach((node, i) => {
     for (let j = 0; j < (node.meals ?? 0); j++) {
-      meals.push({ x: (i * W) / N, w: wholeSide('roadMeal', MEAL), steps: [], html: (at) => `<i class="tmeal" data-meal="${i}" style="left:${Math.round(at)}px" aria-label="Pause pour manger et boire">${imWhole('roadMeal', MEAL)}</i>` });
+      meals.push({ x: rb ? (i > 0 ? rb.x[i - 1] * W : 0) : (i * W) / N, w: wholeSide('roadMeal', MEAL), steps: [], html: (at) => `<i class="tmeal" data-meal="${i}" style="left:${Math.round(at)}px" aria-label="Pause pour manger et boire">${imWhole('roadMeal', MEAL)}</i>` });
     }
   });
   const all = meals.length ? [...pins, ...meals].sort((a, b) => a.x - b.x) : pins;
@@ -593,12 +611,7 @@ export function renderOuting(app: App, time: number): void {
   const mourn = z.phase === 'mourn' ? 'Tu es mort' : '';
   const fighting = z.phase === 'come' || z.phase === 'fight' || z.phase === 'die';
   const p = g.player;
-  // The + and −: greyed at the inn, in flight and at the bounds of the outing under way (stretchRange).
-  const range = stretchRange(g);
-  const step = Z.outing.step;
-  const minusOff = !range || N - step < range.lo;
-  const plusOff = !range || N + step > range.hi;
-  const next = `${k}|${trip?.leg ?? ''}|${z.phase === 'fallen' ? fallen : ''}|${mourn}|${dead}${dead && g.deathRecap ? 'r' : ''}|${fighting}|${stateKey(z)}|${p.zone}|${z.hearth}|${z.shop ? 1 : 0}|${safeSteps(g)}|${minusOff ? 1 : 0}${plusOff ? 1 : 0}`;
+  const next = `${k}|${trip?.leg ?? ''}|${z.phase === 'fallen' ? fallen : ''}|${mourn}|${dead}${dead && g.deathRecap ? 'r' : ''}|${fighting}|${stateKey(z)}|${p.zone}|${z.hearth}|${z.shop ? 1 : 0}|${safeSteps(g)}|${routeKey(g)}`;
   if (next !== key || z.track !== shownTrack) {
     T.hidden = false;
     parts ??= build(app, T);
@@ -616,18 +629,19 @@ export function renderOuting(app: App, time: number): void {
       if (fogW !== W) fogX = null;
       fogW = W;
     }
-    const inn = innOf(g.zoneDef());
+    const inn = homeNameOf(g);
+    const night = townNameOf(g);
     const left = N - k;
     const dist = distanceText(g);
     const meals = mealCount(z);
     const label = trip
-      ? trip.leg === 'hearth' ? `Pierre de foyer : retour à ${inn}` : trip.leg === 'walk' ? `${walkText(g)} jusqu’à ${inn}` : trip.leg === 'stay' ? (z.shop ? `Chez l’aubergiste et le forgeron, à ${townOf(g.zoneDef())}` : `Une nuit à ${inn}`) : 'Retour à la chasse'
+      ? trip.leg === 'hearth' ? `Pierre de foyer : retour à ${inn}` : trip.leg === 'walk' ? `${walkText(g)} jusqu’à ${inn}` : trip.leg === 'train' ? `${inn === night ? 'Trajet' : 'Entraînement'} : ${night}` : trip.leg === 'stay' ? (z.shop ? `En ville, à ${night}` : `Une nuit à ${night}`) : 'Retour à la chasse'
       : dead ? `Ton fantôme revient de ${inn}`
         : mourn ? `${mourn}. Libère ton esprit pour partir en fantôme`
         : `${fallen ? `${rezzer(g) ? 'Résurrection en cours' : 'Le groupe attend un fantôme'}. ` : ''}Encore ${left} étape${left > 1 ? 's' : ''} avant ${inn}. Maintenant : ${z.track[k] ? nodeTitle(z.track[k], g.content, { worked: workedAt(z, k) }) : ''}` +
         (dist ? `. Éloignement : ${dist}` : '') + (meals ? `. Pauses : ${meals}` : '') + (z.hearth ? '. Pierre de foyer : retour après ce combat' : '') + `. ${holdsText(g)}`;
     const now = trip
-      ? trip.leg === 'hearth' ? 'Pierre de foyer' : trip.leg === 'walk' ? walkText(g) : trip.leg === 'stay' ? (z.shop ? 'En ville' : `Une nuit à ${inn}`) : 'Retour à la chasse'
+      ? trip.leg === 'hearth' ? 'Pierre de foyer' : trip.leg === 'walk' ? walkText(g) : trip.leg === 'train' ? `${inn === night ? 'Trajet' : 'Entraînement'} : ${night}` : trip.leg === 'stay' ? (z.shop ? 'En ville' : `Une nuit à ${night}`) : 'Retour à la chasse'
       : dead ? 'Ton fantôme revient'
         : mourn ? mourn
         : fallen ? fallen
@@ -641,14 +655,21 @@ export function renderOuting(app: App, time: number): void {
       const gr = P.caption.querySelector<HTMLButtonElement>('#ghostRecap');
       if (gr) gr.onclick = () => { recapState.open = true; };
     } else {
-      P.caption.innerHTML = `<b class="tn">${k}/${N}</b> ${trip ? '· ' : ''}${esc(now)}<span class="tcm"></span>`;
+      // A route counts its stops (a fight met on the way is no stop), and says so when it fell back to a grind or is stuck.
+      const stops = routed(g) ? z.track.filter((n) => !n.met).length : N;
+      const done = routed(g) ? z.track.slice(0, k).filter((n) => !n.met).length : k;
+      const why = trip || dead || fallen || mourn ? null : routeCaption(g);
+      P.caption.innerHTML = `<b class="tn">${done}/${stops}</b> ${trip ? '· ' : ''}${esc(why ?? now)}<span class="tcm"></span>`;
       countEl = null;
       walkEl = P.caption.querySelector<HTMLElement>('.tcm');
     }
     shownSec = -1;
     shownWalk = '';
     P.caption.classList.toggle('timed', timed);
-    const { dots, pins, stretches } = marks(app, k, !!trip, fighting, W);
+    const rb = routeBar(g);
+    routeEdge = rb ? rb.edge : null;
+    P.goal.textContent = `${GOAL_NAME[p.outingGoal.kind]} ▾`;
+    const { dots, pins, stretches } = marks(app, k, !!trip, fighting, W, rb);
     const xs = spreadPins(pins.map((m) => m.x), pins.map((m) => m.w), W);
     const roads = stretches.map((s) => `<i class="tqr ${s.cls}" style="left:${Math.round(xs[s.from])}px;width:${Math.max(0, Math.round(xs[s.to] - xs[s.from]))}px"></i>`).join('');
     P.trail.innerHTML = dots + roads + pins.map((m, j) => m.html(xs[j])).join('');
@@ -661,8 +682,6 @@ export function renderOuting(app: App, time: number): void {
         hideTip();
       }
     }
-    P.minus.disabled = minusOff;
-    P.plus.disabled = plusOff;
     T.classList.toggle('dead', dead);
     P.tok.classList.toggle('ghost', dead);
     P.inns[0].classList.toggle('lit', back);
@@ -675,7 +694,7 @@ export function renderOuting(app: App, time: number): void {
     const mid = (el: HTMLElement) => el.offsetLeft + el.offsetWidth / 2;
     const x0 = P.trail.offsetLeft;
     // Each step where its marker is drawn: a dot on its own spot, a pin where spreadPins put it (a giver's pin for its objective too).
-    const steps = Array.from({ length: N }, (_, i) => x0 + Math.round(((i + 0.5) * W) / N));
+    const steps = Array.from({ length: N }, (_, i) => x0 + Math.round(rb ? rb.x[i] * W : ((i + 0.5) * W) / N));
     pins.forEach((m, j) => {
       for (const s of m.steps) steps[s] = x0 + Math.round(xs[j]);
     });
@@ -724,8 +743,8 @@ export function renderOuting(app: App, time: number): void {
   P.fill.style.width = `${Math.round(fill)}px`;
   // The fog starts after the last known step (marks() fogs the same steps), eased when the horizon moves.
   if (fogW > 0) {
-    const seen = Z.outing.seen;
-    const tx = k + seen + 1 >= N ? fogW : ((k + seen + 1) * fogW) / N;
+    const seen = Z.route.ahead;
+    const tx = routeEdge !== null ? routeEdge * fogW : k + seen + 1 >= N ? fogW : ((k + seen + 1) * fogW) / N;
     if (fogX === null) fogX = tx;
     else fogX += (tx - fogX) * Math.min(1, Math.min(50, Math.max(0, time - fogAt)) / 150);
     fogAt = time;
@@ -745,6 +764,7 @@ onLifeEnd(() => {
   fogAt = 0;
   fogW = 0;
   hoverStep = null;
+  routeEdge = null;
   barLabel = '';
   routeSig = '';
   spots = { innL: 0, steps: [], innR: 0 };

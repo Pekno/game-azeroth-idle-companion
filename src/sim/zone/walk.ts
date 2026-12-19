@@ -1,20 +1,23 @@
 import type { Landmark, MobDef, Place, QuestGoal, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
-import { startZoneFor } from '../../content/index.ts';
+import { innOf, startZoneFor } from '../../content/index.ts';
+import { nearestTown, townById, usableTown, zoneTowns, type Town } from '../towns.ts';
 import { factionOf } from '../hero.ts';
 import { mealKinds, restock } from '../road.ts';
 import { Rng } from '../rng.ts';
 import { roadK } from '../mount.ts';
 import { encounterWeight, pullPool } from './mobs.ts';
-import { enderSpots, giverSpots, hubSpots, logWork, taskSpots } from './log.ts';
+import { enderSpots, giverSpots, hubSpots, lineSpots, logWork, taskSpots } from './log.ts';
 import { legMs, rideOf, routeAt, routeBetween, routeCut, routeMs, segMs, type Route, type RouteSeg } from './path.ts';
 import { questsReady } from '../quests.ts';
-import { deliverOnly, goalLine, lineMet } from './quests.ts';
+import { deliverOnly, giveUp, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
 import { ghostRunMs, hearthLeftMs, heroGhost, routeNow, walkHome } from './trip.ts';
 import type { OutingNode, TravelRoute, WalkKind, WalkLeg } from './types.ts';
+import { meetAlong } from './spawns.ts';
+import { checkStuck, extrasFor, routed } from './stops.ts';
 
 const W = CONFIG.zone.walk;
 const P = CONFIG.zone.pace;
@@ -67,6 +70,9 @@ export function homeSpot(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDe
   // A new hero's home is where its race starts, in its starting zone, until it first stands at an inn (`standAt`): Classic binds the Hearthstone to the starting location.
   const bind = g.player.startBind;
   if (bind && zd.id === g.player.zone && zd.id === startZoneFor(g.content, g.hero.race.id)) return { at: [bind[0], bind[1]], src: 'start', name: zd.name };
+  // The home town (issue #502): the nearest inn or capital of the side, else any town of the zone. One of another zone is where the hero sleeps by name only: the group stands where the old fallback puts it.
+  const town = homeTown(g, from, zd);
+  if (town && town.zone === zd.id) return { at: [town.at[0], town.at[1]], src: town.kind === 'flight' ? 'flight' : 'inn', name: town.name };
   const pl = zd.places;
   const ok = usable(g);
   for (const [src, list] of [['inn', pl?.inns], ['flight', pl?.flights], ['graveyard', pl?.graveyards]] as const) {
@@ -75,6 +81,52 @@ export function homeSpot(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDe
   }
   const b = zd.extent!.box;
   return { at: [Math.round((b[0] + b[2]) / 2), Math.round((b[1] + b[3]) / 2)], src: 'centre', name: zd.name };
+}
+
+/**
+ * The hero's home town in a zone (issue #502): the nearest town of his side that is an inn or a capital, else any town of the zone (a flight master's or a
+ * repairer's camp), else the nearest town of his side in another zone (the zone has none for him). `from` null: the first of the list (a hero arriving).
+ * Null only in a content with no towns (no `ZoneDef.people`).
+ */
+export function homeTown(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDef()): Town | null {
+  const mine = zoneTowns(g.content, zd.id).filter((t) => usableTown(g, t));
+  const pick = (list: Town[]): Town | null => {
+    let best: Town | null = null;
+    let bd = Infinity;
+    for (const t of list) {
+      const d = from ? dist(from, t.at) : 0;
+      if (d < bd) [best, bd] = [t, d];
+    }
+    return best;
+  };
+  // (A hero arriving, `from` null, takes the zone's own first inn before a capital that stands in its box.)
+  const inns = mine.filter((t) => t.kind === 'inn');
+  const near = (!from ? pick(inns) : null) ?? pick(mine.filter((t) => t.kind === 'inn' || t.kind === 'city')) ?? pick(mine);
+  if (near) return near;
+  const b = zd.extent?.box;
+  const from2: Pt = from ? [from[0], from[1]] : b ? [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] : [0, 0];
+  return nearestTown(g, from2, zd.id, null);
+}
+
+/** The town the night is spent in: `ZoneState.town` resolved, else the hero's home town, else null (a content with no towns). */
+export function nightTown(g: Game): Town | null {
+  const z = g.zone;
+  const t = z.town ? townById(g.content, z.town) : null;
+  if (t) return t;
+  const home = homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null);
+  // A home in another zone with no leg to it (the night stayed here with no town): none, never another zone's street, pages or name.
+  return home && home.zone !== g.player.zone && z.phase === 'inn' ? null : home;
+}
+
+/** The name of the night's town, else the zone's inn as the content names it. For the sim's chat lines. */
+export function townNameOf(g: Game): string {
+  return nightTown(g)?.name ?? innOf(g.zoneDef());
+}
+
+/** The name of the hero's home town (where the way home ends), else the zone's inn. */
+export function homeNameOf(g: Game): string {
+  const z = g.zone;
+  return homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null)?.name ?? innOf(g.zoneDef());
 }
 
 /** The nearest vendor of food or drink the hero's side may use in the zone, from `from`, or null. */
@@ -107,7 +159,8 @@ export function standAt(g: Game, at: Pt): void {
   g.zone.at = [at[0], at[1]];
   g.zone.atZone = g.player.zone;
   // The first time the hero stands at an inn of its side, it binds there (Classic's innkeeper): the starting spot is its home no more.
-  if (g.player.startBind && (g.zoneDef().places?.inns ?? []).some((i) => usable(g)(i) && dist(at, i.at) <= W.hubRadius)) {
+  if (g.player.startBind && (zoneTowns(g.content, g.player.zone).some((t) => (t.kind === 'inn' || t.kind === 'city') && usableTown(g, t) && dist(at, t.at) <= W.hubRadius)
+    || (g.zoneDef().places?.inns ?? []).some((i) => usable(g)(i) && dist(at, i.at) <= W.hubRadius))) {
     g.player.startBind = null;
     g.touch('save');
   }
@@ -184,8 +237,52 @@ function pullFrom(g: Game, from: Pt): { mob: MobDef; spots: readonly Spot[] } | 
   return { mob, spots: mob.at! };
 }
 
-/** The walk to the next step, as `nextStep` will play it: where it happens, and what it is (`flat`: no place, the walk of old, in place). */
+/**
+ * The walk to the next step, as `nextStep` will play it, with what the route meets on the way (#481): before a stop's walk (a giver, an objective, a rare, a
+ * node, a grind pull) the path is read against the spawn grid, and each point within aggro range of it is spliced in ahead of the stop as a fight on the
+ * way (`met`, once an outing), with the extras of the yards walked (a chest, a stranger, a rare, a node, enemy players). The walk returned leads to the first.
+ */
 function planLeg(g: Game): WalkLeg {
+  const z = g.zone;
+  if (z.track[z.outing] && checkStuck(g)) z.leg = null;
+  if (!routed(g)) return planStop(g);
+  // An objective stop works its own quest (logWork keeps the quest under way): the nearest one may be another, whose spot the route visits at its own stop.
+  const own = z.track[z.outing];
+  if (own?.kind === 'objective' && own.plan && !own.failed) {
+    const mine = z.log.find((t) => t.plan === own.plan && !t.done);
+    if (mine) z.task = mine;
+  }
+  const leg = planStop(g);
+  const node: OutingNode | undefined = z.track[z.outing];
+  if (!node || node.failed || node.met || leg.flat || !realWalks(g)) return leg;
+  const stop = node.kind === 'quest' || node.kind === 'objective' || node.kind === 'rare' || node.kind === 'node' || (node.kind === 'fight' && node.at);
+  if (!stop) return leg;
+  // A stop whose way is none (a zone with a grid and no path to it) is failed; the route goes on.
+  if (leg.yd > 0 && leg.from !== leg.to && !leg.route && g.content.walkGrids?.[g.player.zone]) {
+    node.failed = true;
+    // Its quest is given up (back after `quest.backLevels` levels, as any quest given up): left in the log, the refresh would make the same stop again at every step.
+    const lost = node.kind === 'objective' ? logWork(g) : null;
+    if (lost) giveUp(g, lost, 'aucun chemin n’y mène');
+    return flat(g, 'fight', z.outing);
+  }
+  if (leg.from[0] === leg.to[0] && leg.from[1] === leg.to[1]) return leg;
+  const pts = leg.route?.pts ?? [leg.from, leg.to];
+  const hits = meetAlong(g, pts, z.metPts);
+  const found: OutingNode[] = hits.map((h) => ({ kind: 'fight', met: true, mob: h.p.mob, point: h.p.i, at: [Math.round(h.meet[0]), Math.round(h.meet[1])] }));
+  for (const h of hits) z.metPts.add(h.p.i);
+  // (The extras of a stop's walk are drawn once: the walk planned again after a fight on the way covers the same ground. Only a stop of the route draws them: an extra's own walk, to a rare's or a
+  // node's spot, drew extras again, each with its own walk, and the track grew without end.)
+  const routeStop = !!node.goal || node.kind === 'quest' || node.kind === 'objective' || (node.kind === 'fight' && !!node.grind);
+  const extras = node.drawn || !routeStop ? [] : extrasFor(g, leg.yd, z.routeYd);
+  if (!node.drawn) z.routeYd += leg.yd;
+  node.drawn = true;
+  if (!found.length && !extras.length) return leg;
+  z.track.splice(z.outing, 0, ...found, ...extras);
+  return planStop(g);
+}
+
+/** The walk to the node at `z.outing` alone: where it happens, and what it is (`flat`: no place, the walk of old, in place). */
+function planStop(g: Game): WalkLeg {
   const z = g.zone;
   const step = z.outing;
   if (!realWalks(g)) return flat(g, 'fight', step);
@@ -194,11 +291,13 @@ function planLeg(g: Game): WalkLeg {
   if (!node || node.failed) return flat(g, 'fight', step);
   switch (node.kind) {
     case 'fight': {
+      // A fight with a place (a grind's camp, a point met on the way) walks there; one with none draws among the monsters near the hero.
+      if (node.at) return legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], P.walkYards, node.mob ? { mob: node.mob } : {}) ?? flat(g, 'fight', step);
       const pull = pullFrom(g, from);
       return (pull && legTo(g, 'fight', step, pull.spots, P.walkYards, { mob: pull.mob })) ?? flat(g, 'fight', step);
     }
-    case 'rare': return (node.mob?.at && legTo(g, 'fight', step, node.mob.at, P.walkYards)) || flat(g, 'fight', step);
-    case 'node': return (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
+    case 'rare': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], P.walkYards)) || (node.mob?.at && legTo(g, 'fight', step, node.mob.at, P.walkYards)) || flat(g, 'fight', step);
+    case 'node': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], 0)) || (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
     case 'quest': {
       const spots = hubSpots(g, node);
       if (spots) return legTo(g, 'giver', step, spots, 0) || flat(g, 'giver', step);
@@ -415,7 +514,7 @@ export function questMarks(g: Game): QuestMark[] {
     }
     t.plan.goals.forEach((goal, i) => {
       if (lineMet(g, t, i)) return;
-      const spots = placeSpots(g, (goal as { at?: Place[] }).at);
+      const spots = lineSpots(g, goal);
       if (spots.length) out.push({ kind: 'objective', name: t.plan.name, text: goalLine(g, t, i), goal: goal.kind, spots });
     });
     // The client's grey « ? » at the ender of a quest held and not finished.

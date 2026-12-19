@@ -89,7 +89,7 @@ function toLoot(g: Game, minRows = 2): { gold: number; bag: number; xp: number; 
 describe('the pile and the pause', () => {
   it('a kill opens a window named after the monster, its coins first: the zone stands still, the XP and the step at once', () => {
     const g = heroGame(1);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     const before = toLoot(g);
     const pile = g.loot!;
     expect(pile.name).toBe(g.zone.fight!.name);
@@ -143,7 +143,7 @@ describe('the pile and the pause', () => {
 
   it('« Tout ramasser » takes everything in one line; the walk to the next step is skipped for the time stood there', () => {
     const g = heroGame(3);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     toLoot(g);
     g.group[0].hp = 100;
     const rows = g.loot!.rows.length;
@@ -171,7 +171,7 @@ describe('the pile and the pause', () => {
     expect(walked).toBeCloseTo(stepWaitMs(g) - stood, -2);
     // The hearthstone asked meanwhile still comes first: the stone's check runs before the next step.
     const h = heroGame(3);
-    h.zone.track = h.zone.track.map(() => ({ kind: 'fight' as const }));
+    h.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     toLoot(h);
     h.dispatch({ type: 'hearth' });
     expect(chat(h)).toContain('Tu utiliseras ta pierre de foyer dans un instant.');
@@ -183,7 +183,7 @@ describe('the pile and the pause', () => {
 
   it('the time stood at the loot window regenerates once, and the walk regenerates only what it still walks', () => {
     const g = heroGame(3);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     toLoot(g);
     const me = g.group[0];
     me.hp = 60;
@@ -411,7 +411,7 @@ describe('the pace, the replay, the save and the pilot', () => {
   it('a fight nobody loots costs the window less the walk it skips (nothing, now that the walk is longer than the window)', () => {
     const until = (pilot: 'wait' | 'take') => {
       const g = heroGame(11);
-      g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+      g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
       runUntil(g, () => g.zone.phase === 'die');
       g.group[0].hp = 100;
       g.group[0].mana = 100;
@@ -448,7 +448,7 @@ describe('the pace, the replay, the save and the pilot', () => {
 
   it('the save keeps the window and the group at the corpse; a reload goes on from there; a broken one is the road', () => {
     const g = heroGame(13);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     toLoot(g);
     ticks(g, 500);
     g.dispatch({ type: 'setLootPolicy', policy: 'keep' });

@@ -2,12 +2,9 @@ import type { Quality } from './gear.ts';
 
 export const zone = {
   /**
-   * An outing: the hero's `outingSteps` steps between two nights at the inn (`nodes` by default,
-   * min..max by step), rolled when the group sets off. A quest giver, followed by its objective,
-   * every `questEvery` steps; a chest and an adventurer at those chances every `per` steps (a share
-   * of it for the rest); fights fill the rest.
+   * An outing's extras (sim/zone/stops.ts `extrasFor`): per `per` slots of walk (`route.slotYd` yards each), a chest and an adventurer at those chances.
    */
-  outing: { nodes: 10, min: 5, max: 30, step: 5, questEvery: 5, per: 10, chest: 0.6, adventurer: 0.8,
+  outing: { per: 10, chest: 0.6, adventurer: 0.8,
     /** The outings in a row, in one zone, that gain no experience at all after which the zone is lost to the planner like one he died out of (#339 step 3, danger.ts `startOuting`): a stall, three outings are about ten minutes of play. */
     dryMax: 3,
     /**
@@ -16,20 +13,31 @@ export const zone = {
      * also rolls, per profession and per `per` steps, one node for every `perRoll` of the zone's standing nodes they can
      * gather, at most `max` (`perRoll` turns the dump's count into road steps; the balance block `professions` measures it).
      */
-    gatherer: { perRoll: 15, max: 2 },
-    /** How many steps past the current one the bar, the quest tracker and the quest log reveal; the road beyond stays unknown. */
-    seen: 3 },
+    gatherer: { perRoll: 15, max: 2 } },
+  /**
+   * The route of an outing (#481): built from the quest log and a goal, fights met along the path.
+   * `aggro`: how far from the walked path a monster pulls, CMaNGOS's `Unit::GetAttackDistance` (mangos-classic, `src/game/Entities/Unit.cpp`),
+   * the owner's rule of #494: `max(min, detect + min(levels, mobLevel - heroLevel))` yards. `detect` is the dump's `creature_template.Detection`
+   * (18 for 10,253 of its 10,384 creatures); `levels` caps the level difference counted, not the yards: there is no cap in yards (43 at most).
+   * Each creature's own range comes with a later import, for #499. `ahead`: stops the bar shows before the fog. `grindPulls`: fights of a grind stop.
+   * `trackWaitMs`: how long « Traquer » waits at a rare's spot before the goal ends. `gatherCount`: the default count of « Récolter ».
+   * `stuckMs`: game time without progress after which the route is dropped for a grind. `slotYd`: yards of walk worth one of the old rolled slots,
+   * which scales the chests, rares and strangers' chances: 72, the mean yards of a step's walk (the fight, giver, objective and hand-in legs of the walk tally) over
+   * 3 seeds × 5 h of `simulate` + `autopilot` from a level 5, 25 and 45 warrior (104, 56 and 56 yd: the first climbs to 11-12 within its hours), measured once for #481 step 4. `wornOptions`: the choices of « équipement < »; `wornBelow`: its default.
+   */
+  route: { aggro: { detect: 18, levels: 25, min: 5 }, ahead: 3, grindPulls: 8, trackWaitMs: 300_000, gatherCount: 10, stuckMs: 1_200_000,
+    slotYd: 72, wornOptions: [0, 0.1, 0.25, 0.4] as readonly number[], wornBelow: 0.25 },
   /**
    * How far from the inn: from the first step past `damageFrom` the damage monsters deal grows by `damage` per step (step 10 ≈ +15 %,
    * step 30 ≈ +45 %). Distance pays no XP (v121): the cost of going back on foot, with the hearthstone on its cooldown, is the price of a
    * short outing (zone.ts innLeg).
    * `safe`: the hero's gear « holds » as long as an ordinary same-level fight costs at most `share` of the meal's
    * top (rest.eatBelow, what a meal brings back) on average, so that a bad one (the jitter's top, ×1.2) from where the hero sits down to eat
-   * still leaves them standing; a hero who heals themselves counts `selfHeal` of it (road.ts safeSteps, measured).
+   * still leaves them standing; a hero who heals themselves counts `selfHeal` of it (road.ts safeSteps, measured); `cap`: the most steps it says (30, what the old outing's longest length was).
    * `rare`: past step `from`, each fight has `perStep` per step beyond it (at most `max`) of being the zone's rare,
    * met alone, after the group got ready; it drops its table once, like any monster.
    */
-  far: { damage: 0.015, damageFrom: 0, safe: { share: 0.65, selfHeal: 0.83 }, rare: { from: 10, perStep: 0.02, max: 0.15 } },
+  far: { damage: 0.015, damageFrom: 0, safe: { share: 0.65, selfHeal: 0.83, cap: 30 }, rare: { from: 10, perStep: 0.02, max: 0.15 } },
   /**
    * Events on the track (things come to the group): quest giver, chest, stranger, gathering. `offer` and `turnin`: the
    * giver's frame and the reward frame wait for the player (« Accepter », « Terminer la quête »), or this long.
@@ -140,8 +148,10 @@ export const zone = {
    * `outingMax` (#339 step 3): the deaths of one outing after which the group stops it (the hearthstone's trip home, as a player gives up a bad evening) and the zone is lost to the planner until the hero has gained
    * `quest.backLevels` levels (the same two as a quest given up, #281): a hero who dies again and again on the same ground has no fight a rule of the loop could price, and without this the loop itself would hold
    * him there for as long as the planner said « stay » (a trace of the first planner: 24 hours of fight, rest, dead in Silverpine).
+   * `outingWindowMs` (#481): on a route the deaths that count are those of the last 15 minutes of game time. The cap was sized on a rolled outing, 10 to 20 minutes long; a route's outing lasts an hour
+   * or more, and three deaths spread over it closed a zone after the other until the hero had none left of his level (four climb seeds of eight stuck in a gray zone).
    */
-  death: { rezAt: 50, rezCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10, outingMax: 3 },
+  death: { rezAt: 50, rezCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10, outingMax: 3, outingWindowMs: 900_000 },
   /**
    * The walk between two pulls (#105, 2026-11-15): `walkYards` at Classic's run speed `runYps` (7 yards a second on foot; the mounts' +60 % /
    * +100 % and the road spells divide it: mount.ts stepWaitMs). 40 yards is measured on the dump: over the 39 zones, the median distance from a
@@ -192,7 +202,7 @@ export const zone = {
   /**
    * The adventurer met on the track: role, time to answer, how many of their own quests they stay for. One is done
    * with each quest the hero turns in (alongside), else on its own after `questSteps` steps together: a zone whose
-   * quests are all done keeps no one. 2 × outing.questEvery: the hero's turn-ins come every ≈ 8 steps at most, so
+   * quests are all done keeps no one. twice the old quest giver every 5 steps: the hero's turn-ins come every ≈ 8 steps at most, so
    * where quests are left they always come first.
    */
   encounter: {

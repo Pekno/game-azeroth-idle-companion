@@ -15,6 +15,7 @@ import { crafting } from './config/crafting.ts';
 import { crit } from './config/crit.ts';
 import { dummy } from './config/dummy.ts';
 import { dungeon } from './config/dungeon.ts';
+import { emergency } from './config/emergency.ts';
 import { explore } from './config/explore.ts';
 import { gear } from './config/gear.ts';
 import { guild } from './config/guild.ts';
@@ -45,6 +46,7 @@ import { scale } from './config/scale.ts';
 import { supplies } from './config/supplies.ts';
 import { tags } from './config/tags.ts';
 import { tickMs } from './config/tickMs.ts';
+import { towns } from './config/towns.ts';
 import { traits } from './config/traits.ts';
 import { wear } from './config/wear.ts';
 import { weights } from './config/weights.ts';
@@ -63,6 +65,7 @@ export const CONFIG = {
   crit,
   dummy,
   dungeon,
+  emergency,
   explore,
   gear,
   guild,
@@ -93,6 +96,7 @@ export const CONFIG = {
   supplies,
   tags,
   tickMs,
+  towns,
   traits,
   wear,
   weights,

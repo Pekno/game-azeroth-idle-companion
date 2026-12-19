@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { pickDropdown } from './dropdown.ts';
-import { watchErrors, boot, inZone, closeOpen, SHOTS, setSpeed, onStage } from './playthrough/fixture.ts';
+import { watchErrors, boot, hearthTo, inZone, closeOpen, SHOTS, setSpeed, onStage } from './playthrough/fixture.ts';
 
 test('migrates a prototype v2 save', async ({ page }) => {
   const errors = watchErrors(page);
@@ -122,9 +122,9 @@ test('migrates a prototype v2 save', async ({ page }) => {
     const g = (window as any).__ga.game;
     g.player.gold = 100000;
     g.dispatch({ type: 'setInnShop', on: true });
-    g.player.hearthCd = 0;
-    g.dispatch({ type: 'hearth' });
   });
+  // The training dummy stands in the capitals only (issue #502): the night is spent at Darnassus, the night elf's own.
+  await hearthTo(page, 'Darnassus');
   const town = page.locator('#wTown');
   // The window shuts by itself after 8 s of game time without an action (1 s of real time at ×8, which a polled « toBeVisible » can miss): slow the game down the frame it opens.
   await page.waitForFunction(() => {

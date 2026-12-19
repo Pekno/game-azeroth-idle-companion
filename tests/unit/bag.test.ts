@@ -201,8 +201,8 @@ describe('« Rentrer quand le sac est plein »', () => {
   };
   const junk = () => Array.from({ length: 13 }, (_, i) => trash(`Débris ${i}`, 10 + i));
 
-  it('off by default: the outing goes on', () => {
-    expect(heroGame(9).player.hearthWhenFull).toBe(false);
+  it('on by default (#481, a route has no length to end it); off: the outing goes on', () => {
+    expect(heroGame(9).player.hearthWhenFull).toBe(true);
     expect(fullAt(false, junk()).zone.phase).toBe('wait');
   });
 
@@ -220,21 +220,21 @@ describe('« Rentrer quand le sac est plein »', () => {
 });
 
 describe('the save', () => {
-  it('keeps stacks and the setting; an older save has it off', () => {
-    const g = heroGame(10, 'Guerrier', { bag: [{ ...linen(), count: 7 }], hearthWhenFull: true });
+  it('keeps stacks and the setting; an older save has the default, on', () => {
+    const g = heroGame(10, 'Guerrier', { bag: [{ ...linen(), count: 7 }], hearthWhenFull: false });
     const s = sanitizeV4(JSON.parse(JSON.stringify(toSave(g.player))), defaultSave(CONTENT));
-    expect(s.hearthWhenFull).toBe(true);
+    expect(s.hearthWhenFull).toBe(false);
     expect(s.bag[0].count).toBe(7);
     const odd = sanitizeV4({ ...toSave(g.player), bag: [{ ...linen(), count: 1e9 }, { ...linen(), count: -3 }], hearthWhenFull: 'x' }, defaultSave(CONTENT));
     expect(odd.bag.map((it) => it.count)).toEqual([CONFIG.bag.maxCount, undefined]);
-    expect(odd.hearthWhenFull).toBe(false);
+    expect(odd.hearthWhenFull).toBe(true);
   });
 });
 
 describe('the bag replays', () => {
   it('a journal with the setting and a sale', () => {
     const save = trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Guerrier' });
-    const g = new Game({ content: CONTENT, seed: 14, save: { ...save, outingSteps: 20 } });
+    const g = new Game({ content: CONTENT, seed: 14, save: { ...save } });
     g.dispatch({ type: 'setInvitePolicy', policy: 'none' });
     g.dispatch({ type: 'setHearthWhenFull', on: true });
     simulate(g, 30_000);
@@ -243,7 +243,7 @@ describe('the bag replays', () => {
     if (g.player.bag.length) g.dispatch({ type: 'sell', bagIndex: 0 });
     g.dispatch({ type: 'closeShop' });
     simulate(g, 3 * MIN);
-    const again = replay({ seed: 14, content: CONTENT, save: { ...save, outingSteps: 20 } }, g.journal, g.tick);
+    const again = replay({ seed: 14, content: CONTENT, save: { ...save } }, g.journal, g.tick);
     expect(fingerprint(again)).toBe(fingerprint(g));
   });
 });

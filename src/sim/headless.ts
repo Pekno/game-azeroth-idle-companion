@@ -489,7 +489,7 @@ export function fingerprint(g: Game): string {
     // The guild's own clocks: the next own run, the next own-XP tick.
     guildClocks: [g.guildRunIn, g.guildRunIdle, g.guildXpIn],
     companion: p.companion,
-    road: [p.outingSteps, p.supplies, p.restock, p.supplyLevel, p.supplyPick, p.potionCd, g.zone.meal.food.left.toFixed(2), g.zone.meal.drink.left.toFixed(2), p.hearthWhenOut, p.hearthWhenFull, g.zone.hearth, g.zone.shop?.t, g.zone.shopDone, g.zone.spent],
+    road: [p.supplies, p.restock, p.supplyLevel, p.supplyPick, p.potionCd, g.zone.meal.food.left.toFixed(2), g.zone.meal.drink.left.toFixed(2), p.hearthWhenOut, p.hearthWhenFull, g.zone.hearth, g.zone.shop?.t, g.zone.shopDone, g.zone.spent],
     forge: [p.autoRepair, g.zone.repaired],
     // The spells known, the rotation bar (the settings above hold autoTrain), and the fight on the engine under way: its stream and the party's life.
     spells: [p.spells, p.bar, p.formBars],

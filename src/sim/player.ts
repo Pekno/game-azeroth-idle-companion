@@ -114,7 +114,9 @@ export function defaultSave(content: Content): SaveV4 {
     questGot: {},
     questsGaveAt: {},
     questChoice: {},
-    outingSteps: CONFIG.zone.outing.nodes,
+    outingGoal: { kind: 'quests' },
+    wornBelow: CONFIG.zone.route.wornBelow,
+    rareSeen: {},
     supplies: { ...CONFIG.supplies.restock },
     restock: { ...CONFIG.supplies.restock },
     // 0: the tier of the hero's level (createPlayer resolves it), so a save made at one level fits any other; the pick 0
@@ -122,7 +124,8 @@ export function defaultSave(content: Content): SaveV4 {
     supplyLevel: { food: 0, drink: 0, potion: 0, mana: 0 },
     supplyPick: { food: 0, drink: 0, potion: 0, mana: 0 },
     hearthWhenOut: true,
-    hearthWhenFull: false,
+    // On by default since the route (#481, plan choice 2): a route's outing has no length to end it, a full bag with junk to sell does.
+    hearthWhenFull: true,
     autoRepair: true,
     // « Acheter chaque nuit un plus grand sac »: off by default (the owner, 2026-11-16, measured: on, it spent the teens' cushion).
     autoBag: false,
@@ -568,7 +571,9 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     questGot: Object.fromEntries(Object.entries(s.questGot ?? {}).map(([k, v]) => [k, [...v]])),
     questsGaveAt: { ...(s.questsGaveAt ?? {}) },
     questChoice: { ...(s.questChoice ?? {}) },
-    outingSteps: s.outingSteps,
+    outingGoal: { ...s.outingGoal },
+    wornBelow: s.wornBelow,
+    rareSeen: { ...s.rareSeen },
     // (A hand-made save may lack the potion's key, like a save from before it: none carried, the default restock; sanitizeV4 does as much for a loaded one.)
     supplies: { ...s.supplies, potion: s.supplies.potion ?? 0, mana: s.supplies.mana ?? 0 },
     restock: { ...s.restock, potion: s.restock.potion ?? CONFIG.supplies.restock.potion, mana: s.restock.mana ?? CONFIG.supplies.restock.mana },
@@ -755,6 +760,7 @@ export function gainXP(g: Game, points: number, text?: string | Seg[], tone: Ton
   if (text) g.say(text, tone, cat);
   let left = Math.max(0, points);
   let frac = 0;
+  if (left > 0 && g.zone) g.zone.lastGainAt = g.time;
   while (left > 0 && p.level < CONFIG.levels.max) {
     const need = xpToLevel(p.level);
     const room = (1 - p.xp) * need;
@@ -1196,6 +1202,7 @@ export function addBag(g: Game, it: Item, quiet = false): boolean {
     if (up && !left) waiting.set(g, [...(waiting.get(g) ?? []), p.bag[p.bag.length - 1]]);
   }
   g.emit({ type: 'item', item: it });
+  if (it.id) g.zone?.sum?.loot.push(it.id);
   gotItem(g, it);
   g.touch('inventory', 'save');
   return true;

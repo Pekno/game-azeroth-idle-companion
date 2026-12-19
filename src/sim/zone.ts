@@ -19,12 +19,12 @@
 export { approachK } from './posture.ts';
 
 export { NODE_KINDS, TOWN_PAGES, WALK_KINDS } from './zone/types.ts';
-export type { CastWhy, EatRefusal, EventKind, InnWhy, NodeKind, OutingNode, PackLook, Pickup, QuestPlan, QuestRewards, TownPage, TravelLeg, TravelRoute, RouteLeg, TripLeg, ZoneCast, ZoneEvent, ZoneFight, ZoneGather, ZoneInvite, ZonePhase, ZoneState, ZoneTask } from './zone/types.ts';
+export type { CastWhy, EatRefusal, EventKind, InnWhy, NodeKind, OutingEnd, OutingNode, OutingSum, PackLook, Pickup, QuestPlan, QuestRewards, TownPage, TravelLeg, TravelRoute, RouteLeg, TripLeg, ZoneCast, ZoneEvent, ZoneFight, ZoneGather, ZoneInvite, ZonePhase, ZoneState, ZoneTask } from './zone/types.ts';
 export { zoneMob, planQuest, questDef, goalNeed, goalGot, lineMet, nextLine, deliverOnly, objectiveText, goalLine, objectiveLines, questXp, questGold, questPick, rewardSupplies, giveUp, objectiveEvent, acceptQuest, completeQuest } from './zone/quests.ts';
 export { logFull, logReady, logTask, logWork, nextOffer, questsEasy, questsPassed, skipQuest, takeQuestBack } from './zone/log.ts';
 export { stepSeen, farDamage, HEARTH_JUMP, homeMs, innLeg, hearthLeftMs, walkHome, innLegOf, flightMarks, flightMarksOf, travelRoute, routeNow, takesOff, glidesIn, travelLeg, travelLegOf, legOf, riding, landed, ghostRoadMs, ghostRunMs, rezzer, rezBody, fallenMs, waitLeftMs, heroGhost } from './zone/trip.ts';
 export { eligibleMobs, encounterWeight, typicalFoe, rareMobs, questTargets, skullFoe, skullBlock } from './zone/mobs.ts';
-export { suggestZone, rollNodes, nodeShare, rollTrack, stretchRange, stretchOuting, createZone, zoneGroupInit, zoneMate } from './zone/track.ts';
+export { suggestZone, nodeShare, createZone, zoneGroupInit, zoneMate } from './zone/track.ts';
 export { foreseePack, roleOf, frontTarget } from './zone/fight.ts';
 export { townErrands, closeShop } from './zone/inn.ts';
 export { walkSkipped, eatBlock, eatRefusal, eatByHand } from './zone/cast.ts';
@@ -41,5 +41,5 @@ export type { Route, RouteSeg } from './zone/path.ts';
 export { routeAt, routeBetween, routeCut, routeMs } from './zone/path.ts';
 export { tripTo, planZoneRoute, routeFrom } from './zone/route.ts';
 export type { Trip, Dest } from './zone/route.ts';
-export { heroAt, heroDock, heroNow, heroRide, heroRideAhead, heroSeg, heroWaterAhead, legLeft, legProgress, questMarks, usable as usableMark, realWalks, homeSpot, vendorSpot, graveyardSpot, nearestSpot, homeYards, ghostYards, ghostRoute, legRoute, walkTally } from './zone/walk.ts';
+export { heroAt, heroDock, heroNow, heroRide, heroRideAhead, heroSeg, heroWaterAhead, legLeft, legProgress, questMarks, usable as usableMark, realWalks, homeSpot, nightTown, townNameOf, homeNameOf, vendorSpot, graveyardSpot, nearestSpot, homeYards, ghostYards, ghostRoute, legRoute, walkTally } from './zone/walk.ts';
 export { currentQuest, questGrey, questLogged, questsFor, questsLeft, questsOpen, questsReady, questsWaitFor, questsWaitRep, questWanted, repOpen, zoneProgress } from './quests.ts';

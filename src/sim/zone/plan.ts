@@ -2,7 +2,7 @@ import { startZoneFor, zoneById } from '../../content/index.ts';
 import type { QuestDef, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
-import { questEntry, questDone, questFits, questLogged } from '../quests.ts';
+import { questEntry, questDone, questFits, questLogged, questsReady } from '../quests.ts';
 import { mobXp, xpToLevel } from '../scale.ts';
 import { questOpensAt, zoneLevel } from '../levels.ts';
 import { territory } from '../pvp.ts';
@@ -171,7 +171,7 @@ export function planWork(g: Game): WorkPlan {
   const open = g.content.zones.filter((z) => z.id === cur.id || territory(g, z) !== 'enemy');
   let zones = open.filter((z) => fightable(g, z));
   // (A hero with no zone of his level left to fight in gets the first zone he lost back: the death rule must not leave him nowhere to level.)
-  if (!zones.some((z) => z.maxLevel >= L)) {
+  if (!zones.some((z) => z.maxLevel >= L && questsReady(g, z).length > 0)) {
     pardonOldest(g);
     zones = open.filter((z) => fightable(g, z));
   }

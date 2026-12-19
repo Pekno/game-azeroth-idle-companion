@@ -52,6 +52,7 @@ Part of the simulation's docs (docs/sim.md).
   No pilot sends it: the balance report doesn't move.
 
 - **Orders** (issue #2): the casts and the members' skill rise run in `guildStep`, which the catch-up's `advance` plays, and the deliveries in the Town visits `errands` runs: an order placed before leaving is cast and delivered in the absence like a live one (a unit test plays both).
+- **Towns and the trainer's trip** (issue #502): the catch-up plays the same night as the live game, so the town an outing ends in and the trip to a class trainer's town (`ZoneState.town`, `trainMs`) are the live ones on the same seed, inside the 8 h cap, since the catch-up is the same simulation (the ranks bought show in its `errands` events).
   `OfflineReport.orders` lists the orders whose state changed (`{ member, recipe, state: 'ready' | 'done' | 'back' }`, from a `before` kept by `seq`); the return summary says « Commandes : … » beside the professions' line.
 - **The racials' actives** play through the same engine as any rotation line (`sim/combat/racials.ts`), with no extra rule: an orc hero's catch-up fires Blood Fury in a boss fight of the dungeons in absence and none in zone play, and the away summary lists no racial (`tests/unit/offline-racials.test.ts`).
 
@@ -68,3 +69,9 @@ A **raid night** (issue #235, the owner, 2026-12-04: « resolved by the simulati
 ## The match in the absence (#241)
 
 Outside a calendar night the catch-up starts no match (`offline.ts` never sets the pilot's `bg`). A save written mid-match holds no match and a `deserterMs` of 15 min: the 15 min run down on the road, and the return writes « Tu as quitté le champ de bataille : match perdu. Déserteur pendant … » once in the chat (`docs/ui/battleground.md`). While a hidden tab holds a match or its proposal, the timer plays it on (`inRun()`).
+
+- **The goal away (#481):** the catch-up plays « Quêtes » whatever the player's goal (`CatchUpRun.goal`), and puts the player's goal back at the end; its summary adds the outing lines (the goal, the end, the time, the XP).
+
+## No clicks in the absence (issue #483)
+
+The catch-up sends no `interruptNow` or `emergency`: a hero away plays at the automatic margin (its Maîtrise's reaction, the rule's 30 % threshold), a little less safe than one watched. The dungeons block's hand arm measures the gap with a bot that clicks at once, a Voleur at 18 (an upper bound): 1.63 → 1.67 wipes a run, 9.75 → 10.68 people fallen a run, 325 → 324 XP a minute, which is within the seeds' noise. Nothing about away play changes.

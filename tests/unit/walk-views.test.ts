@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, trainedSave } from './helpers/content.ts';
+import { CONTENT, game, trainedSave } from './helpers/content.ts';
 import { clipToRim, easeHeading, rimPins } from '../../src/render/minimap.ts';
 import { tripWalk } from '../../src/render/trip-walk.ts';
 import { destination, heroPlace, metresText, onRoute, pathNote, pictureStep, placeOn, walkLine, walkWords, zoneMapMarks } from '../../src/render/zone-marks.ts';
 import { CONFIG } from '../../src/sim/config.ts';
+import { routeLine, routeMet } from '../../src/sim/zone/stops.ts';
+import { heroNow, homeSpot } from '../../src/sim/zone/walk.ts';
 import { Game } from '../../src/sim/game.ts';
 import { heroRide, heroRideAhead, heroSeg, heroWaterAhead, legLeft, legOf, questMarks, routeCut, routeMs, routeNow, type Route } from '../../src/sim/zone.ts';
 import { rideOf, segMs } from '../../src/sim/zone/path.ts';
@@ -16,7 +18,7 @@ import { WALK_CELL } from '../../src/content/walk-grids.ts';
 
 const heroGame = (seed: number, zone = 'zone:40'): Game => {
   const save = trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Druide' });
-  const g = new Game({ content: CONTENT, seed, save: { ...save, zone, level: 12, outingSteps: 8 } });
+  const g = new Game({ content: CONTENT, seed, save: { ...save, zone, level: 12 } });
   g.settings.invitePolicy = 'none';
   return g;
 };
@@ -88,6 +90,19 @@ describe('the hero on its walk', () => {
       expect(m.at[0]).toBeLessThan(Math.max(box[0], box[2]) + 800);
     }
     expect(zoneMapMarks(g).some((m) => m.kind === 'inn')).toBe(true);
+  });
+});
+
+describe('the towns on the map', () => {
+  it('shows each town of the zone by name with its open pages, a capital on its neighbour’s map', () => {
+    const g = game(3, { race: 'orc', cls: 'Guerrier', zone: 'zone:14' } as never);
+    const marks = zoneMapMarks(g, 0);
+    const orgrimmar = marks.find((m) => m.title.includes('Orgrimmar'));
+    expect(orgrimmar?.lines).toContain('Capitale');
+    expect(orgrimmar?.lines.join(' ')).toContain('Mannequin');
+    const razor = marks.find((m) => m.title.includes('Razor Hill'));
+    expect(razor).toBeTruthy();
+    expect(razor).not.toBe(orgrimmar);
   });
 });
 
@@ -452,5 +467,34 @@ describe('the zone change’s walks on the maps (#415)', () => {
     expect(d).not.toBeNull();
     expect(walkWords(d.walk)).toMatch(/^En route vers le maître de vol|^Retour/);
     expect(heroPlace(g)!.ahead).toBeTruthy();
+  });
+});
+
+describe('the route on the maps (#481, step 12)', () => {
+  const MIN = 60_000;
+  it('routeLine starts at the hero, passes each stop’s place in order, and ends at the home spot', () => {
+    const g = heroGame(5);
+    runUntil(g, () => g.zone.phase === 'wait' && !!g.zone.leg && !g.zone.leg.done && g.zone.track.slice(g.zone.outing).filter((n) => n.at).length >= 2, 30 * MIN);
+    const line = routeLine(g);
+    expect(line.length).toBeGreaterThanOrEqual(3);
+    expect(line[0]).toEqual(heroNow(g));
+    const home = line[line.length - 1];
+    expect(home).toEqual(homeSpot(g, line[line.length - 2]).at);
+    // Each of the next stops' places is on the line, in the track's order.
+    let from = 0;
+    for (const n of g.zone.track.slice(g.zone.outing).filter((x) => x.at).slice(0, CONFIG.zone.route.ahead + 1)) {
+      const i = line.findIndex((p, j) => j >= from && p[0] === n.at![0] && p[1] === n.at![1]);
+      if (i < 0) continue;
+      expect(i).toBeGreaterThanOrEqual(from);
+      from = i;
+    }
+  });
+
+  it('routeMet is only the fights met on the way', () => {
+    const g = heroGame(5);
+    runUntil(g, () => g.zone.phase === 'wait', 30 * MIN);
+    g.zone.track.splice(g.zone.outing + 1, 0, { kind: 'fight', met: true, at: [10, 20] });
+    expect(routeMet(g)).toContainEqual([10, 20]);
+    expect(routeMet(g).length).toBe(g.zone.track.slice(g.zone.outing).filter((n) => n.met && n.at).length);
   });
 });

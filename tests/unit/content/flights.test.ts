@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlightNetwork, FlightNode } from '../../../src/content/types.ts';
 import { validateContent } from '../../../src/content/index.ts';
+import { zoneNodes } from '../../../src/sim/flights.ts';
 import { FLIGHT_SPEED } from '../../../tools/import-cmangos/flights.ts';
 import { CONTENT, cloneContent } from '../helpers/content.ts';
 
@@ -45,10 +46,27 @@ describe('the world\'s flight network', () => {
     expect(byName('Moonglade', 'alliance').master.name).toBe('Sindrayl');
   });
 
-  it('puts every node in the zone whose box holds it', () => {
-    for (const n of net.nodes) {
-      expect(n.zone, n.name).toBeDefined();
+  it('gives a zone the side has no master in a neighbour\'s: the one in its picture nearest to a graveyard of the side, else the nearest to the picture\'s middle', () => {
+    const of = (side: 'alliance' | 'horde', zone: string): string[] => zoneNodes(CONTENT, side, CONTENT.zones.find((z) => z.id === zone)!).map((n) => n.name);
+    // Thousand Needles' picture holds Thalanaar and Marshal's Refuge, and the Alliance's graveyards are at the Great Lift and the Shimmering Flats.
+    expect(of('alliance', 'zone:400')).toEqual(['Thalanaar, Feralas']);
+    expect(of('alliance', 'zone:41')).toEqual(['Darkshire, Duskwood']);
+    expect(of('horde', 'zone:36')).toEqual(['Tarren Mill, Hillsbrad']);
+    // No master of the Horde's stands in Duskwood's picture: the nearest to its middle.
+    expect(of('horde', 'zone:10')).toEqual(["Grom'gol, Stranglethorn"]);
+    // A zone with masters of its own keeps them.
+    expect(of('alliance', 'zone:10')).toEqual(['Darkshire, Duskwood']);
+    expect(of('alliance', 'zone:357').sort()).toEqual(['Feathermoon, Feralas', 'Thalanaar, Feralas']);
+  });
+
+  it('puts every node in the zone its flight master is listed in, and Moonglade\'s two, whose ground is no zone of the world, in none (#507)', () => {
+    expect(net.nodes.filter((n) => !n.zone).map((n) => n.name)).toEqual(['Moonglade', 'Moonglade']);
+    const zoneOf = (name: string): string | undefined => net.nodes.find((n) => n.name.startsWith(name))!.zone;
+    expect([zoneOf('Darkshire'), zoneOf('Kargath'), zoneOf("Nijel's Point"), zoneOf('Thalanaar'), zoneOf('Tarren Mill')]).toEqual(['zone:10', 'zone:3', 'zone:405', 'zone:357', 'zone:267']);
+    expect([zoneOf('Stormwind'), zoneOf('Orgrimmar'), zoneOf('Thunder Bluff')]).toEqual(['zone:12', 'zone:14', 'zone:215']);
+    for (const n of net.nodes.filter((x) => x.zone)) {
       const z = CONTENT.zones.find((x) => x.id === n.zone)!;
+      expect(z.places!.flights.some((f) => f.entry === n.master.entry), n.name).toBe(true);
       expect(z.extent!.map).toBe(n.map);
       expect(n.at[0]).toBeGreaterThanOrEqual(z.extent!.box[0] - 1);
       expect(n.at[0]).toBeLessThanOrEqual(z.extent!.box[2] + 1);

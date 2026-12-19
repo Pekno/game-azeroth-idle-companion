@@ -46,6 +46,8 @@ import { hideTip, placeTip, showTip } from './tooltip.ts';
 import { hideHint, refreshHint, showHint } from './tip-hints.ts';
 import { nextSort } from './sort.ts';
 import type { AdvTab, App, GuildSortCol, RecruitSortCol, WinId } from './types.ts';
+import { bindGoal, goalWin, openGoal } from './goal.ts';
+import type { GoalContext } from './goal-model.ts';
 import { bindMap, MAP_K, mapFramed, pickZone, resetMapView } from './worldmap.ts';
 import { contentItem, fitSetRows } from './wishlist.ts';
 import { lifeSignal } from './life.ts';
@@ -65,7 +67,7 @@ const shell = (id: WinId, title: string, body: string) =>
  * (the history is what a run has to show) and on the last tab used in a zone.
  * The world map opens on the zone it is given (`opts.mapZone`: the minimap, M, the micro-button), else on the whole world.
  */
-export function toggleWin(app: App, id: WinId, tab?: AdvTab, opts?: { mapZone?: string }): void {
+export function toggleWin(app: App, id: WinId, tab?: AdvTab, opts?: { mapZone?: string; goal?: GoalContext }): void {
   const ui = app.ui;
   if (id === 'wBag') {
     ui.bag = !ui.bag;
@@ -106,6 +108,7 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab, opts?: { mapZone?: 
     }
     // A window opened is drawn afresh (its scroll bars may have missed a scroll while it was hidden).
     drawn.delete($(ui.win));
+    if (ui.win === 'wGoal') openGoal(app, opts?.goal ?? 'bar');
     if (ui.win === 'wAdv') ui.advTab = tab ?? (app.game.mode === 'dungeon' ? 'loot' : ui.advTab);
     $(ui.win).hidden = false;
     renderWin(app, ui.win);
@@ -384,6 +387,11 @@ function renderWinBody(app: App, id: WinId): void {
       return;
     }
     el.innerHTML = html;
+  } else if (id === 'wGoal') {
+    const html = goalWin(app);
+    if (unchanged(el, html)) return;
+    el.innerHTML = html;
+    bindGoal(app, el, () => renderWin(app, 'wGoal'), () => closeWin(app, 'wGoal'));
   } else if (id === 'wAdv') {
     const loot = app.ui.advTab === 'loot';
     const html = shell(id, 'Aventure', loot ? lootHistory(app) : advBody(app)) + advTabs(app);
@@ -593,6 +601,11 @@ export function bindWindowClicks(app: App): void {
     if (target.closest('#wAch') && achClick(app, target, () => renderWin(app, 'wAch'))) return;
     // The outing bar's gear alone opens the outing's rules (the Aventure window); its + and − (data-act) stretch or cut the
     // outing under way, in the branch below. The rest of the bar is inert; its markers carry tooltips (ui/outing.ts), no titles.
+    if (target.closest('.tgoal')) {
+      hideTip();
+      toggleWin(app, 'wGoal', undefined, { goal: 'bar' });
+      return;
+    }
     if (target.closest('.tgear')) {
       hideTip();
       toggleWin(app, 'wAdv', 'rules');

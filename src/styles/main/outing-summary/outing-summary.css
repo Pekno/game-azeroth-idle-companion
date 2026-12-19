@@ -1,0 +1,6 @@
+/* The summary back home (ui/outing-summary.ts, #481): a small non-modal card on the left, over the chat's top; it takes no focus and closes by itself. */
+.osummary{position:absolute;left:40px;bottom:calc(var(--hud-bottom) + 210px);z-index:12;width:340px;padding:8px 12px 6px;border:var(--tip-in) solid transparent;border-radius:0;border-image:var(--tip) var(--tip-sl) / var(--tip-w) round;background:rgba(9,9,26,.92);font-size:12px;line-height:16px;pointer-events:auto}
+.osummary .ostitle{color:#ffd100;font-size:14px;text-shadow:0 1px 0 #000;margin-bottom:3px}
+.osummary .osline{color:var(--text,#e8e0cc);white-space:normal}
+.osummary .osloot{color:var(--muted)}
+.osummary .osbtn{display:flex;justify-content:flex-end;margin-top:4px}
