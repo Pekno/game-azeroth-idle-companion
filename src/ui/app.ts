@@ -1,6 +1,6 @@
 import { heroFace } from '../render/monsters.ts';
 import { sheetsLoading } from '../assets/sheets.ts';
-import { classColor, innOf, spellById, zoneById } from '../content/index.ts';
+import { classColor, spellById, zoneById } from '../content/index.ts';
 import { titleCard, pulse, slideIn } from '../fx/anim.ts';
 import { loadDungeonMaps } from '../assets/dungeon-maps.ts';
 import { createFog, drawRun, floorName, revealRun } from '../render/dungeon-map.ts';
@@ -68,7 +68,7 @@ import { bgMapOpen, bindBgMap, closeBgMap, openBgMap, renderBgMap } from './bg-m
 import { bgChat, locName, bgPrepStep, bgReloadLine } from './bg-model.ts';
 import { bindPlates, syncNumbers, syncPlates } from './plates.ts';
 import { ranksAt } from '../sim/trainer.ts';
-import { legOf, mourning } from '../sim/zone.ts';
+import { legOf, mourning, townNameOf } from '../sim/zone.ts';
 import { syncReleasePop } from './release.ts';
 import { formOfSpell, postureSpell } from '../sim/posture.ts';
 import { endLife, lifeSignal } from './life.ts';
@@ -508,11 +508,10 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         break;
       case 'inn':
         if (e.leg === 'stay') {
-          // The Town's name, its inn under it (a zone without a town: the inn's).
-          const zd = game.zoneDef();
+          // The night's town's name, under it the night's rest.
           const big = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-          $('zt').textContent = big(zd.town ?? innOf(zd));
-          $('zs').textContent = zd.town ? `${big(innOf(zd))} · une nuit de repos` : 'Une nuit de repos';
+          $('zt').textContent = big(townNameOf(game));
+          $('zs').textContent = 'Une nuit de repos';
           titleCard($('zone'));
           abilityPress(ROTATION_SLOTS, CONFIG.zone.inn.stayMs / ui.speed);
         }
@@ -520,7 +519,6 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       case 'errands':
         // The night's money, in short, under the Town's name, when the window stays shut (else it carries the receipt).
         if (!game.zone.shop) {
-          const zd = game.zoneDef();
           const big = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
           const red = (s: string) => `<span style="color:#ff9a7a">${esc(s)}</span>`;
           const parts = [
@@ -532,7 +530,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
             e.repairShort ? red('réparations impayées') : '',
             e.trainShort ? red('sorts non appris') : '',
           ].filter(Boolean);
-          if (parts.length) $('zs').innerHTML = [esc(zd.town ? big(innOf(zd)) : 'Une nuit de repos'), ...parts].join(' · ');
+          if (parts.length) $('zs').innerHTML = [esc(big(townNameOf(game))), ...parts].join(' · ');
         }
         break;
       case 'queueFilled':
