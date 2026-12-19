@@ -36,7 +36,7 @@ test('someone of another guild wears it and can’t be invited', async ({ page }
     const g = ga.game;
     Object.assign(g.player.guild, { founded: true, name: 'Les Égarés' });
     const person = (name: string, extra: object) => ({
-      name, cls: 'Mage', race: 'humain', gender: 'f', role: 'dps', traits: [], known: [], hp: 100, mana: 100, level: 30, temp: true, questsLeft: 3, ...extra,
+      name, cls: 'Mage', race: 'humain', gender: 'f', role: 'dps', traits: [], known: [], hp: 100, mana: 100, level: 30, temp: true, questsLeft: 9, ...extra,
     });
     g.group.push(person('Bonnefoi', { rivalGuild: 'Les Veilleurs' }), person('Sansnom', {}));
     g.touch('party');

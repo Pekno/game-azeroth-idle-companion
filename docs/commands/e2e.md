@@ -13,7 +13,7 @@ The old « full playthrough » (one test, one hero carried through 18 steps, ≈
 | `story-zone.spec.ts` | 2-6 | `heroSave()`: that mage at level 1 in Durotar, with the spells creation leaves (`spells: [133, 168]`) |
 | `story-town.spec.ts` | 7-9 | `townSave()`: level 3, the hearthstone on its cooldown (the group walks home) |
 | `story-windows.spec.ts` | 10-12 | `windowsSave()`: the Town's, with the innkeeper's window on and the repairs by hand; the robe broken and the staff worn in the page |
-| `story-dungeon.spec.ts` | 13-14 | `barrensSave()`: level 14 in The Barrens, every spell of its level; a real queue, proposal, run and rolls, then the road partners; ends on the save's `runs`; boots on `?seed=13` (on the stories' 42 the group gives up at Mr. Smite before any roll for the mage) |
+| `story-dungeon.spec.ts` | 13-14 | `barrensSave()`: level 14 in The Barrens, every spell of its level; a real queue (the game frozen while the eye is read), proposal (frozen in the page on the frame it shows: it lasts 12 s of game, 1.5 s at ×8, less than a loaded runner took to see it and click), run and rolls, then the road partners; ends on the save's `runs`; boots on `?seed=7` (on the stories' 42 the group gives up at Mr. Smite before any roll for the mage) |
 | `story-guild.spec.ts` | 15-16 | `barrensSave()`, no guild: recruits, the charter, the roster, the raid and recruiting tabs, the trial; ends on the saved guild |
 
 `tools/workflow/scope.ts` maps a source path to the stories that cover it (a guild change runs the guild story only, a step module its own story).
