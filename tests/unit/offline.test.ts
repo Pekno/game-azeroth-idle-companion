@@ -1017,7 +1017,10 @@ describe('the towns in the catch-up (issue #502)', () => {
     const awayNights = nights(away, (ms) => void playCatchUp(caught, ms));
     expect(liveNights.length).toBeGreaterThan(0);
     expect(liveNights.some((n) => !n.endsWith(':0'))).toBe(true);
-    // (The first nights: the catch-up's own clock commands and away flag part the two streams later on.)
-    expect(awayNights.slice(0, 2)).toEqual(liveNights.slice(0, 2));
+    // (Up to the first trip's night and the one after it: the catch-up's own clock commands and away flag part the two streams later on.)
+    const trip = liveNights.findIndex((n) => !n.endsWith(':0'));
+    expect(awayNights.length).toBeGreaterThan(trip + 1);
+    expect(awayNights.slice(0, trip + 2)).toEqual(liveNights.slice(0, trip + 2));
+    expect(awayNights[trip]!.endsWith(':0')).toBe(false);
   });
 });

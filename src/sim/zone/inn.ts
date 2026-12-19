@@ -88,6 +88,10 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
       g.player.gold = Math.max(0, g.player.gold - cost.fare * 2);
       trip = { name: night.name, ms: cost.ms, fare: cost.fare * 2 };
       far = true;
+    } else {
+      // No route to it (a Horde hero in Teldrassil has none to Moonglade): the night stays in the zone, at its own town or none, never a street of another zone with no leg.
+      z.town = nearestTown(g, heroAt(g), g.player.zone, null)?.id ?? null;
+      if (z.town && townById(g.content, z.town)!.zone !== g.player.zone) z.town = null;
     }
   }
   const trainSay = (): void => {
