@@ -265,7 +265,7 @@ export function refreshRoute(g: Game): void {
   const z = g.zone;
   if (!routed(g) || !fightable(g, g.zoneDef())) return;
   // The grind a stuck route fell back on stays until it is played (or the outing ends): the log's stops do not come back over it.
-  if (z.stuck && z.track.slice(z.outing).some((n) => n.grind && !n.failed)) return;
+  if (grindPending(z)) return;
   // What stays: the nodes up to the next route stop, the extras and fights on the way that lead to it included (drawn once), and the stop itself.
   const isStop = (n: OutingNode): boolean => !!n.goal || n.kind === 'quest' || n.kind === 'objective' || (n.kind === 'fight' && !!n.grind);
   let k = z.outing;
@@ -290,14 +290,19 @@ export function refreshRoute(g: Game): void {
   g.touch('tracker', 'save');
 }
 
+/** The grind a stuck route fell back on is still to be played: the log's stops stay off the track and the stuck guard waits. */
+function grindPending(z: Game['zone']): boolean {
+  return !!z.stuck && z.track.slice(z.outing).some((n) => n.grind && !n.failed);
+}
+
 /**
  * The route is stuck when `route.stuckMs` of game time pass with no XP gained and no stop reached, or when every stop ahead is failed (its path is none).
  * Then the stops ahead become a grind on the best camp (said in the chat, `z.stuck` set for the bar); with no camp the outing ends there and the planner
- * sends the hero on. Cleared at the next outing. True when it fired.
+ * sends the hero on. `z.stuck` stays for the bar until the next outing, but the guard arms again once the fallback's grind is played (the log's stops come back and may stall again). True when it fired.
  */
 export function checkStuck(g: Game): boolean {
   const z = g.zone;
-  if (z.stuck || !routed(g) || z.phase === 'inn' || z.travel) return false;
+  if (grindPending(z) || !routed(g) || z.phase === 'inn' || z.travel) return false;
   const ahead = z.track.slice(z.outing).filter((n) => !n.met);
   const idle = g.time - Math.max(z.lastGainAt, z.lastStopAt) >= R.stuckMs;
   const failed = ahead.length > 0 && ahead.every((n) => n.failed);

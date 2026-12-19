@@ -84,6 +84,24 @@ describe('the route keeps the hero going', () => {
     expect(checkStuck(g)).toBe(false);
   });
 
+  it('arms again once the fallback\'s grind is played: a second stall fires the fallback again', () => {
+    const g = game(1, { level: 17, zone: 'zone:148' });
+    const z = g.zone;
+    const zd = g.zoneDef();
+    takeQuest(g, planQuest(g, questNamed(CONTENT, 'zone:148', 'Washed Ashore'), zd));
+    takeQuest(g, planQuest(g, questNamed(CONTENT, 'zone:148', 'Cave Mushrooms'), zd));
+    g.time += CONFIG.zone.route.stuckMs + 1;
+    expect(checkStuck(g)).toBe(true);
+    // The grind is played: the log's stops come back.
+    while (z.track.slice(z.outing).some((n) => n.grind && !n.failed)) z.outing++;
+    refreshRoute(g);
+    expect(z.track.slice(z.outing).some((n) => n.grind)).toBe(false);
+    expect(checkStuck(g)).toBe(false);
+    g.time += CONFIG.zone.route.stuckMs + 1;
+    expect(checkStuck(g)).toBe(true);
+    expect(z.track.slice(z.outing).every((n) => n.kind === 'fight' && n.grind)).toBe(true);
+  });
+
   it('starts a new outing with no command after one ends at the town', () => {
     const g = game(6, { level: 5 });
     autopilot(g, {});

@@ -9,7 +9,7 @@ import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixtur
 
 const save = (over: Record<string, unknown> = {}) => heroSave({ name: 'Routier', race: 'humain', gender: 'm', cls: 'Guerrier', level: 5, zone: 'zone:12', spells: null, ...over });
 
-/** Plays at ×8 until the route holds some stops past the first, then freezes the sim. */
+/** Plays at ×8 until the route holds a stop in the bar, then freezes the sim. */
 async function onRoute(page: Page): Promise<void> {
   await inZone(page);
   await page.evaluate(() => (window as any).__ga.setSpeed(8));

@@ -9,7 +9,7 @@ Closes #481
 
 ## Measured
 
-`npm run balance` blocks `climb` and `zone`, same seeds, GitHub runners, base `0a7dd84` (merge-base) against head `3eff796` and the variant `c351443` (bags-full on). The run measured the head and `bags-full on`; the `old-defaults` variant of the plan was not measured (a measure was asked twice at most).
+`npm run balance` blocks `climb` and `zone`, same seeds, GitHub runners, base `0a7dd84` (merge-base) against head `3eff796` and the variant `c351443` (bags-full on). The run measured the head and `bags-full on`; the `old-defaults` variant of the plan was not measured (the measure was asked once, and the variant was not run).
 
 | | main | head | bags-full on |
 |---|---|---|---|
@@ -71,8 +71,6 @@ The same block and seeds on this work caught up with `main`'s towns (#502: the n
 
 - **The stand-ins #499 takes over:** one monster per spawn point (a set's most likely alternative), the monster's mid level, `detect` 18 for every creature.
 - **What #499 also takes over:** saving the points' state, the rolled respawn, pools and sets, monsters standing together pulled as one group, the path around camps, the same rule on the other walks, nodes and rares met as points.
-
 - **The planner prices a zone change with the road walked** (#520, a bug filed, not fixed here): on a route the road walked passes the planner's horizon while the stone is on its cooldown; the fix did not move the climb (276.9 h without it, 278.7 h with it).
 - **The route's pace** (#514): with the fixes no seed is stuck, and the route is a quarter to a third slower than `main` at levels 11 to 30, with half the quests an hour and more deaths, because the hero fights every monster in aggro range of his path. The plan measures the pace and does not gate it; whether it is the pace wanted, and the two rule choices above, are the owner's to confirm there.
-
 - **Measure gap** (#514): the `old-defaults` variant (`hearthWhenFull` off, `wornBelow` 0.4) was not run, and the hours to reach levels 10 to 60 are not in the climb block's output (it prints the minutes a level by bracket only). The gate measures the climb; the variant is for #514 to ask for.
