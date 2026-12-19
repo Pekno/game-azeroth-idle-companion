@@ -261,8 +261,10 @@ function planLeg(g: Game): WalkLeg {
   const hits = meetAlong(g, pts, z.metPts);
   const found: OutingNode[] = hits.map((h) => ({ kind: 'fight', met: true, mob: h.p.mob, point: h.p.i, at: [Math.round(h.meet[0]), Math.round(h.meet[1])] }));
   for (const h of hits) z.metPts.add(h.p.i);
-  const extras = extrasFor(g, leg.yd, z.routeYd);
-  z.routeYd += leg.yd;
+  // (The extras of a stop's walk are drawn once: the walk planned again after a fight on the way covers the same ground.)
+  const extras = node.drawn ? [] : extrasFor(g, leg.yd, z.routeYd);
+  if (!node.drawn) z.routeYd += leg.yd;
+  node.drawn = true;
   if (!found.length && !extras.length) return leg;
   z.track.splice(z.outing, 0, ...found, ...extras);
   return planStop(g);

@@ -201,10 +201,12 @@ function sameStop(a: OutingNode, b: OutingNode): boolean {
 export function refreshRoute(g: Game): void {
   const z = g.zone;
   if (!routed(g) || !fightable(g, g.zoneDef())) return;
+  // What stays: the nodes up to the next route stop, the extras and fights on the way that lead to it included (drawn once), and the stop itself.
+  const isStop = (n: OutingNode): boolean => n.kind === 'quest' || n.kind === 'objective' || (n.kind === 'fight' && !!n.grind);
   let k = z.outing;
-  while (z.track[k]?.met) k++;
+  while (z.track[k] && !isStop(z.track[k])) k++;
   const kept = z.track[k];
-  const first = kept && kept.met ? null : kept;
+  const first = kept ?? null;
   const from = first?.at ?? here(g);
   let next = routeStops(g, from, { hub: false });
   if (first) {
