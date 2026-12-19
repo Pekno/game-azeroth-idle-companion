@@ -38,7 +38,7 @@ const oldRole = (cls: ClassId): Role => { const r = classRoles(CONTENT, cls); re
 function fighter(cls: ClassId, level: number, over: object = {}, seed = 31, race = 'humain'): Game {
   const g = new Game({ content: CONTENT, seed, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls, role: oldRole(cls) }), level, equipment: dollOf(CONTENT, cls, level, 'blue', oldRole(cls)), ...over } });
   g.settings.invitePolicy = 'none';
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   g.takeEvents();
   return g;
 }

@@ -6,7 +6,7 @@ import { stat } from './stats.ts';
 import type { Game } from './game.ts';
 import { restK } from './racial-world.ts';
 import { pricedFor, priceK } from './rep.ts';
-import { creatureUnitOf, fightCost, fightMana, hunterPetRotation, petUnit, type PotionOptions, type Unit } from './combat/index.ts';
+import { creatureUnitOf, fightCost, fightMana, hunterPetRotation, petUnit, ttk, type PotionOptions, type Unit } from './combat/index.ts';
 import { petLevelOf } from './hunter-pet.ts';
 import { petOf } from './pet.ts';
 import { heroShown } from './mate-gear.ts';
@@ -28,11 +28,7 @@ import { POTION_KINDS, SUPPLY_KINDS, type Item, type Mate, type MealKind, type P
  * shop window and the hearthstone live in zone.ts.
  */
 
-const O = CONFIG.zone.outing;
 const S = CONFIG.supplies;
-
-/** An outing length the game accepts (min..max, by step): the save and the setting both go through it. */
-export const outingLength = (n: number): number => clamp(Math.round(n / O.step) * O.step, O.min, O.max);
 
 /** A supply count: whole, 0..max. */
 export const supplyCount = (n: number): number => clamp(Math.round(n), 0, S.max);
@@ -125,6 +121,22 @@ export function foeCost(g: Game, mobId: string, level: number, n = 1): number {
   return v;
 }
 
+const foeTimes = new WeakMap<Game, { key: string; map: Map<string, number> }>();
+
+/** How long, in seconds, the hero alone (with their own pet) takes to kill one monster of `level`, the engine's estimate (what the route's best camp is priced with). */
+export function foeSeconds(g: Game, mobId: string, level: number): number {
+  const key = heroKey(g);
+  let c = foeTimes.get(g);
+  if (!c || c.key !== key) foeTimes.set(g, (c = { key, map: new Map() }));
+  const k = `${mobId}|${level}`;
+  let v = c.map.get(k);
+  if (v === undefined) {
+    const hero = heroUnitOf(g);
+    c.map.set(k, (v = ttk(heroParty(g, hero), [creatureUnitOf(g.content, mobId, level, { id: foeId(0) })])));
+  }
+  return v;
+}
+
 /** Monsters to an ordinary fight of the hero alone: a tank-style hero pulls one (CONFIG.combat.pull.tank). */
 export const soloPull = (g: Game): number => (g.hero.style === 'tank' ? CONFIG.combat.pull.tank : 1);
 
@@ -181,15 +193,15 @@ export function restFloor(g: Game, at: number): { hp: number; mana: number } {
  * ordinary fight costs at most far.safe.share (two thirds) of the meal's threshold (rest.hpBelow) on average, so that
  * a bad one from where the hero sits down to eat still leaves them standing (a self-healer's counted at far.safe.selfHeal).
  * Past it, the deaths come: on the waves, the packs and the elites first. 0 when even the first fight costs more,
- * outing.max at most.
+ * far.safe.cap at most.
  */
 export function safeSteps(g: Game): number {
   const margin = F.safe.share * CONFIG.zone.rest.eatBelow;
   const first = fightDamage(g, 0) * (g.hero.style === 'heal' ? F.safe.selfHeal : 1);
   if (first > margin) return 0;
   // The last fight of N steps is at step N − 1 (steps done before it).
-  const last = F.damage > 0 ? Math.floor((margin / first - 1) / F.damage + 1e-9) + F.damageFrom : O.max;
-  return Math.min(O.max, last + 1);
+  const last = F.damage > 0 ? Math.floor((margin / first - 1) / F.damage + 1e-9) + F.damageFrom : F.safe.cap;
+  return Math.min(F.safe.cap, last + 1);
 }
 
 /** The hero spends mana in the zone, and so drinks: every class with a mana pool (the others fight on rage or energy). */
@@ -756,16 +768,6 @@ export function adoptPotions(g: Game): void {
     g.say(msg`${it}${n > 1 ? ` ×${n}` : ''} rejoint tes potions${kind === 'mana' ? ' de mana' : ''} (encore ${n}).`, 'faint', 'loot');
     g.touch('inventory', 'hud', 'save', 'tracker');
   }
-}
-
-/** The bag's « Rentrer après N étapes »: from the next outing on. */
-export function setOutingSteps(g: Game, n: number): void {
-  const p = g.player;
-  const v = outingLength(n);
-  if (v === p.outingSteps) return;
-  p.outingSteps = v;
-  g.say(`Prochaines sorties : ${v} étapes avant l’auberge.`, 'faint');
-  g.touch('save', 'inventory', 'shop', 'tracker');
 }
 
 /** How much of a supply the innkeeper restocks to each night. */

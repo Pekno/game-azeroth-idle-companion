@@ -15,7 +15,7 @@ import { defaultSave } from '../../src/sim/player.ts';
 
 const H = CONFIG.offline;
 const HOUR = 3_600_000;
-const MID = { ...defaultSave(CONTENT), cls: 'Chasseur', level: 45, zone: 'zone:33', equipment: dollOf(CONTENT, 'Chasseur', 45, 'green'), autoEquip: false, outingSteps: 20 };
+const MID = { ...defaultSave(CONTENT), cls: 'Chasseur', level: 45, zone: 'zone:33', equipment: dollOf(CONTENT, 'Chasseur', 45, 'green'), autoEquip: false };
 
 describe('the share of an absence follows the online habit', () => {
   it('a player with no history gets the default share, and the habit takes over as they play', () => {

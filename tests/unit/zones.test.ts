@@ -19,7 +19,8 @@ import { createRun } from '../../src/sim/run.ts';
 import { DEFAULT_SETTINGS, type Item } from '../../src/sim/types.ts';
 import { mountK } from '../../src/sim/mount.ts';
 import { questEntry } from '../../src/sim/quests.ts';
-import { currentQuest, questsFor, eligibleMobs, encounterWeight, flightMarks, flightMarksOf, hearthBlocked, landed, legOf, planWork, suggestZone, townErrands, travelLeg, typicalFoe, travelLegOf, zoneGroupInit, zoneReset, type ZoneState } from '../../src/sim/zone.ts';
+import { nextOffer } from '../../src/sim/zone/log.ts';
+import { questsFor, eligibleMobs, encounterWeight, flightMarks, flightMarksOf, hearthBlocked, landed, legOf, planWork, suggestZone, townErrands, travelLeg, typicalFoe, travelLegOf, zoneGroupInit, zoneReset, type ZoneState } from '../../src/sim/zone.ts';
 
 
 const MIN = 60_000;
@@ -62,8 +63,11 @@ const ENGINE: Content = (() => {
   return assertContent(c);
 })();
 
-/** The first quest on the outing track. */
-const firstQuest = (g: Game) => g.zone.track.find((n) => n.kind === 'quest')?.plan?.name;
+/** The first quest of the outing: the route starts at a giver's hub (a stop with no plan of its own), whose first offer is the quest the hero takes first. */
+const firstQuest = (g: Game) => {
+  const hub = g.zone.track.find((n) => n.kind === 'quest');
+  return hub?.plan?.name ?? nextOffer(g, hub)?.name;
+};
 
 /** Jumps to the outing's last step, a plain fight. */
 function lastStep(g: Game): void {
@@ -291,8 +295,8 @@ describe('a zone of the world', () => {
     const { g } = elwynn(4);
     expect(g.player).toMatchObject({ level: 1, zone: ELWYNN });
     const zd = g.zoneDef();
-    const first = currentQuest(g)!;
-    expect(firstQuest(g)).toBe(first.name);
+    // (On a route the outing starts at a giver's hub, and the hero works the log in walking order: the quest handed in first is a quest of the zone, not always the first of its list.)
+    expect(g.zone.track[0].kind).toBe('quest');
     expect(elwynn(4, 'nain').g.player.zone).toBe('zone:1');
     g.settings.invitePolicy = 'none';
     const gold = g.player.gold;
@@ -306,7 +310,7 @@ describe('a zone of the world', () => {
     const finished = chat.filter((l) => l.startsWith('Quête terminée : ')).map((l) => l.slice(17).replace(/\. (\+|Rien).*$/, ''));
     // (The first of the list; the next ones as the chains open them.)
     expect(finished.length).toBeGreaterThanOrEqual(3);
-    expect(finished[0]).toBe(first.name);
+    expect(zd.quests.some((q) => q.name === finished[0])).toBe(true);
     expect(g.player.gold).toBeGreaterThan(gold);
     // The tables' trash goes into the bag, and the innkeeper buys it back at night.
     expect(chat.some((l) => l.startsWith('Tu ramasses'))).toBe(true);

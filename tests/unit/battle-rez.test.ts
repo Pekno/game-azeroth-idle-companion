@@ -726,7 +726,7 @@ describe('the battle rez on the road', () => {
     const save = { ...defaultSave(CONTENT), settings: { ...defaultSave(CONTENT).settings, autoTravel: false }, level: 30, zone: 'zone:40', cls: 'Guerrier', role: 'tank', equipment: dollOf(CONTENT, 'Guerrier', 30, 'green', 'tank') };
     const g = new Game({ content: CONTENT, seed: 3, save: save as never });
     g.settings.invitePolicy = 'none';
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     const m = newMember(g, g.rng.queue, partner === 'Druide' ? 'heal' : 'dps', true);
     m.cls = partner;
     m.traits = [];

@@ -25,6 +25,7 @@ import { ensureLeg, finishLeg, tallyTime, vendorStop } from './walk.ts';
 import { homeMs, ghostRunMs, rezBody, rezzer, fallenMs } from './trip.ts';
 import { questTargets, skullFoe, skullBlock } from './mobs.ts';
 import { newOuting, zoneGroupInit } from './track.ts';
+import { checkStuck, goalMet, refreshRoute } from './stops.ts';
 import { fightStart, revealPvp, frontTarget, pvpFlee, fightEnd, groupFell } from './fight.ts';
 import { startInn, closeShop, innStep } from './inn.ts';
 import { restOrWait, queueShift, queueArrival, dropShift, beginCast, finishCast, startNode, startMeal } from './cast.ts';
@@ -47,6 +48,12 @@ export function markStep(g: Game): void {
   const z = g.zone;
   const node = z.track[z.outing];
   if (node) node.done = true;
+  // A stop the goal made is passed (« Traquer »'s rare, a point of « Récolter »'s: not visited twice).
+  if (node?.goal) {
+    z.goalPassed = true;
+    z.waitSince = null;
+    if (node.kind === 'node' && node.point !== undefined) z.nodePts.add(node.point);
+  }
   // The step's quest is no longer worked (a met quest waits in the log, ready).
   z.task = null;
   z.outing++;
@@ -65,14 +72,16 @@ export function markStep(g: Game): void {
       g.touch('party');
     }
   }
-  // The step reached is saved (sim/resume.ts): a reload goes on from there.
+  // The route is made again from what the log holds now (a stuck one falls back to a grind), then the step reached is saved (sim/resume.ts): a reload goes on from there.
+  if (node && !node.failed && (node.goal || node.kind === 'quest' || node.kind === 'objective' || (node.kind === 'fight' && node.grind))) z.lastStopAt = g.time;
+  if (!checkStuck(g)) refreshRoute(g);
   g.touch('tracker', 'save');
 }
 
 /** After a step: back to the inn after the last one, else a meal or the walk to the next (`stood`: restOrWait). */
 export function afterStep(g: Game, stood = 0): void {
   const z = g.zone;
-  if (z.outing >= z.track.length) endOuting(g);
+  if (z.outing >= z.track.length || goalMet(g)) endOuting(g);
   else restOrWait(g, stood);
 }
 
@@ -87,6 +96,21 @@ export function nextStep(g: Game): void {
   if (node.failed) return stepDone(g);
   if (node.kind === 'fight') return startFight(g);
   if (node.kind === 'rare') {
+    // « Traquer »: the rare is not up. The hero waits at its spot up to `route.trackWaitMs`, then the goal ends (the stop is passed).
+    if (node.goal && node.mob && !rareUp(g.player, node.mob)) {
+      if (z.waitSince === null) {
+        z.waitSince = g.time;
+        g.say(`${node.mob.name} n’est pas là : tu l’attends.`, 'faint');
+      }
+      if (g.time - z.waitSince >= Z.route.trackWaitMs) {
+        g.say(`${node.mob.name} ne s’est pas montré : tu rentres.`, 'faint');
+        return stepDone(g);
+      }
+      z.phase = 'wait';
+      z.t = 0;
+      g.touch('tracker');
+      return;
+    }
     // The group sees it coming: a meal first if anyone is down a bit, as before an objective (not for a rare away since
     // the track was rolled: the step is an ordinary fight).
     if (!node.ready) {

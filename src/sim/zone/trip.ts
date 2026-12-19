@@ -12,10 +12,15 @@ import type { RouteLeg, TravelLeg, TravelRoute, TripLeg, ZoneState } from './typ
 
 const Z = CONFIG.zone;
 
-/** How far ahead the bar, the tracker and the quest log show the road: the steps up to `outing.seen` past the current one. */
-export const stepSeen = (z: ZoneState, i: number): boolean => i <= Math.min(z.outing, z.track.length) + Z.outing.seen;
+/** How far ahead the bar, the tracker and the quest log show the road: the steps up to `route.ahead` past the current one. */
+export const stepSeen = (z: ZoneState, i: number): boolean => i <= Math.min(z.outing, z.track.length) + Z.route.ahead;
 /** How far the group is from the inn, `at` steps done: the blows of the monsters grow with it, from the first step (CONFIG.zone.far). */
-export const farDamage = (z: ZoneState, at: number = z.outing): number => farDamageAt(at);
+/**
+ * The steps from the inn the distance rules read (`far.damage`, the rest's floor): the node's index on a track set by hand, none on a route (#481), whose index counts the fights met on the way and the
+ * extras (50 to 130 nodes an outing, for 10 to 15 rolled steps), so it is no distance any more.
+ */
+export const farSteps = (z: ZoneState): number => (z.routeTrack !== null && z.track === z.routeTrack ? 0 : z.outing);
+export const farDamage = (z: ZoneState, at: number = farSteps(z)): number => farDamageAt(at);
 
 /** Hearthstone cast progress (0..1) at which the group vanishes from the hunting grounds and lands at the inn. */
 export const HEARTH_JUMP = 0.8;

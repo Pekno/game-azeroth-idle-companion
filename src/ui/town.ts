@@ -65,6 +65,7 @@ import { dummyRunning } from '../sim/dummy.ts';
 import { effectSummary } from './spell-text.ts';
 import { SHADE_COLOR } from './trade.ts';
 import { bindTip, bindTipOf, hideTip, placeTip } from './tooltip.ts';
+import { GOAL_NAMES } from './goal-model.ts';
 import type { App, TownTab } from './types.ts';
 
 /*
@@ -146,25 +147,15 @@ export function distanceText(g: Game): string {
 export function holdsText(g: Game): string {
   const n = safeSteps(g);
   if (n <= 0) return 'Ton équipement ne tient même pas une étape';
-  if (n >= Z.outing.max) return `Ton équipement tient les ${Z.outing.max} étapes`;
+  if (n >= Z.far.safe.cap) return `Ton équipement tient les ${Z.far.safe.cap} étapes`;
   return `Ton équipement tient ≈ ${n} étape${n > 1 ? 's' : ''}`;
 }
 
 /** Why the gear's reach matters (the Aventure window's line and the outing bar's red tick say it). */
 export const HOLDS_WHY = 'Au-delà, un combat ordinaire coûte plus que la marge des pauses : les morts arrivent (vagues, bandes, élites d’abord). Les monstres frappent 1,5 % plus fort à chaque étape.';
 
-/** The chosen outing goes further than the gear holds. */
-const pastHolds = (g: Game): boolean => g.player.outingSteps > safeSteps(g);
-
-/**
- * The line under the outing's length (the Aventure window): what the gear holds, in red when the outing goes further;
- * its tooltip says why, and then what to do.
- */
-export function holdsLine(g: Game): string {
-  const over = pastHolds(g);
-  const tip = `${HOLDS_WHY}${over ? ' Pousse moins loin, ou trouve du meilleur équipement en donjon.' : ''}`;
-  return `<div class="rline rhold" title="${esc(tip)}"${over ? ` style="color:${TONE.red}"` : ''}>${esc(holdsText(g))}.</div>`;
-}
+/** The last « équipement < » value the hero had on (25 % by default), put back when its box is checked again (the Aventure window). */
+export const wornMemory: { v: number } = { v: CONFIG.zone.route.wornBelow };
 
 /* ---------- controls ---------- */
 
@@ -218,7 +209,7 @@ function hearthTip(g: Game): string {
     `${tipName('Pierre de foyer')}<div>Unique</div>` +
     `<div style="color:#2fe04a">Utiliser : te ramène à ${esc(inn)} après le combat en cours. La sortie s’arrête là, et l’éloignement retombe à zéro.</div>` +
     (far ? `<div>Éloignement : ${esc(far)}</div>` : '') +
-    `<div${pastHolds(g) ? ` style="color:${TONE.red}"` : ''}>${esc(holdsText(g))} (tes sorties : ${g.player.outingSteps}).</div>` +
+    `<div>${esc(holdsText(g))}.</div>` +
     (z.hearth ? `<div style="color:${TONE.gold}">En route dès la fin du combat.</div>` : no ? `<div style="color:${TONE.red}">${esc(no)}</div>` : '')
   );
 }
@@ -1631,7 +1622,7 @@ function merchantBand(app: App, r: Rect): string {
     return `<div class="mband" style="${at(r)}">${first}${note}</div>`;
   }
   const tag = price ? `<span class="mtag" style="color:${price.color}" title="${esc(price.say)}">${esc(price.tag)}</span>` : '';
-  return `<div class="mband" style="${at(r)}">${first}<div class="mline">${innShopBox(g)}${tag}</div></div>`;
+  return `<div class="mband" style="${at(r)}">${first}<div class="mline">${innShopBox(g)}${tag}<button class="mgoal" data-act="openGoal" title="Objectif de la sortie : Quêtes, Chasser, Récolter ou Traquer.">Objectif : ${GOAL_NAMES[g.player.outingGoal.kind]} ▾</button></div></div>`;
 }
 
 /**
@@ -1817,10 +1808,8 @@ export function roadAct(app: App, a: HTMLElement): boolean {
   const kind = a.dataset.kind as SupplyKind | undefined;
   switch (a.dataset.act) {
     case 'hearth': app.send({ type: 'hearth' }); break;
-    case 'steps': app.send({ type: 'setOutingSteps', steps: p.outingSteps + d }); break;
-    // The outing bar's + and −: the outing under way (the steps above set the next ones).
-    case 'stretch': app.send({ type: 'stretchOuting', steps: g.zone.track.length + d }); break;
     case 'restock': if (kind) app.send({ type: 'setRestock', kind, n: p.restock[kind] + d }); break;
+    case 'wornOff': app.send({ type: 'setWornBelow', v: p.wornBelow > 0 ? 0 : wornMemory.v }); break;
     case 'hearthOut': app.send({ type: 'setHearthWhenOut', on: !p.hearthWhenOut }); break;
     case 'hearthFull': app.send({ type: 'setHearthWhenFull', on: !p.hearthWhenFull }); break;
     case 'innShop': app.send({ type: 'setInnShop', on: !g.settings.innShop }); break;

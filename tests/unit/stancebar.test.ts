@@ -82,7 +82,7 @@ describe('the states', () => {
 
   it('a pick during a fight waits for it (waiting, not casting), then casts', () => {
     const g = hero('Druide', 20);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     for (let n = 0; g.zone.phase !== 'fight' && n < 200_000; n++) g.step();
     expect(g.zone.phase).toBe('fight');
     const other = lines(g).find((l) => l !== g.zone.posture)!;

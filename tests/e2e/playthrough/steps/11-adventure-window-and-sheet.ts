@@ -3,7 +3,7 @@ import { dropdownLabels, dropdownValue, pickDropdown } from '../../dropdown.ts';
 import { savedHero, SHOTS, closeOpen, setSpeed, type Ctx, need } from '../fixture.ts';
 
 export async function adventureWindowAndSheet(ctx: Ctx): Promise<void> {
-  const { page, advWin, steps, trip, chat, dura } = need(ctx, 'advWin', 'steps', 'trip', 'chat', 'dura');
+  const { page, advWin, trip, dura } = need(ctx, 'advWin', 'trip', 'dura');
   // The Aventure window (A): every standing rule of the hero in one place, in the dialog's border, a section each. Its
   // stepper sets the outing's length (saved at once; the bar follows on the next outing), its dropdowns the answer to the
   // road's invitations (the popup's own never shows again once it isn't « Je décide ») and the recruiting, its rows the
@@ -20,12 +20,6 @@ export async function adventureWindowAndSheet(ctx: Ctx): Promise<void> {
   expect(await advWin.locator('.wb').evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
   const [ab, mb] = await Promise.all([advWin.boundingBox(), page.locator('#xpbar').boundingBox()]);
   expect(ab!.y + ab!.height).toBeLessThanOrEqual(mb!.y + 1);
-  await advWin.locator('[data-act="steps"][data-d="5"]').click();
-  await expect(advWin.locator('.stpr b').first()).toHaveText(String(steps + 10));
-  await expect.poll(async () => (await savedNow()).outingSteps).toBe(steps + 10);
-  await advWin.locator('[data-act="steps"][data-d="-5"]').click();
-  await expect(advWin.locator('.stpr b').first()).toHaveText(String(steps + 5));
-  await expect.poll(async () => (await savedNow()).outingSteps).toBe(steps + 5);
   expect(await dropdownLabels(page, '#advInv')).toEqual(['Je décide', 'Tout accepter', 'Tanks et soigneurs seulement', 'Tout refuser']);
   await pickDropdown(advWin, '#advInv', 'all');
   await expect.poll(async () => (await savedNow()).settings.invitePolicy).toBe('all');
@@ -77,17 +71,7 @@ export async function adventureWindowAndSheet(ctx: Ctx): Promise<void> {
   // The bar's body is inert: only the gear opens the window.
   await trip.locator('.tcap').click();
   await expect(advWin).toBeHidden();
-  // The bar's + and − stretch or cut the outing under way (the command is journaled) and the next ones (saved at once),
-  // the gear opens the Aventure window.
-  const n0 = Number(await trip.getAttribute('aria-valuemax'));
-  await trip.locator('[data-act="stretch"][data-d="5"]').click();
-  await expect(trip).toHaveAttribute('aria-valuemax', String(n0 + 5));
-  await expect(chat).toContainText('Tu pousses la sortie');
-  await expect.poll(async () => (await savedNow()).outingSteps).toBe(n0 + 5);
-  await trip.locator('[data-act="stretch"][data-d="-5"]').click();
-  await expect(trip).toHaveAttribute('aria-valuemax', String(n0));
-  await expect(chat).toContainText('Tu raccourcis la sortie');
-  await expect.poll(async () => (await savedNow()).outingSteps).toBe(n0);
+  // The gear opens the Aventure window.
   await trip.locator('.tgear').hover();
   await expect(page.locator('#tip')).toContainText('Régler ta sortie');
   await trip.locator('.tgear').click();

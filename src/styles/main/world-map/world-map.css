@@ -27,6 +27,8 @@
 .wmmk{position:absolute;overflow:visible;pointer-events:none}
 .wmmk .wmline{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .wml{fill:none;stroke:#ffd36b;stroke-width:2;stroke-dasharray:6 5;stroke-linejoin:round;opacity:.95;filter:drop-shadow(0 0 1px #000)}
+.wml.route{stroke:#a0dcff;stroke-width:2;stroke-dasharray:none;opacity:.9}
+.mzrt{display:inline-block;width:14px;height:0;border-top:2px solid #a0dcff;margin-right:3px}
 .wml.water{stroke:#8fd3ff;stroke-width:3;stroke-dasharray:3 4}
 .wml.ride{stroke-width:3;stroke-dasharray:14 4}
 .wmmarks{position:absolute;inset:0}
@@ -58,3 +60,6 @@
 .fwin>.wmstrip{box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:4px 10px;border:var(--dlg-in) solid transparent;border-image:var(--dlg) var(--dlg-sl) / var(--dlg-w) round;background:rgba(5,5,7,.96) padding-box;image-rendering:pixelated;overflow-wrap:anywhere}
 .wmstrip .mzfl{display:block}
 .wmstrip .mzfl img,.wmstrip .mzfl canvas{vertical-align:-2px;margin-right:3px}
+/* The route's legend row (#481): four items that wrap onto a second line at 1152 instead of being cut. */
+.mzl2.mzroute{flex-wrap:wrap;row-gap:0}
+.mzl2.mzroute>span:last-child{overflow:visible;white-space:nowrap}

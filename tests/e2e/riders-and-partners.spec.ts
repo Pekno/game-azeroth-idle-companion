@@ -115,13 +115,15 @@ test('enemy players ride in, with their pets and totems, and ride off', async ({
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    g.dispatch({ type: 'stretchOuting', steps: z.track.length + 10 });
-    z.track.forEach((n: any, i: number) => { if (i >= z.outing && n.kind !== 'fight') z.track[i] = { kind: 'fight' }; });
+    z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
+    Object.assign(z, { routeTrack: null, leg: null }); // a road set by hand: the route's rebuild leaves it alone, and its walk under way (to a stop minutes away) is dropped
     z.track.splice(z.outing + 1, 0, { kind: 'pvp', pvp: [
       { name: 'Traqueur', race: 'orc', cls: 'Chasseur', gender: 'm', role: 'dps', level: 40, gs: 0.02 },
       { name: 'Sombre', race: 'mort-vivant', cls: 'Démoniste', gender: 'f', role: 'dps', level: 60, gs: 0.02 },
       { name: 'Foudre', race: 'tauren', cls: 'Chaman', gender: 'm', role: 'dps', level: 41, gs: 0.02 },
     ] });
+    // (The walk to the first fight is not what this looks at: a minute of game, which a starved runner did not play, with the fight, inside the two minutes below.)
+    if (z.phase === 'wait') z.t = 1e9;
     g.touch('tracker');
   });
   await setSpeed(page, 4);

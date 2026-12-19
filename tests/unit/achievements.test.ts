@@ -207,7 +207,7 @@ describe('statistics', () => {
     const s = g.player.stats;
     expect(s.kills).toBeGreaterThan(10);
     expect(s.outings).toBeGreaterThan(0);
-    expect(s.questsDone).toBe(g.zone.quests);
+    expect(s.questsDone ?? 0).toBe(g.zone.quests);
     expect(s.goldLooted).toBeGreaterThan(0);
     expect(s.fortune).toBeGreaterThanOrEqual(g.player.gold);
     expect(Object.keys(s).every((id) => STAT_IDS.includes(id))).toBe(true);

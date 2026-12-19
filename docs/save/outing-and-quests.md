@@ -83,3 +83,5 @@ Part of the save's docs (docs/save.md).
   - A giver's or an objective's `plan` index in the track is optional now (a step's plan is only a preview; a track with none is read).
   - `questChoice` (`Player.questChoice`, entry → `'skip' | 'take'`, the player's own say, by `skipQuest` / `takeQuestBack`): `questChoiceV4` keeps whole entries 1..`QUEST_ENTRY_MAX` of the two values, not those of a quest done (done forgets the choice), at most 2,000; missing: none.
   - Tests: `tests/unit/save/quests-and-outing.test.ts`, `tests/unit/quest-log.test.ts` « the save ».
+
+- **The route (#481):** the outing's saved state holds the route (`route: true`) and its stops; `outingSteps` is gone, and an outing saved before the route restarts as « Quêtes » from the hero's spot. `ZoneState.down`, `stuck`, `gathered` and a node's `fresh` are runtime, never saved.

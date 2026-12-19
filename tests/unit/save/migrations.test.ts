@@ -71,7 +71,7 @@ describe('one key for the world', () => {
     const store = (o: Record<string, unknown>) => (k: string) => (k in o ? JSON.stringify(o[k]) : null);
     const old = {
       ...DEFAULTS, race: 'troll', cls: 'Mage', level: 14, zone: 'vallon-des-brumes', questsDone: [3],
-      outing: { zone: 'vallon-des-brumes', plans: [], track: [{ kind: 'fight' }, { kind: 'fight' }], at: 1, state: 'road', t: 0, life: [{ name: 'Toi', hp: 40, mana: 70 }] },
+      outing: { zone: 'vallon-des-brumes', route: true, plans: [], track: [{ kind: 'fight' }, { kind: 'fight' }], at: 1, state: 'road', t: 0, life: [{ name: 'Toi', hp: 40, mana: 70 }] },
     };
     const { save, from } = loadSave(store({ [LEGACY_KEYS.v4]: old }), NOW, DEFAULTS, CONTENT);
     expect(from).toBe('v4');

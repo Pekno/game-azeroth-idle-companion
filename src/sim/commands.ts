@@ -32,7 +32,9 @@ import { exchange } from './exchange.ts';
 import { setKeepFor, turnIn } from './turnin.ts';
 import { runRelease } from './run.ts';
 import { acceptProposal, enterDungeon, leaveQueue, startQueue, type QueueRequest } from './queue.ts';
-import { buySupply, pickSupply, setHearthWhenFull, setHearthWhenOut, setInnShop, setOutingSteps, setRestock } from './road.ts';
+import type { OutingGoal } from './zone/types.ts';
+import { setOutingGoal, setWornBelow } from './zone/goal.ts';
+import { buySupply, pickSupply, setHearthWhenFull, setHearthWhenOut, setInnShop, setRestock } from './road.ts';
 import { gameWeek, raidChoose, setLootRule, startRaid } from './raid.ts';
 import { buyTabard, wearTabard } from './reputation.ts';
 import { bgOrder } from './bg/hero.ts';
@@ -43,7 +45,7 @@ import { backToZone, giveUp, recruitMate } from './run.ts';
 import { DOLL_SLOTS, INVITE_POLICIES, SLOTS, type SlotKey, RECRUIT_POLICIES, ROLL_POLICIES, type InvitePolicy, type LootPolicy, type LootRule, type RecruitPolicy, type RollChoice, type RollPolicy, type Role, type MealKind, type PotionKind, type SupplyKind } from './types.ts';
 import { setWishFirst, unwish, wish } from './wishlist.ts';
 import { resetDummy, setDummyLevel, startDummy, stopDummy } from './dummy.ts';
-import { acceptInvite, acceptQuest, closeShop, completeQuest, declineInvite, dismissOffer, eatByHand, goTown, recruitOffer, releaseSpirit, setAutoTravel, skipQuest, stretchOuting, takeQuestBack, travelTo, useHearth, type TownPage } from './zone.ts';
+import { acceptInvite, acceptQuest, closeShop, completeQuest, declineInvite, dismissOffer, eatByHand, goTown, recruitOffer, releaseSpirit, setAutoTravel, skipQuest, takeQuestBack, travelTo, useHearth, type TownPage } from './zone.ts';
 
 /**
  * Every player action, as data. The UI only changes the game through these,
@@ -137,10 +139,9 @@ export type Command =
   | { type: 'eat'; kind: MealKind }
   /** A goal of the absence summary (sim/goals.ts): home by hearthstone, the Town window opening on that tab (zone.ts goTown). */
   | { type: 'goTown'; tab: TownPage }
-  | { type: 'setOutingSteps'; steps: number }
-  /** The outing under way, stretched or cut to `steps` steps in all (the bar's + and −). */
-  | { type: 'stretchOuting'; steps: number }
   | { type: 'setRestock'; kind: SupplyKind; n: number }
+  | { type: 'setOutingGoal'; goal: OutingGoal }
+  | { type: 'setWornBelow'; v: number }
   | { type: 'setHearthWhenOut'; on: boolean }
   | { type: 'setHearthWhenFull'; on: boolean }
   /** « Acheter » at the innkeeper's: `n` of the tier sold from `level` (missing: the one carried). */
@@ -405,9 +406,9 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'stablePet': return typeof c.slot === 'number' ? stablePet(g, c.slot) : undefined;
     case 'tame': return typeof c.creature === 'string' ? tame(g, c.creature) : undefined;
     case 'goTown': return goTown(g, c.tab);
-    case 'setOutingSteps': return setOutingSteps(g, c.steps);
-    case 'stretchOuting': stretchOuting(g, c.steps); return;
     case 'setRestock': return setRestock(g, c.kind, c.n);
+    case 'setOutingGoal': return setOutingGoal(g, c.goal);
+    case 'setWornBelow': return setWornBelow(g, c.v);
     case 'setHearthWhenOut': return setHearthWhenOut(g, c.on);
     case 'setHearthWhenFull': return setHearthWhenFull(g, c.on);
     case 'buy': return buySupply(g, c.kind, c.n, c.level);

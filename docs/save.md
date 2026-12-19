@@ -12,3 +12,4 @@ This layer's detail is a folder of topic pages (docs/save/); read the page of th
 
 - `calendar` (the guild calendar, #7): the hero's raid nights, sanitized by `sanitizeCalendar` (`docs/save/late-fields-and-storage.md`).
 - The hunter's pet and stable (`hunterPet`, `stable`, issue #225): `docs/save/late-fields-and-storage.md`.
+- The outing's goal (`outingGoal`, `wornBelow`, `rareSeen`, #481), sanitized by `sanitizeGoal` (`src/save/sanitize/goal.ts`): `docs/save/fields-progression.md`.

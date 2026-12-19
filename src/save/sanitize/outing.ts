@@ -13,13 +13,18 @@ import { type Obj, isObj, list, num, oneOf } from './shared.ts';
 
 /* The outing under way, and when the save was written. */
 
+/** The most nodes a saved route keeps (a route grows with the fights met on the way). */
+const TRACK_MAX = 64;
+
 /**
- * The outing under way: its shape only (at most CONFIG.zone.outing.max steps, quests by index, life 0..100); its zone
+ * The outing under way: its shape only (at most `TRACK_MAX` nodes, quests by index, life 0..100); its zone
  * and monsters are checked against the content on load (sim/resume.ts). A broken one is no outing: a new one from the inn.
  */
 export function outingV4(raw: unknown): OutingSave | null {
   if (!isObj(raw) || typeof raw.zone !== 'string' || !raw.zone) return null;
-  const max = CONFIG.zone.outing.max;
+  const max = TRACK_MAX;
+  // A saved outing with no `route` is the rolled track of before: its track is dropped (the log, the life and the place are kept), and the resume starts a route from `pos`.
+  const route = raw.route === true;
   const whole = (v: unknown, hi = 999) => Math.round(num(v, 0, 0, hi));
   const index = (v: unknown, n: number): number | null => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < n ? (v as number) : null);
   const plans: QuestPlanSave[] = [];
@@ -46,7 +51,7 @@ export function outingV4(raw: unknown): OutingSave | null {
     return out;
   };
   const track: OutingNodeSave[] = [];
-  for (const n of list(raw.track).slice(0, max)) {
+  for (const n of route ? list(raw.track).slice(0, max) : []) {
     if (!isObj(n) || !NODE_KINDS.includes(n.kind as NodeKind)) return null;
     const node: OutingNodeSave = { kind: n.kind as NodeKind };
     // (A giver's or an objective's plan is the one it was rolled with, or the last it offered or worked: a preview, the log is the truth; none is allowed.)
@@ -55,7 +60,13 @@ export function outingV4(raw: unknown): OutingSave | null {
       if (i === null) return null;
       node.plan = i;
     }
-    if (node.kind === 'rare' && typeof n.mob === 'string') node.mob = n.mob;
+    if (typeof n.mob === 'string' && (node.kind === 'rare' || node.kind === 'fight')) node.mob = n.mob;
+    // The route's own marks: the planned spot, a grind, a fight met on the way and its spawn point.
+    const spot = pt(n.at);
+    if (spot) node.at = spot;
+    if (n.grind === true) node.grind = true;
+    if (n.met === true) node.met = true;
+    if (Number.isInteger(n.point) && (n.point as number) >= 0 && (n.point as number) < 1_000_000) node.point = n.point as number;
     // A node step is its node: without it there is nothing to gather, and no outing.
     if (node.kind === 'node') {
       if (typeof n.node !== 'string' || !n.node) return null;
@@ -72,7 +83,7 @@ export function outingV4(raw: unknown): OutingSave | null {
     if (meals > 0) node.meals = meals;
     track.push(node);
   }
-  if (!track.length) return null;
+  if (route && !track.length) return null;
   // The quest log: its entries (an older save's single `task` is a log of one, its quest read from the plan it pointed at).
   const log: QuestLogSave[] = [];
   const logEntry = (q: Obj, quest: unknown, name: unknown): void => {
@@ -95,9 +106,10 @@ export function outingV4(raw: unknown): OutingSave | null {
   const life = list(raw.life).filter(isObj).filter((l) => typeof l.name === 'string' && l.name);
   return {
     zone: raw.zone,
+    ...(route ? { route: true as const } : {}),
     plans,
     track,
-    at: whole(raw.at, track.length),
+    at: route ? whole(raw.at, track.length) : 0,
     log,
     ...(active >= 0 ? { active } : {}),
     state: oneOf(raw.state, OUTING_STATES, 'road'),

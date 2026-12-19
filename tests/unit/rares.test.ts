@@ -12,7 +12,8 @@ import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { collectionGold, collectionOf, rareKilled, rareLeft, rareUp, respawnMs, setRareDown, zoneRares } from '../../src/sim/rares.ts';
 import { questMoney } from '../../src/sim/scale.ts';
 import { durationText, money, thousands } from '../../src/sim/text.ts';
-import { eligibleMobs, planQuest, questTargets, rareMobs, rollTrack } from '../../src/sim/zone.ts';
+import { extrasFor } from '../../src/sim/zone/stops.ts';
+import { eligibleMobs, planQuest, questTargets, rareMobs } from '../../src/sim/zone.ts';
 import { holdTask, taskOf } from './helpers/quests.ts';
 
 
@@ -45,7 +46,7 @@ const alone = (g: Game) => {
 };
 /** Every step an ordinary fight, no quest in hand. */
 const plain = (g: Game) => {
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   g.zone.task = null;
 };
 /** The track's step `at` holds the zone's rare, and the group is there. */
@@ -71,7 +72,7 @@ const chat = (g: Game): string[] => g.takeEvents().flatMap((e) => (e.type === 'c
 
 describe('up or down', () => {
   it('a rare killed is away for its respawn: out of the ordinary fights, the rare steps and the rare quests; Game.step brings it back', () => {
-    const g = alone(durotar(1, { outingSteps: 30 }));
+    const g = alone(durotar(1, {}));
     const m = rareOf(g);
     const zd = g.zoneDef();
     // Its own timer, from the dump's spawns: 6 h 30.
@@ -89,8 +90,8 @@ describe('up or down', () => {
     // Without the hero, the zone's list as it is.
     expect(eligibleMobs(zd, 13, false)).toContain(m);
     expect(rareMobs(zd, 13, g.player)).toEqual([]);
-    // No rare step on a long outing, and its quest has nobody to hunt.
-    for (let i = 0; i < 20; i++) expect(rollTrack(g).some((n) => n.kind === 'rare')).toBe(false);
+    // No rare step on a long walk (the extras draw none), and its quest has nobody to hunt.
+    for (let i = 0; i < 20; i++) expect(extrasFor(g, 20_000, 5_000).some((n) => n.kind === 'rare')).toBe(false);
     expect(questTargets(g, taskOf(planQuest(g, HUNT)))).toEqual([]);
     // The time left runs down with game time, and the save keeps it: a reload changes nothing.
     for (let i = 0; i < 100; i++) g.step();
@@ -148,12 +149,12 @@ describe('up or down', () => {
   });
 
   it('a rare step meets its rare when it is up (and it counts), else it is an ordinary fight', () => {
-    const g = durotar(2, { outingSteps: 30 });
+    const g = durotar(2, {});
     rareStep(g);
     runUntil(g, () => g.zone.outing === 13);
     expect(g.player.rares[RARE]).toBe(1);
     expect(collectionOf(g)).toEqual({ total: 6, got: 1, done: false });
-    const h = durotar(2, { outingSteps: 30 });
+    const h = durotar(2, {});
     rareStep(h);
     setRareDown(h.player, RARE, 60 * MIN);
     runUntil(h, () => h.zone.phase === 'fight');
@@ -246,11 +247,10 @@ describe('collections', () => {
 
   it('a session that kills a rare replays exactly', () => {
     const content = common();
-    const init = { seed: 7, content, save: { ...trainedSave(content, { name: 'Testeur', race: 'orc', cls: 'Guerrier' }), level: 13, equipment: dollOf(content, 'Guerrier', 13, 'blue'), outingSteps: 15 } };
+    const init = { seed: 7, content, save: { ...trainedSave(content, { name: 'Testeur', race: 'orc', cls: 'Guerrier' }), level: 13, equipment: dollOf(content, 'Guerrier', 13, 'blue') } };
     const live = new Game(init);
     live.dispatch({ type: 'setInvitePolicy', policy: 'none' });
     simulate(live, 3 * MIN);
-    live.dispatch({ type: 'setOutingSteps', steps: 20 });
     simulate(live, 3 * MIN);
     expect(live.player.rares[RARE]).toBeGreaterThan(0);
     expect(rareLeft(live.player, rareOf(live))).toBeGreaterThan(0);

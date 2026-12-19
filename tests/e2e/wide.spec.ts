@@ -77,7 +77,7 @@ test('the guild window, Inspect and a stranger’s profile sit side by side, cle
     const g = (window as any).__ga.game;
     g.settings.invitePolicy = 'none';
     const mate = (name: string, extra: object) => ({ name, cls: 'Prêtre', race: 'humain', gender: 'f', role: 'heal', traits: ['pro'], known: ['pro'], hp: 100, mana: 100, level: 60, ...extra });
-    g.group.push(mate('Soigne', { temp: true, questsLeft: 2 }), mate('Bouclidur', { guild: true, cls: 'Guerrier', role: 'tank' }));
+    g.group.push(mate('Soigne', { temp: true, questsLeft: 9 }), mate('Bouclidur', { guild: true, cls: 'Guerrier', role: 'tank' }));
     g.player.guild.members.push({ name: 'Bouclidur', cls: 'Guerrier', role: 'tank', race: 'humain', gender: 'f', level: 60, loyalty: 60, gs: 120, xp: 0, traits: [], dkp: 0, online: true, nextToggle: 1e12 });
     g.touch('party', 'guild');
   });

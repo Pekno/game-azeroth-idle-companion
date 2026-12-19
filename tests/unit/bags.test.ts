@@ -431,7 +431,8 @@ describe('the bags replay', () => {
     const live = new Game({ content: CONTENT, seed: 31, save });
     live.dispatch({ type: 'setInvitePolicy', policy: 'none' });
     let bought = false;
-    for (let t = 0; t < 30 * MIN && !bought; t += CONFIG.tickMs) {
+    // (180 minutes since step 9 of #481: the first outing is a route, longer than the rolled track's first night.)
+    for (let t = 0; t < 180 * MIN && !bought; t += CONFIG.tickMs) {
       if (live.zone.shop) {
         bought = live.dispatch({ type: 'buyBag', item: SACK }) === true;
         live.dispatch({ type: 'buyBag', item: SATCHEL });
@@ -441,7 +442,8 @@ describe('the bags replay', () => {
     }
     expect(bought).toBe(true);
     simulate(live, 2 * MIN);
-    expect(live.player.bags.slice(0, 2).map((b) => b!.slots)).toEqual([12, 8]);
+    // (#481: the route's quests may have paid a bag first, so the sack is somewhere in the bags, not first: the replay below is the point.)
+    expect(live.player.bags.map((b) => b?.slots)).toContain(12);
     const again = replay({ seed: 31, content: CONTENT, save }, live.journal, live.tick);
     expect(fingerprint(again)).toBe(fingerprint(live));
     expect(again.player.bags.map((b) => b?.name)).toEqual(live.player.bags.map((b) => b?.name));

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 // This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
 import { NO_POSITIONS as CONTENT, flatGame as game } from './helpers/no-positions.ts';
-import { killPlan, taskOf } from './helpers/quests.ts';
+import { CONTENT as REAL, game as realGame } from './helpers/content.ts';
+import { holdTask, killPlan, taskOf } from './helpers/quests.ts';
 import { dollOf } from './helpers/gear.ts';
 import { PROFESSIONS, type NodeDef, type ProfessionId } from '../../src/content/types.ts';
 import { spellById } from '../../src/content/index.ts';
@@ -19,7 +20,8 @@ import { castMs, castSpell, gatherNodes, gathererFor, gatherSkillUp, heroShort, 
 import { Rng } from '../../src/sim/rng.ts';
 import { money } from '../../src/sim/text.ts';
 import type { Mate } from '../../src/sim/types.ts';
-import { nodeShare, rollTrack, type OutingNode } from '../../src/sim/zone.ts';
+import { extrasFor } from '../../src/sim/zone/stops.ts';
+import { nodeShare, type OutingNode } from '../../src/sim/zone.ts';
 
 
 /*
@@ -37,6 +39,10 @@ const TIN = CONTENT.zones.find((z) => z.id === 'zone:40')!.nodes.find((n) => n.i
 const MINING = { mining: { skill: 1, max: 75 } };
 
 /** A level 10 hero in Elwynn Forest, in a doll of blues (the engine's fights are the monsters' own), no invitation. */
+/** A walk of thirty of the old rolled slots, in yards (CONFIG.zone.route.slotYd each): what the extras are drawn over. */
+const SLOTS = 30;
+const YD = SLOTS * CONFIG.zone.route.slotYd;
+
 const heroAt = (seed: number, over: Record<string, unknown> = {}): Game => {
   const g = game(seed, { zone: ELWYNN, level: 10, equipment: dollOf(CONTENT, defaultSave(CONTENT).cls, 10, 'blue'), ...over });
   g.settings.invitePolicy = 'none';
@@ -411,21 +417,20 @@ describe('a node step', () => {
     expect(h.zone.t).toBeGreaterThanOrEqual(stepWaitMs(h) - CONFIG.tickMs);
   });
 
-  it('the node roll: for everyone at the zone\'s real share, never the first step', () => {
+  it('the node roll: for everyone at the zone\'s real share of what a walk meets', () => {
+    // (A route's extras are drawn per yard walked: `YD` is thirty of the old rolled slots.)
     let nodes = 0;
-    let steps = 0;
     for (let seed = 1; seed <= 60; seed++) {
-      const tr = heroAt(seed, { outingSteps: 30 }).zone.track;
-      expect(tr[0].kind).toBe('fight');
-      steps += tr.length;
-      for (const n of tr.filter((x) => x.kind === 'node')) {
+      for (const n of extrasFor(heroAt(seed, {}), YD, 0).filter((x) => x.kind === 'node')) {
         nodes++;
         expect(ZD.nodes).toContain(n.node);
       }
     }
     expect(nodes).toBeGreaterThan(0);
-    // Only free fights are rolled, so a track holds at most the zone's share (with the seeds' noise).
-    expect(nodes / steps).toBeLessThan(nodeShare(ZD) * 1.5);
+    // Each slot draws the zone's share: the walks hold that many, with the seeds' noise.
+    const expected = nodeShare(ZD) * SLOTS * 60;
+    expect(nodes).toBeGreaterThan(expected * 0.6);
+    expect(nodes).toBeLessThan(expected * 1.4);
   });
 
   it('nodeShare is the zone\'s nodes among its nodes and creatures; a zone with none has no share', () => {
@@ -445,42 +450,40 @@ describe('a node step', () => {
   describe('the gatherer\'s rolls', () => {
     const BARRENS = CONTENT.zones.find((z) => z.name === 'The Barrens')!;
     const SWAMP = CONTENT.zones.find((z) => z.name === 'Swamp of Sorrows')!;
-    const trackOf = (seed: number, zone: string, professions: Record<string, unknown>): OutingNode[] => heroAt(seed, { zone, outingSteps: 30, professions }).zone.track;
+    const trackOf = (seed: number, zone: string, professions: Record<string, unknown>): OutingNode[] => extrasFor(heroAt(seed, { zone, professions }), YD, 0);
     const added = (seed: number, zone: string, professions: Record<string, unknown>): OutingNode[] => {
       const plain = trackOf(seed, zone, {});
       const mine = trackOf(seed, zone, professions);
-      return mine.filter((n, i) => n.kind !== plain[i].kind);
+      // The gatherer's draws come last, on their own stream: what the zone's stream drew is the same with or without a profession.
+      expect(mine.slice(0, plain.length).map((n) => n.kind)).toEqual(plain.map((n) => n.kind));
+      return mine.slice(plain.length);
     };
 
     it('a hero with no gathering profession draws nothing, Skinning included', () => {
       for (const professions of [{}, { skinning: { skill: 1, max: 75 } }]) {
-        const g = heroAt(3, { outingSteps: 30, professions });
+        const g = heroAt(3, { professions });
         const before = g.rng.gather.state;
-        rollTrack(g);
+        extrasFor(g, YD, 0);
         expect(g.rng.gather.state).toBe(before);
       }
     });
 
     it('nothing the hero can gather in the zone: no roll and no draw', () => {
       expect(SWAMP.nodes.filter((n) => n.prof === 'mining' && n.skill <= 1)).toEqual([]);
-      const g = heroAt(3, { zone: SWAMP.id, outingSteps: 30, professions: MINING });
+      const g = heroAt(3, { zone: SWAMP.id, professions: MINING });
       const before = g.rng.gather.state;
-      rollTrack(g);
+      extrasFor(g, YD, 0);
       expect(g.rng.gather.state).toBe(before);
     });
 
-    it('only turns fights into nodes of the hero\'s pool: quests, chests, rares and PvP stay where they were', () => {
+    it('only adds nodes of the hero\'s pool: the zone\'s draws stay where they were', () => {
       for (let seed = 1; seed <= 12; seed++) {
-        const plain = trackOf(seed, ELWYNN, {});
-        const mine = trackOf(seed, ELWYNN, MINING);
-        expect(mine).toHaveLength(plain.length);
-        mine.forEach((n, i) => {
-          if (n.kind === plain[i].kind) return;
-          expect(plain[i].kind).toBe('fight');
+        const mine = added(seed, ELWYNN, MINING);
+        for (const n of mine) {
           expect(n.kind).toBe('node');
           expect(n.node!.prof).toBe('mining');
           expect(n.node!.skill).toBeLessThanOrEqual(1);
-        });
+        }
       }
     });
 
@@ -488,7 +491,7 @@ describe('a node step', () => {
       const G = CONFIG.zone.outing.gatherer;
       const full = { mining: { skill: 300, max: 300 } };
       const standing = gatherNodes(heroAt(1, { professions: full }), 'mining').standing;
-      const rolls = (Math.min(G.max, standing / G.perRoll) * 30) / CONFIG.zone.outing.per;
+      const rolls = (Math.min(G.max, standing / G.perRoll) * SLOTS) / CONFIG.zone.outing.per;
       for (let seed = 1; seed <= 6; seed++) {
         const n = added(seed, ELWYNN, full).length;
         expect(n).toBeGreaterThanOrEqual(Math.floor(rolls));
@@ -497,7 +500,7 @@ describe('a node step', () => {
       // The Barrens hold far more herbs than `max` takes.
       const herbs = { herbalism: { skill: 300, max: 300 } };
       expect(gatherNodes(heroAt(1, { zone: BARRENS.id, professions: herbs }), 'herbalism').standing / G.perRoll).toBeGreaterThan(G.max);
-      for (let seed = 1; seed <= 6; seed++) expect(added(seed, BARRENS.id, herbs)).toHaveLength((G.max * 30) / CONFIG.zone.outing.per);
+      for (let seed = 1; seed <= 6; seed++) expect(added(seed, BARRENS.id, herbs)).toHaveLength((G.max * SLOTS) / CONFIG.zone.outing.per);
     });
 
     it('each held profession rolls on its own nodes', () => {
@@ -598,7 +601,9 @@ describe('skinning', () => {
     f.mob = { ...f.mob!, skin: 'skin:113' };
     // The fight stands for a pack objective whose turn-in waits.
     f.obj = 'kill';
-    g.zone.task = taskOf(killPlan(g, f.mob!.id));
+    // The quest is in the log (ready: the fight stands for its last kill), and a turn-in is made at a giver's step: one follows this fight, as the route's hub stop would.
+    const held = holdTask(g, taskOf(killPlan(g, f.mob!.id)));
+    g.zone.track.splice(1, 0, { kind: 'quest', plan: held.plan });
     const order: string[] = [];
     for (let t = 0; t < 5 * MIN && !order.includes('turnin'); t += CONFIG.tickMs) {
       autopilot(g, { loot: 'take' });
@@ -622,7 +627,9 @@ describe('the save', () => {
 
 describe('the absence', () => {
   it('the offline report counts the nodes gathered and the skill gained', () => {
-    const g = heroAt(11, { professions: MINING });
+    // (The real world: a flat one has no places to walk between, so a walk meets no resource node.)
+    const g = realGame(11, { zone: ELWYNN, level: 10, equipment: dollOf(REAL, defaultSave(REAL).cls, 10, 'blue'), professions: MINING });
+    g.settings.invitePolicy = 'none';
     const report = catchUp(g, 2 * 60 * MIN, { minMs: 0 })!;
     expect(report.nodes).toBeGreaterThan(0);
     expect(report.professions).toHaveLength(1);

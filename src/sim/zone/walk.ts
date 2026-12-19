@@ -8,14 +8,16 @@ import { mealKinds, restock } from '../road.ts';
 import { Rng } from '../rng.ts';
 import { roadK } from '../mount.ts';
 import { encounterWeight, pullPool } from './mobs.ts';
-import { enderSpots, giverSpots, hubSpots, logWork, taskSpots } from './log.ts';
+import { enderSpots, giverSpots, hubSpots, lineSpots, logWork, taskSpots } from './log.ts';
 import { legMs, rideOf, routeAt, routeBetween, routeCut, routeMs, segMs, type Route, type RouteSeg } from './path.ts';
 import { questsReady } from '../quests.ts';
-import { deliverOnly, goalLine, lineMet } from './quests.ts';
+import { deliverOnly, giveUp, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
 import { ghostRunMs, hearthLeftMs, heroGhost, routeNow, walkHome } from './trip.ts';
 import type { OutingNode, TravelRoute, WalkKind, WalkLeg } from './types.ts';
+import { meetAlong } from './spawns.ts';
+import { checkStuck, extrasFor, routed } from './stops.ts';
 
 const W = CONFIG.zone.walk;
 const P = CONFIG.zone.pace;
@@ -235,8 +237,52 @@ function pullFrom(g: Game, from: Pt): { mob: MobDef; spots: readonly Spot[] } | 
   return { mob, spots: mob.at! };
 }
 
-/** The walk to the next step, as `nextStep` will play it: where it happens, and what it is (`flat`: no place, the walk of old, in place). */
+/**
+ * The walk to the next step, as `nextStep` will play it, with what the route meets on the way (#481): before a stop's walk (a giver, an objective, a rare, a
+ * node, a grind pull) the path is read against the spawn grid, and each point within aggro range of it is spliced in ahead of the stop as a fight on the
+ * way (`met`, once an outing), with the extras of the yards walked (a chest, a stranger, a rare, a node, enemy players). The walk returned leads to the first.
+ */
 function planLeg(g: Game): WalkLeg {
+  const z = g.zone;
+  if (z.track[z.outing] && checkStuck(g)) z.leg = null;
+  if (!routed(g)) return planStop(g);
+  // An objective stop works its own quest (logWork keeps the quest under way): the nearest one may be another, whose spot the route visits at its own stop.
+  const own = z.track[z.outing];
+  if (own?.kind === 'objective' && own.plan && !own.failed) {
+    const mine = z.log.find((t) => t.plan === own.plan && !t.done);
+    if (mine) z.task = mine;
+  }
+  const leg = planStop(g);
+  const node: OutingNode | undefined = z.track[z.outing];
+  if (!node || node.failed || node.met || leg.flat || !realWalks(g)) return leg;
+  const stop = node.kind === 'quest' || node.kind === 'objective' || node.kind === 'rare' || node.kind === 'node' || (node.kind === 'fight' && node.at);
+  if (!stop) return leg;
+  // A stop whose way is none (a zone with a grid and no path to it) is failed; the route goes on.
+  if (leg.yd > 0 && leg.from !== leg.to && !leg.route && g.content.walkGrids?.[g.player.zone]) {
+    node.failed = true;
+    // Its quest is given up (back after `quest.backLevels` levels, as any quest given up): left in the log, the refresh would make the same stop again at every step.
+    const lost = node.kind === 'objective' ? logWork(g) : null;
+    if (lost) giveUp(g, lost, 'aucun chemin n’y mène');
+    return flat(g, 'fight', z.outing);
+  }
+  if (leg.from[0] === leg.to[0] && leg.from[1] === leg.to[1]) return leg;
+  const pts = leg.route?.pts ?? [leg.from, leg.to];
+  const hits = meetAlong(g, pts, z.metPts);
+  const found: OutingNode[] = hits.map((h) => ({ kind: 'fight', met: true, mob: h.p.mob, point: h.p.i, at: [Math.round(h.meet[0]), Math.round(h.meet[1])] }));
+  for (const h of hits) z.metPts.add(h.p.i);
+  // (The extras of a stop's walk are drawn once: the walk planned again after a fight on the way covers the same ground. Only a stop of the route draws them: an extra's own walk, to a rare's or a
+  // node's spot, drew extras again, each with its own walk, and the track grew without end.)
+  const routeStop = !!node.goal || node.kind === 'quest' || node.kind === 'objective' || (node.kind === 'fight' && !!node.grind);
+  const extras = node.drawn || !routeStop ? [] : extrasFor(g, leg.yd, z.routeYd);
+  if (!node.drawn) z.routeYd += leg.yd;
+  node.drawn = true;
+  if (!found.length && !extras.length) return leg;
+  z.track.splice(z.outing, 0, ...found, ...extras);
+  return planStop(g);
+}
+
+/** The walk to the node at `z.outing` alone: where it happens, and what it is (`flat`: no place, the walk of old, in place). */
+function planStop(g: Game): WalkLeg {
   const z = g.zone;
   const step = z.outing;
   if (!realWalks(g)) return flat(g, 'fight', step);
@@ -245,11 +291,13 @@ function planLeg(g: Game): WalkLeg {
   if (!node || node.failed) return flat(g, 'fight', step);
   switch (node.kind) {
     case 'fight': {
+      // A fight with a place (a grind's camp, a point met on the way) walks there; one with none draws among the monsters near the hero.
+      if (node.at) return legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], P.walkYards, node.mob ? { mob: node.mob } : {}) ?? flat(g, 'fight', step);
       const pull = pullFrom(g, from);
       return (pull && legTo(g, 'fight', step, pull.spots, P.walkYards, { mob: pull.mob })) ?? flat(g, 'fight', step);
     }
-    case 'rare': return (node.mob?.at && legTo(g, 'fight', step, node.mob.at, P.walkYards)) || flat(g, 'fight', step);
-    case 'node': return (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
+    case 'rare': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], P.walkYards)) || (node.mob?.at && legTo(g, 'fight', step, node.mob.at, P.walkYards)) || flat(g, 'fight', step);
+    case 'node': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], 0)) || (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
     case 'quest': {
       const spots = hubSpots(g, node);
       if (spots) return legTo(g, 'giver', step, spots, 0) || flat(g, 'giver', step);
@@ -466,7 +514,7 @@ export function questMarks(g: Game): QuestMark[] {
     }
     t.plan.goals.forEach((goal, i) => {
       if (lineMet(g, t, i)) return;
-      const spots = placeSpots(g, (goal as { at?: Place[] }).at);
+      const spots = lineSpots(g, goal);
       if (spots.length) out.push({ kind: 'objective', name: t.plan.name, text: goalLine(g, t, i), goal: goal.kind, spots });
     });
     // The client's grey « ? » at the ender of a quest held and not finished.

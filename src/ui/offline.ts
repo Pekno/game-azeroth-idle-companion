@@ -206,6 +206,18 @@ export function offlineChat(r: OfflineReport, content?: Content): Seg[] {
   return lines;
 }
 
+/** The outings of the absence by cause (#481): « 4 sorties finies : 2 sacs pleins, 1 objectif atteint », the routes that fell back to a grind, the quests handed in. */
+export function outingLines(r: OfflineReport): string[] {
+  const WORDS: Array<[keyof OfflineReport['ends'], string]> = [['goal', 'objectif atteint'], ['full', 'sacs pleins'], ['out', 'provisions épuisées'], ['worn', 'équipement usé'], ['hearth', 'pierre de foyer'], ['stuck', 'itinéraire bloqué'], ['dry', 'rien à faire au journal']];
+  const ends = WORDS.filter(([k]) => r.ends[k] > 0).map(([k, w]) => `${r.ends[k]} ${w}`);
+  const out: string[] = [];
+  if (ends.length) out.push(`Sorties finies : ${ends.join(', ')}.`);
+  const fell = [r.fell.dry ? `${plural(r.fell.dry, 'sortie', 'sorties')} en chasse faute de quête` : '', r.fell.stuck ? `${plural(r.fell.stuck, 'itinéraire bloqué', 'itinéraires bloqués')}, repris en chasse` : ''].filter(Boolean);
+  if (fell.length) out.push(`${fell.join(' ; ')}.`);
+  if (r.handedIn > 0) out.push(`${plural(r.handedIn, 'quête rendue', 'quêtes rendues')} en chemin.`);
+  return out;
+}
+
 /** The summary in the veil, in the dialog's skin like the proposal's; « Continuer » calls `close`. */
 export function showOfflineSummary(app: App, r: OfflineReport, close: () => void): void {
   const g = app.game;
@@ -222,6 +234,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   const lines: string[] = [];
   const items = itemsText(r);
   lines.push(items ? `<div>Objets gardés : ${items}${r.best ? ` · le meilleur : <span class="obest" tabindex="0">${link(r.best)}</span>` : ''}</div>` : '<div class="omut">Aucun objet à garder.</div>');
+  for (const l of outingLines(r)) lines.push(`<div>${esc(l)}</div>`);
   if (r.dungeons.runs > 0) {
     const t = dungeonsText(r);
     lines.push(`<div>Donjons : ${t.head}<br><span class="omut">${t.names}</span></div>`);

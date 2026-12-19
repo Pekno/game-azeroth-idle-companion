@@ -3,6 +3,7 @@ import { questOfEntry } from '../../../src/sim/quests.ts';
 import { CONTENT } from '../helpers/content.ts';
 import { sanitizeV4, toSave } from '../../../src/save/migrate.ts';
 import { Game } from '../../../src/sim/game.ts';
+import { planQuest, questsFor } from '../../../src/sim/zone.ts';
 import { createPlayer, newSave } from '../../../src/sim/player.ts';
 import { outingSave } from '../../../src/sim/resume.ts';
 import { DEFAULT_SETTINGS } from '../../../src/sim/types.ts';
@@ -51,19 +52,19 @@ describe('sanitizeV4', () => {
     for (const bad of [undefined, 'x', 1, null]) expect(sanitizeV4({ gender: bad }, DEFAULTS).gender, String(bad)).toBe('m');
   });
 
-  // Added to v4 without a bump too: the outing length, the supplies, the restock and the return when out.
+  // Added to v4 without a bump too: the supplies, the restock and the return when out.
   it('fills in the road fields, clamped, and an older v4 save gets the defaults', () => {
-    expect(DEFAULTS).toMatchObject({ outingSteps: 10, supplies: { food: 5, drink: 5 }, restock: { food: 5, drink: 5 }, hearthWhenOut: true });
-    const s = sanitizeV4({ outingSteps: 22, supplies: { food: 3.4, drink: -2 }, restock: { food: 999, drink: 'x' }, hearthWhenOut: false }, DEFAULTS);
-    expect(s).toMatchObject({ outingSteps: 20, supplies: { food: 3, drink: 0 }, restock: { food: 40, drink: 5 }, hearthWhenOut: false });
-    expect(sanitizeV4({ outingSteps: 1 }, DEFAULTS).outingSteps).toBe(5);
-    expect(sanitizeV4({ outingSteps: 99 }, DEFAULTS).outingSteps).toBe(30);
+    expect(DEFAULTS).toMatchObject({ supplies: { food: 5, drink: 5 }, restock: { food: 5, drink: 5 }, hearthWhenOut: true });
+    const s = sanitizeV4({ supplies: { food: 3.4, drink: -2 }, restock: { food: 999, drink: 'x' }, hearthWhenOut: false }, DEFAULTS);
+    expect(s).toMatchObject({ supplies: { food: 3, drink: 0 }, restock: { food: 40, drink: 5 }, hearthWhenOut: false });
+    // (The outing's length is gone with the rolled track, #481: a saved `outingSteps` is ignored.)
+    expect('outingSteps' in sanitizeV4({ outingSteps: 22 }, DEFAULTS)).toBe(false);
     const old = sanitizeV4({ level: 5 }, DEFAULTS);
-    expect(old).toMatchObject({ outingSteps: 10, supplies: { food: 5, drink: 5 }, hearthWhenOut: true });
+    expect(old).toMatchObject({ supplies: { food: 5, drink: 5 }, hearthWhenOut: true });
     // The runtime player keeps its own copies.
     const p = createPlayer(CONTENT, old);
     p.supplies.food--;
-    expect(toSave(p)).toMatchObject({ outingSteps: 10, supplies: { food: 4, drink: 5 }, restock: { food: 5, drink: 5 } });
+    expect(toSave(p)).toMatchObject({ supplies: { food: 4, drink: 5 }, restock: { food: 5, drink: 5 } });
     expect(old.supplies.food).toBe(5);
   });
 
@@ -80,11 +81,11 @@ describe('sanitizeV4', () => {
     expect(toSave(p)).toMatchObject({ supplyLevel: { food: 15, drink: 15 }, supplyPick: { food: 5, drink: 0 } });
     expect(createPlayer(CONTENT, { ...DEFAULTS, level: 22, supplyLevel: { food: 5, drink: 1, potion: 0, mana: 0 } }).supplyLevel).toEqual({ food: 5, drink: 1, potion: 3, mana: 14 });
     // The outing's meal: its pairs; an older save's booleans (`fed`) are no meal.
-    const meal = (m: unknown) => sanitizeV4({ outing: { zone: 'zone:12', plans: [], track: [{ kind: 'fight' }], at: 0, state: 'rest', meal: m, fed: { food: true } } }, DEFAULTS).outing!.meal;
+    const meal = (m: unknown) => sanitizeV4({ outing: { zone: 'zone:12', route: true, plans: [], track: [{ kind: 'fight' }], at: 0, state: 'rest', meal: m, fed: { food: true } } }, DEFAULTS).outing!.meal;
     expect(meal({ food: { left: 12.5, rate: 9 }, drink: 'x' })).toEqual({ food: { left: 12.5, rate: 9 }, drink: { left: 0, rate: 0 } });
     expect(meal(undefined)).toEqual({ food: { left: 0, rate: 0 }, drink: { left: 0, rate: 0 } });
     // The meals on the way to a step (the outing bar's marks, 2026-10-28, without a bump): a whole count, none for garbage.
-    const meals = (v: unknown) => sanitizeV4({ outing: { zone: 'zone:12', plans: [], track: [{ kind: 'fight', meals: v }], at: 0, state: 'road' } }, DEFAULTS).outing!.track[0].meals;
+    const meals = (v: unknown) => sanitizeV4({ outing: { zone: 'zone:12', route: true, plans: [], track: [{ kind: 'fight', meals: v }], at: 0, state: 'road' } }, DEFAULTS).outing!.track[0].meals;
     expect(meals(2)).toBe(2);
     expect(meals(2.6)).toBe(3);
     expect(meals(500)).toBe(99);
@@ -125,7 +126,7 @@ describe('sanitizeV4', () => {
     expect(toSave(p).hearthCd).toBe(1_800_000);
     expect(toSave(createPlayer(CONTENT, DEFAULTS)).hearthCd).toBe(0);
     // The outing's `walk` (the ms of the walk home) and `walked` (the road walked out, #42): whole, 1..10 h, else absent.
-    const out = (walk: unknown, walked?: unknown) => sanitizeV4({ outing: { zone: DEFAULTS.zone, plans: [], track: [{ kind: 'fight' }], at: 1, state: 'inn', t: 100, walk, walked, life: [] } }, DEFAULTS, CONTENT).outing;
+    const out = (walk: unknown, walked?: unknown) => sanitizeV4({ outing: { zone: DEFAULTS.zone, route: true, plans: [], track: [{ kind: 'fight' }], at: 1, state: 'inn', t: 100, walk, walked, life: [] } }, DEFAULTS, CONTENT).outing;
     expect(out(3500.4)).toMatchObject({ state: 'inn', walk: 3500 });
     for (const bad of [0, -1, 'x', undefined, null]) expect(out(bad)?.walk, String(bad)).toBeUndefined();
     expect(out(1e12)).toMatchObject({ walk: 36_000_000 });
@@ -146,8 +147,12 @@ describe('sanitizeV4', () => {
   // The quests' entry on the outing's plans, and an objective met waiting for its turn-in (2026-10-24, without a bump).
   it('keeps the outing\'s quests by their index in the zone (−1 for none or garbage) and an objective met', () => {
     const g = new Game({ content: CONTENT, seed: 4, save: DEFAULTS });
-    const out = outingSave(g);
     const zd = g.zoneDef();
+    // (A route holds a giver and its objective when the hero has a quest to take.)
+    const plan = planQuest(g, questsFor(g, zd)[0]);
+    g.zone.track = g.zone.routeTrack = [{ kind: 'quest', plan }, { kind: 'objective', plan }];
+    const out = outingSave(g);
+    expect(out.route).toBe(true);
     expect(out.plans.length).toBeGreaterThan(0);
     for (const p of out.plans) expect(questOfEntry(zd, p.quest)?.name, p.name).toBe(p.name);
     // Written, read back: the same entries.
@@ -155,13 +160,27 @@ describe('sanitizeV4', () => {
     expect(back.plans.map((p) => p.quest)).toEqual(out.plans.map((p) => p.quest));
     // A whole number from −1, else −1 (an older save's plans have none).
     const quests = [3, -1, 1.5, -4, 'x', undefined].map((quest) => ({ name: 'Q', quest }));
-    const task = (done: unknown) => sanitizeV4({ outing: { zone: 'zone:12', plans: quests, track: [{ kind: 'fight' }], at: 0, task: { plan: 0, got: [1, 2, 'x', -3, 1e6], tries: 0, ready: true, done } } }, DEFAULTS).outing!;
+    const task = (done: unknown) => sanitizeV4({ outing: { zone: 'zone:12', route: true, plans: quests, track: [{ kind: 'fight' }], at: 0, task: { plan: 0, got: [1, 2, 'x', -3, 1e6], tries: 0, ready: true, done } } }, DEFAULTS).outing!;
     expect(task(true).plans.map((p) => p.quest)).toEqual([3, -1, -1, -1, -1, -1]);
     // (An older save's single `task` loads as a log of one, its quest read from the plan it points at: 2026-12-06.)
     expect(task(true).log).toEqual([{ quest: 3, name: 'Q', got: [1, 2, 0, 0, 999], tries: 0, turns: 0, ready: true, done: true }]);
     for (const no of [false, 'yes', 1, undefined]) expect(task(no).log, String(no)).toEqual([{ quest: 3, name: 'Q', got: [1, 2, 0, 0, 999], tries: 0, turns: 0, ready: true }]);
     // A plan of before v121 (a rolled objective, `obj`) is no outing: a new one from the inn.
-    expect(sanitizeV4({ outing: { zone: 'zone:12', plans: [{ name: 'Q', obj: 'pack', target: 'loup', need: 1, item: '', npc: 'x', quest: 3 }], track: [{ kind: 'fight' }], at: 0, task: null } }, DEFAULTS).outing).toBeNull();
+    expect(sanitizeV4({ outing: { zone: 'zone:12', route: true, plans: [{ name: 'Q', obj: 'pack', target: 'loup', need: 1, item: '', npc: 'x', quest: 3 }], track: [{ kind: 'fight' }], at: 0, task: null } }, DEFAULTS).outing).toBeNull();
+  });
+
+  // #481: an outing saved without `route` is the rolled track of before. Its track is dropped, the rest is kept, and the resume starts a route from the saved spot.
+  it('an old outing with no `route` drops its track, and resuming it starts a route from the saved spot', () => {
+    const g0 = new Game({ content: CONTENT, seed: 4, save: DEFAULTS });
+    const spot = g0.zone.at ?? [0, 0];
+    const old = { zone: DEFAULTS.zone, plans: [], track: [{ kind: 'fight' }, { kind: 'fight' }, { kind: 'fight' }], at: 2, state: 'road', pos: [Math.round(spot[0]) + 40, Math.round(spot[1]) + 40], hearth: true };
+    const s = sanitizeV4(JSON.parse(JSON.stringify({ ...DEFAULTS, outing: old })), DEFAULTS, CONTENT);
+    expect(s.outing).toMatchObject({ track: [], at: 0, hearth: true });
+    expect(s.outing!.route).toBeUndefined();
+    const g = new Game({ seed: 4, content: CONTENT, save: s });
+    expect(g.zone.routeTrack).toBe(g.zone.track);
+    expect(g.zone.outing).toBe(0);
+    expect(g.zone.at).toEqual(old.pos);
   });
 
   // The options too (2026-10-23): session-only before, saved with the hero now, without a bump.
@@ -291,6 +310,7 @@ describe('ids the content does not know', () => {
       equipment: { chest: lost },
       outing: {
         zone: DEFAULTS.zone,
+        route: true,
         plans: [],
         track: [{ kind: 'fight' }, { kind: 'fight' }],
         at: 1,
@@ -320,7 +340,7 @@ describe('ids the content does not know', () => {
     const stick = CONTENT.items['item:5375'];
     const raw = {
       ...DEFAULTS,
-      outing: { zone: DEFAULTS.zone, plans: [], track: [{ kind: 'fight' }, { kind: 'fight' }], at: 1, state: 'loot', t: 500, loot: { name: 'Brashclaw', src: 'kill', rows: [{ kind: 'item', it: stick, count: 1, won: true, prize: 'Sergeant Brashclaw' }] } },
+      outing: { zone: DEFAULTS.zone, route: true, plans: [], track: [{ kind: 'fight' }, { kind: 'fight' }], at: 1, state: 'loot', t: 500, loot: { name: 'Brashclaw', src: 'kill', rows: [{ kind: 'item', it: stick, count: 1, won: true, prize: 'Sergeant Brashclaw' }] } },
     };
     const s = sanitizeV4(JSON.parse(JSON.stringify(raw)), DEFAULTS, CONTENT);
     expect(s.outing!.loot!.rows[0]).toEqual({ kind: 'item', it: expect.objectContaining({ id: 'item:5375' }), count: 1, won: true });

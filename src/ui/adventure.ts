@@ -7,7 +7,7 @@ import { clockStr } from '../sim/text.ts';
 import { INVITE_POLICIES, LOOT_POLICIES, RECRUIT_POLICIES, ROLL_POLICIES, SUPPLY_KINDS, type InvitePolicy, type Item, type LootPolicy, type RecruitPolicy, type RollPolicy, type SupplyKind } from '../sim/types.ts';
 import { dropdown as ddHTML, onPick, type DdOption } from './dropdown.ts';
 import { cap, cbx, esc, link, linkAttr, QC } from './kit.ts';
-import { autoBagBox, autoRepairBox, autoTrainBox, healText, holdsLine, innShopBox, keepTip, KIND_NAME, pauseText, potionText, stepper, supplyPic } from './town.ts';
+import { autoBagBox, autoRepairBox, autoTrainBox, healText, innShopBox, keepTip, KIND_NAME, pauseText, potionText, stepper, supplyPic, wornMemory } from './town.ts';
 import type { AdvTab, App } from './types.ts';
 import { AUTO_TRAVEL_TIP } from './worldmap.ts';
 
@@ -62,6 +62,17 @@ const options = <K extends string>(keys: readonly K[], name: (k: K) => string): 
 const section = (title: string, body: string, hint = '', hintTip = ''): string =>
   `<section class="advs"><div class="advh">${title}${hint ? `<span class="advhn" title="${esc(hintTip)}">${hint}</span>` : ''}</div>${body}</section>`;
 
+/** « Rentrer si l’équipement < [25 %] »: the box turns the wear threshold off (0) and back to the last value; the dropdown picks it. */
+function wornBox(app: App): string {
+  const p = app.game.player;
+  if (p.wornBelow > 0) wornMemory.v = p.wornBelow;
+  const opts = CONFIG.zone.route.wornOptions.filter((v) => v > 0).map((v) => ({ value: String(v), label: `${Math.round(v * 100)} %` }));
+  const tip = 'Quand une pièce d’équipement est usée sous ce seuil et que « Réparer automatiquement » est activé : la pierre de foyer, pour que le forgeron la répare.';
+  // (One line, the threshold beside its box: a row more and the left column no longer holds without scrolling.)
+  return `<div class="advl in"><div class="dr advworn" title="${esc(tip)}" data-act="wornOff">${cbx(p.wornBelow > 0)}<span>Rentrer si l’équipement &lt;</span></div>` +
+    `${ddHTML({ id: 'advWorn', options: opts, value: String(wornMemory.v), ariaLabel: 'Seuil d’usure' })}</div>`;
+}
+
 /** The dialog's divider between two sections. */
 const DIVIDER = '<div class="mdiv advd"></div>';
 
@@ -77,14 +88,11 @@ const dropdown = (id: string, label: string, opts: DdOption[], value: string, no
 function roadSection(app: App): string {
   const g = app.game;
   const p = g.player;
-  const O = Z.outing;
-  const stepsTip = `Le nombre d’étapes d’une sortie, de ${O.min} à ${O.max}, avant la nuit à l’auberge : plus loin, les monstres frappent plus fort (la distance ne rapporte pas d’XP en plus). Compte dès la prochaine sortie.`;
   return section(
     'La route',
-    `<div class="rline advr" title="${esc(stepsTip)}">Rentrer après ${stepper('steps', p.outingSteps, O.min, O.max, O.step)} étapes</div>` +
-      holdsLine(g) +
-      box('hearthOut', p.hearthWhenOut, 'Rentrer s’il n’y a plus rien', 'Quand il faut manger ou boire et qu’il n’y a plus rien : la pierre de foyer, plutôt qu’une pause sans provisions (lente)') +
+    box('hearthOut', p.hearthWhenOut, 'Rentrer s’il n’y a plus rien', 'Quand il faut manger ou boire et qu’il n’y a plus rien : la pierre de foyer, plutôt qu’une pause sans provisions (lente)') +
       box('hearthFull', p.hearthWhenFull, 'Rentrer quand le sac est plein', 'Quand le sac n’a plus de place et qu’il y a de quoi vendre à l’aubergiste : la pierre de foyer, plutôt que de laisser le butin sur place') +
+      wornBox(app) +
       box('autoTravel', g.settings.autoTravel, 'Voyager automatiquement vers la meilleure zone', AUTO_TRAVEL_TIP),
   );
 }
@@ -241,6 +249,7 @@ export function bindAdventure(app: App, el: HTMLElement, rerender: () => void): 
       rerender();
     });
   };
+  on('advWorn', (v) => app.send({ type: 'setWornBelow', v: Number(v) }));
   on('advInv', (v) => {
     if (INVITE_POLICIES.includes(v as InvitePolicy)) app.send({ type: 'setInvitePolicy', policy: v as InvitePolicy });
   });

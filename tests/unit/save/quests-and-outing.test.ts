@@ -12,14 +12,14 @@ import { DEFAULTS } from './shared.ts';
 
 describe('the outing’s states in the save', () => {
   it('knows every state, fallen included, and falls back to the road for the rest', () => {
-    const state = (v: string) => sanitizeV4({ outing: { zone: 'zone:12', plans: [], track: [{ kind: 'fight' }], at: 0, state: v } }, DEFAULTS).outing!.state;
+    const state = (v: string) => sanitizeV4({ outing: { zone: 'zone:12', route: true, plans: [], track: [{ kind: 'fight' }], at: 0, state: v } }, DEFAULTS).outing!.state;
     for (const s of ['road', 'rest', 'dead', 'inn', 'travel', 'loot', 'fallen', 'mourn']) expect(state(s)).toBe(s);
     expect(state('asleep')).toBe('road');
   });
 });
 
 describe('the death recap and the release in the outing (2026-12-04, no bump)', () => {
-  const outing = (extra: object) => ({ zone: 'zone:12', plans: [], track: [{ kind: 'fight' }], at: 0, state: 'mourn', ...extra });
+  const outing = (extra: object) => ({ zone: 'zone:12', route: true, plans: [], track: [{ kind: 'fight' }], at: 0, state: 'mourn', ...extra });
   const read = (extra: object) => sanitizeV4({ outing: outing(extra) }, DEFAULTS).outing!;
   const hit = { ago: 120.4, by: 'Loup', spell: 'Morsure', amount: 30, over: 2, left: 0 };
 
@@ -85,7 +85,7 @@ describe('the posture in effect and a fallen demon (2026-11-16, no version bump)
       g.step();
     }
   };
-  const outing = (extra: object) => ({ zone: 'zone:12', plans: [], track: [{ kind: 'fight' }], at: 0, state: 'road', ...extra });
+  const outing = (extra: object) => ({ zone: 'zone:12', route: true, plans: [], track: [{ kind: 'fight' }], at: 0, state: 'road', ...extra });
 
   it('are sanitized field by field: a line (or none), a true flag; anything else is missing', () => {
     const read = (extra: object) => sanitizeV4({ outing: outing(extra) }, DEFAULTS).outing!;
@@ -219,7 +219,7 @@ describe('the quest log and the player\'s choices (2026-12-06, no version bump)'
 });
 
 describe('the home walk leg in the saved route (#470)', () => {
-  const read = (legs: object[]) => sanitizeV4({ outing: { zone: 'zone:12', plans: [], track: [{ kind: 'fight' }], at: 0, state: 'travel', travel: { to: 'zone:14', route: { ms: 1000, fare: 0, legs } } } }, DEFAULTS).outing!.travel!.route!.legs;
+  const read = (legs: object[]) => sanitizeV4({ outing: { zone: 'zone:12', route: true, plans: [], track: [{ kind: 'fight' }], at: 0, state: 'travel', travel: { to: 'zone:14', route: { ms: 1000, fare: 0, legs } } } }, DEFAULTS).outing!.travel!.route!.legs;
   const leg = { ms: 500, from: 'A', to: 'B' };
   it('keeps home on a walk leg and drops it from any other', () => {
     expect(read([{ ...leg, kind: 'walk', home: true }])[0].home).toBe(true);

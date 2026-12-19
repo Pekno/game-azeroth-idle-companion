@@ -28,7 +28,7 @@ const STEP = CONFIG.tickMs;
 function fighter(cls: ClassId, level: number, over: object = {}, seed = 31): Game {
   const g = new Game({ content: CONTENT, seed, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls }), level, equipment: dollOf(CONTENT, cls, level, 'blue'), ...over } });
   g.settings.invitePolicy = 'none';
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   g.takeEvents();
   return g;
 }

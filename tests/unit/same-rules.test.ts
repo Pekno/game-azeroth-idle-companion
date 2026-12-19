@@ -27,7 +27,7 @@ import type { ClassId, Mate, Role } from '../../src/sim/types.ts';
 const MIN = 60_000;
 
 const hero = (level = 40, cls: ClassId = 'Guerrier', race = 'orc', over: object = {}, seed = 7): Game => {
-  const g = new Game({ seed, content: CONTENT, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls, ...(cls === 'Guerrier' ? { role: 'tank' as const } : {}) }), zone: 'zone:44', level, equipment: dollOf(CONTENT, cls, level, 'green', cls === 'Guerrier' ? 'tank' : undefined), outingSteps: 30, ...over } });
+  const g = new Game({ seed, content: CONTENT, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls, ...(cls === 'Guerrier' ? { role: 'tank' as const } : {}) }), zone: 'zone:44', level, equipment: dollOf(CONTENT, cls, level, 'green', cls === 'Guerrier' ? 'tank' : undefined), ...over } });
   g.settings.invitePolicy = 'none';
   g.takeEvents();
   return g;
@@ -101,7 +101,7 @@ describe('an enemy player’s pet', () => {
 
   it('a PvP step: a place on the road and no honor', () => {
     const h = hero(20, 'Guerrier');
-    h.zone.track = h.zone.track.map(() => ({ kind: 'fight' as const }));
+    h.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     h.zone.task = null;
     h.zone.track[3] = { kind: 'pvp', pvp: [{ ...enemy('Traque', 'Chasseur', 'nain', 20), gs: 0.1 }] };
     h.zone.outing = 3;
@@ -257,7 +257,7 @@ describe('whoever hides slows the walk-up', () => {
     expect(g.zone.phase).toBe('come');
   };
   const road = (g: Game, enemies?: PvpEnemy[]): void => {
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.task = null;
     if (enemies) g.zone.track[g.zone.outing] = { kind: 'pvp', pvp: enemies, ready: true };
   };

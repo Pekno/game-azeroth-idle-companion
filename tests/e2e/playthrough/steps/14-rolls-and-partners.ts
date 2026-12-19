@@ -87,6 +87,9 @@ export async function rollsAndPartners(ctx: Ctx): Promise<void> {
   await expect.poll(() => page.evaluate(() => {
     const z = (window as any).__ga.game.zone;
     const kind = z.invite ? 'fight' : 'adventurer';
+    // (Off the outing's route, whose rebuild after each step would take the strangers off again; three steps at least after the one under way.)
+    z.routeTrack = null;
+    while (z.track.length < z.outing + 4) z.track.push({ kind });
     for (let i = z.outing + 1; i < z.track.length; i++) if (z.invite ? z.track[i].kind === 'adventurer' : true) z.track[i] = { kind };
     return !!z.invite;
   }), { timeout: 90_000, intervals: [500] }).toBe(true);

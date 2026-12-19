@@ -47,7 +47,7 @@ const aura = (item: string): number => CONTENT.buffs[item].aura;
 function hero(cls: ClassId = 'Guerrier', over: object = {}, seed = 31, level = 60): Game {
   const g = new Game({ content: CONTENT, seed, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls }), level, equipment: dollOf(CONTENT, cls, level, 'blue'), gold: 100_000_000, ...over } });
   g.settings.invitePolicy = 'none';
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   g.takeEvents();
   return g;
 }

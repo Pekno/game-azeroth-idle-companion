@@ -25,7 +25,7 @@ import { gainXP } from '../player.ts';
 import { petGainXP } from '../hunter-pet.ts';
 import { isHeroPet, ofOwner, petsSet } from '../pet.ts';
 import { stonePockets } from '../stones.ts';
-import { isRareRank, rareKilled, rareUp } from '../rares.ts';
+import { isRareRank, rareKilled, rareNow, rareUp } from '../rares.ts';
 import { foeCost, heroKeyPinned, potionPocket, zonePull } from '../road.ts';
 import { Rng } from '../rng.ts';
 import { mobXp } from '../scale.ts';
@@ -35,6 +35,7 @@ import { markStep } from './step.ts';
 import { creatureName, nextLine, giveUp, creditKills, cap } from './quests.ts';
 import { logWork, refreshLog } from './log.ts';
 import { stepSeen, farDamage, rezzer } from './trip.ts';
+import { killPoint } from './spawns.ts';
 import { meetLevel, rollLevel, encounterWeight, questTargets, pullPool, skullFoe } from './mobs.ts';
 import { noteOutingDeath } from './danger.ts';
 import { zoneMate } from './track.ts';
@@ -218,6 +219,8 @@ export function fightStart(g: Game): void {
   const you = g.group.length > 1 ? 'vous' : 'toi';
   const summon = task && line >= 0 ? summonOf(task.plan.goals[line], mob.id) : undefined;
   if (summon) g.say(summonLine(g, g.zoneDef(), summon, mob.name), 'dim');
+  // A rare fought is a rare seen (the goal « Traquer » lists those).
+  if (rareNode || isRareRank(rank)) g.player.rareSeen[mob.id] = rareNow(g.player);
   if (rareNode) g.say(`Un monstre rare rôde : ${mob.name}${elite ? ' (élite)' : ''} !`, 'gold');
   else if (elite) g.say(`${mob.name} se dresse devant ${you} : un élite !`, 'gold');
   else if (isRareRank(rank)) g.say(`Un monstre rare rôde : ${mob.name} !`, 'gold');
@@ -410,7 +413,7 @@ export function pvpFlee(g: Game, f: ZoneFight): void {
 }
 
 /**
- * A PvP step that came within view (CONFIG.zone.outing.seen steps ahead) is announced once, in red: the player who spots it can
+ * A PvP step that came within view (CONFIG.zone.route.ahead steps ahead) is announced once, in red: the player who spots it can
  * hearth home before it. Read every tick, so a new outing, a stretched one and a reloaded one all say it (`revealed` is saved).
  */
 export function revealPvp(g: Game): void {
@@ -616,6 +619,9 @@ export function fightEnd(g: Game): void {
   // window (lootDone), which reads the bag for the items a quest asks and finds the objective met. An objective met
   // waits for its turn-in (the reward frame, after the loot window), which counts the step.
   const t = f.obj ? z.task : null;
+  // A fight on the way (met at a spawn point of the grid) puts that point down for its respawn.
+  const met = z.track[z.outing];
+  if (met?.kind === 'fight' && met.point !== undefined) killPoint(g, met.point);
   if (t) {
     t.turns++;
     if (f.obj === 'escort' && f.line >= 0) t.got[f.line] = (t.got[f.line] ?? 0) + 1;

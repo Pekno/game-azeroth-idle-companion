@@ -11,7 +11,8 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
     g.settings.invitePolicy = 'none';
     const mate = (name: string, cls: string, role: string, extra: object) => ({ name, cls, race: 'humain', gender: 'f', role, traits: [], known: [], hp: 100, mana: 100, level: 20, ...extra });
     g.group.push(
-      mate('Soigne', 'Prêtre', 'heal', { traits: ['pro', 'ninja'], known: ['pro', 'ninja'], temp: true, questsLeft: 2 }),
+      // (Nine quests left: a route hands quests in at its first stops, and with two the partner had left before the fight below on a slow runner.)
+      mate('Soigne', 'Prêtre', 'heal', { traits: ['pro', 'ninja'], known: ['pro', 'ninja'], temp: true, questsLeft: 9 }),
       mate('Bouclidur', 'Guerrier', 'tank', { guild: true }),
       mate('Archere', 'Chasseur', 'dps', { race: 'nain' }),
     );
@@ -53,7 +54,7 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
     await expect(page.locator('#tip')).toContainText('de niveau');
     await expect(page.locator('#tip')).toContainText('pro');
     await expect(page.locator('#tip')).toContainText('ninja');
-    await expect(page.locator('#tip')).toContainText('Encore 2 quêtes');
+    await expect(page.locator('#tip')).toContainText(/Encore \d quêtes? avec toi/);
     await page.mouse.move(5, 5);
     await expect(page.locator('#tip')).toBeHidden();
   }
@@ -133,16 +134,18 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
 
   // A debuff in a fight wears the client's border in its dispel's color.
   await setSpeed(page, 8);
-  await expect.poll(() => page.evaluate(() => (window as any).__ga.game.zone.phase), { timeout: 90_000 }).toBe('fight');
-  await page.evaluate(() => {
+  // (Awaited in the page, which freezes the fight it finds: at ×8 a fight seen by a poll can be over by the next call.)
+  await page.waitForFunction(() => {
     const ga = (window as any).__ga;
-    ga.setSpeed(0);
     const f = ga.game.zone.fight;
+    const u = ga.game.zone.phase === 'fight' ? f?.combat?.units.get('m:Soigne') : null;
+    if (!u) return false;
+    ga.setSpeed(0);
     const foe = f.combat.units.get(f.foeIds[0]);
     const poison = ga.game.content.spells[744];
-    const u = f.combat.units.get('m:Soigne');
     for (let k = 0; k < 30 && !u.auras.some((a: any) => a.spell === poison); k++) f.combat.castNow(foe, poison, u);
-  });
+    return true;
+  }, undefined, { polling: 16, timeout: 90_000 });
   await expect(frame.locator('.pa .bf.bd')).toHaveCount(1, { timeout: 5_000 });
   await expect(frame.locator('.pa .bf.bd .bb')).toHaveCount(1);
   await page.screenshot({ path: `${SHOTS}/party-auras-debuff.png` });

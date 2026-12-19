@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { SHOTS, closeOpen, type Ctx } from '../fixture.ts';
+import { SHOTS, closeOpen, setSpeed, type Ctx } from '../fixture.ts';
 
 export async function dungeonQueue(ctx: Ctx): Promise<void> {
   const { page } = ctx;
@@ -11,6 +11,8 @@ export async function dungeonQueue(ctx: Ctx): Promise<void> {
   await page.locator('#find').click();
   await expect(page.locator('#wLfg')).toBeHidden();
   await expect(page.locator('#qpill')).toBeVisible();
+  // (The game frozen while the eye is read: at x8 a loaded machine saw the proposal come over it.)
+  await setSpeed(page, 0);
   // The eye: hover for the tooltip, right click for the menu that leaves the queue, left click for the finder.
   await page.locator('#qbtn').hover();
   await expect(page.locator('#tip')).toContainText('Clic droit : quitter la file');
@@ -23,14 +25,32 @@ export async function dungeonQueue(ctx: Ctx): Promise<void> {
   await expect(page.locator('#wLfg')).toBeVisible();
   await expect(page.locator('#wLfg .cat[data-c="dj"]')).toHaveClass(/\bon\b/);
   await closeOpen(page);
+  await setSpeed(page, 8);
 
-  // Proposal (a stranger may refuse once: accept again until the map shows).
+  // Proposal (a stranger may refuse once: accept again until the map shows). It lasts 12 s of game, 1.5 s at x8: the game
+  // is frozen in the page on the frame it shows, since a loaded runner took longer than that to see it, shoot it and click
+  // (the queue was lost unanswered, and the map never came).
   const pin = page.locator('#pin');
   const dmap = page.locator('#mapf');
   await expect(async () => {
-    if (await pin.isVisible() && (await pin.textContent()) === 'Entrer') {
+    const asked = await page.evaluate(() => new Promise<boolean>((done) => {
+      const ga = (window as any).__ga;
+      const end = performance.now() + 5000;
+      const look = (): void => {
+        const q = ga.game.queue;
+        if (q?.phase === 'prop' && !q.meReady) {
+          ga.setSpeed(0);
+          done(true);
+        } else if (ga.game.run || performance.now() > end) done(false);
+        else requestAnimationFrame(look);
+      };
+      look();
+    }));
+    if (asked) {
+      await expect(pin).toHaveText('Entrer');
       await page.screenshot({ path: `${SHOTS}/03-proposal.png` });
       await pin.click();
+      await setSpeed(page, 8);
     }
     await expect(dmap).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 180_000, intervals: [250] }); // sized for a loaded runner: the queue's wait and a refusal's re-queue run at game speed

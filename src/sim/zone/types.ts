@@ -125,8 +125,34 @@ export interface WalkLeg {
 }
 
 
+/** The goals of an outing (the player's one choice: Quêtes, Chasser, Récolter, Traquer). */
+export const OUTING_GOALS = ['quests', 'hunt', 'gather', 'track'] as const;
+
+/** An outing's goal: `target` is a mob id for hunt and track, a node id for gather; `count` how many to gather. */
+export interface OutingGoal {
+  kind: (typeof OUTING_GOALS)[number];
+  target?: string;
+  count?: number;
+  /** « Chasser »: the camp of the target the hero hunts at (a row of the goal window); missing: its biggest. */
+  at?: [number, number];
+}
+
 export interface OutingNode {
   kind: NodeKind;
+  /** The stop's planned spot, in yards of the zone. */
+  at?: [number, number];
+  /** A stop made of fights at a camp, for a goal that grinds (or a log with nothing workable). */
+  grind?: true;
+  /** The spawn point (an index into the zone's points, sim/zone/spawns.ts) a fight on the way was met at. */
+  point?: number;
+  /** A stop the player's goal made (a node to gather, the rare tracked): the route keeps it while it is the one under way. */
+  goal?: true;
+  /** A fight on the way, not a stop of the route. */
+  met?: true;
+  /** Just added to the route: the bar flashes it once. Runtime, never saved. */
+  fresh?: true;
+  /** Runtime only: the extras of the walk to this stop were drawn (once a stop: a walk planned again after a fight on the way draws none). */
+  drawn?: true;
   /** The quest a giver hands out, and its objective. */
   plan?: QuestPlan;
   /** The rare monster a `rare` step holds (rolled with the track). */
@@ -249,6 +275,28 @@ export interface ZoneInvite {
 }
 
 export interface ZoneState {
+  /** The outing under way's start (sim/zone/summary.ts), until its end is said; null between two. Runtime. */
+  sum: OutingSum | null;
+  /** The spawn points killed, by index: the game clock when each is up again. Runtime, not saved (#499 saves it). */
+  down: Map<number, number>;
+  /** Why the route was dropped (the bar says it), else null. */
+  stuck: string | null;
+  /** The track the route made (`routeStops`): the route's rules (refresh, the fights on the way, the stuck rule) apply only while `track` is this very array, so a track set by hand is left as it is. Runtime. */
+  routeTrack: OutingNode[] | null;
+  /** The spawn points already met on this outing's legs (spliced in as fights on the way): a point is met once an outing. Runtime. */
+  metPts: Set<number>;
+  /** The yards of the legs planned this outing (the extras' `absYd`). Runtime. */
+  routeYd: number;
+  /** The game clock of the last XP gained and of the last stop reached: the stuck rule's two clocks (stops.ts `checkStuck`). Runtime. */
+  lastGainAt: number;
+  lastStopAt: number;
+  /** The goal « Récolter »: the items gathered this outing, and the node points (sim/zone/spawns.ts `nodePoints`) already visited. Runtime. */
+  gathered: number;
+  nodePts: Set<number>;
+  /** The goal « Traquer »: the game clock the hero began to wait for the rare at its spot (null: not waiting). Runtime. */
+  waitSince: number | null;
+  /** The goal « Traquer »: the rare's stop was passed this outing (killed, or the wait over). Runtime. */
+  goalPassed: boolean;
   phase: ZonePhase;
   t: number;
   /** The class's posture in effect (a line of sim/posture.ts, or null for none): set when its cast ends, kept between fights and across a dungeon. */
@@ -399,6 +447,27 @@ export type TownPage = (typeof TOWN_PAGES)[number];
 
 /** Why the group goes back to the inn: the end of the outing, the hearthstone, nothing left to eat, a full bag, or worn-out gear. */
 export type InnWhy = 'end' | 'hearth' | 'out' | 'full' | 'worn';
+
+/**
+ * Why an outing ended: its goal was met (`goal`: the route's last stop for « Quêtes », the count or the rare), the bags were full, the provisions ran out,
+ * the gear was worn, the hearthstone was used, the route was dropped for a grind and ran out (`stuck`), or the log had nothing to work and the grind ran out (`dry`).
+ */
+export type OutingEnd = 'goal' | 'full' | 'out' | 'worn' | 'hearth' | 'stuck' | 'dry';
+
+/** What the outing under way began with (the summary at its end is the difference): the game clock, the XP points (the genre's, from level 1), the gold, and the counts it adds to. Runtime. */
+export interface OutingSum {
+  goal: OutingGoal;
+  t: number;
+  xp: number;
+  gold: number;
+  handedIn: number;
+  rares: number;
+  /** The hero's own gatherings this outing (a node, a corpse skinned) and the item ids they and the fights gave. */
+  gathers: number;
+  loot: string[];
+  /** The log had nothing to work at the start: the outing is a grind (Quêtes fell back). */
+  dry: boolean;
+}
 
 /**
  * One stretch of the way between two zones (issue #339, step 2, sim/zone/route.ts), played during the flight's `fly` leg, one after the other, one way: on foot (`walk`: across a zone's

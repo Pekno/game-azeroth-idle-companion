@@ -7,7 +7,8 @@ import { Game } from '../../src/sim/game.ts';
 import { stepWaitMs } from '../../src/sim/mount.ts';
 import { outingSave } from '../../src/sim/resume.ts';
 import { ghostRunMs, hearthLeftMs } from '../../src/sim/zone.ts';
-import { hubSpots } from '../../src/sim/zone/log.ts';
+import { hubSpots, lineSpots } from '../../src/sim/zone/log.ts';
+import { questCamps, zonePoints } from '../../src/sim/zone/spawns.ts';
 import { planQuest } from '../../src/sim/zone/quests.ts';
 import { ensureLeg, finishLeg, graveyardSpot, heroAt, heroNow, homeSpot, legProgress, nearestSpot, placeSpots, provisionsOut, realWalks, vendorSpot, walkTally } from '../../src/sim/zone/walk.ts';
 
@@ -29,7 +30,7 @@ const STRAIGHT = ((): Content => {
 
 const heroGame = (seed: number, zone = 'zone:40', race = 'humain', cls = 'Druide', over: Record<string, unknown> = {}): Game => {
   const save = trainedSave(CONTENT, { name: 'Testeur', race, cls });
-  const g = new Game({ content: STRAIGHT, seed, save: { ...save, zone, level: 18, outingSteps: 8, ...over } });
+  const g = new Game({ content: STRAIGHT, seed, save: { ...save, zone, level: 18, ...over } });
   g.settings.invitePolicy = 'none';
   return g;
 };
@@ -86,7 +87,8 @@ describe('where the hero stands', () => {
 
   it('is sanitized: a bad position is dropped, a good one rounded', () => {
     const g = heroGame(3);
-    runUntil(g, () => g.zone.outing >= 2 && g.zone.phase === 'wait');
+    // (The first stop's objective takes several fights on a route, so the test waits for the walk to the second leg, not for a second step.)
+    runUntil(g, () => g.zone.outing >= 1 && g.zone.phase === 'wait');
     const base = JSON.parse(JSON.stringify({ ...toSave(g.player), outing: outingSave(g) }));
     for (const bad of ['x', [1], [1, 2, 3], [NaN, 3], [1, Infinity], [99999, 0], null, { a: 1 }]) {
       const s = sanitizeV4({ ...base, outing: { ...base.outing, pos: bad } }, toSave(g.player));
@@ -293,5 +295,32 @@ describe('the whole of a session', () => {
     expect(heroAt(a)).toEqual(heroAt(b));
     expect(a.player.xp).toBe(b.player.xp);
     expect(outingSave(a)).toEqual(outingSave(b));
+  });
+});
+
+describe('a quest’s kill and loot lines read the spawn grid (step 3)', () => {
+  const elwynn = (): Game => heroGame(3, 'zone:12', 'humain', 'Guerrier', { level: 5 });
+  const lines = (g: Game) => g.zoneDef().quests.flatMap((q) => (q.goals ?? []).filter((x) => x.kind === 'kill' || x.kind === 'loot'));
+  const ids = (x: ReturnType<typeof lines>[number]): string[] => (x.kind === 'kill' ? [x.target, ...(x.credit ?? [])] : x.kind === 'loot' ? x.from.map((f) => f.mob) : []);
+  const members = (g: Game, goal: ReturnType<typeof lines>[number]): number[] => {
+    const set = new Set(ids(goal));
+    return zonePoints(g.zoneDef()).filter((p) => set.has(p.mob.id)).map((p) => p.i);
+  };
+
+  it('walks to a camp of its target’s points, not to the importer’s place', () => {
+    const g = elwynn();
+    const goal = lines(g).find((x) => questCamps(g, ids(x)).some((s) => s[3] >= 2))!;
+    expect(goal).toBeTruthy();
+    const spots = lineSpots(g, goal);
+    expect(spots).toEqual(questCamps(g, ids(goal)));
+    expect(spots.every((s) => s[3] >= 2)).toBe(true);
+  });
+
+  it('walks to the lone point of a target that has only one', () => {
+    const g = elwynn();
+    const goal = lines(g).find((x) => members(g, x).length === 1)!;
+    expect(goal).toBeTruthy();
+    const pt = zonePoints(g.zoneDef()).find((p) => p.i === members(g, goal)[0])!;
+    expect(lineSpots(g, goal)).toEqual([[pt.at[0], pt.at[1], 0, 1]]);
   });
 });

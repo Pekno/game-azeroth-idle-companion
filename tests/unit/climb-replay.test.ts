@@ -6,23 +6,24 @@ import { CONTENT, game, saveWith } from './helpers/content.ts';
 
 
 /*
- * A recorded session, pinned: a Durotar hero at the top of the band with auto-travel on plays 5 game hours of the autopilot,
+ * A recorded session, pinned: a hero three levels over Durotar's band with auto-travel on plays 6 game hours of the autopilot,
  * crosses a zone change and sees a down rare come back. The hash was recorded on the code BEFORE the climb's speed-up (the
  * rares' return stored as a game time, the travel question remembered): no step of that work may re-record it, a difference is a
  * bug of the optimisation, never a balance move.
  */
 
-// Seed 4 since the towns (#502: a town per inn, the trips to a class trainer or to a home town in another zone, and the first bind of the hero kept: at seed 1 the hero no longer left Durotar within five hours); seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
-const SEED = 4;
+// Three levels over the band since #481 caught up with the towns of #502 (at the band's top the hero still has kills that pay in Durotar and stays there to level 13, past any
+// horizon a test can play; over the band nothing pays him there and he leaves within five hours). 6 game hours since #481 (on the route the hero, who has no quest in Durotar and grinds there, leaves it in his fifth hour with « Sacs pleins » on by default; by the eighth someone else has killed the rare again). Seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
+const SEED = 1;
 const START = 'zone:14';
-const HOURS = 5;
+const HOURS = 6;
 const RARE_LEFT_MS = 5 * 60_000;
 const hash = (g: ReturnType<typeof game>): string => createHash('sha1').update(fingerprint(g)).digest('hex');
 
 const zone = CONTENT.zones.find((z) => z.id === START)!;
 const rare = zoneRares(zone)[0];
 const save = (): ReturnType<typeof saveWith> =>
-  saveWith({ role: 'heal', zone: START, level: zone.maxLevel, xp: 0, settings: { ...saveWith().settings, autoTravel: true }, rareDown: { [rare.id]: RARE_LEFT_MS } });
+  saveWith({ role: 'heal', zone: START, level: zone.maxLevel + 3, xp: 0, settings: { ...saveWith().settings, autoTravel: true }, rareDown: { [rare.id]: RARE_LEFT_MS } });
 
 describe('a replayed climb session', () => {
   const g = game(SEED, save());
@@ -58,7 +59,13 @@ describe('a replayed climb session', () => {
     // Before: re-recorded on 2026-12-01 after the world-import batch caught up with main (issues #10, #37, #139 and #19 on top of #5, Frost Armor's chill, the guild's versions), the old record of #5 being: bc66342c8b8c589f564b38a06813960d0800e047.
     // Before: after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
     // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
-    expect(hash(g)).toBe('dd8161de2727d49c555237bcf38c5979fafe6a25');
+    // Re-recorded on 2026-12-18, step 3 of #481: kill and loot lines walk to the grid's nearest camp, the old record being: 5fcb2c23ad5fb61cc8250f33ac8d3797371a661a.
+    // Re-recorded on 2026-12-19, step 5 of #481: the route replaces the rolled track, the old record being: b2f68c492ca65939879f25af1764ac7bad15ef76.
+    // Re-recorded on 2026-12-19 on #481's stuck-climb fixes (no extras on an extra's walk, a stop with no path given up, no distance damage on a route, the death cap's window, the planner's pardon) and the horizon of 8 hours, the old record being: 4f2eb89ff7994371039d4da26e509f623b93a2e1.
+    // Re-recorded on 2026-12-19, step 9 part B of #481: the fingerprint loses `outingSteps` (the length is gone), the old record being: 22eb187a3d7e7b559d4e3204469f6e69b9e201fe.
+    // Re-recorded on 2026-12-19 on #481's plan choice 2 (« Sacs pleins » on by default, which the fingerprint reads and which sends the hero home with a full bag) and the horizon of 6 hours, the old record being: 50a52edac4232968db693754b2dd3e9c00597ea3.
+    // Re-recorded on 2026-12-19 on #481 caught up with the towns of #502 (the night's town, the trips to a class trainer) and the hero three levels over the band, the old record being: 0053e32785f3b7faefe5074a7540d7030c4bdc9d.
+    expect(hash(g)).toBe('a5d7fa2f2f8f2a12cde0a861c9767c89a24b6a71');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

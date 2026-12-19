@@ -114,6 +114,8 @@ test('a hidden tab releases the spirit at once, and the death tip follows', asyn
     delete (document as any).visibilityState;
     document.dispatchEvent(new Event('visibilitychange'));
   });
+  // (Back on the tab, the player clicks: a modal tip waits for someone present, and a route's walks last longer than its minute.)
+  await page.mouse.click(5, 5);
   await expect
     .poll(async () => (await page.locator('#tipDialog').count()) > 0 || (await page.locator('#chat').innerText()).includes('Conseil — La mort'), { timeout: 30_000 })
     .toBe(true);

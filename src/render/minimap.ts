@@ -9,6 +9,7 @@ import { dungeonMapImage } from '../assets/dungeon-maps.ts';
 import { CW, fogMask, SCALE, type Fog } from './dungeon-map.ts';
 import { type Ctx2D } from './pixel.ts';
 import { heroWorld } from './scene-zone.ts';
+import { routeLine, routeMet } from '../sim/zone/stops.ts';
 import { destination, heroPlace, pictureStep, placeOn, zoneMapMarks, type HeroPlace, type Pt, type SegKind } from './zone-marks.ts';
 
 /** The minimap canvas's side: 3 canvas pixels per minimap pixel (56 × 3), smoothed and shown in its 112-px box. */
@@ -202,6 +203,34 @@ function drawQuestMarks(c: Ctx2D, game: Game, box: readonly number[], at: [numbe
   c.imageSmoothingEnabled = smooth;
 }
 
+/** The route of the outing (#481, step 12) under the marks: a thin pale line through the stops ahead, the swords where the fights on the way are met; clipped to the round map. */
+function drawRoute(c: Ctx2D, game: Game, to: (p: readonly number[]) => [number, number], mid: number, rim: number, k: number): void {
+  const line = routeLine(game);
+  if (line.length < 2) return;
+  c.save();
+  c.beginPath();
+  c.arc(mid, mid, rim, 0, Math.PI * 2);
+  c.clip();
+  c.beginPath();
+  line.forEach((p, i) => {
+    const [x, y] = to(p);
+    if (i === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  });
+  c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(0,0,0,.7)';
+  c.lineWidth = 2.2 * k;
+  c.stroke();
+  c.strokeStyle = 'rgba(160,220,255,.95)';
+  c.lineWidth = 1.2 * k;
+  c.stroke();
+  for (const p of routeMet(game)) {
+    const [x, y] = to(p);
+    if (Math.hypot(x - mid, y - mid) <= rim) icon(c, 'objPack', x, y, MARK_H.objective, k);
+  }
+  c.restore();
+}
+
 /**
  * The zone's marks round the hero on the picture window: its inns, flight masters, food vendors and the log's quests (a « ! » to take, a « ? » to hand in), the
  * client's icons where they stand within the round map; and the walk's destination, a dotted line from the arrow to it with its icon (held at the rim when it lies beyond).
@@ -232,6 +261,7 @@ function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, nu
     c.restore();
     held = inside ? [dx, dy] : cut.pts[cut.pts.length - 1];
   }
+  drawRoute(c, game, to, mid, rim, k);
   for (const m of zoneMapMarks(game)) {
     if (!m.ic || m.kind === 'graveyard' || m.kind === GREY_KIND || QUEST_KINDS.includes(m.kind)) continue;
     const [x, y] = to(m.at);

@@ -28,7 +28,7 @@ import { gsRefusalChance, gsShortfall } from '../../src/sim/queue.ts';
 import { bandGs, questOpensAt } from '../../src/sim/levels.ts';
 import { SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
 import { fullGreenGs } from '../../src/sim/levels.ts';
-import { currentQuest, ghostRunMs, planQuest, questsFor, questsLeft, questsOpen, questsWaitFor, questsWaitRep, repOpen, rollTrack, zoneProgress } from '../../src/sim/zone.ts';
+import { currentQuest, ghostRunMs, planQuest, questsFor, questsLeft, questsOpen, questsWaitFor, questsWaitRep, offersAt, repOpen, zoneProgress } from '../../src/sim/zone.ts';
 import { assertContent, dungeonById } from '../../src/content/index.ts';
 
 
@@ -84,6 +84,9 @@ function inRun(seed = 1): { g: Game; r: Run } {
 }
 
 const item = (over: Partial<Item>): Item => ({ name: 'Objet test', quality: 'blue', kind: 'mace', slot: 'weapon', use: ['Druide'], level: 40, price: 100, stats: [], ...over });
+
+/** The quests the zone's givers offer the hero now, in order (what a route's hub stop hands out). */
+const givers = (g: Game): number[] => offersAt(g, g.zoneDef()).map(questEntry);
 
 describe('determinism', () => {
   it('same seed and same commands, same game', () => {
@@ -150,22 +153,13 @@ describe('zone', () => {
     expect(mean).toBeLessThan(1.05);
   });
 
-  it('an outing is a track: quest givers each followed by their objective, in quest order, maybe a chest and a stranger', () => {
-    const T = CONFIG.zone.outing;
+  it('an outing is a route: a giver\'s hub first, then one objective per quest taken, handed in at their enders (#481)', () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const g = new Game({ content: CONTENT, seed });
       const tr = g.zone.track;
-      expect(tr).toHaveLength(T.nodes);
-      expect(tr[0].kind).toBe('fight');
-      const givers = tr.flatMap((n, i) => (n.kind === 'quest' ? [i] : []));
-      expect(givers).toHaveLength(Math.floor(T.nodes / T.questEvery));
-      for (const i of givers) {
-        expect(tr[i + 1].kind).toBe('objective');
-        expect(tr[i + 1].plan).toBe(tr[i].plan);
-      }
-      expect(tr[givers[0]].plan!.name).toBe(currentQuest(g)!.name);
-      expect(tr.filter((n) => n.kind === 'chest').length).toBeLessThanOrEqual(1);
-      expect(tr.filter((n) => n.kind === 'adventurer').length).toBeLessThanOrEqual(1);
+      expect(tr.length).toBeGreaterThan(0);
+      expect(tr[0].kind).toBe('quest');
+      expect(tr.every((n) => n.kind === 'quest' || n.kind === 'objective' || n.grind)).toBe(true);
     }
   });
 
@@ -175,15 +169,17 @@ describe('zone', () => {
     g.settings.invitePolicy = 'none';
     const first = currentQuest(g)!;
     expect(g.player.questsDone).toEqual([]);
-    const giver = g.zone.track.findIndex((n) => n.kind === 'quest');
-    runUntil(g, () => !!g.zone.task);
-    expect(g.zone.outing).toBe(giver + 1);
-    expect(g.zone.task!.plan.name).toBe(first.name);
-    runUntil(g, () => !g.zone.task);
-    // (Met, the quest is ready: its giver takes it at the next giver's step, or at the outing's end.)
-    expect(g.zone.log.find((t) => t.plan.name === first.name)?.done).toBe(true);
-    runUntil(g, () => g.player.questsDone.includes(questEntry(first)));
-    expect(g.zone.track[giver + 1].done).toBe(true);
+    // The route is made again once the giver has given the quests: the first quest worked is the first the log held.
+    const until = (done: () => boolean): void => {
+      for (let t = 0; !done(); t += CONFIG.tickMs) {
+        if (t > 20 * MIN) throw new Error(`still waiting after 20 min (phase ${g.zone.phase}, step ${g.zone.outing})`);
+        g.step();
+      }
+    };
+    until(() => !!g.zone.task);
+    expect(g.zone.log.some((t) => t.plan.name === first.name)).toBe(true);
+    until(() => g.zone.log.find((t) => t.plan.name === first.name)?.done === true);
+    until(() => g.player.questsDone.includes(questEntry(first)));
   });
 
   // (Each kind of the dump's goals plays out on a real quest of the world: quest-kinds.test.ts.)
@@ -214,7 +210,6 @@ describe('zone', () => {
   it('a zone’s quests are done once each: one given up comes back after the rest, and once all are done no giver comes', () => {
     const g = heroGame(5, 'Druide', 'humain', 'zone:40');
     g.settings.invitePolicy = 'none';
-    g.player.outingSteps = 30;
     const zd = g.zoneDef();
     // A hero every quest of the list is open to (levels.ts questOpensAt); the list's last quest left, the second one given up before.
     const mine = questsFor(g, zd);
@@ -231,8 +226,7 @@ describe('zone', () => {
     expect(entries(questsLeft(g))).toEqual([questEntry(last), questEntry(second)]);
     expect(zoneProgress(g, zd)).toEqual([n - 2, n]);
     expect(currentQuest(g)!.name).toBe(last.name);
-    const givers = () => rollTrack(g).flatMap((x) => (x.kind === 'quest' ? [x.plan!.quest] : []));
-    expect(givers()).toEqual([questEntry(last), questEntry(second)]);
+    expect(givers(g)).toEqual([questEntry(last), questEntry(second)]);
     // Played (a pack each, to be quick): the list's end, then the one given up.
     const play = (q: QuestDef) => {
       const plan = planQuest(g, asKill(q, normalMob(zd)));
@@ -250,9 +244,8 @@ describe('zone', () => {
     expect(g.player.questsGiven).toEqual([]);
     expect(zoneProgress(g, zd)).toEqual([n, n]);
     expect(currentQuest(g)).toBeNull();
-    // All done: no more givers, the steps stay fights.
-    expect(givers()).toEqual([]);
-    expect(rollTrack(g)).toHaveLength(30);
+    // All done: no more givers.
+    expect(givers(g)).toEqual([]);
   });
 
   it('a quest waits for the hero’s level, as in Classic: its MinLevel, and not while it is red to them', () => {
@@ -262,7 +255,6 @@ describe('zone', () => {
     expect(questOpensAt({})).toBe(1);
     const g = heroGame(5, 'Druide', 'humain', 'zone:40');
     g.settings.invitePolicy = 'none';
-    g.player.outingSteps = 30;
     const zd = g.zoneDef();
     // The list runs in the order its quests open (the importer's): the first one past the level-14 hero ends what it offers.
     g.player.level = 14;
@@ -277,20 +269,19 @@ describe('zone', () => {
     expect(questsOpen(g)).toEqual([]);
     expect(currentQuest(g)).toBeNull();
     expect(questsWaitFor(g)).toBe(questOpensAt(next));
-    // No giver meanwhile: the steps stay fights.
-    expect(rollTrack(g).filter((x) => x.kind === 'quest')).toEqual([]);
+    // No giver meanwhile.
+    expect(givers(g)).toEqual([]);
     // At its level, its giver comes.
     g.player.level = questOpensAt(next);
     expect(questsWaitFor(g)).toBe(questsLeft(g).map(questOpensAt).find((l) => l > g.player.level) ?? null);
     expect(currentQuest(g)!.name).toBe(next.name);
-    expect(rollTrack(g).find((x) => x.kind === 'quest')!.plan!.quest).toBe(questEntry(next));
+    expect(givers(g)[0]).toBe(questEntry(next));
   });
 
   it('a quest that asks a standing waits for it, last in the list: the others and those given up don’t wait behind it', () => {
     // Silithus ends on the Cenarion Circle's quests (two at Friendly, then two at Revered); a level-60 hero has done the rest.
     const g = heroGame(5, 'Druide', 'humain', 'zone:1377');
     g.settings.invitePolicy = 'none';
-    g.player.outingSteps = 30;
     g.player.level = 60;
     const zd = g.zoneDef();
     const mine = questsFor(g, zd);
@@ -313,12 +304,12 @@ describe('zone', () => {
     expect(currentQuest(g)).toBeNull();
     expect(questsWaitFor(g)).toBeNull();
     expect(questsWaitRep(g)).toBe('d’être Amical auprès de Cenarion Circle');
-    expect(rollTrack(g).filter((x) => x.kind === 'quest')).toEqual([]);
+    expect(givers(g)).toEqual([]);
     expect(repOpen(g, tail[0])).toBe(false);
     // Friendly: its giver comes, and the list then waits for Revered.
     g.player.reputations[dawn] = 3000;
     expect(currentQuest(g)!.minRep!.min).toBeLessThanOrEqual(3000);
-    expect(rollTrack(g).find((x) => x.kind === 'quest')!.plan!.quest).toBe(questEntry(currentQuest(g)!));
+    expect(givers(g)[0]).toBe(questEntry(currentQuest(g)!));
     for (const q of tail.filter((x) => x.minRep!.min <= 3000)) g.player.questsDone.push(questEntry(q));
     g.player.questsDone.sort((a, b) => a - b);
     expect(questsWaitRep(g)).toBe('d’être Révéré auprès de Cenarion Circle');
@@ -393,9 +384,8 @@ describe('zone', () => {
     // « Ouvrir la boutique chaque nuit » (off by default: then only when the restock falls short).
     g.settings.innShop = true;
     const I = CONFIG.zone.inn;
-    const N = CONFIG.zone.outing.nodes;
-    Object.assign(g.zone, { outing: N - 1, task: null });
-    g.zone.track[N - 1] = { kind: 'fight' };
+    const N = 10;
+    Object.assign(g.zone, { track: Array.from({ length: N }, () => ({ kind: 'fight' as const })), routeTrack: null, outing: N - 1, task: null });
     until(g, () => g.zone.phase === 'inn');
     expect(g.zone.outing).toBe(N);
     expect(g.takeEvents().some((e) => e.type === 'inn' && e.leg === 'hearth')).toBe(true);

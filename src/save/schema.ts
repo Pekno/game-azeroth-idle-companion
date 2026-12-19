@@ -2,7 +2,7 @@ import type { CraftSkillId, ProfessionId, TotemElement } from '../content/types.
 import type { CalendarSave, ContactSave, CraftEntry, CraftOrder, DummyTry, BgState, DungeonHabit, FormBars, HonorState, HunterPetState, StableState, FormerSave, Gender, Item, LootRule, MealKind, MemberSave, MountTier, RaidLock, Role, Settings, SlotKey, SupplyKind, TripKind } from '../sim/types.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import type { NodeKind } from '../sim/zone.ts';
-import type { TravelRoute } from '../sim/zone/types.ts';
+import type { OutingGoal, TravelRoute } from '../sim/zone/types.ts';
 
 /*
  * Save format. Bump SAVE_VERSION and SAVE_KEY whenever the shape changes,
@@ -139,11 +139,14 @@ export interface SaveV4 {
   /** The player's choice on a quest, by quest entry: `skip` (never offered by itself) or `take` (offered even if grey). Added without a version bump; missing: none. */
   questChoice: Record<string, 'skip' | 'take'>;
   /**
-   * How far an outing goes, the food and drink carried, what the inn restocks, and the return when
+   * The food and drink carried, what the inn restocks, and the return when
    * they run out. Added to v4 without a version bump, like `zone` (the owner, 2026-10-22: nothing is
    * live yet); sanitizeV4 fills them in.
    */
-  outingSteps: number;
+  /** The outing's goal, the share of wear that sends the hero home (0: off) and when each rare was last seen (game ms). Added to v4 without a bump (#481); sanitizeGoal fills them in. */
+  outingGoal: OutingGoal;
+  wornBelow: number;
+  rareSeen: Record<string, number>;
   supplies: Record<SupplyKind, number>;
   restock: Record<SupplyKind, number>;
   /**
@@ -424,7 +427,13 @@ export interface QuestLogSave {
 export interface OutingNodeSave {
   kind: NodeKind;
   plan?: number;
+  /** A `rare` step's monster, or a fight's (the route's fight met on the way), by id. */
   mob?: string;
+  /** The route's stop: its planned spot (yards of the zone), a grind at a camp, a fight met on the way and the spawn point it was met at (#481). `down` stays runtime. */
+  at?: [number, number];
+  grind?: true;
+  met?: true;
+  point?: number;
   /** A `node` step's node, by its id (`node:<entry>@<zone>`): added without a version bump (2026-11-02); a node step without it is no outing. */
   node?: string;
   /** A `pvp` step's enemy players (1-3: name, race, class, gender, role, level, gear share, ganker): added without a version bump (2026-11-03); a pvp step without them is no outing. */
@@ -441,6 +450,8 @@ export interface OutingNodeSave {
 export interface OutingSave {
   /** The zone it was rolled in: elsewhere, it is dropped. */
   zone: string;
+  /** The track is a route (#481), written always: an outing saved without it is the rolled track of before, dropped on load (empty `track`), and the resume starts a new route from `pos`. */
+  route?: true;
   plans: QuestPlanSave[];
   track: OutingNodeSave[];
   at: number;
@@ -517,7 +528,7 @@ export interface LootEntrySave {
 
 /** Fields added to v4 without a version bump: older v4 saves lack them. */
 type V4Late =
-  | 'gender' | 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt' | 'questChoice' | 'outingSteps' | 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag' | 'settings' | 'wishlist'
+  | 'gender' | 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt' | 'questChoice' | 'outingGoal' | 'wornBelow' | 'rareSeen' | 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag' | 'settings' | 'wishlist'
   | 'reputations' | 'tabards' | 'tabard' | 'potions' | 'factionItems' | 'attuned' | 'mount' | 'raidLocks' | 'calendar' | 'dkp' | 'lootLog' | 'trips' | 'achievements' | 'stats' | 'explored' | 'bossKills' | 'role' | 'respecs' | 'talents' | 'professions' | 'crafts' | 'recipes' | 'craftCds' | 'craftQueue' | 'craftOrders' | 'orderWants' | 'orderSeq' | 'spells' | 'bar' | 'formBars' | 'rares' | 'rareDown' | 'awayHabit' | 'honor' | 'hunterPet' | 'stable' | 'bg' | 'marksDone' | 'taxi' | 'collections' | 'posture' | 'totems' | 'poisons' | 'spellCds' | 'potionCd' | 'buffs' | 'autoBuffs' | 'keepFor' | 'dummyTries' | 'outing' | 'savedAt' | 'bags';
 
 /** v5 before character creation: same fields, no hero (every hero was the content's default class). */
