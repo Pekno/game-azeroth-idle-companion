@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { SHOTS, closeOpen, BREAD, onStage, type Ctx, need } from '../fixture.ts';
+import { SHOTS, closeOpen, nightAt, BREAD, onStage, type Ctx, need } from '../fixture.ts';
 
 export async function bagAndTown(ctx: Ctx): Promise<void> {
   const { page, trip, chat } = need(ctx, 'trip', 'chat');
@@ -66,15 +66,17 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
     eq.weapon.dur = Math.round(eq.weapon.maxDur * 0.45);
     eq.chest.dur = Math.round(eq.chest.maxDur * 0.6);
   }, steps);
+  // Orgrimmar has every page (issue #502: a town offers only what Classic has there; the troll's home inn has no registrar, quartermaster or dummy).
+  await nightAt(page, 'Orgrimmar');
   // (At ×8 the bar's « Une nuit » text lasts about 150 ms before the Town window opens and the text says so: either one is the night begun.)
-  await expect(trip).toHaveAttribute('aria-valuetext', /^(Une nuit à l’auberge|Chez l’aubergiste)/, { timeout: 30_000 });
+  await expect(trip).toHaveAttribute('aria-valuetext', /^(Une nuit à Orgrimmar|En ville, à Orgrimmar|Chez l’aubergiste)/, { timeout: 30_000 });
   const shop = page.locator('#wTown');
   await expect(shop).toBeVisible({ timeout: 10_000 });
   await expect(shop).toHaveClass(/\btframed\b/);
   await expect(chat).toContainText(`Tu achètes à l’aubergiste : 4 × [${BREAD}]`);
   await expect(chat).toContainText('Le forgeron répare ton équipement : ');
-  // The world names no towns: the window is the inn's; the innkeeper's tab first.
-  await expect(shop.locator('.ftitle')).toHaveText('L’auberge');
+  // The window is the town's (its name in the title); the innkeeper's tab first.
+  await expect(shop.locator('.ftitle')).toHaveText('Orgrimmar');
   const tab = (t: string) => shop.locator(`.ftabs .ftab[data-tab="${t}"]`);
   await expect(shop.locator('.ftabs .ftab')).toHaveCount(10);
   await expect(tab('inn')).toHaveClass(/\bon\b/);

@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { setSpeed, SHOTS, closeOpen, modelStacks, savedHero, type Ctx, need } from '../fixture.ts';
+import { setSpeed, SHOTS, closeOpen, townId, modelStacks, savedHero, type Ctx, need } from '../fixture.ts';
 
 export async function guildWindow(ctx: Ctx): Promise<void> {
   const { page, shop, tab, tabPage, chat } = need(ctx, 'shop', 'tab', 'tabPage', 'chat');
@@ -15,8 +15,9 @@ export async function guildWindow(ctx: Ctx): Promise<void> {
   await expect(guildWin).toContainText('/5)');
   await page.screenshot({ path: `${SHOTS}/02-window-recruits.png` });
   await closeOpen(page);
-  // Five recruits and the gold: at the inn, the registrar sells the charter; the guild window then asks for its name.
-  await page.evaluate(() => {
+  // Five recruits and the gold: the registrar sells the charter; the guild window then asks for its name. Only the capitals have one (issue #502:
+  // a town offers only what Classic has there), so the night's town is Orgrimmar, where the Horde's registrar stands.
+  await page.evaluate((town) => {
     const g = (window as any).__ga.game;
     const five = [['Bouclidur', 'Guerrier', 'tank'], ['Lumifoi', 'Prêtre', 'heal'], ['Gromak', 'Chasseur', 'dps'], ['Zul', 'Voleur', 'dps'], ['Sombrevent', 'Démoniste', 'dps']];
     for (const [name, cls, role] of five) {
@@ -24,9 +25,10 @@ export async function guildWindow(ctx: Ctx): Promise<void> {
       g.player.guild.members.push({ name, cls, role, race: 'troll', gender: 'm', level: 14, loyalty: 60, gs: 120, xp: 0, traits: role === 'heal' ? ['generous'] : [], dkp: 0, online: true, nextToggle: 1e9 });
     }
     g.player.gold += 2000;
+    g.zone.town = town;
     g.zone.shop = { t: 0 };
     g.touch('shop', 'guild');
-  });
+  }, townId('Orgrimmar'));
   await expect(shop).toBeVisible();
   await tab('guild').click();
   await expect(tab('guild')).toHaveAttribute('title', 'Charte : 5/5 signatures');
