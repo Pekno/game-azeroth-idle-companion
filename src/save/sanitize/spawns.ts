@@ -49,7 +49,7 @@ function zoneDown(raw: unknown, zd: ZoneDef | undefined): ZoneSpawnDown | null {
     for (const [k, v] of Object.entries(raw.p)) {
       const pi = whole(Number(k), 0, Infinity);
       if (left <= 0 || pi === null || pi >= nPools || String(pi) !== k) continue;
-      const ids = [...new Set(list(v).map((x) => whole(x, 0, Infinity)).filter((x): x is number => x !== null && x < Math.max(nMobs, nNodes)))].slice(0, left);
+      const ids = [...new Set(list(v).map((x) => whole(x, 0, Infinity)).filter((x): x is number => x !== null && x < nMobs + nNodes))].slice(0, left);
       left -= ids.length;
       pools[k] = ids;
     }

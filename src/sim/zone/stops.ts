@@ -13,6 +13,7 @@ import { nodeShare } from './track.ts';
 import { heroAt, heroNow, homeSpot, nearestSpot, realWalks, type Pt } from './walk.ts';
 import { routeCut } from './path.ts';
 import { roadK } from '../mount.ts';
+import { inPool } from './pools.ts';
 import { nodePoints, zonePoints } from './spawns.ts';
 import { fightable } from './danger.ts';
 import type { OutingNode } from './types.ts';
@@ -149,7 +150,7 @@ function goalStops(g: Game, from: Pt): OutingNode[] | null {
   if (goal.kind === 'gather') {
     const want = new Set<string>();
     for (const prof of PROFESSIONS) for (const n of gatherNodes(g, prof).pool) if (!goal.target || n.id === goal.target) want.add(n.id);
-    const all = nodePoints(zd).filter((p) => want.has(p.node.id));
+    const all = nodePoints(zd).filter((p) => want.has(p.node.id) && inPool(g, zd.id, 'n', p));
     if (!all.length) return null;
     const left = (goal.count ?? R.gatherCount) - z.gathered;
     const pts = all.filter((p) => !z.nodePts.has(p.i));

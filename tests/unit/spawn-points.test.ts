@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
+import { inPool } from '../../src/sim/zone/pools.ts';
 import { aggroYd, killPoint, meetAlong, pointUp, questCamps, zonePoints } from '../../src/sim/zone/spawns.ts';
 
 const ELWYNN = 'zone:12';
@@ -150,13 +151,13 @@ describe('spawn points and the aggro rule (#481 step 2)', () => {
   it('a skull on the path is met, and a rare only while it is up', () => {
     const zs = CONTENT.zones.find((z) => zonePoints(z).some((q) => q.set === undefined && !q.mob.rank && q.mob.level[0] >= 12))!;
     const g = game(7, { zone: zs.id, level: 1 });
-    const hi = zonePoints(zs).find((q) => q.set === undefined && !q.mob.rank && q.mob.level[0] >= 12)!;
+    const hi = zonePoints(zs).find((q) => q.set === undefined && !q.mob.rank && q.mob.level[0] >= 12 && inPool(g, zs.id, 'm', q))!;
     expect(hi).toBeTruthy();
     const line = (q: [number, number]): [number, number][] => [[q[0] - 5, q[1]], [q[0] + 5, q[1]]];
     expect(meetAlong(g, line(hi.at)).some((m) => m.p.i === hi.i)).toBe(true);
     const zr = CONTENT.zones.find((z) => zonePoints(z).some((q) => q.mob.rank === 'rare' || q.mob.rank === 'rareElite'))!;
     const rg = game(4, { zone: zr.id, level: 30 });
-    const rp = zonePoints(zr).find((q) => q.set === undefined && (q.mob.rank === 'rare' || q.mob.rank === 'rareElite'))!;
+    const rp = zonePoints(zr).find((q) => q.set === undefined && (q.mob.rank === 'rare' || q.mob.rank === 'rareElite') && inPool(rg, zr.id, 'm', q))!;
     expect(rp).toBeTruthy();
     const rl = line(rp.at);
     expect(meetAlong(rg, rl).some((m) => m.p.i === rp.i)).toBe(true);

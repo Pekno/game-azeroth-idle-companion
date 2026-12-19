@@ -10,6 +10,7 @@ import { mobXp } from '../scale.ts';
 import { logReady, logWorkable } from './log.ts';
 import { meetLevel, pullPool } from './mobs.ts';
 import { legMs } from './path.ts';
+import { inPool } from './pools.ts';
 import { meetAlong, nodePoints, zonePoints } from './spawns.ts';
 import { refreshRoute, routeStops } from './stops.ts';
 import { OUTING_GOALS, type OutingGoal } from './types.ts';
@@ -126,7 +127,7 @@ export function goalLines(g: Game): GoalLines {
   const hunt: HuntRow[] = rows.length ? [{ ...rows[0], target: null, at: null, label: 'le meilleur' }, ...rows.slice(0, 40)] : [];
   // Récolter: each material the hero can gather, and the time of the default count (its nearest points, one by one).
   const gather: GoalLines['gather'] = [];
-  const nodePts = nodePoints(zd);
+  const nodePts = nodePoints(zd).filter((p) => inPool(g, zd.id, 'n', p));
   for (const prof of PROFESSIONS) {
     for (const n of gatherNodes(g, prof).pool) {
       const mine = nodePts.filter((p) => p.node.id === n.id);

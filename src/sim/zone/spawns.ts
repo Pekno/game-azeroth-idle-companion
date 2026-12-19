@@ -5,6 +5,7 @@ import type { Game } from '../game.ts';
 import { rareUp } from '../rares.ts';
 import { zoneById } from '../../content/index.ts';
 import { spawnZone } from '../spawn-state.ts';
+import { inPool, leavePool } from './pools.ts';
 import type { Pt } from './walk.ts';
 
 /*
@@ -25,6 +26,9 @@ export interface SpawnPoint {
   at: Pt;
   respawnS: number;
   respawnMax: number;
+  /** Its pool in `ZoneSpawns.pools` (-1 for none) and its chance there in percent (0 when none is given): sim/zone/pools.ts. */
+  pool: number;
+  chance: number;
 }
 
 const cache = new WeakMap<ZoneDef, SpawnPoint[]>();
@@ -47,17 +51,21 @@ export function zonePoints(zd: ZoneDef): SpawnPoint[] {
     }
     const mob = zd.mobs[who];
     if (!mob) continue;
-    for (let k = 5; k + 1 < r.length; k += 2) out.push({ i: out.length, zone: zd.id, mob, ...(set === undefined ? {} : { set }), at: [r[k], r[k + 1]], respawnS: r[3], respawnMax: Math.max(r[3], r[4]) });
+    for (let k = 5; k + 1 < r.length; k += 2) out.push({ i: out.length, zone: zd.id, mob, ...(set === undefined ? {} : { set }), at: [r[k], r[k + 1]], respawnS: r[3], respawnMax: Math.max(r[3], r[4]), pool: r[1], chance: r[2] });
   }
   cache.set(zd, out);
   return out;
 }
 
-/** One resource node's spawn point: `i` its index in the zone's node points, `node` what grows there, `at` where. */
+/** One resource node's spawn point: `i` its index in the zone's node points, `node` what grows there, `at` where, `respawnS` / `respawnMax` its respawn in seconds, `pool` and `chance` as a monster's. */
 export interface NodePoint {
   i: number;
   node: NodeDef;
   at: Pt;
+  respawnS: number;
+  respawnMax: number;
+  pool: number;
+  chance: number;
 }
 
 const nodeCache = new WeakMap<ZoneDef, NodePoint[]>();
@@ -70,7 +78,7 @@ export function nodePoints(zd: ZoneDef): NodePoint[] {
   for (const r of zd.spawns?.nodes ?? []) {
     const node = zd.nodes[r[0]];
     if (!node) continue;
-    for (let k = 5; k + 1 < r.length; k += 2) out.push({ i: out.length, node, at: [r[k], r[k + 1]] });
+    for (let k = 5; k + 1 < r.length; k += 2) out.push({ i: out.length, node, at: [r[k], r[k + 1]], respawnS: r[3], respawnMax: Math.max(r[3], r[4]), pool: r[1], chance: r[2] });
   }
   nodeCache.set(zd, out);
   return out;
@@ -134,7 +142,7 @@ export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number
   for (const p of all) {
     const [x, y] = p.at;
     if (x < x0 - reach || x > x1 + reach || y < y0 - reach || y > y1 + reach) continue;
-    if (skip?.has(p.i) || !pointUp(g, zoneId, p.i)) continue;
+    if (skip?.has(p.i) || !pointUp(g, zoneId, p.i) || !inPool(g, zoneId, 'm', p)) continue;
     const mob = standing(g, zd, p);
     if (mob.rank === 'elite') continue;
     if (!rareUp(g.player, mob)) continue;
@@ -172,6 +180,7 @@ export function killPoint(g: Game, zoneId: string, i: number): void {
   const set = p.set === undefined ? undefined : zd!.spawns?.sets?.[p.set];
   if (set?.length) alt = set.indexOf(g.rng.spawn.weighted(set, (a) => a[1]));
   z.m[i] = [g.time + s * 1000, alt];
+  leavePool(g, zoneId, 'm', p);
 }
 
 /**
@@ -180,7 +189,8 @@ export function killPoint(g: Game, zoneId: string, i: number): void {
  */
 export function questCamps(g: Game, mobIds: readonly string[]): Spot[] {
   const ids = new Set(mobIds);
-  const pts = zonePoints(g.zoneDef()).filter((p) => ids.has(p.mob.id));
+  const zoneId = g.player.zone;
+  const pts = zonePoints(g.zoneDef()).filter((p) => ids.has(p.mob.id) && pointUp(g, zoneId, p.i) && inPool(g, zoneId, 'm', p));
   const camps = campsOf(pts.map((p): Pt => p.at), CAMP_RADIUS, MAX_CAMPS).filter((c) => c.members.length >= 2);
   return camps.length ? camps.map((c) => c.spot) : pts.map((p): Spot => [p.at[0], p.at[1], 0, 1]);
 }
