@@ -442,7 +442,7 @@ function snap(p: Prepared, r: number, c: number): number | null {
 /* ---------- the routes ---------- */
 
 /** The routes between two cells already made in this game (a pure function of the cells: emptied when full, nothing is saved). */
-const caches = new WeakMap<Game, Map<string, { cells: Pt[]; segs: RouteSeg[] }>>();
+const caches = new WeakMap<Game, Map<string, { cells: Pt[]; segs: RouteSeg[] } | null>>();
 
 const dist = (a: Pt, b: Pt): number => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
 
@@ -493,12 +493,13 @@ function routeBase(g: Game, from: Pt, to: Pt, zone: string, ghost: boolean, dry:
   if (!cache) caches.set(g, (cache = new Map()));
   const key = `${zone}|${sa}|${sb}${ghost ? '|g' : ''}${dry ? '|d' : ''}`;
   let mid = cache.get(key);
-  if (!mid) {
+  if (mid === undefined) {
+    // A pair with no way is kept too (null): the search of an unreachable cell walks the whole grid (≈ 100 ms), and the route asks for the same one at each replan (#481).
     const made = sa === sb ? { cells: [centre(grid, sa)], segs: [] } : core(p, sa, sb, ghost, dry);
-    if (!made) return null;
     if (cache.size >= Z.walk.path.cacheMax) cache.clear();
     cache.set(key, (mid = made));
   }
+  if (!mid) return null;
   const pts: Pt[] = [];
   const segs: RouteSeg[] = [];
   const medium = (k: number): 'land' | 'water' => (!ghost && k < N && bit(grid.water, k) ? 'water' : 'land');
