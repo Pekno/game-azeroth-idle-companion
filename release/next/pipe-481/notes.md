@@ -47,6 +47,8 @@ The climb above was stuck for five reasons, traced on seeds 1, 2 and 8 by the se
 
 The same fixes with the death cap left on the whole outing: 1 seed of 8 stuck, level 52.8 reached, 258 hours to 60 with dungeons.
 
+With « Sacs pleins » on by default (plan choice 2, applied after step 9), same block and seeds on the branch's head: 0 seed of 8 stuck, level 54.8 reached (55.1 with it off), 259.5 hours to 60 with dungeons (253.7 with it off); min/level 34 / 155 / 295 / 372 / 652 for the five brackets (36 / 174 / 287 / 363 / 607 with it off), deaths/h at 1-10 and 11-20 0.9 and 2.3 (1.6 and 2.8).
+
 ## Decisions
 
 - `setOutingGoal` (journaled) validates the kind and keeps a `target`, a `count` (gather) and an `at` (a hunt's camp, optional, added to `OutingGoal` and its sanitizer); `setWornBelow` snaps to `route.wornOptions`. A goal changed under way calls `refreshRoute`: only what follows the node under way changes.
@@ -57,7 +59,7 @@ The same fixes with the death cap left on the whole outing: 1 seed of 8 stuck, l
 - **The stuck climb's bugs** (no question): the walk to an extra draws no extras (they drew more, each with its walk: a track of 5,395 nodes); an objective stop works its own quest, and a stop no path leads to gives its quest up and is not routed again; an extra or a failed stop is no « stop reached » for the stuck clock; the planner's pardon looks at the zones that hold a quest for the hero, and `suggestZone` no longer hands back a zone he lost (the last two are on `main` too: one seed of eight stuck there).
 - **No distance damage on a route** (`farSteps`, `sim/zone/trip.ts`), chosen by the session in the owner's place, asked back in #514: `far.damage` read the node's index, which on a route counts the fights met and the extras (50 to 130 an outing for 10 to 15 rolled steps), so monsters hit up to three times as hard. The plan removes the length and does not say what the rule becomes. A track set by hand keeps it; the rest's floor and the bar's « Éloignement » line follow.
 - **On a route the death cap counts the deaths of the last 15 minutes** (`death.outingWindowMs`), chosen by the session in the owner's place, asked back in #514: three deaths in one outing closed the zone, sized on outings of 10 to 20 minutes; a route's lasts an hour or more, the zones closed one after the other and the hero ended in a gray one.
-- `tests/unit/climb-replay.test.ts` plays 8 hours (5 before): its hero has no quest in Durotar, grinds there and leaves in his seventh hour on the route.
+- « Sacs pleins » (`hearthWhenFull`) is on by default, the plan's choice 2: step 1 had left it off « until the route », and it is flipped once the route and the removal of the length are in. `tests/unit/climb-replay.test.ts` plays 6 hours (5 before): its hero has no quest in Durotar, grinds there and leaves in his fifth hour on the route.
 
 ## Open
 

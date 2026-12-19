@@ -124,8 +124,8 @@ export function defaultSave(content: Content): SaveV4 {
     supplyLevel: { food: 0, drink: 0, potion: 0, mana: 0 },
     supplyPick: { food: 0, drink: 0, potion: 0, mana: 0 },
     hearthWhenOut: true,
-    // Plan choice 2 (#481) wants this on; it moves the climb's pace and ten pinned tests, so it is flipped with the route, not before.
-    hearthWhenFull: false,
+    // On by default since the route (#481, plan choice 2): a route's outing has no length to end it, a full bag with junk to sell does.
+    hearthWhenFull: true,
     autoRepair: true,
     // « Acheter chaque nuit un plus grand sac »: off by default (the owner, 2026-11-16, measured: on, it spent the teens' cushion).
     autoBag: false,

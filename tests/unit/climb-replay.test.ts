@@ -6,16 +6,16 @@ import { CONTENT, game, saveWith } from './helpers/content.ts';
 
 
 /*
- * A recorded session, pinned: a Durotar hero at the top of the band with auto-travel on plays 8 game hours of the autopilot,
+ * A recorded session, pinned: a Durotar hero at the top of the band with auto-travel on plays 6 game hours of the autopilot,
  * crosses a zone change and sees a down rare come back. The hash was recorded on the code BEFORE the climb's speed-up (the
  * rares' return stored as a game time, the travel question remembered): no step of that work may re-record it, a difference is a
  * bug of the optimisation, never a balance move.
  */
 
-// 8 game hours since #481 (on the route the hero, who has no quest in Durotar and grinds there, leaves it in his seventh hour). Seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
+// 6 game hours since #481 (on the route the hero, who has no quest in Durotar and grinds there, leaves it in his fifth hour with « Sacs pleins » on by default; by the eighth someone else has killed the rare again). Seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
 const SEED = 1;
 const START = 'zone:14';
-const HOURS = 8;
+const HOURS = 6;
 const RARE_LEFT_MS = 5 * 60_000;
 const hash = (g: ReturnType<typeof game>): string => createHash('sha1').update(fingerprint(g)).digest('hex');
 
@@ -62,7 +62,8 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-19, step 5 of #481: the route replaces the rolled track, the old record being: b2f68c492ca65939879f25af1764ac7bad15ef76.
     // Re-recorded on 2026-12-19 on #481's stuck-climb fixes (no extras on an extra's walk, a stop with no path given up, no distance damage on a route, the death cap's window, the planner's pardon) and the horizon of 8 hours, the old record being: 4f2eb89ff7994371039d4da26e509f623b93a2e1.
     // Re-recorded on 2026-12-19, step 9 part B of #481: the fingerprint loses `outingSteps` (the length is gone), the old record being: 22eb187a3d7e7b559d4e3204469f6e69b9e201fe.
-    expect(hash(g)).toBe('50a52edac4232968db693754b2dd3e9c00597ea3');
+    // Re-recorded on 2026-12-19 on #481's plan choice 2 (« Sacs pleins » on by default, which the fingerprint reads and which sends the hero home with a full bag) and the horizon of 6 hours, the old record being: 50a52edac4232968db693754b2dd3e9c00597ea3.
+    expect(hash(g)).toBe('0053e32785f3b7faefe5074a7540d7030c4bdc9d');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {
