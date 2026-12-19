@@ -18,7 +18,7 @@ import { heroKeyPinned, noMeal } from '../road.ts';
 import { SLOTS } from '../types.ts';
 import { cap, purse } from './quests.ts';
 import { hearthLeftMs, flightMarks, flightMarksOf, homeMs, landed, travelRoute } from './trip.ts';
-import { learnHere, learnNode, payFare } from './discover.ts';
+import { learnNode, payFare } from './discover.ts';
 import { noteDecision, noteGuard, noteTravel } from './walk.ts';
 import { suggestZone, newOuting } from './track.ts';
 import { dropShift } from './cast.ts';
@@ -199,8 +199,7 @@ export function landing(g: Game): void {
   if (g.zone.decide) noteGuard(g, 'guardLanding');
   g.zone.decide = false;
   const zd = g.zoneDef();
-  // The masters of the zone are learned on arrival (a flight master stands in its Town), and those a walk passed on the way.
-  learnHere(g);
+  // Landing teaches nothing (#494/#500): the masters a walk passed on the way are learned, the zone's own when he walks past them.
   for (const id of g.zone.travel?.route?.legs.flatMap((l) => l.learn ?? []) ?? []) learnNode(g, id);
   const [done, all] = zoneProgress(g, zd);
   const wait = questsOpen(g, zd).length ? null : questsWaitFor(g, zd);

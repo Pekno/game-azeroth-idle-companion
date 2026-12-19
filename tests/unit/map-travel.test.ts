@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
 import { zoneFlights } from '../../src/ui/map-marks.ts';
-import { flightAction, panelAction, roadText, tripLine } from '../../src/ui/map-travel.ts';
+import { UNKNOWN_MASTER, flightAction, panelAction, roadText, tripLine } from '../../src/ui/map-travel.ts';
 import { glue, stageTime, tripSummary, wayText } from '../../src/ui/route-text.ts';
 import { money } from '../../src/sim/text.ts';
 import type { ZoneDef } from '../../src/content/types.ts';
@@ -9,7 +9,7 @@ import type { App } from '../../src/ui/types.ts';
 
 /* Issue #413: a click on a learned flight master's icon is the travel; the panel's action row says what is left. */
 
-const UNKNOWN_TIP = 'Maître de vol pas encore découvert : le groupe l’apprend en arrivant dans sa zone ou en passant près de lui.';
+const UNKNOWN_TIP = UNKNOWN_MASTER;
 
 function setup() {
   const g = game(3);

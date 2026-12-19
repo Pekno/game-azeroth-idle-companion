@@ -1,7 +1,7 @@
 import { zoneById } from '../../content/index.ts';
 import type { FlightLine, FlightNode, TransportDef, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
-import { linesFrom, nodeById, sideNodes, zoneNodes } from '../flights.ts';
+import { linesFrom, nodeById, zoneNodes } from '../flights.ts';
 import type { Game } from '../game.ts';
 import { homeWalkMs, roadK } from '../mount.ts';
 import { routeBetween, routeMs } from './path.ts';
@@ -9,6 +9,7 @@ import { mapOfZone, type PlaceAt } from './places.ts';
 import { boardWaitMs, boardingPoint, ridable, type Place } from './transport.ts';
 import type { Town } from '../towns.ts';
 import type { RouteLeg, TravelRoute } from './types.ts';
+import { mastersAlong } from './discover.ts';
 import { heroAt, homeSpot, realWalks, sideOf, type Pt } from './walk.ts';
 
 const F = CONFIG.zone.flight;
@@ -80,18 +81,7 @@ function groundMs(g: Game, a: Node, b: Node, k: number): { ms: number; yd: numbe
 }
 
 /** The masters (not known yet) near the straight line a walk follows: what the walker passes and learns (`flight.discoverYd`). */
-function passed(g: Game, a: Place, b: Place): string[] {
-  const out: string[] = [];
-  const dx = b.at[0] - a.at[0];
-  const dy = b.at[1] - a.at[1];
-  const len2 = dx * dx + dy * dy;
-  for (const n of sideNodes(g.content, sideOf(g), a.map)) {
-    if (g.player.taxi.includes(n.id)) continue;
-    const t = len2 > 0 ? Math.max(0, Math.min(1, ((n.at[0] - a.at[0]) * dx + (n.at[1] - a.at[1]) * dy) / len2)) : 0;
-    if (Math.hypot(n.at[0] - (a.at[0] + dx * t), n.at[1] - (a.at[1] + dy * t)) <= F.discoverYd) out.push(n.id);
-  }
-  return out;
-}
+const passed = (g: Game, a: Place, b: Place): string[] => mastersAlong(g, [a.at, b.at], a.map);
 
 /** What `routeFrom` finds: the legs in order, their time and fare. */
 export interface Found {
