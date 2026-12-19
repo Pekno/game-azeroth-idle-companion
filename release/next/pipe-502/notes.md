@@ -1,7 +1,7 @@
 ## Summary
-- Towns of the world (`src/sim/towns.ts`): each inn, each flight master's camp and the six capitals, with the people who stand in them. Nothing reads them yet (steps 2 and after).
+- Towns of the world (`src/sim/towns.ts`): each inn, each flight master's camp and the six capitals, with the people who stand in them. The sim, the Town window, the street and the map's marks read them.
 - `CONFIG.towns`: `peopleYd` 150, `joinYd` 250.
-- Home and the night's town (step 3): `homeTown` / `townNameOf` (`zone/walk.ts`), `ZoneState.town` saved as the outing's `town` (no bump, sanitized: `town:…`, at most 64 characters; a stale id loads as none), `homeSpot` and `standAt` read the towns, the sim's chat lines name the night's town. A town of another zone is named only: the leg to it comes with step 5.
+- Home and the night's town (step 3): `homeTown` / `townNameOf` (`zone/walk.ts`), `ZoneState.town` saved as the outing's `town` (no bump, sanitized: `town:…`, at most 64 characters; a stale id loads as none), `homeSpot` and `standAt` read the towns, the sim's chat lines name the night's town. Where the side has no town in the zone, the night is a real trip (`townTrip`, one leg priced as `tripTo`'s parts, drawn with `drawTravel`) from where the way home ends to the nearest town of the side that has a way; the one exception is a Horde hero on Teldrassil's island, which no transport leaves: the night is named at the nearest town and played with no leg (a stated limit).
 - Docs and fragment (step 10): `docs/sim/travel-and-town.md` (the towns, kinds, radii, pages, errands, the trainer's trip; « every town has an innkeeper and a blacksmith » and the quartermaster in every Town superseded), `docs/ui/town-and-trips.md`, `docs/save/outing-and-quests.md` (`town`, `train`), `docs/sim/offline.md`, `docs/design/balance.md`, the decisions of `combat.md` and `zones-and-quests.md`.
 
 Closes #502
@@ -34,5 +34,5 @@ The pipeline's climb (8 seeds, solo, auto-travel) and zone blocks, this branch a
 
 - Beyond the noise: `climb.mount.gain` (-0.06 → -0.04 share) and, in `zone`, `zone.solo.sinks` (0.09 → 0.15 share) and `zone.solo.out10` (0.58 → 0.92 per 10 min). Nothing else moved.
 - The slowdown sits in levels 11-30, where the class trainer's town is farther than the inn: the trainer trips are new walks. The levels 1-20 band as a whole goes from 168.9 to 175.2 minutes (the two brackets summed) (+3.7 %).
-- The climb has no metric for the share of the time spent on trainer trips; it is not measured (the `trainTrips` stat counts them, the block does not read it).
+- The share of the time spent on trainer trips: the climb now reports it (`climb.bracket.A-B.trainShare` and `.trainTrips`); the numbers come with the pipeline's measure.
 - Reported, not tuned (#494): no number was changed to hide it.

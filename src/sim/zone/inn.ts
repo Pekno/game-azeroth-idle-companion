@@ -1,4 +1,4 @@
-import { nearestTown, townById, townPages } from '../towns.ts';
+import { buildTowns, nearestTown, townById, townPages, usableTown, type Town } from '../towns.ts';
 import { TOWN_PAGES, type InnWhy, type TownPage } from './types.ts';
 import { CONFIG } from '../config.ts';
 import { autoBuyBag, bagsNews } from '../bags.ts';
@@ -13,7 +13,7 @@ import type { Game } from '../game.ts';
 import { registrarNews } from '../guild.ts';
 import { repairBill, repairGear, type RepairResult } from '../forge.ts';
 import { homeWalkMs, stablesNews, walkBackMs } from '../mount.ts';
-import { goHome, heroAt, homeTown, homeWalk, metresOf, townNameOf } from './walk.ts';
+import { goHome, heroAt, homeSpot, homeTown, homeWalk, metresOf, townNameOf } from './walk.ts';
 import { emissaryNews } from '../reputation.ts';
 import { quartermasterNews } from '../quartermaster.ts';
 import { deliverOrders } from '../artisans.ts';
@@ -58,32 +58,52 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
   z.shopDone = false;
   z.meal = noMeal();
   // The night's town (issue #502): the home town, or the nearest one that has the page the hero came for (a tab asked, the Forge for worn gear).
-  const home = homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null);
+  let home = homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null);
   const need = z.townAsk ?? (why === 'worn' ? 'forge' : null);
   const wants = home && need && !townPages(g, home).includes(need) ? nearestTown(g, heroAt(g), g.player.zone, need) : null;
   z.town = (wants ?? home)?.id ?? null;
-  // Spells wait and the outing ends (issue #502): the night is spent at the nearest town with the hero's class trainer, when his home has none; the trip is played between the way home and the night, and again on the way back.
+  // A trip between the way home and the night (issue #502): from where the way home ends to the night's town, when that is another zone's (the side has no town in this one: answer 3 of the plan, one leg priced as `tripTo`'s parts), or to the nearest town that has the hero's class trainer when spells wait and the outing ends.
   z.trainMs = 0;
-  let trip: { name: string; ms: number; fare: number } | null = null;
+  let trip: { name: string; ms: number; fare: number; train: boolean } | null = null;
+  const spot = home && home.zone !== g.player.zone ? homeSpot(g, heroAt(g)).at : null;
+  const start: Town | null = home && spot ? { ...home, id: 'town:spot', zone: g.player.zone, at: [spot[0], spot[1]] } : home;
+  // The nearest town of another zone may have no way from here (Moonglade's flight master, listed in Winterspring): the nearest one with a way takes the night.
+  if (home && start && spot && !townTrip(g, start, home)) {
+    const by = (t: Town): number => Math.hypot(t.at[0] - spot[0], t.at[1] - spot[1]);
+    const other = buildTowns(g.content).filter((t) => usableTown(g, t) && t.zone !== g.player.zone).sort((a, b) => by(a) - by(b)).find((t) => townTrip(g, start, t));
+    if (other) {
+      home = other;
+      z.town = other.id;
+    }
+  }
   if (why === 'end' && !need && home && trainWaits(g) && !townPages(g, home).includes('trainer')) {
     const to = nearestTown(g, heroAt(g), g.player.zone, 'trainer');
-    const cost = to && to.id !== home.id ? townTrip(g, home, to) : null;
+    const cost = to && start && to.id !== home.id ? townTrip(g, start, to) : null;
     if (to && cost) {
       z.town = to.id;
       z.trainMs = cost.ms;
       // The fare, out and back (townTrip priced it so the purse pays both).
       g.player.gold = Math.max(0, g.player.gold - cost.fare * 2);
-      trip = { name: to.name, ms: cost.ms, fare: cost.fare * 2 };
+      trip = { name: to.name, ms: cost.ms, fare: cost.fare * 2, train: true };
       stat(g, 'trainTrips');
+    }
+  }
+  const night = z.town ? townById(g.content, z.town) : null;
+  if (!trip && start && night && start.id === 'town:spot' && night.id !== start.id) {
+    const cost = townTrip(g, start, night);
+    if (cost) {
+      z.trainMs = cost.ms;
+      g.player.gold = Math.max(0, g.player.gold - cost.fare * 2);
+      trip = { name: night.name, ms: cost.ms, fare: cost.fare * 2, train: false };
     }
   }
   const trainSay = (): void => {
     if (!trip) return;
     const s = Math.round(trip.ms / 1000);
-    g.say(`Des sorts t’attendent : ${g.group.length > 1 ? 'le groupe part' : 'tu pars'} t’entraîner à ${trip.name} (${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')})${trip.fare > 0 ? ` · ${trip.fare} cuivre de voyage` : ''}.`, 'dim');
+    g.say(`${trip.train ? 'Des sorts t’attendent' : 'Aucune ville de ton camp dans cette zone'} : ${g.group.length > 1 ? 'le groupe part' : 'tu pars'} ${trip.train ? 't’entraîner' : 'passer la nuit'} à ${trip.name} (${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')})${trip.fare > 0 ? ` · ${trip.fare} cuivre de voyage` : ''}.`, 'dim');
   };
   // (The first leg still goes home; the trip to the trainer's town is said on its own line.)
-  const inn = trip && home ? home.name : townNameOf(g);
+  const inn = trip && !trip.train ? homeSpot(g, heroAt(g)).name : trip && home ? home.name : townNameOf(g);
   const stones = stonesText(g);
   const at = `étape ${z.outing}/${z.track.length}`;
   // The Hearthstone is on its hour's cooldown (Classic's): the group walks back the road it walked out, every walk between two pulls

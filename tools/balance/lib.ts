@@ -1601,7 +1601,7 @@ export interface ClimbSeed {
    */
   log: Array<{ sec: number; sum: number; peak: number; hubs: number; handedIn: number; credited: number; shared: number }>;
   /** By bracket: the outings that ended (the way home began) and those of them that walked home, the Hearthstone being on its cooldown (v121). */
-  homes: Array<{ outings: number; walks: number; hearths: number }>;
+  homes: Array<{ outings: number; walks: number; hearths: number; trainTrips: number; trainMs: number }>;
   /** By bracket, at the end of it: the zones of the bracket with a quest left that opened within it, and those quests. */
   left: Array<{ zones: number; quests: number } | undefined>;
   /** Dungeon runs finished, by bracket (the climb that queues). */
@@ -1682,7 +1682,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0, deaths: 0 }));
   const logs: ClimbSeed['log'] = BRACKETS.map(() => ({ sec: 0, sum: 0, peak: 0, hubs: 0, handedIn: 0, credited: 0, shared: 0 }));
   let tally = { hubs: 0, handedIn: 0, credited: 0, shared: 0 };
-  const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0, hearths: 0 }));
+  const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0, hearths: 0, trainTrips: 0, trainMs: 0 }));
   const left: ClimbSeed['left'] = BRACKETS.map(() => undefined);
   const runs = BRACKETS.map(() => 0);
   const levelMin: ClimbSeed['levelMin'] = [];
@@ -1756,7 +1756,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
     // One second at a time: the time in a PvP fight, and in the ghost run a PvP death caused, is read off the phase.
     for (let k = 0; k < 5; k++) {
       const [q0, u0, r0, x0, inRun0] = [statOf(g, 'questsDone'), statOf(g, 'questsGivenUp'), statOf(g, 'dungeonsDone'), totalXp(g.player.level, g.player.xp), g.mode !== 'zone'];
-      const [po0, h0, wh0, de0] = [statOf(g, 'questsPutOff'), statOf(g, 'hearths'), statOf(g, 'walksHome'), statOf(g, 'deaths')];
+      const [po0, h0, wh0, de0, tt0] = [statOf(g, 'questsPutOff'), statOf(g, 'hearths'), statOf(g, 'walksHome'), statOf(g, 'deaths'), statOf(g, 'trainTrips')];
       simulate(g, 1000, pilot);
       opts.watch?.(g);
       if (totalXp(g.player.level, g.player.xp) > x0) xpAt = g.time;
@@ -1781,6 +1781,11 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       homes[bi].walks += walked;
       homes[bi].hearths += statOf(g, 'hearths') - h0;
       homes[bi].outings += walked + (statOf(g, 'hearths') - h0);
+      // The trip to a class trainer's town (issue #502): taken this second, out and back (the night's `train` leg and the way back are as long).
+      if (statOf(g, 'trainTrips') > tt0) {
+        homes[bi].trainTrips += statOf(g, 'trainTrips') - tt0;
+        homes[bi].trainMs += 2 * g.zone.trainMs;
+      }
       // The quest in hand: its main line's kind, the first goal that isn't a `bring` given by its giver (a quest with no other line is a « deliver »: go and see the ender).
       const task = g.zone.task;
       if (task) lastObj = task.plan.goals.find((x) => !(x.kind === 'bring' && x.via === 'given'))?.kind ?? 'deliver';

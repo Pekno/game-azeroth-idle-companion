@@ -69,7 +69,7 @@ describe('the trip to a class trainer', () => {
     expect(g.zone.trainMs).toBe(0);
   });
 
-  it('replays the same', () => {
+  it('is the same in a second game of the same seed', () => {
     const a = warrior(7);
     const b = warrior(7);
     startInn(a, 'end');

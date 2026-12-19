@@ -336,6 +336,8 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
       const gaveUp = r.quests.map((q) => q[bi].gaveUp);
       const kinds = [...new Set(r.quests.flatMap((q) => Object.keys(q[bi].gaveUpBy)))].sort();
       const walks = r.homes.flatMap((x) => (x[bi].outings > 0 ? [x[bi].walks / x[bi].outings] : []));
+      // The share of the bracket's time spent on trainer trips (issue #502), out and back.
+      const trainShare = r.homes.flatMap((x, k) => (hours[k] > 0 ? [x[bi].trainMs / 3_600_000 / hours[k]] : []));
       const putOff = r.quests.map((q) => q[bi].putOff);
       const deathsH = r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].deaths / hours[k]] : []));
       // The quest log: its average and peak size, the quests handed in per giver step that did something, the share of the kills that paid two or more quests.
@@ -354,6 +356,8 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         out.metric(`${k}.deathsH`, `Levels ${a}-${b}: the hero's deaths per hour, every fight (${what})`, deathsH.length ? deathsH : NaN, { unit: 'deaths/h', col: 'deaths/h' });
         // The way home (v121): the share of the bracket's outings that ended on foot, the Hearthstone being on its hour's cooldown.
         out.metric(`${k}.walksHome`, `Levels ${a}-${b}: share of the outings that walked home, the Hearthstone on its cooldown (${what})`, walks.length ? walks : NaN, { unit: 'share', col: 'walk home' });
+        out.metric(`${k}.trainShare`, `Levels ${a}-${b}: share of the time spent on trips to a class trainer's town, out and back (${what})`, trainShare.length ? trainShare : NaN, { unit: 'share', col: 'trainer trips' });
+        out.metric(`${k}.trainTrips`, `Levels ${a}-${b}: trips to a class trainer's town (${what})`, r.homes.map((x) => x[bi].trainTrips), { unit: 'trips', col: 'trainer trips (n)' });
         // The quest log (2026-12-06): how full it is, what a giver step hands in, and the kills that pay several quests at once.
         out.metric(`${k}.logAvg`, `Levels ${a}-${b}: quests held in the log, average over the time in the zone (${what})`, logAvg.length ? logAvg : NaN, { unit: 'quests', col: 'log size' });
         out.metric(`${k}.logPeak`, `Levels ${a}-${b}: quests held in the log, peak (${what})`, logPeak.length ? logPeak : NaN, { unit: 'quests', col: 'log peak' });

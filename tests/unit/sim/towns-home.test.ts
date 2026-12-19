@@ -40,6 +40,30 @@ describe('the home town', () => {
     expect(g.zone.town).toBe(t.id);
   });
 
+  it('is one real trip, not the old graveyard, where the side has no town in the zone', () => {
+    const g = hero('orc', 'zone:44');
+    g.player.gold = 100_000;
+    const gold = g.player.gold;
+    startInn(g, 'end');
+    expect(townById(CONTENT, g.zone.town!)!.zone).not.toBe('zone:44');
+    expect(g.zone.trainMs).toBeGreaterThan(0);
+    expect(g.player.gold).toBeLessThanOrEqual(gold);
+  });
+
+  it('ends at a real town, with a trip, for every zone and both sides', () => {
+    for (const race of ['orc', 'human']) {
+      for (const z of CONTENT.zones) {
+        const g = hero(race, z.id);
+        g.player.gold = 100_000;
+        startInn(g, 'end');
+        const t = townById(CONTENT, g.zone.town!);
+        expect(t, `${race} ${z.id}`).not.toBeNull();
+        // (A Horde hero on Teldrassil's island has no transport off it: the one pair with no way.)
+        if (t!.zone !== z.id && !(race === 'orc' && z.id === 'zone:141')) expect(g.zone.trainMs, `${race} ${z.id}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('is a real town for every zone and both sides', () => {
     for (const race of ['orc', 'human']) {
       for (const z of CONTENT.zones) {
@@ -49,7 +73,7 @@ describe('the home town', () => {
     }
   });
 
-  it('is the same on a replay', () => {
+  it('is the same in a second game of the same seed', () => {
     const a = hero('orc', 'zone:14');
     const b = hero('orc', 'zone:14');
     startInn(a, 'end');

@@ -60,10 +60,10 @@ describe("the night's errands", () => {
 
   it('open no window in a town with no page', () => {
     const g = hero('orc', 'zone:14');
-    const town = buildTowns(CONTENT).find((t) => townPages(g, t).length === 0 && (!t.side || t.side === 'horde'));
-    if (!town) return;
+    const town = buildTowns(CONTENT).find((t) => townPages(g, t).length === 0);
+    expect(town).toBeTruthy();
     g.zone.phase = 'inn';
-    g.zone.town = town.id;
+    g.zone.town = town!.id;
     g.zone.townAsk = 'forge';
     openShop(g, true);
     expect(g.zone.shop).toBeNull();
