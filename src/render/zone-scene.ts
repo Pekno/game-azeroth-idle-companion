@@ -40,6 +40,7 @@ import { flightScale, flightSlots, flyerShadow } from './flight.ts';
 import { drawInnStay, type TownSpot, type TownView } from './inn-scene.ts';
 import type { FxDirector } from './fx-director.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
+import { mobAt } from '../sim/zone/pack.ts';
 import { aheadFoeSpec, aheadMob, zoneFoeSpec } from './foe-looks.ts';
 import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foePose, foeKey, foeSprite, type FoeSpec, type MonsterPose } from './monsters.ts';
 import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves } from './party-moves.ts';
@@ -301,8 +302,8 @@ function fightIn(game: Game, f: ZoneFight, party: readonly Fighter[], mobX: numb
     afk: f.inc === 'afk' ? f.who : null,
     big: f.elite,
     // Enemy players are characters: the melee's reach and the height of an actor, not of a display.
-    reach: f.mob ? reachOf(zoneFoeSpec(game, f.mob, 0, f)) : PVP_REACH,
-    height: f.mob ? (i) => foeHeight(zoneFoeSpec(game, f.mob!, i, f)) : (i) => pvpHeight(game, f, i),
+    reach: f.mob ? reachOf(zoneFoeSpec(game, mobAt(f, 0)!, 0, f)) : PVP_REACH,
+    height: f.mob ? (i) => foeHeight(zoneFoeSpec(game, mobAt(f, i)!, i, f)) : (i) => pvpHeight(game, f, i),
     victim: (id) => f.combat.units.get(id)?.target ?? null,
     closeMs: CONFIG.combat.closeMs,
     morph: morphLook(game),
@@ -508,7 +509,7 @@ function leaveOnRoad(game: Game, w: WalkView, mobX: number, choreo: Choreo, v: Z
     const followed = choreo.follows(F);
     foeSpots(mobX, F).forEach(([x, feet], i) => {
       const since = choreo.foeSince(i);
-      leaveBehind(w, { kind: 'corpse', spec: zoneFoeSpec(game, F.mob!, i, F), fell: game.time - (since >= 0 ? since : followed ? 0 : CORPSE_MS / 2), of: F }, choreo.foeX(i) ?? x, feet);
+      leaveBehind(w, { kind: 'corpse', spec: zoneFoeSpec(game, mobAt(F, i)!, i, F), fell: game.time - (since >= 0 ? since : followed ? 0 : CORPSE_MS / 2), of: F }, choreo.foeX(i) ?? x, feet);
     });
   }
   if (w.event && w.event !== z.event) {
@@ -1043,7 +1044,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       const fa = frame?.foes[i];
       const x = fa?.x ?? spotX;
       // Turned into a sheep, it is drawn as one: the sheep's sheet, size and shadow (render/monsters.ts foeDress).
-      const spec = zoneFoeSpec(game, F.mob!, i, F);
+      const spec = zoneFoeSpec(game, mobAt(F, i)!, i, F);
       const look = foeDress(spec, fa);
       const [pose, fr] = foePose(look, fa, now, i, charging ? foeFrame(w, monsterClip(foeKey(spec), 'walk'), i) : undefined);
       const dx = fa?.alive ? fa.dx : 0;

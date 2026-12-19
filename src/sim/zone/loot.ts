@@ -18,6 +18,7 @@ import type { Item, Mate, Trait } from '../types.ts';
 import { afterStep } from './step.ts';
 import { finishObjective, refreshLog } from './log.ts';
 import type { Pickup } from './types.ts';
+import { skinnable } from './pack.ts';
 import { startGather, restOrWait } from './cast.ts';
 import { zoneLeave } from './invite.ts';
 
@@ -162,14 +163,15 @@ export function lootDone(g: Game): void {
   const f = z.fight;
   if (f && !f.skinned && f.combat.over === 'win') {
     f.skinned = true;
-    if (f.mob?.skin) {
-      const req = skinReq(f.level);
+    const sk = skinnable(f);
+    if (sk?.mob.skin) {
+      const req = skinReq(sk.level);
       const who = gathererFor(g, 'skinning', req);
       if (who) {
-        z.cast = { line: null, spell: 0, ms: 0, why: 'skin', from: 0, gather: { prof: 'skinning', who, req, left: f.mobs, pickup: [], name: f.name, src: 'skin', loot: f.mob.skin, uses: 0 } };
+        z.cast = { line: null, spell: 0, ms: 0, why: 'skin', from: 0, gather: { prof: 'skinning', who, req, left: sk.n, pickup: [], name: sk.mob.name, src: 'skin', loot: sk.mob.skin, uses: 0 } };
         return startGather(g);
       }
-      if (heroShort(g, 'skinning', req)) g.say(`Il te faudrait ${profName(g.content, 'skinning')} (${req}) pour dépecer ${f.name}.`, 'faint');
+      if (heroShort(g, 'skinning', req)) g.say(`Il te faudrait ${profName(g.content, 'skinning')} (${req}) pour dépecer ${sk.mob.name}.`, 'faint');
     }
   }
   const stood = z.phase === 'loot' ? z.t : 0;

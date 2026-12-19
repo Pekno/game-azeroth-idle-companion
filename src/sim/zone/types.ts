@@ -137,6 +137,13 @@ export interface OutingGoal {
   at?: [number, number];
 }
 
+/** One monster of a pack: who stands at the spawn point `point` of zone `zone` (sim/zone/spawns.ts). */
+export interface PackMember {
+  mob: MobDef;
+  point: number;
+  zone: string;
+}
+
 export interface OutingNode {
   kind: NodeKind;
   /** The stop's planned spot, in yards of the zone. */
@@ -145,6 +152,8 @@ export interface OutingNode {
   grind?: true;
   /** The spawn point (an index into the zone's points, sim/zone/spawns.ts) a fight on the way was met at. */
   point?: number;
+  /** The monsters that stand together and fight as one (a fight on the way): each is its own foe, and each of its points goes down on the win. Without it, the fight is one monster's. */
+  pack?: PackMember[];
   /** A stop the player's goal made (a node to gather, the rare tracked): the route keeps it while it is the one under way. */
   goal?: true;
   /** A fight on the way, not a stop of the route. */
@@ -250,6 +259,11 @@ export interface ZoneFight {
   seq: number;
   /** The monster fought; null in a PvP fight (`pvp`: the enemy players, healer first, in the order of `foeIds`). */
   mob: MobDef | null;
+  /** A pack's monsters (`OutingNode.pack`), one per foe at the pull; the fight's `mob` is the first. Unset: every foe is `mob`. */
+  pack?: PackMember[];
+  /** A pack's foe id → its monster and its level (reinforcements included): read with `mobOf` (sim/zone/pack.ts), never directly. */
+  foeMob?: Map<string, MobDef>;
+  foeLevel?: Map<string, number>;
   pvp: PvpEnemy[] | null;
   /** The enemy players' pets, in the order of `foeIds` after the players (combat-party.ts enemyPets). */
   pvpPets?: ReturnType<typeof enemyPets>;

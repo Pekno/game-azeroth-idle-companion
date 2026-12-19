@@ -7,6 +7,7 @@ import { walking } from '../render/walk.ts';
 import { walkLine } from '../render/zone-marks.ts';
 import { foeKey, foePortrait, heroFace, npcPortrait, type FoeSpec } from '../render/monsters.ts';
 import { zoneFoeSpec } from '../render/foe-looks.ts';
+import { mobAt } from '../sim/zone/pack.ts';
 import { POWER_MAX } from '../render/power.ts';
 import { classColor, zoneById } from '../content/index.ts';
 import type { MobRank, PowerKind } from '../content/types.ts';
@@ -765,7 +766,7 @@ export function renderTarget(app: App): void {
       hp: z.phase === 'come' ? 100 : front ? 100 * front.hp : z.phase === 'die' ? 0 : 100,
       kind: f.elite ? 'boss' : 'mob',
       // The monster as the scene draws it (render/zone-scene.ts).
-      spec: zoneFoeSpec(g, f.mob!, front?.i ?? 0, f),
+      spec: zoneFoeSpec(g, mobAt(f, front?.i ?? 0)!, front?.i ?? 0, f),
       label: f.label || RANK_LABEL[f.rank],
     };
   } else if (g.mode === 'dungeon' && g.run?.mode === 'fight' && g.run.fight) {
