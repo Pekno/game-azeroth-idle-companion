@@ -6,7 +6,7 @@ import { stat } from './stats.ts';
 import type { Game } from './game.ts';
 import { restK } from './racial-world.ts';
 import { pricedFor, priceK } from './rep.ts';
-import { creatureUnitOf, fightCost, fightMana, hunterPetRotation, petUnit, type PotionOptions, type Unit } from './combat/index.ts';
+import { creatureUnitOf, fightCost, fightMana, hunterPetRotation, petUnit, ttk, type PotionOptions, type Unit } from './combat/index.ts';
 import { petLevelOf } from './hunter-pet.ts';
 import { petOf } from './pet.ts';
 import { heroShown } from './mate-gear.ts';
@@ -121,6 +121,22 @@ export function foeCost(g: Game, mobId: string, level: number, n = 1): number {
     const hero = heroUnitOf(g);
     const foes: Unit[] = Array.from({ length: n }, (_, i) => creatureUnitOf(g.content, mobId, level, { id: foeId(i) }));
     c.map.set(k, (v = fightCost(heroParty(g, hero), foes, hero.id)));
+  }
+  return v;
+}
+
+const foeTimes = new WeakMap<Game, { key: string; map: Map<string, number> }>();
+
+/** How long, in seconds, the hero alone (with their own pet) takes to kill one monster of `level`, the engine's estimate (what the route's best camp is priced with). */
+export function foeSeconds(g: Game, mobId: string, level: number): number {
+  const key = heroKey(g);
+  let c = foeTimes.get(g);
+  if (!c || c.key !== key) foeTimes.set(g, (c = { key, map: new Map() }));
+  const k = `${mobId}|${level}`;
+  let v = c.map.get(k);
+  if (v === undefined) {
+    const hero = heroUnitOf(g);
+    c.map.set(k, (v = ttk(heroParty(g, hero), [creatureUnitOf(g.content, mobId, level, { id: foeId(0) })])));
   }
   return v;
 }
