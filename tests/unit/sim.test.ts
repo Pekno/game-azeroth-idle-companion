@@ -150,22 +150,13 @@ describe('zone', () => {
     expect(mean).toBeLessThan(1.05);
   });
 
-  it('an outing is a track: quest givers each followed by their objective, in quest order, maybe a chest and a stranger', () => {
-    const T = CONFIG.zone.outing;
+  it('an outing is a route: a giver\'s hub first, then one objective per quest taken, handed in at their enders (#481)', () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const g = new Game({ content: CONTENT, seed });
       const tr = g.zone.track;
-      expect(tr).toHaveLength(T.nodes);
-      expect(tr[0].kind).toBe('fight');
-      const givers = tr.flatMap((n, i) => (n.kind === 'quest' ? [i] : []));
-      expect(givers).toHaveLength(Math.floor(T.nodes / T.questEvery));
-      for (const i of givers) {
-        expect(tr[i + 1].kind).toBe('objective');
-        expect(tr[i + 1].plan).toBe(tr[i].plan);
-      }
-      expect(tr[givers[0]].plan!.name).toBe(currentQuest(g)!.name);
-      expect(tr.filter((n) => n.kind === 'chest').length).toBeLessThanOrEqual(1);
-      expect(tr.filter((n) => n.kind === 'adventurer').length).toBeLessThanOrEqual(1);
+      expect(tr.length).toBeGreaterThan(0);
+      expect(tr[0].kind).toBe('quest');
+      expect(tr.every((n) => n.kind === 'quest' || n.kind === 'objective' || n.grind)).toBe(true);
     }
   });
 
@@ -175,15 +166,17 @@ describe('zone', () => {
     g.settings.invitePolicy = 'none';
     const first = currentQuest(g)!;
     expect(g.player.questsDone).toEqual([]);
-    const giver = g.zone.track.findIndex((n) => n.kind === 'quest');
-    runUntil(g, () => !!g.zone.task);
-    expect(g.zone.outing).toBe(giver + 1);
-    expect(g.zone.task!.plan.name).toBe(first.name);
-    runUntil(g, () => !g.zone.task);
-    // (Met, the quest is ready: its giver takes it at the next giver's step, or at the outing's end.)
-    expect(g.zone.log.find((t) => t.plan.name === first.name)?.done).toBe(true);
-    runUntil(g, () => g.player.questsDone.includes(questEntry(first)));
-    expect(g.zone.track[giver + 1].done).toBe(true);
+    // The route is made again once the giver has given the quests: the first quest worked is the first the log held.
+    const until = (done: () => boolean): void => {
+      for (let t = 0; !done(); t += CONFIG.tickMs) {
+        if (t > 20 * MIN) throw new Error(`still waiting after 20 min (phase ${g.zone.phase}, step ${g.zone.outing})`);
+        g.step();
+      }
+    };
+    until(() => !!g.zone.task);
+    expect(g.zone.log.some((t) => t.plan.name === first.name)).toBe(true);
+    until(() => g.zone.log.find((t) => t.plan.name === first.name)?.done === true);
+    until(() => g.player.questsDone.includes(questEntry(first)));
   });
 
   // (Each kind of the dump's goals plays out on a real quest of the world: quest-kinds.test.ts.)

@@ -24,7 +24,7 @@ const MIN = 60_000;
 function warlock(level: number, over: object = {}): Game {
   const g = new Game({ content: CONTENT, seed: 31, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Démoniste' as ClassId }), level, equipment: dollOf(CONTENT, 'Démoniste', level, 'blue'), ...over } });
   g.settings.invitePolicy = 'none';
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   g.takeEvents();
   return g;
 }

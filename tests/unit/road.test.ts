@@ -137,7 +137,7 @@ describe('distance from the inn', () => {
   /** The first fight of a track forced to plain fights, `at` steps from the inn: its damage, and the XP of its kill. */
   const fightAt = (at: number) => {
     const g = heroGame(5, 'Guerrier', 'zone:40', { outingSteps: 30 });
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.outing = at;
     runUntil(g, () => g.zone.phase === 'fight');
     // The monsters' blows grow by the distance: a damage-done modifier on each foe (CONFIG.zone.far.damage).
@@ -221,7 +221,7 @@ describe('how far the gear holds', () => {
     expect(fightDamage(g, 0)).toBeCloseTo(100 * fightCost([hero], foes, hero.id), 9);
     expect(fightDamage(g, 12)).toBeCloseTo(fightDamage(g, 0) * farDamage(g.zone, 12), 9);
     // The first fight of the outing really pulls that many.
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.outing = 12;
     runUntil(g, () => g.zone.phase === 'fight');
     expect(g.zone.fight!.mobs).toBe(CONFIG.combat.pull.tank);
@@ -273,7 +273,7 @@ describe('rare monsters far out', () => {
     const g = new Game({ content: assertContent(content), seed: 2, save: { ...save, zone: 'zone:40', level: 18, outingSteps: 30, equipment: dollOf(content, 'Chasseur', 18, 'blue') } });
     g.settings.invitePolicy = 'none';
     const mob = g.zoneDef().mobs.find((m) => m.name === 'Sergeant Brashclaw')!;
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.track[21] = { kind: 'rare', mob };
     g.zone.outing = 21;
     g.group[0].hp = 70;
@@ -302,7 +302,7 @@ describe('meals and supplies', () => {
   const lowAfterFight = (food: number, hearthWhenOut = true, cls: ClassId = 'Guerrier', setup?: (g: Game) => void, drink = 0, mana = 100) => {
     const g = heroGame(5, cls, undefined, { supplies: { food, drink }, hearthWhenOut });
     setup?.(g);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'die');
     // 1 %, not 20: the loot window now regenerates the time stood (issue #31), which would lift 20 % past the rest floor.
     g.group[0].hp = 1;
@@ -1143,14 +1143,14 @@ describe('durability and the Forge', () => {
   it('the zone’s fights wear nothing in themselves (a won fight costs no durability), and a blow that lands on the chest takes its points; the chat says when it breaks', () => {
     const calm = geared(21);
     noWear(calm);
-    calm.zone.track = calm.zone.track.map(() => ({ kind: 'fight' as const }));
+    calm.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(calm, () => calm.zone.phase === 'die');
     runUntil(calm, () => calm.zone.phase !== 'die');
     expect(wornItems(calm).every(([, it]) => it.dur === undefined)).toBe(true);
     // Every blow rolls and lands on the chest.
     const g = geared(21);
     rollsOn(g, 4);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'die');
     const eq = g.player.equipment;
     expect(eq.chest!.dur).toBeLessThan(100);

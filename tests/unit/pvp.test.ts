@@ -48,7 +48,7 @@ const enemy = (over: Partial<PvpEnemy> = {}): PvpEnemy => ({ name: 'Ennemi', rac
 
 /** Every step an ordinary fight, the step `at` PvP, and the group there. */
 const pvpStep = (g: Game, enemies: PvpEnemy[], at = 3) => {
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   g.zone.task = null;
   g.zone.track[at] = { kind: 'pvp', pvp: enemies };
   g.zone.outing = at;
@@ -370,7 +370,7 @@ describe('a PvP fight', () => {
 
   it('the hearthstone with a PvP step two steps ahead: at the inn, no PvP fight', () => {
     const g = hero(8, ELWYNN, 20);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.track[3] = { kind: 'pvp', pvp: [enemy({ cls: 'Voleur', level: 32, gs: 1.5, ganker: true, name: 'Grumak' })] };
     g.zone.outing = 1;
     expect(stepSeen(g.zone, 3)).toBe(true);
@@ -405,7 +405,7 @@ describe('a PvP fight', () => {
 
   it('every PvP step announces itself once, when it comes within view', () => {
     const g = hero(10, ELWYNN, 20);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.track[3] = { kind: 'pvp', pvp: [enemy()] };
     g.zone.outing = 1;
     g.step();

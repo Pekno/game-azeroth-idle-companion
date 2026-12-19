@@ -31,7 +31,7 @@ const NO_FLEE = (() => {
 function fighter(level = 12, seed = 31, content = CONTENT): Game {
   const g = new Game({ content, seed, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'nain', cls: 'Chasseur' }), level, equipment: dollOf(CONTENT, 'Chasseur', level, 'blue') } });
   g.settings.invitePolicy = 'none';
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   return g;
 }
 

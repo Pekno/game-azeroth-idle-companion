@@ -227,7 +227,7 @@ describe('Sacrifice in the zone', () => {
   it('the Voidwalker dies for its warlock, the absorb stays, and the demon is summoned again after the fight', () => {
     const g = new Game({ content: CONTENT, seed: 31, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Démoniste' }), level: 30, equipment: dollOf(CONTENT, 'Démoniste', 30, 'blue') } });
     g.settings.invitePolicy = 'none';
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     const said = (): string[] => g.takeEvents().flatMap((e) => (e.type === 'chat' ? [e.segs.map((s) => (typeof s === 'string' ? s : `[${s.item.name}]`)).join('')] : []));
     for (let t = 0; g.zone.phase !== 'fight' && t < 180_000; t += CONFIG.tickMs) g.step();
     expect(petOf(g)).toMatchObject({ creature: 'npc:1860', hp: 100 });

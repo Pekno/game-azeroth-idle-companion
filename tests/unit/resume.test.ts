@@ -225,7 +225,7 @@ describe('a reload', () => {
     const g = heroGame(9, 'Druide');
     const tank = { ...newMember(g, g.rng.zone, 'tank', true), temp: true, questsLeft: 9, traits: [] };
     g.group.push(tank);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'fight' && g.zone.outing === 2);
     const f = g.zone.fight!;
     f.mob = { ...f.mob!, gold: [50, 50] };
@@ -278,7 +278,7 @@ describe('a reload', () => {
     const heal = { ...newMember(g, g.rng.zone, 'heal', true), temp: true, questsLeft: 9, traits: [] };
     const tank = { ...newMember(g, g.rng.zone, 'tank', true), temp: true, questsLeft: 9, traits: [] };
     g.group.push(heal, tank);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'fight' && g.zone.outing === 2);
     fell(g, g.group[0]);
     runUntil(g, () => g.zone.phase === 'fallen');
@@ -292,7 +292,7 @@ describe('a reload', () => {
 
   it('a companion saved at 0 life (a save after a fall mid-fight) comes back at rezAt on the road', () => {
     const g = heroGame(9, 'Mage');
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'fight');
     g.group[0].hp = 0;
     g.group[0].mana = 0;

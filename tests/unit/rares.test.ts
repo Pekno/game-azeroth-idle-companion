@@ -45,7 +45,7 @@ const alone = (g: Game) => {
 };
 /** Every step an ordinary fight, no quest in hand. */
 const plain = (g: Game) => {
-  g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   g.zone.task = null;
 };
 /** The track's step `at` holds the zone's rare, and the group is there. */

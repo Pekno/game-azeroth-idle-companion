@@ -258,7 +258,7 @@ describe('the walk on the road', () => {
     const g = heroGame(8);
     const w = newWalk();
     stepWalk(w, g);
-    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     while (g.zone.phase !== 'loot') tick(g, w);
     const k = g.zone.outing;
     expect(approach(g, w)).toBe(0);
