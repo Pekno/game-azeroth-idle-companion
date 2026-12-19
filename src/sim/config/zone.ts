@@ -18,8 +18,8 @@ export const zone = {
    * The route of an outing (#481): built from the quest log and a goal, fights met along the path.
    * `aggro`: how far from the walked path a monster pulls, CMaNGOS's `Unit::GetAttackDistance` (mangos-classic, `src/game/Entities/Unit.cpp`),
    * the owner's rule of #494: `max(min, detect + min(levels, mobLevel - heroLevel))` yards. `detect` is the dump's `creature_template.Detection`
-   * (18 for 10,253 of its 10,384 creatures); `levels` caps the level difference counted, not the yards: there is no cap in yards (43 at most).
-   * Each creature's own range comes with a later import, for #499. `ahead`: stops the bar shows before the fog. `grindPulls`: fights of a grind stop.
+   * (18 for 10,253 of its 10,384 creatures), and only the fallback: each creature's own (`MobDef.detect`) is read first; `levels` caps the level difference counted, not the yards: there is no cap in yards (43 at most).
+   * `ahead`: stops the bar shows before the fog. `grindPulls`: fights of a grind stop.
    * `trackWaitMs`: how long « Traquer » waits at a rare's spot before the goal ends. `gatherCount`: the default count of « Récolter ». `gatherMs`: the game time one gathering takes, for the goal window's estimate (6 s).
    * `stuckMs`: game time without progress after which the route is dropped for a grind. `slotYd`: yards of walk worth one of the old rolled slots,
    * which scales the chests, rares and strangers' chances: 72, the mean yards of a step's walk (the fight, giver, objective and hand-in legs of the walk tally) over

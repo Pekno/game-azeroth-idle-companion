@@ -2,10 +2,9 @@ import { CAMP_RADIUS, MAX_CAMPS, campsOf } from '../../content/camps.ts';
 import type { MobDef, NodeDef, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
-import { isRareRank } from '../rares.ts';
+import { rareUp } from '../rares.ts';
 import { zoneById } from '../../content/index.ts';
 import { spawnZone } from '../spawn-state.ts';
-import { pullPool } from './mobs.ts';
 import type { Pt } from './walk.ts';
 
 /*
@@ -17,11 +16,12 @@ import type { Pt } from './walk.ts';
 
 const R = CONFIG.zone.route;
 
-/** One monster's spawn point: `i` its index in the zone's points, `zone` the zone's id, `mob` who spawns, `at` where, `respawnS` / `respawnMax` its respawn in seconds, the dump's minimum and maximum. */
+/** One monster's spawn point: `i` its index in the zone's points, `zone` the zone's id, `mob` who spawns (a set's most likely alternative: `meetAlong` gives the one standing), `set` its index in `ZoneSpawns.sets` when several can spawn, `at` where, `respawnS` / `respawnMax` its respawn in seconds, the dump's minimum and maximum. */
 export interface SpawnPoint {
   i: number;
   zone: string;
   mob: MobDef;
+  set?: number;
   at: Pt;
   respawnS: number;
   respawnMax: number;
@@ -30,8 +30,7 @@ export interface SpawnPoint {
 const cache = new WeakMap<ZoneDef, SpawnPoint[]>();
 
 /**
- * Decodes `zd.spawns.mobs` (types/spawns.ts): a negative `who` is a set, of which the most likely alternative spawns (the first on a tie; #499 rolls the
- * rest); a row or set that does not resolve is skipped. A zone with no `spawns` gives []. Cached per zone.
+ * Decodes `zd.spawns.mobs` (types/spawns.ts): a negative `who` is a set, whose most likely alternative (the first on a tie) is the point's `mob` until it is killed: `killPoint` then rolls the one that comes back; a row or set that does not resolve is skipped. A zone with no `spawns` gives []. Cached per zone.
  */
 export function zonePoints(zd: ZoneDef): SpawnPoint[] {
   const hit = cache.get(zd);
@@ -40,6 +39,7 @@ export function zonePoints(zd: ZoneDef): SpawnPoint[] {
   const sp = zd.spawns;
   for (const r of sp?.mobs ?? []) {
     let who = r[0];
+    const set = who < 0 ? -who - 1 : undefined;
     if (who < 0) {
       let best: [number, number] | null = null;
       for (const a of sp?.sets?.[-who - 1] ?? []) if (!best || a[1] > best[1]) best = a;
@@ -47,7 +47,7 @@ export function zonePoints(zd: ZoneDef): SpawnPoint[] {
     }
     const mob = zd.mobs[who];
     if (!mob) continue;
-    for (let k = 5; k + 1 < r.length; k += 2) out.push({ i: out.length, zone: zd.id, mob, at: [r[k], r[k + 1]], respawnS: r[3], respawnMax: Math.max(r[3], r[4]) });
+    for (let k = 5; k + 1 < r.length; k += 2) out.push({ i: out.length, zone: zd.id, mob, ...(set === undefined ? {} : { set }), at: [r[k], r[k + 1]], respawnS: r[3], respawnMax: Math.max(r[3], r[4]) });
   }
   cache.set(zd, out);
   return out;
@@ -77,12 +77,32 @@ export function nodePoints(zd: ZoneDef): NodePoint[] {
 }
 
 /**
- * How far from a monster the hero is pulled: `max(min, detect + min(levels, mobLevel - heroLevel))` yards. No cap in yards (43 at most); a floor of `min` yards and no other cap
- * on the level difference below. The monster's level is the middle of its range: Classic rolls it per spawn, so this is a stand-in.
+ * How far from a monster the hero is pulled: `max(min, detect + min(levels, mobLevel - heroLevel))` yards, `detect` the creature's own (`MobDef.detect`, the dump's
+ * `creature_template.Detection`) and `CONFIG.zone.route.aggro.detect` when the world gives none. No cap in yards (43 at most at 18); a floor of `min` yards and no other
+ * cap on the level difference below. The monster's level is the middle of its range: Classic rolls it per spawn, so this is a stand-in.
  */
-export function aggroYd(mobLevel: number, heroLevel: number): number {
+export function aggroYd(mob: Pick<MobDef, 'level' | 'detect'>, heroLevel: number): number {
   const A = R.aggro;
-  return Math.max(A.min, A.detect + Math.min(A.levels, mobLevel - heroLevel));
+  return Math.max(A.min, (mob.detect ?? A.detect) + Math.min(A.levels, (mob.level[0] + mob.level[1]) / 2 - heroLevel));
+}
+
+const reachCache = new WeakMap<ZoneDef, number>();
+
+/** The farthest any monster of the zone pulls, whoever the hero is: the largest `detect` plus `levels` (cached per zone), the bounding box `meetAlong` widens its path by. */
+function zoneReach(zd: ZoneDef): number {
+  let r = reachCache.get(zd);
+  if (r === undefined) {
+    r = Math.max(R.aggro.detect, ...zd.mobs.map((m) => m.detect ?? 0)) + R.aggro.levels;
+    reachCache.set(zd, r);
+  }
+  return r;
+}
+
+/** Who stands on a point now: a set's point has its most likely alternative until it is killed, then the one `killPoint` rolled; any other point its own monster. */
+function standing(g: Game, zd: ZoneDef, p: SpawnPoint): MobDef {
+  const e = p.set === undefined ? undefined : g.player.spawnBack[zd.id]?.m[p.i];
+  const alt = e ? zd.spawns?.sets?.[p.set!]?.[e[1]]?.[0] : undefined;
+  return (alt === undefined ? undefined : zd.mobs[alt]) ?? p.mob;
 }
 
 /** The distance from `p` to the segment `a`-`b`, and the fraction of the segment (0 to 1) of its nearest place. */
@@ -96,8 +116,9 @@ function toSegment(p: Pt, a: Pt, b: Pt): { d: number; t: number } {
 
 /**
  * The spawn points the walked path `pts` (a polyline) passes within aggro range of, in path order: `along` is the yards walked to the nearest place,
- * `meet` that place. Left out: a point that is down, one whose monster is not in `pullPool` (skulls, the unfightable), a rare (rolled until #499), one
- * in `skip`. Never draws, never writes.
+ * `meet` that place. Left out: a point that is down, a rare that is away (`rareUp`), an elite (`pullPool` draws among the non-elite; a dungeon's are fought as the dungeon's), one
+ * in `skip`. Skulls and monsters far under the hero are met: `pullPool` leaves them out for their level only, and « he fights what he cannot avoid » (#494).
+ * The monster a set's point holds is the one `killPoint` rolled. Never draws, never writes.
  */
 export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number>, zoneId: string = g.player.zone): Array<{ p: SpawnPoint; along: number; meet: Pt }> {
   if (!pts.length) return [];
@@ -106,17 +127,18 @@ export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number
   const all = zonePoints(zd);
   if (!all.length) return [];
   const L = g.player.level;
-  const reach = R.aggro.detect + R.aggro.levels;
+  const reach = zoneReach(zd);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const q of pts) [x0, x1, y0, y1] = [Math.min(x0, q[0]), Math.max(x1, q[0]), Math.min(y0, q[1]), Math.max(y1, q[1])];
-  const pool = new Set(pullPool(g).map((m) => m.id));
   const out: Array<{ p: SpawnPoint; along: number; meet: Pt }> = [];
   for (const p of all) {
     const [x, y] = p.at;
     if (x < x0 - reach || x > x1 + reach || y < y0 - reach || y > y1 + reach) continue;
     if (skip?.has(p.i) || !pointUp(g, zoneId, p.i)) continue;
-    if (isRareRank(p.mob.rank) || !pool.has(p.mob.id)) continue;
-    const range = aggroYd((p.mob.level[0] + p.mob.level[1]) / 2, L);
+    const mob = standing(g, zd, p);
+    if (mob.rank === 'elite') continue;
+    if (!rareUp(g.player, mob)) continue;
+    const range = aggroYd(mob, L);
     let best: { d: number; along: number; meet: Pt } | null = null;
     let walked = 0;
     for (let s = 0; s < Math.max(1, pts.length - 1); s++) {
@@ -129,7 +151,7 @@ export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number
       }
       walked += len;
     }
-    if (best) out.push({ p, along: best.along, meet: best.meet });
+    if (best) out.push({ p: mob === p.mob ? p : { ...p, mob }, along: best.along, meet: best.meet });
   }
   return out.sort((a, b) => a.along - b.along || a.p.i - b.p.i);
 }
@@ -139,14 +161,17 @@ export function pointUp(g: Game, zoneId: string, i: number): boolean {
   return (g.player.spawnBack[zoneId]?.m[i]?.[0] ?? -Infinity) <= g.time;
 }
 
-/** A point killed is down for a respawn rolled whole seconds between the dump's minimum and maximum (`g.rng.spawn`, forked last: no other stream moves). */
+/** A point killed is down for a respawn rolled whole seconds between the dump's minimum and maximum, and a set's point rolls by the set's chances which alternative comes back (`g.rng.spawn`, forked last: no other stream moves). */
 export function killPoint(g: Game, zoneId: string, i: number): void {
   const zd = zoneId === g.player.zone ? g.zoneDef() : zoneById(g.content, zoneId);
   const p = zd ? zonePoints(zd)[i] : undefined;
   if (!p) return;
   const s = p.respawnS + g.rng.spawn.int(p.respawnMax - p.respawnS + 1);
   const z = spawnZone(g.player, zoneId);
-  z.m[i] = [g.time + s * 1000, z.m[i]?.[1] ?? 0];
+  let alt = z.m[i]?.[1] ?? 0;
+  const set = p.set === undefined ? undefined : zd!.spawns?.sets?.[p.set];
+  if (set?.length) alt = set.indexOf(g.rng.spawn.weighted(set, (a) => a[1]));
+  z.m[i] = [g.time + s * 1000, alt];
 }
 
 /**

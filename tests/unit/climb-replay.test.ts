@@ -66,7 +66,7 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-19, step 9 part B of #481: the fingerprint loses `outingSteps` (the length is gone), the old record being: 22eb187a3d7e7b559d4e3204469f6e69b9e201fe.
     // Re-recorded on 2026-12-19 on #481's plan choice 2 (« Sacs pleins » on by default, which the fingerprint reads and which sends the hero home with a full bag) and the horizon of 6 hours, the old record being: 50a52edac4232968db693754b2dd3e9c00597ea3.
     // Re-recorded on 2026-12-19 on #481 caught up with the towns of #502 (the night's town, the trips to a class trainer) and the hero three levels over the band, the old record being: 0053e32785f3b7faefe5074a7540d7030c4bdc9d.
-    expect(hash(g)).toBe('b9126374b6b7c768361f21e13d671d4407d5b602');
+    expect(hash(g)).toBe('499f16190561091560d735aff2536573b18b66f9');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

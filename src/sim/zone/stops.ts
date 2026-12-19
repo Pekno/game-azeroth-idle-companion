@@ -214,7 +214,7 @@ export function extrasFor(g: Game, yd: number, absYd = 0): OutingNode[] {
   }
   const rare = CONFIG.zone.far.rare;
   const abs = absYd / R.slotYd;
-  const rares = abs + slots > rare.from + 1 ? rareMobs(zd, L, g.player) : [];
+  const rares = abs + slots > rare.from + 1 && !zonePoints(zd).length ? rareMobs(zd, L, g.player) : [];
   if (rares.length) {
     const per = Math.min(rare.max, rare.perStep * Math.max(0, abs + slots / 2 - rare.from));
     for (let k = rolls(per * slots, (p) => r.chance(p)); k > 0; k--) out.push({ kind: 'rare', mob: r.weighted(rares, (m) => encounterWeight(m, L)) });
