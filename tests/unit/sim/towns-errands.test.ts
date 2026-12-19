@@ -86,4 +86,18 @@ describe("the night's errands", () => {
     expect(townPages(g, t)).toContain('guild');
     expect(t.name).toBe('Stormwind City');
   });
+
+  it('open nothing at another zone\'s town when the night has no route there', () => {
+    const g = hero('orc', 'zone:141');
+    g.player.autoRepair = true;
+    g.player.gold = 100_000;
+    g.player.equipment.chest = worn();
+    startInn(g, 'end');
+    if (g.zone.town) return; // a route exists: the night is at a real town, other tests cover it
+    g.takeEvents();
+    openShop(g, true);
+    expect(g.zone.shop).toBeNull();
+    expect(g.player.gold).toBe(100_000);
+    expect(g.player.equipment.chest!.dur).toBe(20);
+  });
 });

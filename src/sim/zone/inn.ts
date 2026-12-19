@@ -1,4 +1,4 @@
-import { nearestTown, townById, townPages, type Town } from '../towns.ts';
+import { buildTowns, nearestTown, townById, townPages, type Town } from '../towns.ts';
 import { TOWN_PAGES, type InnWhy, type TownPage } from './types.ts';
 import { CONFIG } from '../config.ts';
 import { autoBuyBag, bagsNews } from '../bags.ts';
@@ -13,7 +13,7 @@ import type { Game } from '../game.ts';
 import { registrarNews } from '../guild.ts';
 import { repairBill, repairGear, type RepairResult } from '../forge.ts';
 import { homeWalkMs, stablesNews, walkBackMs } from '../mount.ts';
-import { goHome, heroAt, homeTown, homeWalk, metresOf, townNameOf } from './walk.ts';
+import { goHome, heroAt, homeTown, homeWalk, metresOf, nightTown, townNameOf } from './walk.ts';
 import { emissaryNews } from '../reputation.ts';
 import { quartermasterNews } from '../quartermaster.ts';
 import { deliverOrders } from '../artisans.ts';
@@ -29,13 +29,13 @@ import { dropShift } from './cast.ts';
 const Z = CONFIG.zone;
 
 /**
- * The pages open where the group is (issue #502): the night's town (`z.town`) at the inn, else the home town of the zone it landed in.
+ * The pages open where the group is (issue #502): the night's town (`nightTown`), none when the night has no town (a far home with no route).
  * A content with no town at all opens every page, as before.
  */
 function pagesHere(g: Game): readonly TownPage[] {
-  const z = g.zone;
-  const town = (z.phase === 'inn' && z.town ? townById(g.content, z.town) : null) ?? homeTown(g);
-  return town ? townPages(g, town) : TOWN_PAGES;
+  const town = nightTown(g);
+  if (town) return townPages(g, town);
+  return buildTowns(g.content).length ? [] : TOWN_PAGES;
 }
 
 /** The hearthstones cast home, as the chat says it: the hero's alone, or the group's. */

@@ -14,7 +14,8 @@ Closes #502
 - A town's name is the nearest flight node's place, the capital's English name, else the anchor person's name. Only the hero travels to train; partners' spells come with their level.
 
 ## Open
-- The importer should name the inns' subzones (towns without a flight node show the innkeeper's name), and the emissary page should be tied to a person: both follow-ups to be filed as issues by the pipeline's reviewer (the builder has no `gh`).
+- #515: an inn's town carries its subzone's name, not its innkeeper's (the importer names the subzones).
+- #516: the « Émissaire » page tied to a person (a question for the owner).
 
 ## Measured
 The pipeline's climb (8 seeds, solo, auto-travel) and zone blocks, this branch against its base `b2d292b`:
