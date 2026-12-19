@@ -74,7 +74,7 @@ export function drawYard(g: Ctx2D, game: Game, now: number, ox: number, v: TownS
   const d = game.dummy;
   const f = d.fight;
   const look: FoeSpec = { display: game.content.dummy.display };
-  const dx = Math.round(L.spots.dummy) - ox;
+  const dx = Math.round(L.spots.dummy ?? 0) - ox;
   const name = game.content.dummy.name;
   v.totems.begin(now, 'town');
   if (!f || hero === null) {
