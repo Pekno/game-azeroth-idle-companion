@@ -19,12 +19,7 @@ Brackets from 31 up on head and the variant come from the few seeds that got the
 
 Seeds stopped as stuck on head (no level in 48 h): levels 18-27 after 72-122 h. This is a pace collapse, not a stall: the hero does gain XP, but a level takes more than 48 h.
 
-## Open
-
-- **The route's pace is far under main's, and `climb.stuck` is 1.00 where the plan asks 0.** The gap starts at level 21-30 (+64 %) and doubles the deaths at 1-20. No XP number was tuned (no Classic lever left), `grindPulls` was not moved, and the cause is not traced: this run only had the measure to read. The next run should trace one seed at level 20-27 (where the route's fights, hand-ins and returns spend the hours) before any UI step.
-- Step 6 is therefore not done to its bar. Steps 7 and on build on a route that does not pass the pace check.
-
-## Decisions (step 7, the goals in the sim)
+## Decisions
 
 - `setOutingGoal` (journaled) validates the kind and keeps a `target`, a `count` (gather) and an `at` (a hunt's camp, optional, added to `OutingGoal` and its sanitizer); `setWornBelow` snaps to `route.wornOptions`. A goal changed under way calls `refreshRoute`: only what follows the node under way changes.
 - « Récolter » counts the hero's own uses of the goal's material at the gathering (`ZoneState.gathered`, runtime), not the bag: the bag holds a material's items under ids the node's loot table rolls, so counting uses is the same number without reading the loot. Say if the count must come from the bag.
@@ -32,6 +27,8 @@ Seeds stopped as stuck on head (no level in 48 h): levels 18-27 after 72-122 h. 
 - `repair.homeBelow` is gone: `Player.wornBelow` (25 % by default) is the one threshold, `homeWorn` reads it for the hero (the partners share the hero's gear check; none has their own).
 - The offline catch-up plays « Quêtes » and puts the player's goal back (`CatchUpRun.goal`).
 
-## Open (step 7)
+## Open
 
+- **The route's pace is far under main's, and `climb.stuck` is 1.00 where the plan asks 0.** The gap starts at level 21-30 (+64 %) and doubles the deaths at 1-20. No XP number was tuned (no Classic lever left), `grindPulls` was not moved, and the cause is not traced: this run only had the measure to read. The next run should trace one seed at level 20-27 (where the route's fights, hand-ins and returns spend the hours) before any UI step.
+- Step 6 is therefore not done to its bar. Steps 7 and on build on a route that does not pass the pace check.
 - Five `road.test.ts` tests fail on the branch before this step too (« with nothing left », two hearthstone tests, the death's wear and the Forge journal): they come from step 5's route and the `hearthWhenFull` default, not from the goals.
