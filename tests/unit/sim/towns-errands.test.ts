@@ -93,7 +93,7 @@ describe("the night's errands", () => {
     g.player.gold = 100_000;
     g.player.equipment.chest = worn();
     startInn(g, 'end');
-    if (g.zone.town) return; // a route exists: the night is at a real town, other tests cover it
+    expect(g.zone.town).toBeNull(); // the precondition: no route to a town from here
     g.takeEvents();
     openShop(g, true);
     expect(g.zone.shop).toBeNull();
