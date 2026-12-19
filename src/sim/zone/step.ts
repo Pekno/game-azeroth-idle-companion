@@ -185,12 +185,12 @@ export function zoneReset(g: Game): void {
   g.group[0].hp = 100;
   g.group[0].mana = 100;
   petFull(g);
-  const home = z.phase === 'inn' && z.t < homeMs(z) + Z.inn.stayMs;
+  const home = z.phase === 'inn' && z.t < homeMs(z) + z.trainMs + Z.inn.stayMs;
   // A loot window was settled on the way in (queue.ts enterDungeon, run.ts backToZone): none is left open.
   g.loot = null;
   g.craftCast = null;
   stopDummy(g);
-  Object.assign(z, { phase: 'wait', t: 0, walk: 0, fight: null, event: null, invite: null, offer: null, shop: null, town: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
+  Object.assign(z, { phase: 'wait', t: 0, walk: 0, trainMs: 0, fight: null, event: null, invite: null, offer: null, shop: null, town: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
   if (home) newOuting(g);
   if (z.travel) arrive(g);
   g.touch('party', 'pops', 'tracker');

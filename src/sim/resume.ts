@@ -87,6 +87,7 @@ export function outingSave(g: Game): OutingSave {
     ...(z.released && state === 'fallen' ? { released: true as const } : {}),
     ...(g.deathRecap ? { recap: { max: round2(g.deathRecap.max), hits: g.deathRecap.hits.map((h) => ({ ...h })) } } : {}),
     ...(z.walk > 0 ? { walk: Math.round(z.walk) } : {}),
+    ...(z.trainMs > 0 && state === 'inn' ? { train: Math.round(z.trainMs) } : {}),
     ...(z.walked > 0 ? { walked: Math.round(z.walked) } : {}),
     // Where the group stands in the zone, yards (real walks, #285).
     ...(z.at && z.atZone === g.player.zone ? { pos: [Math.round(z.at[0]), Math.round(z.at[1])] as [number, number] } : {}),
@@ -268,6 +269,7 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
       z.shopDone = s.shopDone;
       // (A town the world no longer holds is none: the night is the home town's.)
       z.town = s.town && townById(g.content, s.town) ? s.town : null;
+      z.trainMs = z.town ? (s.train ?? 0) : 0;
       break;
     case 'travel':
       // The flight goes on from its leg; landed, the Town's errands done or not (its window opens again: zone.ts travelStep).

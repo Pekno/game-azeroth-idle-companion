@@ -306,6 +306,12 @@ export function trainSpell(g: Game, id: number): boolean {
   return true;
 }
 
+/**
+ * Spells wait (issue #502): « Apprendre automatiquement » is on and a rank is learnable and the purse pays it (the test `autoTrain`'s first
+ * rank passes). The hero then ends his outing at the nearest town that has his class trainer. No other gate: Classic's own condition.
+ */
+export const trainWaits = (g: Game): boolean => g.settings.autoTrain && learnable(g).some((l) => l.price <= g.player.gold);
+
 /** What the night's training did: the ranks learned, the copper spent, and whether the gold ran out before the list did. */
 export interface TrainResult {
   trained: number[];

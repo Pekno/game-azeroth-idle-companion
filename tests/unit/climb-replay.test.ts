@@ -37,6 +37,7 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
+    // Re-recorded on 2026-12-19 on the trip to a class trainer (issue #502: with ranks to buy and no class trainer at home, the outing ends at the nearest town that has one), the old record being: 27d1d8e5900c2c0fa3727a9943d934b917579c71.
     // Re-recorded on 2026-12-18 on the towns (issue #502: the night is spent in a town of the world, and its errands follow the town's pages), the old record being: 5fcb2c23ad5fb61cc8250f33ac8d3797371a661a.
     // Re-recorded on 2026-12-18 on the spawn grid (issue #497: the monsters' and nodes' camps are the clusters of their spawn points rounded to the yard, so a cluster of a few of them moved a little, 1,492 of 2,586 monsters'; clustering the unrounded points reproduces the old camps for all 2,961), the old record being: 3ec97776a14840391b4d1c513895300ae9c68097.
     // Re-recorded on 2026-12-18 on the DPS shaman's pull (issue #492: Lightning Bolt is the second line of his bar, cast at a foe no blow has reached, so the fights a shaman partner is in move), the old record being: 6ec55fc92b1b06011e0e7ea229dde48078e2e1fb.
@@ -56,7 +57,7 @@ describe('a replayed climb session', () => {
     // Before: re-recorded on 2026-12-01 after the world-import batch caught up with main (issues #10, #37, #139 and #19 on top of #5, Frost Armor's chill, the guild's versions), the old record of #5 being: bc66342c8b8c589f564b38a06813960d0800e047.
     // Before: after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
     // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
-    expect(hash(g)).toBe('27d1d8e5900c2c0fa3727a9943d934b917579c71');
+    expect(hash(g)).toBe('9b6bdacbbeb104c2edd3e075899e897c5706678c');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

@@ -28,12 +28,15 @@ export const homeMs = (z: Pick<ZoneState, 'walk'>): number => (z.walk > 0 ? z.wa
  * walking home along the road (`walk`), sleeping, walking back out (`walkMs`, the hero's mount's: mount.ts walkBackMs), and how
  * far into it (0..1).
  */
-export function innLeg(z: ZoneState, walkMs: number = Z.inn.walkMs): { leg: InnLeg; p: number } {
+export function innLeg(z: Pick<ZoneState, 't' | 'walk' | 'trainMs'>, walkMs: number = Z.inn.walkMs): { leg: InnLeg; p: number } {
   const I = Z.inn;
   const first = homeMs(z);
+  const train = z.trainMs;
   if (z.t < first) return { leg: z.walk > 0 ? 'walk' : 'hearth', p: z.t / first };
-  if (z.t < first + I.stayMs) return { leg: 'stay', p: (z.t - first) / I.stayMs };
-  return { leg: 'back', p: Math.min(1, (z.t - first - I.stayMs) / walkMs) };
+  // The trip to a class trainer's town (issue #502): between the way home and the night.
+  if (z.t < first + train) return { leg: 'train', p: (z.t - first) / train };
+  if (z.t < first + train + I.stayMs) return { leg: 'stay', p: (z.t - first - train) / I.stayMs };
+  return { leg: 'back', p: Math.min(1, (z.t - first - train - I.stayMs) / (walkMs + train)) };
 }
 
 /** The Hearthstone's cooldown left, game ms (0: ready). Classic's hour (`world.hearthstone.cooldownMs`), ticked by Game.step. */

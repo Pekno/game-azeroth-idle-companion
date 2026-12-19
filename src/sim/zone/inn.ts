@@ -7,7 +7,8 @@ import { stopDummy } from '../dummy.ts';
 import { recipeNews } from '../goods.ts';
 import { stat } from '../stats.ts';
 import { petFull, petHeal } from '../pet.ts';
-import { autoTrain, type TrainResult } from '../trainer.ts';
+import { autoTrain, trainWaits, type TrainResult } from '../trainer.ts';
+import { townTrip } from './route.ts';
 import type { Game } from '../game.ts';
 import { registrarNews } from '../guild.ts';
 import { repairBill, repairGear, type RepairResult } from '../forge.ts';
@@ -61,7 +62,28 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
   const need = z.townAsk ?? (why === 'worn' ? 'forge' : null);
   const wants = home && need && !townPages(g, home).includes(need) ? nearestTown(g, heroAt(g), g.player.zone, need) : null;
   z.town = (wants ?? home)?.id ?? null;
-  const inn = townNameOf(g);
+  // Spells wait and the outing ends (issue #502): the night is spent at the nearest town with the hero's class trainer, when his home has none; the trip is played between the way home and the night, and again on the way back.
+  z.trainMs = 0;
+  let trip: { name: string; ms: number; fare: number } | null = null;
+  if (why === 'end' && !need && home && trainWaits(g) && !townPages(g, home).includes('trainer')) {
+    const to = nearestTown(g, heroAt(g), g.player.zone, 'trainer');
+    const cost = to && to.id !== home.id ? townTrip(g, home, to) : null;
+    if (to && cost) {
+      z.town = to.id;
+      z.trainMs = cost.ms;
+      // The fare, out and back (townTrip priced it so the purse pays both).
+      g.player.gold = Math.max(0, g.player.gold - cost.fare * 2);
+      trip = { name: to.name, ms: cost.ms, fare: cost.fare * 2 };
+      stat(g, 'trainTrips');
+    }
+  }
+  const trainSay = (): void => {
+    if (!trip) return;
+    const s = Math.round(trip.ms / 1000);
+    g.say(`Des sorts t’attendent : ${g.group.length > 1 ? 'le groupe part' : 'tu pars'} t’entraîner à ${trip.name} (${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')})${trip.fare > 0 ? ` · ${trip.fare} cuivre de voyage` : ''}.`, 'dim');
+  };
+  // (The first leg still goes home; the trip to the trainer's town is said on its own line.)
+  const inn = trip && home ? home.name : townNameOf(g);
   const stones = stonesText(g);
   const at = `étape ${z.outing}/${z.track.length}`;
   // The Hearthstone is on its hour's cooldown (Classic's): the group walks back the road it walked out, every walk between two pulls
@@ -76,6 +98,7 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
       `${lead} : la pierre de foyer n’est pas prête (${mins} min), ${group ? 'le groupe rentre' : 'tu rentres'} à pied à ${inn} (${at}${z.leg?.kind === 'home' && z.leg.yd > 0 ? ` · ${metresOf(z.leg.yd)} m` : ''}).`,
       why === 'out' || why === 'full' || why === 'worn' ? 'orange' : 'dim',
     );
+    trainSay();
     g.emit({ type: 'inn', leg: 'walk' });
     stat(g, 'walksHome');
     g.touch('tracker', 'inventory');
@@ -92,6 +115,7 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
     : `${cap(stones)} pour rentrer à ${inn} (${at}).`,
     why === 'out' || why === 'full' || why === 'worn' ? 'orange' : 'dim',
   );
+  trainSay();
   g.emit({ type: 'inn', leg: 'hearth' });
   stat(g, 'hearths');
   g.touch('tracker', 'inventory');
@@ -208,7 +232,7 @@ export function closeShop(g: Game): void {
 export function innStep(g: Game, dt: number): void {
   const z = g.zone;
   const I = Z.inn;
-  const night = homeMs(z);
+  const night = homeMs(z) + z.trainMs;
   const dawn = night + I.stayMs;
   const crossed = (at: number) => z.t >= at && z.t - dt < at;
   const group = g.group.length > 1;
@@ -246,7 +270,7 @@ export function innStep(g: Game, dt: number): void {
     g.emit({ type: 'inn', leg: 'back' });
     g.touch('tracker');
   }
-  if (z.t >= dawn + walkBackMs(g)) {
+  if (z.t >= dawn + walkBackMs(g) + z.trainMs) {
     z.phase = 'wait';
     z.t = 0;
     z.walk = 0;

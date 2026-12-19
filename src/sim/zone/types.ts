@@ -361,6 +361,8 @@ export interface ZoneState {
   } | null;
   /** The tab the player asked the next night's Town window to open on (goTown), whatever the night has to say; runtime, not saved. */
   townAsk: TownPage | null;
+  /** The trip to a class trainer's town, from the home town, ms (0: none): a leg of the way home between the first leg and the night, and the same again on the way back. Saved in the outing as `train`. */
+  trainMs: number;
   /** The town the night is spent in (`town:…`, sim/towns.ts): set when the way home starts (inn.ts startInn), null otherwise; saved in the outing. */
   town: string | null;
   /**

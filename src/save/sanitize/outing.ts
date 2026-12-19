@@ -114,6 +114,7 @@ export function outingV4(raw: unknown): OutingSave | null {
     ...(num(raw.walked, 0, 0, 36_000_000) > 0 ? { walked: Math.round(num(raw.walked, 0, 0, 36_000_000)) } : {}),
     // (Where the group stands in the zone, yards of the world, real walks #285: two finite numbers within the world's span, else none: the zone's inn or flight master.)
     ...(Array.isArray(raw.pos) && raw.pos.length === 2 && raw.pos.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 20_000) ? { pos: [Math.round(raw.pos[0] as number), Math.round(raw.pos[1] as number)] as [number, number] } : {}),
+    ...(num(raw.train, 0, 0, 36_000_000) > 0 ? { train: Math.round(num(raw.train, 0, 0, 36_000_000)) } : {}),
     // (The night's town: an id of the towns, `town:…`, at most 64 characters; the resume drops one the world no longer holds.)
     ...(typeof raw.town === 'string' && raw.town.startsWith('town:') && raw.town.length <= 64 ? { town: raw.town } : {}),
     shopDone: raw.shopDone === true,
