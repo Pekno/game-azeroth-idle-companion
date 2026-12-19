@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from '../helpers/content.ts';
 import { startInn } from '../../../src/sim/zone/inn.ts';
-import { homeSpot, homeTown, townNameOf } from '../../../src/sim/zone/walk.ts';
+import { homeSpot, homeTown, nightTown, townNameOf } from '../../../src/sim/zone/walk.ts';
 import { townById, usableTown, zoneTowns } from '../../../src/sim/towns.ts';
 import { replay } from '../../../src/sim/headless.ts';
 import { trainerGame, trainerSave } from '../helpers/towns.ts';
@@ -80,6 +80,9 @@ describe('the home town', () => {
         } else {
           // No route to the home town: the night stays in the zone (its own town or none), never another zone's town with no leg.
           expect(night === null || night.zone === z.id, `${race} ${z.id} no route`).toBe(true);
+          // The readers honour it too: the night's town, its name and its pages are never another zone's.
+          const read = nightTown(g);
+          expect(read === null || read.zone === z.id, `${race} ${z.id} nightTown`).toBe(true);
         }
       }
     }
