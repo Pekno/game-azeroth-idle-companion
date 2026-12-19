@@ -49,6 +49,12 @@ The same fixes with the death cap left on the whole outing: 1 seed of 8 stuck, l
 
 With « Sacs pleins » on by default (plan choice 2, applied after step 9), same block and seeds on the branch's head: 0 seed of 8 stuck, level 54.8 reached (55.1 with it off), 259.5 hours to 60 with dungeons (253.7 with it off); min/level 34 / 155 / 295 / 372 / 652 for the five brackets (36 / 174 / 287 / 363 / 607 with it off), deaths/h at 1-10 and 11-20 0.9 and 2.3 (1.6 and 2.8).
 
+### Caught up with the towns of #502
+
+The same block and seeds on this work caught up with `main`'s towns (#502: the night's town, the trips to a class trainer and to a home town in another zone): 0 seed of 8 stuck, level 52.9 reached solo (54.8 before the towns), 276.9 hours to 60 with dungeons and level 59.5 reached (259.5 hours and 60 before); min/level 34 / 177 / 336 / 404 / 679 for the five brackets (34 / 155 / 295 / 372 / 652 before). The towns' trips cost more on a route than on the rolled track they were measured on (+14 % at levels 11 to 30, against +4.5 % and +9.7 % in #502's own measure): an outing ends more often (bags full) and each end with a rank to learn is a trip. Reported, not tuned (#494); the pace is #514's question.
+
+`tests/unit/climb-replay.test.ts` plays a hero three levels over Durotar's band since this catch-up: at the band's top he still has kills that pay there and stays to level 13 (5 to 6 hours for an orc or a troll, more than 9 for the test's night elf, whose every trip out of Durotar is long), and over the band he leaves within five hours.
+
 ## Decisions
 
 - `setOutingGoal` (journaled) validates the kind and keeps a `target`, a `count` (gather) and an `at` (a hunt's camp, optional, added to `OutingGoal` and its sanitizer); `setWornBelow` snaps to `route.wornOptions`. A goal changed under way calls `refreshRoute`: only what follows the node under way changes.
@@ -66,5 +72,6 @@ With « Sacs pleins » on by default (plan choice 2, applied after step 9), same
 - **The stand-ins #499 takes over:** one monster per spawn point (a set's most likely alternative), the monster's mid level, `detect` 18 for every creature.
 - **What #499 also takes over:** saving the points' state, the rolled respawn, pools and sets, monsters standing together pulled as one group, the path around camps, the same rule on the other walks, nodes and rares met as points.
 
+- **The planner prices a zone change with the road walked** (#520, a bug filed, not fixed here): on a route the road walked passes the planner's horizon while the stone is on its cooldown; the fix did not move the climb (276.9 h without it, 278.7 h with it).
 - **The route's pace** (#514): with the fixes no seed is stuck, and the route is a quarter to a third slower than `main` at levels 11 to 30, with half the quests an hour and more deaths, because the hero fights every monster in aggro range of his path. The plan measures the pace and does not gate it; whether it is the pace wanted, and the two rule choices above, are the owner's to confirm there.
 - Five `road.test.ts` tests fail on the branch before this step too (« with nothing left », two hearthstone tests, the death's wear and the Forge journal): they come from step 5's route and the `hearthWhenFull` default, not from the goals.

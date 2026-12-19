@@ -1,6 +1,7 @@
 import { type Page, type Locator, type test, expect } from '@playwright/test';
 import { dollOf } from '../../unit/helpers/gear.ts';
 import { CONTENT } from '../../unit/helpers/content.ts';
+import { buildTowns } from '../../../src/sim/towns.ts';
 
 /*
  * The stories (tests/e2e/story-*.spec.ts) at ×8 on the game's one world (the CMaNGOS import) and the client's frames: character creation

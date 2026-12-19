@@ -17,6 +17,7 @@ import { routed } from '../sim/zone/stops.ts';
 import { routeBar, routeCaption, type RouteBar } from './outing-route.ts';
 import {
   ghostRunMs, waitLeftMs, hearthLeftMs, legLeft, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, type OutingNode, type ZoneState, type ZoneTask,
+  homeNameOf, townNameOf,
 } from '../sim/zone.ts';
 import { $, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
