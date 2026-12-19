@@ -327,7 +327,8 @@ export function stepTip(g: Game, i: number): string {
   else if (node.kind === 'rare') {
     h += line(`${node.mob ? `${esc(node.mob.name)} : ` : ''}plus coriace ; le groupe mange avant s’il le faut.`);
   }
-  const dmg = Math.round((farDamageAt(i) - 1) * 100);
+  // (None on a route, whose steps are no distance: sim/zone/trip.ts farSteps.)
+  const dmg = z.routeTrack !== null && z.track === z.routeTrack ? 0 : Math.round((farDamageAt(i) - 1) * 100);
   // A PvP step has none (the players' own numbers).
   if (dmg && node.kind !== 'pvp') h += line(`Éloignement : monstres +${dmg} %`, TONE.dim);
   const now = (i === z.outing || last === z.outing) && z.phase !== 'inn' && z.phase !== 'travel';

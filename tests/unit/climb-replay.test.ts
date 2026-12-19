@@ -6,16 +6,16 @@ import { CONTENT, game, saveWith } from './helpers/content.ts';
 
 
 /*
- * A recorded session, pinned: a Durotar hero at the top of the band with auto-travel on plays 5 game hours of the autopilot,
+ * A recorded session, pinned: a Durotar hero at the top of the band with auto-travel on plays 8 game hours of the autopilot,
  * crosses a zone change and sees a down rare come back. The hash was recorded on the code BEFORE the climb's speed-up (the
  * rares' return stored as a game time, the travel question remembered): no step of that work may re-record it, a difference is a
  * bug of the optimisation, never a balance move.
  */
 
-// Seed 4 since the towns (#502: a town per inn, the trips to a class trainer or to a home town in another zone, and the first bind of the hero kept: at seed 1 the hero no longer left Durotar within five hours); seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
-const SEED = 4;
+// 8 game hours since #481 (on the route the hero, who has no quest in Durotar and grinds there, leaves it in his seventh hour). Seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
+const SEED = 1;
 const START = 'zone:14';
-const HOURS = 5;
+const HOURS = 8;
 const RARE_LEFT_MS = 5 * 60_000;
 const hash = (g: ReturnType<typeof game>): string => createHash('sha1').update(fingerprint(g)).digest('hex');
 
@@ -60,7 +60,8 @@ describe('a replayed climb session', () => {
     // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
     // Re-recorded on 2026-12-18, step 3 of #481: kill and loot lines walk to the grid's nearest camp, the old record being: 5fcb2c23ad5fb61cc8250f33ac8d3797371a661a.
     // Re-recorded on 2026-12-19, step 5 of #481: the route replaces the rolled track, the old record being: b2f68c492ca65939879f25af1764ac7bad15ef76.
-    expect(hash(g)).toBe('4f2eb89ff7994371039d4da26e509f623b93a2e1');
+    // Re-recorded on 2026-12-19 on #481's stuck-climb fixes (no extras on an extra's walk, a stop with no path given up, no distance damage on a route, the death cap's window, the planner's pardon) and the horizon of 8 hours, the old record being: 4f2eb89ff7994371039d4da26e509f623b93a2e1.
+    expect(hash(g)).toBe('22eb187a3d7e7b559d4e3204469f6e69b9e201fe');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

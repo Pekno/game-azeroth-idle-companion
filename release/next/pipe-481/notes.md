@@ -19,6 +19,25 @@ Brackets from 31 up on head and the variant come from the few seeds that got the
 
 Seeds stopped as stuck on head (no level in 48 h): levels 18-27 after 72-122 h. This is a pace collapse, not a stall: the hero does gain XP, but a level takes more than 48 h.
 
+### After the stuck-climb fixes
+
+The climb above was stuck for five reasons, traced on seeds 1, 2 and 8 by the session that drives the issue (its comment of 2026-12-19 on #481 has the traces). `npm run balance -- --blocks climb`, 8 seeds, the owner's PC, `main` at `68247c35` against the branch with the fixes:
+
+| | main | the branch before | with the fixes |
+|---|---|---|---|
+| seeds stuck (no level in 48 h) | 1 of 8 | 8 of 8 | **0 of 8** |
+| level reached | 54.3 | 23.8 | 55.1 |
+| hours to 60, with dungeons | 234 | none gets there | 254 |
+| min/level, 1-10 | 30 | stuck | 36 |
+| min/level, 11-20 | 139 | stuck | 174 |
+| min/level, 21-30 | 214 | stuck | 287 |
+| min/level, 31-40 | 412 | stuck | 363 |
+| min/level, 41-50 | 509 | stuck | 607 |
+| deaths/h, 11-20 / 21-30 | 1.6 / 1.1 | 2.6 / 1.0 | 2.8 / 1.9 |
+| quests/h, 1-10 / 11-20 / 21-30 | 7.4 / 3.0 / 2.5 | | 3.1 / 1.9 / 1.4 |
+
+The same fixes with the death cap left on the whole outing: 1 seed of 8 stuck, level 52.8 reached, 258 hours to 60 with dungeons.
+
 ## Decisions
 
 - `setOutingGoal` (journaled) validates the kind and keeps a `target`, a `count` (gather) and an `at` (a hunt's camp, optional, added to `OutingGoal` and its sanitizer); `setWornBelow` snaps to `route.wornOptions`. A goal changed under way calls `refreshRoute`: only what follows the node under way changes.
@@ -26,9 +45,12 @@ Seeds stopped as stuck on head (no level in 48 h): levels 18-27 after 72-122 h. 
 - « Traquer » waits at the rare's spot in short walks until `trackWaitMs`, then the stop is passed and the goal ends; a rare killed passes it too. With no rare of the goal's target in the zone, the route is the log's.
 - `repair.homeBelow` is gone: `Player.wornBelow` (25 % by default) is the one threshold, `homeWorn` reads it for the hero (the partners share the hero's gear check; none has their own).
 - The offline catch-up plays « Quêtes » and puts the player's goal back (`CatchUpRun.goal`).
+- **The stuck climb's bugs** (no question): the walk to an extra draws no extras (they drew more, each with its walk: a track of 5,395 nodes); an objective stop works its own quest, and a stop no path leads to gives its quest up and is not routed again; an extra or a failed stop is no « stop reached » for the stuck clock; the planner's pardon looks at the zones that hold a quest for the hero, and `suggestZone` no longer hands back a zone he lost (the last two are on `main` too: one seed of eight stuck there).
+- **No distance damage on a route** (`farSteps`, `sim/zone/trip.ts`), chosen by the session in the owner's place, asked back in #514: `far.damage` read the node's index, which on a route counts the fights met and the extras (50 to 130 an outing for 10 to 15 rolled steps), so monsters hit up to three times as hard. The plan removes the length and does not say what the rule becomes. A track set by hand keeps it; the rest's floor and the bar's « Éloignement » line follow.
+- **On a route the death cap counts the deaths of the last 15 minutes** (`death.outingWindowMs`), chosen by the session in the owner's place, asked back in #514: three deaths in one outing closed the zone, sized on outings of 10 to 20 minutes; a route's lasts an hour or more, the zones closed one after the other and the hero ended in a gray one.
+- `tests/unit/climb-replay.test.ts` plays 8 hours (5 before): its hero has no quest in Durotar, grinds there and leaves in his seventh hour on the route.
 
 ## Open
 
-- **The route's pace is far under main's, and `climb.stuck` is 1.00 where the plan asks 0.** The gap starts at level 21-30 (+64 %) and doubles the deaths at 1-20. No XP number was tuned (no Classic lever left), `grindPulls` was not moved, and the cause is not traced: this run only had the measure to read. The next run should trace one seed at level 20-27 (where the route's fights, hand-ins and returns spend the hours) before any UI step.
-- Step 6 is therefore not done to its bar. Steps 7 and on build on a route that does not pass the pace check.
+- **The route's pace** (#514): with the fixes no seed is stuck, and the route is a quarter to a third slower than `main` at levels 11 to 30, with half the quests an hour and more deaths, because the hero fights every monster in aggro range of his path. The plan measures the pace and does not gate it; whether it is the pace wanted, and the two rule choices above, are the owner's to confirm there.
 - Five `road.test.ts` tests fail on the branch before this step too (« with nothing left », two hearthstone tests, the death's wear and the Forge journal): they come from step 5's route and the `hearthWhenFull` default, not from the goals.
