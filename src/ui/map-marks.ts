@@ -5,6 +5,7 @@ import { sideNodes } from '../sim/flights.ts';
 import { sideOf } from '../sim/zone/walk.ts';
 import { routeLine, routeMet } from '../sim/zone/stops.ts';
 import { momentsAhead } from '../sim/zone/moments.ts';
+import { CONFIG } from '../sim/config.ts';
 import { destination, heroPlace, metresText, pathNote, pictureStep, placeOn, walkLine, zoneMapMarks, MARK_NAME, type MapMark, type MarkKind, type SegKind } from '../render/zone-marks.ts';
 import type { App } from './types.ts';
 import { esc, imTall, imWhole, TONE } from './kit.ts';
@@ -58,7 +59,7 @@ export function zoneFlights(app: App, zd: ZoneDef): (MapMark & { known: boolean;
         ic: known ? TAXI_KNOWN : TAXI_UNKNOWN,
         at: [n.at[0], n.at[1]] as [number, number],
         title: n.name,
-        lines: [known ? 'Maître de vol connu : le groupe peut y voler.' : 'Maître de vol pas encore découvert : le groupe l’apprend en arrivant dans sa zone ou en passant près de lui.'],
+        lines: [known ? 'Maître de vol connu : le groupe peut y voler.' : `Maître de vol pas encore découvert : le groupe l’apprend en passant à moins de ${metresText(CONFIG.zone.flight.discoverYd)} de lui.`],
         known,
         id: n.id,
       };

@@ -1,5 +1,6 @@
 import type { Landmark, MobDef, Place, QuestGoal, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
+import { learnAlong } from './discover.ts';
 import type { Game } from '../game.ts';
 import { innOf, startZoneFor } from '../../content/index.ts';
 import { nearestTown, townById, usableTown, zoneTowns, type Town } from '../towns.ts';
@@ -332,7 +333,10 @@ export function ensureLeg(g: Game): WalkLeg {
 export function finishLeg(g: Game): WalkLeg['then'] {
   const leg = ensureLeg(g);
   leg.done = true;
-  if (!leg.flat) standAt(g, leg.to);
+  if (!leg.flat) {
+    learnAlong(g, leg.route?.pts ?? [leg.from, leg.to]);
+    standAt(g, leg.to);
+  }
   noteLeg(g, leg);
   return leg.then;
 }
@@ -656,6 +660,7 @@ export function goHome(g: Game, why: string): void {
   const to = homeSpot(g, from).at;
   const route = routeBetween(g, from, to);
   z.leg = { kind: 'home', from, to, yd: route?.yd ?? dist(from, to), step: z.outing, done: true, ...(route ? { route } : {}) };
+  learnAlong(g, route?.pts ?? [from, to]);
   noteHome(g, why, z.walk > 0 ? z.leg.yd : 0, z.leg);
   standAt(g, to);
 }

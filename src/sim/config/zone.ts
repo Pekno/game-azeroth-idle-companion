@@ -152,12 +152,12 @@ export const zone = {
     townMs: 3500, landMs: 3500, shopAt: 0.6, fromTownAt: 0.2,
     /*
      * The way between two zones (issue #339, step 2, docs/sim/flights.md): the flight itself is the route of sim/zone/route.ts, no longer one flat `travelMs`. `fare` is the share of the
-     * real fare (the line's `TaxiPath.Cost`, copper) the hero pays at take-off: 1, the owner's answer on #326 (« the real fare is paid »). `discoverYd` (120): a master within this many
-     * yards of the straight line a hero walks between two zones is learned on arrival (he walked past it). `islands`: the zones with no way on foot to the rest of their continent, left only by a
+     * real fare (the line's `TaxiPath.Cost`, copper) the hero pays at take-off: 1, the owner's answer on #326 (« the real fare is paid »). `discoverYd` (60; the owner, #494/#500: « only passing in the town »; Classic teaches a master when you talk to him, so 60 yards is already looser): a master within this many
+     * yards of a walk's path (an outing's leg, the way home, the ground between zones) is learned when the walk is done; landing in a zone teaches none. `islands`: the zones with no way on foot to the rest of their continent, left only by a
      * transport (Teldrassil: the owner on #326, « Teldrassil is left by its ship »): the ground between zones is a straight line (the walk grids stop at a zone's border), and the world's boxes
      * overlap, so this one fact is not in the data. A world with no positions (the synthetic test dump) keeps the flat flight, `zone.travelMs`, which the quest errands' round trips also still use (#339 step 3 replaces them).
      */
-    fare: 1, discoverYd: 120, islands: ['zone:141'] as readonly string[],
+    fare: 1, discoverYd: 60, islands: ['zone:141'] as readonly string[],
   },
   /**
    * The ghost runs the road walked out, at the walk's pace (zone.ts ghostRunMs, issue #68). A member who falls in a fight
