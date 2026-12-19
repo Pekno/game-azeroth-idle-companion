@@ -24,7 +24,7 @@ import { heroSide } from '../sim/loot-conditions.ts';
 import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
-import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, takesOff, glidesIn, legOf, rezBody, routeNow, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, takesOff, glidesIn, legOf, nightTown, rezBody, routeNow, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { sceneSpans, wetAt } from './road-shore.ts';
 import { bodyRows, CAR_GROUND, carCentre, carDy, carFloor, carSqueeze, deckRise, deckWidth, doorwayDx, drawCar, drawDoorway, drawLanding, drawLiftStops, drawPier, drawRail, drawShip, drawShipRail, drawTower, liftCover, pierPosts, pierWaterY, shipHull, shipWaterY, drawTransport, hoverPx, landingRise, topDrop, transportW, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
 import { crossingRise, DOOR_LEAD_PX, gateWalk } from './dock-tower.ts';
@@ -532,8 +532,8 @@ function leaveOnRoad(game: Game, w: WalkView, mobX: number, choreo: Choreo, v: Z
   if (gx !== null) w.giverSpec = visitSpec(game, w);
   // Gone with the scene: the night at the inn, the ghost world, the flight to another zone (once the hearthstone is cast).
   const trip = legOf(game);
-  if (trip?.leg === 'walk') {
-    // The way home on foot: what the group left on the road goes by again as it walks back; what lay ahead is not in view.
+  if (trip?.leg === 'walk' || (trip?.leg === 'train' && !trainFar(game))) {
+    // The way home on foot (or to the trainer's town in the zone, on foot too): what the group left on the road goes by again as it walks back; what lay ahead is not in view.
     w.nodes.length = 0;
     w.vanish = null;
     w.stop = null;
@@ -589,6 +589,14 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       // Every zone has its native map (src/assets/zone-maps/, loaded on demand; the asset tests check it).
       const to = zoneById(game.content, z.travel.to);
       if (to) return drawTravel(g, game, to, rn ? rn.p : trip.p, now, people);
+    }
+  }
+  // The trip to a class trainer's town in another zone: the map, as a flight's.
+  if (z.phase === 'inn' && trip?.leg === 'train' && trainFar(game)) {
+    const to = zoneById(game.content, nightTown(game)!.zone);
+    if (to) {
+      resetMoves(v.moves);
+      return drawTravel(g, game, to, trip.p, now, people);
     }
   }
   hideFlightMap();
@@ -696,7 +704,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const hearth = trip?.leg === 'hearth' ? trip.p : -1;
   const walked = trip?.leg === 'back' ? Math.max(0, 1 - trip.p / 0.8) : 0;
   // Names show while the scene is clear: not in the hearthstone's flash nor out of the night.
-  const named = !trip || trip.leg === 'walk' || (hearth >= 0 && hearth < HEARTH_JUMP);
+  const named = !trip || trip.leg === 'walk' || trip.leg === 'train' || (hearth >= 0 && hearth < HEARTH_JUMP);
   const plates = v.plates;
 
   // Everyone, drawn back to front.
@@ -714,7 +722,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // On the road, each one drifts a little about their slot, back on it as the group stops.
   const drift = (k: number) => (aboard ? 0 : Math.round(Math.sin(now / 1700 + k * 2.1) * DRIFT * Math.min(1, Math.abs(w.v) / ROAD_SPEED)));
   // On the way home on foot (the stone on its cooldown) the group walks the road back: turned the other way, no hearthstone's flash.
-  const homeward = trip?.leg === 'walk' && onRoad;
+  const homeward = (trip?.leg === 'walk' || trip?.leg === 'train') && onRoad;
   // The water or the lift under the group (render/road-water.ts): the swim row low in the band of water, the car's floor under the feet.
   const wet = w.swim > 0.02;
   const rampPx = Math.max(8, ROAD_SPEED * waitK(game) * SWIM_EASE_MS);
@@ -1431,6 +1439,12 @@ function flightMapLayer(g: Ctx2D): HTMLCanvasElement | null {
  * (`flightSlots`), each on its own bob and beat, the hero drawn last on top. A hero with no sheet leaves the empty
  * flyer; a mate with none, or whose sheet is loading, is skipped.
  */
+/** The trip to a class trainer's town (issue #502) goes to another zone: a map to cross, not a road to walk. */
+function trainFar(game: Game): boolean {
+  const t = nightTown(game);
+  return !!t && t.zone !== game.player.zone;
+}
+
 function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, p: number, now: number, people: readonly Mate[]): void {
   g.clearRect(0, 0, W, H);
   // The black ground stays until the picture has loaded, then the map fades in over 600 ms from its arrival.

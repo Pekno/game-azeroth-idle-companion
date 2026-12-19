@@ -11,6 +11,8 @@ import { factionOfZone } from '../sim/reputation.ts';
 import { fnv1a, Rng } from '../sim/rng.ts';
 import { clamp } from '../sim/text.ts';
 import { petsOf } from '../sim/pet.ts';
+import { townPages } from '../sim/towns.ts';
+import { nightTown } from '../sim/zone.ts';
 import type { ClassId, Gender, Mate } from '../sim/types.ts';
 import type { Content, ZoneDef } from '../content/types.ts';
 import type { NpcRole } from '../assets/npc-sheets.ts';
@@ -170,10 +172,13 @@ export interface TownStage extends Pick<ZoneView, 'choreo' | 'totems' | 'impacts
 const styles = new Map<string, string>();
 export function townOf(game: Game, zoneId: string): TownLayout {
   const side = factionOf(game.content, game.hero.race)?.id ?? '';
-  const key = `${zoneId}|${side}`;
+  // The night's town (its zone's style and the pages its people open), else the zone's whole street.
+  const town = nightTown(game);
+  const styleZone = town?.zone ?? zoneId;
+  const key = `${styleZone}|${side}`;
   let style = styles.get(key);
-  if (!style) styles.set(key, (style = townStyle(game.content, zoneId, side)));
-  return townLayout(style);
+  if (!style) styles.set(key, (style = townStyle(game.content, styleZone, side)));
+  return townLayout(style, town ? townPages(game, town) : undefined);
 }
 
 /* ---------- the sky and the zone behind the roofs ---------- */
@@ -297,7 +302,7 @@ interface Street {
   c: HTMLCanvasElement;
   windows: HTMLCanvasElement;
   bedroom: HTMLCanvasElement;
-  furnace: HTMLCanvasElement;
+  furnace: HTMLCanvasElement | null;
 }
 const streets = new Map<string, Street>();
 
@@ -305,7 +310,7 @@ function street(game: Game, zoneId: string, sc: ZoneScene, L: TownLayout): Stree
   const cls = game.player.cls;
   const side = factionOf(game.content, game.hero.race)?.id ?? '';
   const rep = (factionOfZone(game) ?? bgFactionHere(game))?.id ?? '';
-  const key = [zoneId, L.style, side, rep, cls].join('|');
+  const key = [zoneId, L.style, side, rep, cls, [...L.open].join(',')].join('|');
   const hit = streets.get(key);
   if (hit?.sc === sc) return hit;
   const [c, b] = canvas(L.width, H);
@@ -325,13 +330,13 @@ function street(game: Game, zoneId: string, sc: ZoneScene, L: TownLayout): Stree
   // The shop signs hang on their buildings (dimmed like them, apart so the lit glass does not take them): the services' and the hero's class's at the trainer's.
   const [sc2, sb] = canvas(L.width, H);
   for (const sg of L.signs) sb.drawImage(townSheet(sg.key), sg.x, sg.y);
-  sb.drawImage(townSheet(pieceKey(L.style, classSign(cls))), L.trainerSign.x, L.trainerSign.y);
+  if (L.trainerSign) sb.drawImage(townSheet(pieceKey(L.style, classSign(cls))), L.trainerSign.x, L.trainerSign.y);
   b.drawImage(dimmed(sc2, NIGHT_PIECES), 0, 0);
   // The client's banners hang from their marks (middle top): the trainer's, the registrar's, the emissary's (bare without a zone faction). A style with none baked shows none.
   if (!TOWN_BANNERS_NONE.has(L.style)) {
     const [bc, bb] = canvas(L.width, H);
-    for (const [spot, mark] of Object.entries(L.banners) as Array<[keyof typeof TOWN_BANNER_PIECES, { x: number; y: number }]>) {
-      if (spot === 'emissary' && !rep) continue;
+    for (const [spot, mark] of Object.entries(L.banners) as Array<[keyof typeof TOWN_BANNER_PIECES, { x: number; y: number } | null]>) {
+      if (!mark || (spot === 'emissary' && !rep)) continue;
       const img = townSheet(pieceKey(L.style, TOWN_BANNER_PIECES[spot]));
       bb.drawImage(img, Math.round(mark.x - img.width / 2), mark.y);
     }
@@ -342,7 +347,7 @@ function street(game: Game, zoneId: string, sc: ZoneScene, L: TownLayout): Stree
     c,
     windows: glassMask(pc, L.windows, '#ffb14a'),
     bedroom: glassMask(pc, [L.bedroom], '#141626'),
-    furnace: glassMask(pc, [L.furnace], '#ff8a2a'),
+    furnace: L.furnace ? glassMask(pc, [L.furnace], '#ff8a2a') : null,
   };
   streets.delete(key);
   streets.set(key, s);
@@ -380,7 +385,7 @@ function snores(g: Ctx2D, now: number, x0: number, top: number, alpha: number): 
 }
 
 /** The furnace breathes on its glass (`glass`, the street's), its light on the smithy and on the street in front of it (`ox` the view's offset). */
-function forgeGlow(g: Ctx2D, now: number, ox: number, F: TownLayout['furnace'], glass: HTMLCanvasElement): void {
+function forgeGlow(g: Ctx2D, now: number, ox: number, F: NonNullable<TownLayout['furnace']>, glass: HTMLCanvasElement): void {
   const a = 0.6 + Math.sin(now / 300) * 0.2 + Math.sin(now / 130) * 0.06;
   g.globalAlpha = a;
   g.drawImage(glass, ox, 0, W, H, 0, 0, W, H);
@@ -425,7 +430,7 @@ export const smooth = (q: number): number => q * q * (3 - 2 * q);
 export const stride = (walked: number, k: number, px = STRIDE_PX): number => frameByDistance(walked, px, k);
 
 /** Where the hero stands to talk to whoever's tab is open (or to the flight master), and the view's offset that puts them on the stage. */
-export const heroSpot = (L: TownLayout, tab: TownSpot): number => L.spots[tab] - GAP[tab];
+export const heroSpot = (L: TownLayout, tab: TownSpot): number => (L.spots[tab] ?? 0) - GAP[tab];
 export const stageOx = (L: TownLayout, tab: TownSpot): number => clamp(heroSpot(L, tab) - TOWN_HERO_X, OX_MIN, L.width - W);
 /** The group's places by the inn's door (the `k`th of the line, leader first), and where the hearthstone lands each one. */
 export const lineX = (L: TownLayout, k: number): number => L.doorCx + 4 + 16 * k;
@@ -532,7 +537,7 @@ export function drawStreet(g: Ctx2D, game: Game, zoneId: string, now: number, ox
     g.drawImage(S.bedroom, ox, 0, W, H, 0, 0, W, H);
     snores(g, now, X(L.bedroom.x), L.bedroom.y, o.snoreA ?? 0);
   }
-  forgeGlow(g, now, ox, L.furnace, S.furnace);
+  if (L.furnace && S.furnace) forgeGlow(g, now, ox, L.furnace, S.furnace);
   // Light spilling on the ground in front of the inn's door and under the street's lamps.
   g.globalAlpha = 0.14;
   g.fillStyle = '#ffb14a';
@@ -558,7 +563,10 @@ export function townPeople(
     if (spot === 'emissary' && !rep) continue;
     // The dummy is nobody's (the yard draws it: render/dummy-yard.ts).
     if (spot === 'dummy') continue;
-    const x = X(L.spots[spot]);
+    const at = L.spots[spot];
+    // A page that is not open has nobody on the street (the inn's keeper too, with no innkeeper in the town).
+    if (at === undefined) continue;
+    const x = X(at);
     if (x < -20 || x > W + 20) continue;
     const id = NPC[spot];
     // The class trainer is of the hero's class: its outfit, its color, its weapon.
@@ -573,7 +581,7 @@ export function townPeople(
       draw: () => {
         shadow(g, x, FEET);
         drawActor(g, spec, pose, frame, x, FEET, { left: true });
-        if (spot === 'forge') sparks(g, now, X(L.anvil.x), L.anvil.top - 1);
+        if (spot === 'forge' && L.anvil) sparks(g, now, X(L.anvil.x), L.anvil.top - 1);
       },
     });
     if (o.named) plates.push({ key: `npc:${id}`, name: townTitle(spot, spec.gender, masters, `${className(game.content, game.player.cls, 'm').toLowerCase()}s`), col: spot === o.picked ? PICKED : OTHER, kind: 'npc', x, y: headTop(spec, FEET) });
@@ -595,9 +603,9 @@ const stallOf = (game: Game): number => {
 export function townBeasts(g: Ctx2D, game: Game, now: number, ox: number, list: Layer[], o: { flyerAway?: boolean; flyer2?: boolean } = {}): void {
   const X = (wx: number) => Math.round(wx) - ox;
   const L = townOf(game, game.zoneDef().id);
-  const sx = X(L.stall);
+  const sx = L.stall === null ? -999 : X(L.stall);
   const mount = stallOf(game);
-  if (sx > -20 && sx < W + 20) {
+  if (L.stall !== null && sx > -20 && sx < W + 20) {
     list.push({
       feet: FEET - 0.5,
       draw: () => {
