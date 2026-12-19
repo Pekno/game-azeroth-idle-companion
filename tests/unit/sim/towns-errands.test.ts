@@ -4,7 +4,7 @@ import { openShop, startInn } from '../../../src/sim/zone/inn.ts';
 import { goTown } from '../../../src/sim/zone/travel.ts';
 import { repairBill } from '../../../src/sim/forge.ts';
 import { learnable } from '../../../src/sim/trainer.ts';
-import { buildTowns, townById, townPages } from '../../../src/sim/towns.ts';
+import { buildTowns, townById, townPages, type Town } from '../../../src/sim/towns.ts';
 import type { Item } from '../../../src/sim/types.ts';
 
 /* The night's errands follow the town's pages (issue #502). */
@@ -60,13 +60,23 @@ describe("the night's errands", () => {
 
   it('open no window in a town with no page', () => {
     const g = hero('human', 'zone:12');
-    const town = buildTowns(CONTENT).find((t) => townPages(g, t).length === 0 && (!t.side || t.side === 'alliance'));
-    expect(town).toBeTruthy();
-    g.zone.phase = 'inn';
-    g.zone.town = town!.id;
-    g.zone.townAsk = 'forge';
-    openShop(g, true);
-    expect(g.zone.shop).toBeNull();
+    // Built here: after #507 the real world holds no empty town for a human, so one is added to the content's town list for the test.
+    const towns = buildTowns(CONTENT);
+    const bare = CONTENT.zones.find((z) => !z.factions?.alliance)!; // a zone with no faction of the side: no emissary page either
+    const town: Town = { id: 'town:flight:test-empty', zone: bare.id, kind: 'flight', name: 'Empty Camp', at: [0, 0], side: 'alliance', people: [] };
+    towns.push(town);
+    try {
+      expect(townPages(g, town)).toEqual([]);
+      g.zone.phase = 'inn';
+      g.zone.town = town.id;
+      g.zone.townAsk = 'forge';
+      g.takeEvents();
+      openShop(g, true);
+      expect(g.zone.shop).toBeNull();
+      expect(g.takeEvents().some((e) => e.type === 'errands')).toBe(true);
+    } finally {
+      towns.splice(towns.indexOf(town), 1);
+    }
   });
 
   it('send the night to Orgrimmar for the guild from Durotar', () => {
