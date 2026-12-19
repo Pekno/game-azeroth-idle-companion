@@ -19,6 +19,7 @@ import { ghostRunMs, hearthLeftMs, heroGhost, routeNow, walkHome } from './trip.
 import type { OutingNode, TravelRoute, WalkKind, WalkLeg } from './types.ts';
 import { meetAlong } from './spawns.ts';
 import { checkStuck, extrasFor, routed } from './stops.ts';
+import { orderTask } from './order.ts';
 
 const W = CONFIG.zone.walk;
 const P = CONFIG.zone.pace;
@@ -256,13 +257,13 @@ function planLeg(g: Game): WalkLeg {
   const leg = planStop(g);
   const node: OutingNode | undefined = z.track[z.outing];
   if (!node || node.failed || node.met || leg.flat || !realWalks(g)) return leg;
-  const stop = node.kind === 'quest' || node.kind === 'objective' || node.kind === 'rare' || node.kind === 'node' || (node.kind === 'fight' && node.at);
+  const stop = node.kind === 'town' || node.kind === 'quest' || node.kind === 'objective' || node.kind === 'rare' || node.kind === 'node' || (node.kind === 'fight' && node.at);
   if (!stop) return leg;
   // A stop whose way is none (a zone with a grid and no path to it) is failed; the route goes on.
   if (leg.yd > 0 && leg.from !== leg.to && !leg.route && g.content.walkGrids?.[g.player.zone]) {
     node.failed = true;
     // Its quest is given up (back after `quest.backLevels` levels, as any quest given up): left in the log, the refresh would make the same stop again at every step.
-    const lost = node.kind === 'objective' ? logWork(g) : null;
+    const lost = node.kind === 'objective' ? (node.order ? orderTask(g, g.player.mapOrder ?? {}) : logWork(g)) : null;
     if (lost) giveUp(g, lost, 'aucun chemin n’y mène');
     return flat(g, 'fight', z.outing);
   }
@@ -299,7 +300,10 @@ function planStop(g: Game): WalkLeg {
     }
     case 'rare': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], P.walkYards)) || (node.mob?.at && legTo(g, 'fight', step, node.mob.at, P.walkYards)) || flat(g, 'fight', step);
     case 'node': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], 0)) || (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
+    case 'town': return (node.at && legTo(g, 'giver', step, [[node.at[0], node.at[1], 0, 1]], 0)) || flat(g, 'giver', step);
     case 'quest': {
+      // An order's giver or ender is walked to at the mark's place, not at the nearest one.
+      if (node.order && node.at) return legTo(g, 'giver', step, [[node.at[0], node.at[1], 0, 1]], 0) || flat(g, 'giver', step);
       const spots = hubSpots(g, node);
       if (spots) return legTo(g, 'giver', step, spots, 0) || flat(g, 'giver', step);
       // Nothing to do near: the step is played where the hero stands.
@@ -307,7 +311,7 @@ function planStop(g: Game): WalkLeg {
     }
     case 'objective': {
       // The quest the step will work (nextStep asks logWork the same), if it is played at a place: a pull, a gathering, a use, an exploration, the ender's visit.
-      const t = logWork(g);
+      const t = node.order ? orderTask(g, g.player.mapOrder ?? {}) : logWork(g);
       const work = t && !t.ambush && t.turns < CONFIG.zone.quest.maxTurns ? taskSpots(g, t) : null;
       if (!work) return flat(g, 'objective', step);
       return legTo(g, work.hand ? 'handin' : 'objective', step, work.spots, work.hand ? 0 : P.walkYards) ?? flat(g, 'objective', step);

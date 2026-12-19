@@ -11,6 +11,7 @@ import { fightable, geared as gearedFor, startOuting } from './danger.ts';
 import { questsReady } from '../quests.ts';
 import { homeSpot, realWalks, standAt } from './walk.ts';
 import { routeStops } from './stops.ts';
+import { applyOrder } from './order.ts';
 import { beginSum } from './summary.ts';
 import { companionMate, meMate } from '../members.ts';
 import { bootPoisons } from '../poisons.ts';
@@ -87,6 +88,8 @@ export function newOuting(g: Game): void {
   // A zone he cannot fight in (the planner sent him for the hand-ins of its Town, plan.ts): one giver's step, no pull. The hand-ins are made there, then he goes home and the planner sends him on.
   if (!fightable(g, g.zoneDef()) && z.log.some((t) => t.done && enderHere(g, t.plan.def, t.zone))) { z.track = [{ kind: 'quest' }]; z.routeTrack = null; }
   beginSum(g);
+  // A pending order goes back ahead of the route (a night, a flight, a full bag sent him home and kept it).
+  applyOrder(g, 'new');
   g.touch('tracker');
 }
 

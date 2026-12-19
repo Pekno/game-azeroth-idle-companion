@@ -1,6 +1,7 @@
 import { zoneById } from '../content/index.ts';
 import { cloneRoute } from './zone/route.ts';
 import { routeStops } from './zone/stops.ts';
+import { applyOrder } from './zone/order.ts';
 import type { MobDef, ZoneDef } from '../content/types.ts';
 import type { OutingNodeSave, OutingSave, OutingState, QuestLogSave, QuestPlanSave } from '../save/schema.ts';
 import { CONFIG } from './config.ts';
@@ -341,5 +342,7 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
     }
   }
   g.deathRecap = s.recap ? { max: s.recap.max, hits: s.recap.hits.map((h) => ({ ...h })) } : null;
+  // The order kept in the save goes back on the track (its nodes are runtime).
+  applyOrder(g);
   g.touch('party', 'tracker');
 }

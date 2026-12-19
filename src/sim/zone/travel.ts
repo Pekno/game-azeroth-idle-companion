@@ -23,6 +23,7 @@ import { noteDecision, noteGuard, noteTravel } from './walk.ts';
 import { suggestZone, newOuting } from './track.ts';
 import { dropShift } from './cast.ts';
 import { zoneLeave } from './invite.ts';
+import { applyOrder } from './order.ts';
 import { stonesText, openShop, closeShop } from './inn.ts';
 import { TOWN_PAGES, type TownPage } from './types.ts';
 
@@ -207,6 +208,7 @@ export function landing(g: Game): void {
   const quests = !questsLeft(g, zd).length ? 'Tu as déjà fait toutes ses quêtes.' : wait ? `Ses prochaines quêtes demandent le niveau ${wait}.` : rep ? `Ses prochaines quêtes demandent ${rep}.` : done ? `Quêtes faites ici : ${done}/${all}.` : `${all} quêtes t’attendent.`;
   g.say(`Tu arrives : ${zd.name}. ${quests}`, 'gold');
   g.emit({ type: 'arrivedZone', zone: to });
+  applyOrder(g, 'new');
   g.touch('zone', 'tracker', 'save', 'hud');
 }
 

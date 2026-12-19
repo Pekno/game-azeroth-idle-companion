@@ -21,18 +21,20 @@ import type { MealKind } from '../types.ts';
 import type { ZoneTask } from './types.ts';
 import { nextLine, deliverOnly, objectiveText, giveUp, putOffTask } from './quests.ts';
 import { endOuting, finishObjective, hubStart, logExpire, logWork } from './log.ts';
-import { ensureLeg, finishLeg, tallyTime, vendorStop } from './walk.ts';
+import { ensureLeg, finishLeg, heroAt, realWalks, tallyTime, vendorStop } from './walk.ts';
 import { homeMs, ghostRunMs, rezBody, rezzer, fallenMs } from './trip.ts';
 import { questTargets, skullFoe, skullBlock } from './mobs.ts';
 import { newOuting, zoneGroupInit } from './track.ts';
 import { checkStuck, goalMet, refreshRoute } from './stops.ts';
 import { fightStart, revealPvp, frontTarget, pvpFlee, fightEnd, groupFell } from './fight.ts';
-import { startInn, closeShop, innStep } from './inn.ts';
+import { startInn, closeShop, innStep, openShop } from './inn.ts';
 import { restOrWait, queueShift, queueArrival, dropShift, beginCast, finishCast, startNode, startMeal } from './cast.ts';
 import { lootDone } from './loot.ts';
 import { releaseSpirit, startMourn } from './mourn.ts';
 import { startEvent, eventEnd, meetAdventurer } from './events.ts';
 import { zoneLeave, partnerQuest, declineInvite } from './invite.ts';
+import { applyOrder, endOrder, orderDone, orderStarted, orderStartedAt, orderTask } from './order.ts';
+import { learnAlong } from './discover.ts';
 import { setOff, arrive, travelStep, autoTravel, poorLine, homeFull, homeWorn } from './travel.ts';
 
 const Z = CONFIG.zone;
@@ -57,6 +59,8 @@ export function markStep(g: Game): void {
   // The step's quest is no longer worked (a met quest waits in the log, ready).
   z.task = null;
   z.outing++;
+  // An order's step is played: its job done ends it (the route goes on from here), else it is asked again (an objective still open is worked on).
+  const ordered = !!node?.order;
   // The first step of an outing is a new one out (the statistics), and the road may show a subzone (explore.ts).
   if (z.outing === 1) stat(g, 'outings');
   exploreStep(g);
@@ -71,6 +75,11 @@ export function markStep(g: Game): void {
       g.say(`${m.name} termine une de ses quêtes (encore ${m.questsLeft}).`, 'faint');
       g.touch('party');
     }
+  }
+  if (ordered) {
+    if (orderDone(g)) endOrder(g, 'done');
+    else if (node!.kind === 'objective' && orderStartedAt(node!) === g.time) endOrder(g, 'stuck');
+    else applyOrder(g, 'played');
   }
   // The route is made again from what the log holds now (a stuck one falls back to a grind), then the step reached is saved (sim/resume.ts): a reload goes on from there.
   if (node && !node.failed && (node.goal || node.kind === 'quest' || node.kind === 'objective' || (node.kind === 'fight' && node.grind))) z.lastStopAt = g.time;
@@ -129,12 +138,18 @@ export function nextStep(g: Game): void {
   }
   if (node.kind === 'node') return startNode(g, node);
   if (node.kind === 'quest') return hubStart(g);
-  // A town step is an order's (step 4 plays it); a track never holds one before then.
-  if (node.kind === 'town') return stepDone(g);
+  // An order's town: the hero stands in it. A master within reach is learned (a walk that went flat taught none), and the Town's window opens.
+  if (node.kind === 'town') {
+    z.town = node.town ?? null;
+    if (realWalks(g)) learnAlong(g, [heroAt(g)]);
+    openShop(g, true);
+    return stepDone(g);
+  }
   if (node.kind !== 'objective') return startEvent(g, node.kind);
   // The quest this step works: the easiest of the zone's log not met yet (a log with none leaves the step with nothing to do).
   logExpire(g);
-  const t = logWork(g);
+  if (node.order) orderStarted(node, g.time);
+  const t = node.order ? orderTask(g, g.player.mapOrder ?? {}) : logWork(g);
   if (!t) {
     z.task = null;
     return stepDone(g);

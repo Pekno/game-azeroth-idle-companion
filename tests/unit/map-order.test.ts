@@ -4,7 +4,15 @@ import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay } from '../../src/sim/headless.ts';
 import { questEntry } from '../../src/sim/quests.ts';
 import { giveOrder, orderBlock, type MapOrderAsk } from '../../src/sim/zone/order.ts';
-import { placeSpots } from '../../src/sim/zone/walk.ts';
+import { placeSpots, sideOf } from '../../src/sim/zone/walk.ts';
+import { enderZones } from '../../src/sim/zone/where.ts';
+import { planQuest } from '../../src/sim/zone.ts';
+import { routed } from '../../src/sim/zone/stops.ts';
+import { sideNodes } from '../../src/sim/flights.ts';
+import { townById, usableTown, zoneTowns } from '../../src/sim/towns.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import { taskOf } from './helpers/quests.ts';
+import { trainedSave } from './helpers/content.ts';
 import { CONTENT, game, saveWith } from './helpers/content.ts';
 
 /* Issue #500, step 3: the command of the zone map's orders: giving, replacing, cancelling, refusing. */
@@ -108,5 +116,117 @@ describe('giving an order (issue #500)', () => {
     const b = replay(init, a.journal, a.tick);
     expect(b.player.mapOrder).toEqual(a.player.mapOrder);
     expect(fingerprint(b)).toBe(fingerprint(a));
+  });
+});
+
+/* Issue #500, step 4: the order run on the track. */
+
+const MIN = 60_000;
+const run = (g: Game, until: () => boolean, max = 30 * MIN): boolean => {
+  for (let t = 0; t < max && !until(); t += 1000) g.advance(1000);
+  return until();
+};
+const orderNodes = (g: Game): number => g.zone.track.slice(g.zone.outing).filter((n) => n.order).length;
+const ownTown = (g: Game): string => {
+  const t = zoneTowns(CONTENT, g.player.zone).find((x) => usableTown(g, x) && x.kind !== 'flight')!;
+  return t.id;
+};
+/** A quest of the zone handed in where the hero is (its ender stands in the zone): a done task in the log. */
+function enderTask(g: Game): { ask: MapOrderAsk; entry: number } {
+  const zd = g.zoneDef();
+  for (const q of zd.quests) {
+    if (q.side && q.side !== sideOf(g)) continue;
+    const spot = placeSpots(g, q.at?.ender, zd.id)[0];
+    if (!spot || g.player.questsDone.includes(questEntry(q)) || !enderZones(g, q, zd.id).includes(zd.id)) continue;
+    g.zone.log.push(taskOf(planQuest(g, q, zd), [], { zone: zd.id, done: true }));
+    return { ask: { kind: 'ender', zone: zd.id, at: [spot[0], spot[1]], quest: questEntry(q) }, entry: questEntry(q) };
+  }
+  throw new Error('no ender');
+}
+
+describe('running an order on the track (issue #500)', () => {
+  it('a giver order is on the track ahead of the route, runs, and the route goes on', () => {
+    const g = game(11);
+    g.advance(60_000);
+    const ask = giverAsk(g);
+    giveOrder(g, ask);
+    expect(g.zone.track.findIndex((n) => n.order)).toBeGreaterThanOrEqual(g.zone.outing);
+    expect(run(g, () => !g.player.mapOrder)).toBe(true);
+    expect(orderNodes(g)).toBe(0);
+    expect(routed(g)).toBe(true);
+    expect(g.zone.log.some((t) => t.plan.quest === ask.quest)).toBe(true);
+    expect(g.zone.track.slice(g.zone.outing).length).toBeGreaterThan(0);
+  });
+
+  it('an ender order hands in and ends', () => {
+    const g = game(11);
+    const { ask, entry } = enderTask(g);
+    expect(giveOrder(g, ask)).toBe(true);
+    expect(run(g, () => !g.player.mapOrder)).toBe(true);
+    expect(g.player.questsDone).toContain(entry);
+    expect(orderNodes(g)).toBe(0);
+  });
+
+  it('pays a hand-in as the route does (same seed, two games)', () => {
+    const pay = (order: boolean): { xp: number; gold: number; level: number } => {
+      const g = game(11);
+      const { ask, entry } = enderTask(g);
+      if (order) giveOrder(g, ask);
+      let last = { xp: g.player.xp, gold: g.player.gold, level: g.player.level };
+      for (let t = 0; t < 40 * MIN; t += 1000) {
+        last = { xp: g.player.xp, gold: g.player.gold, level: g.player.level };
+        g.advance(1000);
+        if (g.player.questsDone.includes(entry)) return { xp: g.player.xp - last.xp, gold: g.player.gold - last.gold, level: g.player.level - last.level };
+      }
+      throw new Error('never handed in');
+    };
+    const a = pay(false);
+    const b = pay(true);
+    expect(b).toEqual(a);
+    expect(a.xp !== 0 || a.level !== 0).toBe(true);
+  });
+
+  it('a town order walks to the town and opens its window', () => {
+    const g = game(11);
+    g.advance(30_000);
+    const town = ownTown(g);
+    const t = townById(CONTENT, town)!;
+    expect(giveOrder(g, { kind: 'town', zone: g.player.zone, at: [t.at[0], t.at[1]], town })).toBe(true);
+    let opened = false;
+    expect(run(g, () => {
+      opened ||= g.takeEvents().some((e) => e.type === 'shop');
+      return opened || !g.player.mapOrder;
+    })).toBe(true);
+    expect(opened).toBe(true);
+    expect(g.zone.town).toBe(town);
+  });
+
+  it('a gray master’s town order learns him', () => {
+    const g = new Game({ seed: 6, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Voleur' }), taxi: [], gold: 100_000 } });
+    g.settings.invitePolicy = 'none';
+    const map = g.zoneDef().extent!.map;
+    const m = sideNodes(CONTENT, sideOf(g), map).find((n) => zoneTowns(CONTENT, g.player.zone).some((t) => usableTown(g, t) && Math.hypot(t.at[0] - n.at[0], t.at[1] - n.at[1]) <= CONFIG.towns.joinYd && t.kind !== 'flight'))!;
+    const town = zoneTowns(CONTENT, g.player.zone).find((t) => usableTown(g, t) && t.kind !== 'flight' && Math.hypot(t.at[0] - m.at[0], t.at[1] - m.at[1]) <= CONFIG.towns.joinYd)!;
+    g.advance(10_000);
+    g.player.taxi = [];
+    giveOrder(g, { kind: 'town', zone: g.player.zone, at: [town.at[0], town.at[1]], town: town.id });
+    expect(run(g, () => g.player.taxi.includes(m.id) || !g.player.mapOrder, 40 * MIN)).toBe(true);
+    expect(g.player.taxi).toContain(m.id);
+  });
+
+  it('an order holds on the track for 10 game minutes until its job is done', () => {
+    const g = game(11);
+    g.advance(30_000);
+    const q = g.zoneDef().quests.find((x) => placeSpots(g, x.at?.giver, g.player.zone)[0])!;
+    // A quest nobody can finish quickly: an objective order of a task with a far kill.
+    const s = placeSpots(g, q.at!.giver, g.player.zone)[0];
+    const plan = planQuest(g, q, g.zoneDef());
+    const task = taskOf(plan, [], { zone: g.player.zone });
+    g.zone.log.push(task);
+    giveOrder(g, { kind: 'objective', zone: g.player.zone, at: [s[0], s[1]], quest: plan.quest });
+    g.advance(10 * MIN);
+    expect(task.done).not.toBe(true);
+    expect(g.player.mapOrder).not.toBeNull();
+    expect(orderNodes(g)).toBeGreaterThan(0);
   });
 });
