@@ -22,6 +22,7 @@ import { setOff } from './travel.ts';
 import { cap } from './quests.ts';
 import { homeMs, hearthLeftMs, flightMarksOf, landed } from './trip.ts';
 import { newOuting } from './track.ts';
+import { endSum } from './summary.ts';
 import { dropShift } from './cast.ts';
 import type { InnWhy } from './types.ts';
 
@@ -37,6 +38,7 @@ export const stonesText = (g: Game): string => (g.group.length > 1 ? 'le groupe 
  */
 export function startInn(g: Game, why: InnWhy = 'end'): void {
   const z = g.zone;
+  endSum(g, why);
   // The way home is walked at the mount's pace (a road shift is cast at a step's walk, not on these legs).
   dropShift(g);
   z.phase = 'inn';

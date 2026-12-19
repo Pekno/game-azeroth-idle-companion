@@ -33,6 +33,7 @@ import type { ChatCat, Seg, Tone } from './text.ts';
 import type { GuildMember, Mate, MissedNight, Player, Role, Settings } from './types.ts';
 import type { DeathRecap } from './death-recap.ts';
 import { routeStops } from './zone/stops.ts';
+import { beginSum } from './zone/summary.ts';
 import { createZone, zoneGroupInit, zoneStep, type ZoneState } from './zone.ts';
 
 export interface GameInit {
@@ -170,6 +171,7 @@ export class Game {
     this.zone.track = this.zone.routeTrack = routeStops(this);
     // The outing under way when the game was saved: the same road, the same life (sim/resume.ts).
     resumeOuting(this, init.save?.outing);
+    beginSum(this);
     // What a save already meets is earned, quietly (sim/achievements.ts).
     initAchievements(this);
     // A save that lists no spells (an old one) is taught the ranks of its level for free (player.ts knownSpells).

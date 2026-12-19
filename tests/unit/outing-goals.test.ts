@@ -3,11 +3,14 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { beginCatchUp, catchUp, endCatchUp, playCatchUp } from '../../src/sim/offline.ts';
 import { homeWorn } from '../../src/sim/zone/travel.ts';
 import { goalLines } from '../../src/sim/zone/goal.ts';
+import { startInn } from '../../src/sim/zone/inn.ts';
 import { goalMet, routeStops } from '../../src/sim/zone/stops.ts';
 import { markStep, nextStep } from '../../src/sim/zone/step.ts';
 import { setRareDown } from '../../src/sim/rares.ts';
-import { simulate } from '../../src/sim/headless.ts';
+import { autopilot, simulate } from '../../src/sim/headless.ts';
 import { game } from './helpers/content.ts';
+import { xpTotal } from '../../src/sim/zone/summary.ts';
+import type { SimEvent } from '../../src/sim/events.ts';
 import type { Game } from '../../src/sim/game.ts';
 
 const R = CONFIG.zone.route;
@@ -164,5 +167,54 @@ describe('the outing goals in the sim', () => {
       simulate(g, 20 * 60_000, {});
       expect(g.player.xp + g.player.level).toBeGreaterThan(0);
     }
+  }, 300_000);
+
+  it('the outingEnd event: the goal, the reason, and the outing’s time, XP and gold since its start', () => {
+    const g = hero(12, 5);
+    g.takeEvents();
+    let ends = 0;
+    for (let i = 0; i < (90 * 60_000) / CONFIG.tickMs && ends < 2; i++) {
+      autopilot(g, {});
+      const s = g.zone.sum && { t: g.zone.sum.t, xp: g.zone.sum.xp, gold: g.zone.sum.gold };
+      g.step(CONFIG.tickMs);
+      for (const e of g.takeEvents()) {
+        if (e.type !== 'outingEnd') continue;
+        ends++;
+        expect(s).toBeTruthy();
+        expect(e.goal.kind).toBe('quests');
+        expect(['goal', 'full', 'out', 'worn', 'hearth', 'stuck', 'dry']).toContain(e.why);
+        expect(e.ms).toBeGreaterThan(0);
+        expect(e.ms).toBeLessThanOrEqual(g.time - s!.t);
+        expect(e.xp).toBe(Math.round(xpTotal(g.player.level, g.player.xp) - s!.xp));
+        expect(e.gold).toBe(Math.max(0, g.player.gold - s!.gold));
+        expect(e.xp).toBeGreaterThan(0);
+      }
+    }
+    expect(ends).toBeGreaterThan(0);
+  }, 300_000);
+
+  it('the reason: the route dropped is `stuck`, a log with nothing to work is `dry`, a hearth is as called; the report counts them', () => {
+    const say = (setup: (g: Game) => void, how: Parameters<typeof startInn>[1]) => {
+      const g = hero(13, 5);
+      g.takeEvents();
+      setup(g);
+      startInn(g, how);
+      const e = g.takeEvents().filter((x) => x.type === 'outingEnd');
+      expect(e).toHaveLength(1);
+      // Said once: the way home starting again for the same outing says nothing more.
+      startInn(g, how);
+      expect(g.takeEvents().filter((x) => x.type === 'outingEnd')).toHaveLength(0);
+      return e[0] as Extract<SimEvent, { type: 'outingEnd' }>;
+    };
+    expect(say(() => {}, 'end')).toMatchObject({ why: 'goal', fell: null });
+    expect(say((g) => (g.zone.stuck = 'x'), 'end')).toMatchObject({ why: 'stuck', fell: 'stuck' });
+    expect(say((g) => (g.zone.sum!.dry = true), 'end')).toMatchObject({ why: 'dry', fell: 'dry' });
+    expect(say((g) => (g.zone.sum!.dry = true), 'full')).toMatchObject({ why: 'full', fell: 'dry' });
+    expect(say(() => {}, 'worn').why).toBe('worn');
+    // The catch-up sums them.
+    const g = hero(14, 20);
+    const r = catchUp(g, 4 * 3_600_000)!;
+    expect(Object.values(r.ends).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+    expect(r.handedIn).toBeGreaterThanOrEqual(0);
   }, 300_000);
 });

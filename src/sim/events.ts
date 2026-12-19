@@ -4,6 +4,7 @@ import type { ChatCat, Seg, Tone } from './text.ts';
 import type { ProfessionId, PvpSide, StatKey } from '../content/types.ts';
 import type { ClassId, Item } from './types.ts';
 import type { MatchView } from './bg/types.ts';
+import type { OutingEnd, OutingGoal } from './zone/types.ts';
 
 export type InnLeg = 'hearth' | 'walk' | 'stay' | 'back';
 
@@ -55,6 +56,12 @@ export type SimEvent =
   | { type: 'questTurnIn' }
   /** The outing is over: the hearthstone cast to the inn starts (`hearth`), or, with the stone on its cooldown, the walk home along the road (`walk`), the night (`stay`), the walk back out (`back`). */
   | { type: 'inn'; leg: InnLeg }
+  /**
+   * The outing is over, as the way home starts (sim/zone/summary.ts): the goal it had, why it ended, whether the route fell back to a grind (`dry`: the log had
+   * nothing to work; `stuck`: the route was dropped), what it met (quests handed in and still in the log, the fights on the way, gatherings, rares killed),
+   * its game time, the XP points and the copper it gave, and the ids of the items got.
+   */
+  | { type: 'outingEnd'; goal: OutingGoal; why: OutingEnd; fell: 'dry' | 'stuck' | null; met: { handedIn: number; inLog: number; fights: number; gathers: number; rares: number }; ms: number; xp: number; gold: number; loot: string[] }
   /** In at the inn: the innkeeper's window opens (it waits for the player, or its timer). */
   | { type: 'shop' }
   /**

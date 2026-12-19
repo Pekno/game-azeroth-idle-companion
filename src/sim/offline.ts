@@ -1,6 +1,7 @@
 import { PROFESSIONS, QUALITIES, type ProfessionId } from '../content/types.ts';
 import { setOutingGoal } from './zone/goal.ts';
-import type { OutingGoal } from './zone/types.ts';
+import { xpTotal } from './zone/summary.ts';
+import type { OutingEnd, OutingGoal } from './zone/types.ts';
 import { CONFIG } from './config.ts';
 import { eventName } from './calendar.ts';
 import type { SimEvent } from './events.ts';
@@ -21,7 +22,6 @@ import { profName } from './professions.ts';
 import { factionById, reputationRank } from './reputation.ts';
 import { fnv1a } from './rng.ts';
 import { statOf } from './stats.ts';
-import { xpToLevel } from './scale.ts';
 import type { Seg } from './text.ts';
 import type { DungeonHabit, Item, MissedNight, NightResult, Quality } from './types.ts';
 
@@ -75,6 +75,10 @@ export interface OfflineReport {
   quests: number;
   /** Outings ended at the Town's inn (a night each). */
   outings: number;
+  /** The outings by why they ended (`outingEnd` events), the routes that fell back to a grind (the log had nothing to work: `dry`; the route was dropped: `stuck`), and the quests handed in on them. */
+  ends: Record<OutingEnd, number>;
+  fell: { dry: number; stuck: number };
+  handedIn: number;
   deaths: number;
   /** The road's PvP steps (CONFIG.pvp): the fights played, the deaths in them (counted in `deaths` too) and the honorable kills. */
   pvp: { fights: number; deaths: number; hks: number; honor: number };
@@ -196,6 +200,9 @@ export interface CatchUpRun {
   readonly got: Item[];
   deaths: number;
   outings: number;
+  ends: Record<OutingEnd, number>;
+  fell: { dry: number; stuck: number };
+  handedIn: number;
   /** The hero's own gatherings (the `gather` events): nodes, and corpses skinned. */
   nodes: number;
   skins: number;
@@ -210,12 +217,7 @@ export interface CatchUpRun {
   petTo: number;
 }
 
-/** XP points from level 1 to where the hero stands (player.xp is the fraction of the level). */
-export function xpTotal(level: number, xp: number): number {
-  let s = 0;
-  for (let l = 1; l < level; l++) s += xpToLevel(l);
-  return s + (level < CONFIG.levels.max ? xp * xpToLevel(level) : 0);
-}
+export { xpTotal };
 
 function snapshot(g: Game): Snapshot {
   const p = g.player;
@@ -269,7 +271,7 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   if (goal.kind !== 'quests') setOutingGoal(g, { kind: 'quests' });
   // The level's highlight first, whenever it comes.
   const highlights = new Map<string, Seg[]>([['level', []]]);
-  return { game: g, goal, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, travel: { n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, petFrom: g.player.hunterPet?.level ?? 0, petTo: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
+  return { game: g, goal, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, travel: { n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, ends: { goal: 0, full: 0, out: 0, worn: 0, hearth: 0, stuck: 0, dry: 0 }, fell: { dry: 0, stuck: 0 }, handedIn: 0, nodes: 0, skins: 0, petFrom: g.player.hunterPet?.level ?? 0, petTo: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
 }
 
 function count(run: CatchUpRun, e: SimEvent): void {
@@ -303,6 +305,11 @@ function count(run: CatchUpRun, e: SimEvent): void {
       break;
     case 'inn':
       if (e.leg === 'stay') run.outings++;
+      break;
+    case 'outingEnd':
+      run.ends[e.why]++;
+      if (e.fell) run.fell[e.fell]++;
+      run.handedIn += e.met.handedIn;
       break;
     case 'gather':
       if (e.who === 'me') {
@@ -634,6 +641,9 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     gold: { earned: net + supplies + repairs, supplies, repairs, net },
     quests: g.zone.quests - b.quests,
     outings: run.outings,
+    ends: { ...run.ends },
+    fell: { ...run.fell },
+    handedIn: run.handedIn,
     deaths: run.deaths,
     pvp: { fights: statOf(g, 'pvpFights') - b.pvp.fights, deaths: statOf(g, 'pvpDeaths') - b.pvp.deaths, hks: statOf(g, 'honorKills') - b.pvp.hks, honor: p.honor.points - b.pvp.honor },
     settled: [...run.settled],
