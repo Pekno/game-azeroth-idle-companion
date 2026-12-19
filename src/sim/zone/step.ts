@@ -140,6 +140,8 @@ export function nextStep(g: Game): void {
   }
   if (node.kind === 'node') return startNode(g, node);
   if (node.kind === 'quest') return hubStart(g);
+  // A town step is an order's (step 4 plays it); a track never holds one before then.
+  if (node.kind === 'town') return stepDone(g);
   if (node.kind !== 'objective') return startEvent(g, node.kind);
   // The quest this step works: the easiest of the zone's log not met yet (a log with none leaves the step with nothing to do).
   logExpire(g);
