@@ -82,7 +82,7 @@ export const stepWaitMs = (g: Game): number => {
   // The walk under way (sim/zone/walk.ts, issue #285): its yards at Classic's run speed; none planned yet, the step with no spot (40 yards).
   const leg = (g.zone as Game['zone'] | undefined)?.leg;
   // (A step with no spot keeps its rounded `waitMs`; a walk the group skips is 0 yards.)
-  return leg && !(leg.flat && leg.yd === Z.pace.walkYards) ? legMs(leg, roadK(g)) : Z.pace.waitMs / roadK(g);
+  return (leg && !(leg.flat && leg.yd === Z.pace.walkYards) ? legMs(leg, roadK(g)) : Z.pace.waitMs / roadK(g)) + (leg?.aroundMs ?? 0);
 };
 
 /**

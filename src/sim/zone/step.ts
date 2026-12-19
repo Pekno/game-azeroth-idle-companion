@@ -24,6 +24,7 @@ import { endOuting, finishObjective, hubStart, logExpire, logWork } from './log.
 import { ensureLeg, finishLeg, tallyTime, vendorStop } from './walk.ts';
 import { homeMs, ghostRunMs, rezBody, rezzer, fallenMs } from './trip.ts';
 import { questTargets, skullFoe, skullBlock } from './mobs.ts';
+import { xpTotal } from './summary.ts';
 import { newOuting, zoneGroupInit } from './track.ts';
 import { checkStuck, goalMet, refreshRoute } from './stops.ts';
 import { fightStart, revealPvp, frontTarget, pvpFlee, fightEnd, groupFell } from './fight.ts';
@@ -31,6 +32,7 @@ import { startInn, closeShop, innStep } from './inn.ts';
 import { restOrWait, queueShift, queueArrival, dropShift, beginCast, finishCast, startNode, startMeal } from './cast.ts';
 import { lootDone } from './loot.ts';
 import { releaseSpirit, startMourn } from './mourn.ts';
+import { momentStep, raiseMoment } from './moments.ts';
 import { startEvent, eventEnd, meetAdventurer } from './events.ts';
 import { zoneLeave, partnerQuest, declineInvite } from './invite.ts';
 import { setOff, arrive, travelStep, autoTravel, poorLine, homeFull, homeWorn } from './travel.ts';
@@ -53,6 +55,15 @@ export function markStep(g: Game): void {
     z.goalPassed = true;
     z.waitSince = null;
     if (node.kind === 'node' && node.point !== undefined) z.nodePts.add(node.point);
+  }
+  // A road moment's non-default pick is tallied: counted, and paid when it gave XP or a gathering since.
+  if (node?.roadPick && z.sum) {
+    const gain = xpTotal(g.player.level, g.player.xp) - node.roadPick.xp0;
+    z.sum.roads.n++;
+    if (gain > 0 || z.sum.gathers > node.roadPick.gathers0) {
+      z.sum.roads.good++;
+      z.sum.roads.xp += Math.max(0, Math.round(gain));
+    }
   }
   // The step's quest is no longer worked (a met quest waits in the log, ready).
   z.task = null;
@@ -214,7 +225,7 @@ export function zoneReset(g: Game): void {
   g.loot = null;
   g.craftCast = null;
   stopDummy(g);
-  Object.assign(z, { phase: 'wait', t: 0, walk: 0, trainMs: 0, fight: null, event: null, moment: null, invite: null, offer: null, shop: null, town: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
+  Object.assign(z, { phase: 'wait', t: 0, walk: 0, trainMs: 0, fight: null, event: null, moment: null, aroundMs: 0, invite: null, offer: null, shop: null, town: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
   if (home) newOuting(g);
   if (z.travel) arrive(g);
   g.touch('party', 'pops', 'tracker');
@@ -227,6 +238,8 @@ export function zoneStep(g: Game, dt: number): void {
   dressCommission(g);
   const P = Z.pace;
   tallyTime(g, dt);
+  // An open « Sur la route » moment holds the walk, the timers and the regen (moments.ts).
+  if (z.moment) return momentStep(g, dt);
   // At the innkeeper's, the night waits for the player (or the window's timer).
   const shopping = z.shop !== null;
   if (z.shop) {
@@ -259,6 +272,8 @@ export function zoneStep(g: Game, dt: number): void {
     case 'wait':
       // The walk to the next step: where it leads and how long it is (walk.ts).
       ensureLeg(g);
+      // A moment the walk just planned raises (moments.ts): the walk waits for the answer.
+      if (z.t <= dt && raiseMoment(g)) break;
       // A cast waiting (a posture picked, a partner's posture on joining, a demon to summon again, a utility) begins before the walk goes on (beginCast);
       // then the hero's road shift for the walk, once (queueShift).
       if (z.cast || queueMateCast(g) || queueShift(g)) {
