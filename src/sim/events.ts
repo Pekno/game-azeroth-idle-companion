@@ -5,7 +5,7 @@ import type { ProfessionId, PvpSide, StatKey } from '../content/types.ts';
 import type { ClassId, Item } from './types.ts';
 import type { MatchView } from './bg/types.ts';
 
-export type InnLeg = 'hearth' | 'walk' | 'stay' | 'back';
+export type InnLeg = 'hearth' | 'walk' | 'train' | 'stay' | 'back';
 
 /** What a level brought the hero (player.ts gainXP): life and mana (null for a class without) on the sheet, and each base stat that went up. */
 export interface LevelGains {

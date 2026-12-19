@@ -230,6 +230,7 @@ export function createZone(g: Game): ZoneState {
     shop: null,
     townAsk: null,
     town: null,
+    trainMs: 0,
     shopDone: false,
     decide: true,
     lastPlan: null,

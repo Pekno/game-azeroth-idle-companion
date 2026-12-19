@@ -136,6 +136,11 @@ describe('sanitizeV4', () => {
     const town = (v: unknown) => sanitizeV4({ outing: { zone: DEFAULTS.zone, plans: [], track: [{ kind: 'fight' }], at: 1, state: 'inn', t: 100, town: v, life: [] } }, DEFAULTS, CONTENT).outing?.town;
     expect(town('town:inn:3296')).toBe('town:inn:3296');
     for (const bad of ['inn:3296', `town:${'x'.repeat(60)}`, 7, null, undefined]) expect(town(bad), String(bad)).toBeUndefined();
+    // The trip to a class trainer's town (#502): ms from 0 to ten hours, omitted at 0.
+    const train = (v: unknown) => sanitizeV4({ outing: { zone: DEFAULTS.zone, plans: [], track: [{ kind: 'fight' }], at: 1, state: 'inn', t: 100, town: 'town:inn:1', train: v, life: [] } }, DEFAULTS, CONTENT).outing?.train;
+    expect(train(45_000.4)).toBe(45_000);
+    for (const bad of [0, -5, 'x', null, undefined]) expect(train(bad), String(bad)).toBeUndefined();
+    expect(train(99_000_000)).toBe(36_000_000);
   });
 
   // The quests' entry on the outing's plans, and an objective met waiting for its turn-in (2026-10-24, without a bump).
