@@ -1,0 +1,176 @@
+import { CAMP_RADIUS, MAX_CAMPS, campsOf } from '../../content/camps.ts';
+import { PROFESSIONS, isEliteRank, type MobDef, type Spot } from '../../content/types.ts';
+import { CONFIG } from '../config.ts';
+import type { Game } from '../game.ts';
+import { gatherNodes } from '../professions.ts';
+import { pvpChance, rollPvp } from '../pvp.ts';
+import { foeSeconds } from '../road.ts';
+import { mobXp } from '../scale.ts';
+import { enderSpots, hubSpots, hubWork, logWorkable, taskSpots } from './log.ts';
+import { encounterWeight, meetLevel, pullPool, rareMobs } from './mobs.ts';
+import { nodeShare } from './track.ts';
+import { heroAt, nearestSpot, realWalks, type Pt } from './walk.ts';
+import { zonePoints } from './spawns.ts';
+import type { OutingNode } from './types.ts';
+
+/*
+ * The route of an outing as a list of stops (#481, step 4): where the hero goes, built from the quest log, never drawing from a stream and never
+ * writing. The fights met on the way come from the spawn grid when the leg is planned (spawns.ts `meetAlong`); `extrasFor` is what a walk of so many
+ * yards meets besides (a chest, a stranger, a rare, a resource node, enemy players), the draws `rollNodes` made per rolled slot, per yard walked.
+ */
+
+const R = CONFIG.zone.route;
+const T = CONFIG.zone.outing;
+
+/** The biggest camp of the monster's points, the nearer to `from` on a tie; the lone point nearest to `from` when it has none. */
+function campOf(g: Game, mob: MobDef, from: Pt): Pt | null {
+  const pts = zonePoints(g.zoneDef()).filter((p) => p.mob.id === mob.id).map((p): Pt => p.at);
+  if (!pts.length) return null;
+  const camps = campsOf(pts, CAMP_RADIUS, MAX_CAMPS);
+  const size = camps[0].members.length;
+  let best: Spot | null = null;
+  let bestD = Infinity;
+  for (const c of camps) {
+    if (c.members.length < size) break;
+    const d = Math.hypot(c.spot[0] - from[0], c.spot[1] - from[1]);
+    if (d < bestD) [best, bestD] = [c.spot, d];
+  }
+  return best ? [best[0], best[1]] : null;
+}
+
+/**
+ * The monster worth the most experience a minute among those the hero pulls (`pullPool`), and where its biggest camp stands: its kill XP as `onKill`
+ * pays it, over the length of the fight the engine estimates (`foeSeconds`). A monster with no spawn point is left out. Null when none has one.
+ */
+export function bestCamp(g: Game): { mob: MobDef; at: Pt } | null {
+  const L = g.player.level;
+  const from = here(g);
+  const placed = new Set(zonePoints(g.zoneDef()).map((p) => p.mob.id));
+  let best: { mob: MobDef; at: Pt; rate: number } | null = null;
+  for (const m of pullPool(g)) {
+    if (!placed.has(m.id)) continue;
+    const level = meetLevel(m, L);
+    const xp = mobXp(L, level, isEliteRank(m.rank), g.content.creatures[m.id]?.xpK ?? 1);
+    const rate = xp / Math.max(1, foeSeconds(g, m.id, level));
+    if (best && rate <= best.rate) continue;
+    const at = campOf(g, m, from);
+    if (at) best = { mob: m, at, rate };
+  }
+  return best ? { mob: best.mob, at: best.at } : null;
+}
+
+/** `n` fights at a camp (a goal that grinds, or a log with nothing workable); with no camp, `n` fights played where the hero stands. */
+export function grindStops(camp: { mob: MobDef; at: Pt } | null, n: number = R.grindPulls): OutingNode[] {
+  return Array.from({ length: n }, () => (camp ? { kind: 'fight', grind: true, mob: camp.mob, at: [camp.at[0], camp.at[1]] } : { kind: 'fight', grind: true }));
+}
+
+/** Where the hero stands, or the origin in a world with no positions (nothing is placed there). */
+const here = (g: Game): Pt => (realWalks(g) ? heroAt(g) : (g.zone.at ?? [0, 0]));
+
+const at2 = (p: Pt): [number, number] => [p[0], p[1]];
+
+/**
+ * The route for the goal « Quêtes »: first a hub stop while something is to hand in or to take, then one objective stop per workable quest of the log,
+ * each the nearest to the one before, then a hub stop at the ender of each of those quests; a quest with no spot is played where the hero stands (a
+ * stop with no `at`). There is no home node: `endOuting` makes the last hand-ins and the walk home. With nothing to do, a grind on the best camp.
+ */
+export function routeStops(g: Game, from: Pt = here(g)): OutingNode[] {
+  const out: OutingNode[] = [];
+  let cur = from;
+  const hub: OutingNode = { kind: 'quest' };
+  if (hubWork(g, hub)) {
+    const n = nearestSpot(cur, hubSpots(g, hub) ?? []);
+    out.push(n ? { kind: 'quest', at: at2(n.at) } : { kind: 'quest' });
+    if (n) cur = n.at;
+  }
+  const open = g.zone.log.filter((t) => !t.done && logWorkable(g, t));
+  const ends: Spot[][] = [];
+  while (open.length) {
+    let pick = 0;
+    let pickAt: Pt | null = null;
+    let pickD = Infinity;
+    open.forEach((t, i) => {
+      const spots = taskSpots(g, t)?.spots;
+      const n = spots ? nearestSpot(cur, spots) : null;
+      const d = n ? n.d : 0;
+      if (d < pickD) [pick, pickAt, pickD] = [i, n ? n.at : null, d];
+    });
+    const [t] = open.splice(pick, 1);
+    out.push(pickAt ? { kind: 'objective', plan: t.plan, at: at2(pickAt) } : { kind: 'objective', plan: t.plan });
+    if (pickAt) cur = pickAt;
+    const end = enderSpots(g, t.plan.def, t.zone);
+    if (end.length) ends.push(end);
+  }
+  // The enders: the nearest first, one hub where several stand within a hub's reach of each other.
+  const W = CONFIG.zone.walk;
+  const placed: Pt[] = out.filter((n) => n.kind === 'quest' && n.at).map((n) => n.at!);
+  while (ends.length) {
+    let pick = 0;
+    let pickAt: Pt | null = null;
+    let pickD = Infinity;
+    ends.forEach((s, i) => {
+      const n = nearestSpot(cur, s);
+      if (n && n.d < pickD) [pick, pickAt, pickD] = [i, n.at, n.d];
+    });
+    ends.splice(pick, 1);
+    if (!pickAt || placed.some((p) => Math.hypot(p[0] - pickAt![0], p[1] - pickAt![1]) <= W.hubRadius)) continue;
+    out.push({ kind: 'quest', at: at2(pickAt) });
+    placed.push(pickAt);
+    cur = pickAt;
+  }
+  if (out.length) return out;
+  return grindStops(bestCamp(g));
+}
+
+/** The route's shape as one string: its kinds, plans and spots, so that a rebuilt route is told from the one under way. */
+export const routeSig = (nodes: readonly OutingNode[]): string =>
+  nodes.map((n) => `${n.kind}${n.grind ? 'g' : ''}:${n.plan ? `${n.plan.quest}.${n.plan.name}` : ''}:${n.mob?.id ?? ''}:${n.node?.id ?? ''}:${n.at ? `${Math.round(n.at[0])},${Math.round(n.at[1])}` : ''}`).join('|');
+
+/** A count of rolls for an expected number: the whole part always, the rest by one chance. */
+function rolls(c: number, chance: (p: number) => boolean): number {
+  const whole = Math.floor(c);
+  return whole + (c - whole > 0 && chance(c - whole) ? 1 : 0);
+}
+
+/**
+ * What a walk of `yd` yards meets besides the fights, `absYd` being the yards already walked this outing: the draws of `rollNodes` per rolled slot,
+ * scaled to the yards (`yd / slotYd` slots), on the same streams and in the same order. A chance above 1 is several rolls. A place is not a slot: the
+ * extras are per yard walked, not per fight met, so the aggro rule moves none of their rates.
+ */
+export function extrasFor(g: Game, yd: number, absYd = 0): OutingNode[] {
+  const out: OutingNode[] = [];
+  if (!(yd > 0) || !(R.slotYd > 0)) return out;
+  const slots = yd / R.slotYd;
+  const r = g.rng.zone;
+  const zd = g.zoneDef();
+  const L = g.player.level;
+  for (const [kind, chance] of [['chest', T.chest], ['adventurer', T.adventurer]] as const) {
+    for (let k = rolls((chance / T.per) * slots, (p) => r.chance(p)); k > 0; k--) out.push({ kind });
+  }
+  const rare = CONFIG.zone.far.rare;
+  const abs = absYd / R.slotYd;
+  const rares = abs + slots > rare.from + 1 ? rareMobs(zd, L, g.player) : [];
+  if (rares.length) {
+    const per = Math.min(rare.max, rare.perStep * Math.max(0, abs + slots / 2 - rare.from));
+    for (let k = rolls(per * slots, (p) => r.chance(p)); k > 0; k--) out.push({ kind: 'rare', mob: r.weighted(rares, (m) => encounterWeight(m, L)) });
+  }
+  const share = nodeShare(zd);
+  if (share > 0) for (let k = rolls(share * slots, (p) => r.chance(p)); k > 0; k--) out.push({ kind: 'node', node: r.weighted(zd.nodes, (n) => n.weight) });
+  const c = pvpChance(g, zd);
+  if (c > 0) {
+    const names: string[] = [];
+    for (let k = rolls(c * slots, (p) => g.rng.pvp.chance(p)); k > 0; k--) {
+      const pvp = rollPvp(g, g.rng.pvp, names);
+      pvp.forEach((e) => names.push(e.name));
+      out.push({ kind: 'pvp', pvp });
+    }
+  }
+  const G = T.gatherer;
+  const gr = g.rng.gather;
+  for (const prof of PROFESSIONS) {
+    const { pool, standing } = gatherNodes(g, prof);
+    if (!pool.length) continue;
+    for (let k = rolls((Math.min(G.max, standing / G.perRoll) * slots) / T.per, (p) => gr.chance(p)); k > 0; k--) out.push({ kind: 'node', node: gr.weighted(pool, (n) => n.weight) });
+  }
+  return out;
+}

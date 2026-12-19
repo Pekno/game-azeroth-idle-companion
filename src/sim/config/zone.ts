@@ -27,10 +27,11 @@ export const zone = {
    * Each creature's own range comes with a later import, for #499. `ahead`: stops the bar shows before the fog. `grindPulls`: fights of a grind stop.
    * `trackWaitMs`: how long « Traquer » waits at a rare's spot before the goal ends. `gatherCount`: the default count of « Récolter ».
    * `stuckMs`: game time without progress after which the route is dropped for a grind. `slotYd`: yards of walk worth one of the old rolled slots,
-   * which scales the chests, rares and strangers' chances (set in step 4). `wornOptions`: the choices of « équipement < »; `wornBelow`: its default.
+   * which scales the chests, rares and strangers' chances: 72, the mean yards of a step's walk (the fight, giver, objective and hand-in legs of the walk tally) over
+   * 3 seeds × 5 h of `simulate` + `autopilot` from a level 5, 25 and 45 warrior (104, 56 and 56 yd: the first climbs to 11-12 within its hours), measured once for #481 step 4. `wornOptions`: the choices of « équipement < »; `wornBelow`: its default.
    */
   route: { aggro: { detect: 18, levels: 25, min: 5 }, ahead: 3, grindPulls: 8, trackWaitMs: 300_000, gatherCount: 10, stuckMs: 1_200_000,
-    slotYd: 0, wornOptions: [0, 0.1, 0.25, 0.4] as readonly number[], wornBelow: 0.25 },
+    slotYd: 72, wornOptions: [0, 0.1, 0.25, 0.4] as readonly number[], wornBelow: 0.25 },
   /**
    * How far from the inn: from the first step past `damageFrom` the damage monsters deal grows by `damage` per step (step 10 ≈ +15 %,
    * step 30 ≈ +45 %). Distance pays no XP (v121): the cost of going back on foot, with the hearthstone on its cooldown, is the price of a

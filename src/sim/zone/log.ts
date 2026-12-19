@@ -267,6 +267,14 @@ export function endOuting(g: Game): void {
 /** The quests of the zone met and waiting whose ender is within the hub's reach of the hero (or has no spot): what a giver's step, or the outing's end where the hero stands, hands in. */
 export const readyHere = (g: Game): ZoneTask[] => logReady(g).filter((t) => nearHere(g, taskEnder(g, t)));
 
+/** Something is to hand in or to take at a giver's hub, wherever it stands (hubSpots's quests, without their spots; the route's first stop asks it, #481). */
+export function hubWork(g: Game, hub: OutingNode): boolean {
+  if (logReady(g).length) return true;
+  if (logFull(g) && !roomMaker(g)) return false;
+  const held = (def: QuestDef): boolean => questLogged(g, questEntry(def)) || g.zone.log.some((t) => t.plan.def === def) || !!hub.offered?.includes(def);
+  return offersAt(g, g.zoneDef()).some((def) => !held(def) && workable(g, def, g.zoneDef()));
+}
+
 /**
  * Where a giver's step walks to: the nearest spot where a quest is ready to be handed in or one is to be offered (the quests open to the hero that the log
  * doesn't hold, while it has room or a quest of another zone to put off). A quest with no spot in the zone (none in the dump, or its giver or ender in another zone) is
