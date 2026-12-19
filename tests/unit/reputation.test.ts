@@ -145,7 +145,8 @@ describe('earning it', () => {
   it('on the road: quests and kills fill the zone\'s faction, the chat says it; at the level cap a kill says its reputation', () => {
     // (A level-5 dwarf in a doll of blues: the engine's fights are the monsters' own.)
     const g = hero(5, { equipment: dollOf(CONTENT, 'Guerrier', 5, 'blue') });
-    simulate(g, 10 * MIN);
+    // 15 minutes since step 9 of #481: the route's first walks (a hub, then a camp) fill less reputation in the first 10 (109 of the 150).
+    simulate(g, 15 * MIN);
     const pts = g.player.reputations[IRONFORGE] ?? 0;
     expect(pts).toBeGreaterThan(150);
     expect(g.player.reputations[ORGRIMMAR]).toBeUndefined();
@@ -164,14 +165,16 @@ describe('earning it', () => {
     // (A quest grey to the hero is not taken by itself: they take the zone's by hand.)
     const wet = hero(cap, { zone: 'zone:11', ...geared });
     for (const q of wet.zoneDef().quests) wet.player.questChoice[questEntry(q)] = 'take';
-    const lines = said(wet, 10 * MIN);
+    // 30 minutes since step 9 of #481: the route takes the log's quests in walking order, and the first hand-in comes after the hub and a camp.
+    const lines = said(wet, 30 * MIN);
     expect(lines.some((l) => /meurt\. Aucune XP/.test(l))).toBe(true);
     expect(lines.some((l) => /^Quête terminée : .*\+\d+ réputation auprès d’Ironforge/.test(l))).toBe(true);
     expect(lines.some((l) => /\+\d+ XP/.test(l))).toBe(false);
     // In a zone without a faction (Azshara, 45-55), a kill at 60 says it gives no XP.
     const azshara = said(hero(cap, { zone: 'zone:16', ...geared }), 5 * MIN);
     expect(azshara.some((l) => /meurt\. Aucune XP/.test(l))).toBe(true);
-    expect(azshara.some((l) => /réputation/.test(l))).toBe(false);
+    // (Not the quests': the route takes the zone's, and Booty Bay's pay their own reputation.)
+    expect(azshara.some((l) => !/^Quête terminée/.test(l) && /réputation/.test(l))).toBe(false);
     // A level-60 hero meeting monsters of their level (the Wetlands' own, raised): « +5 réputation » on the kill line.
     const content = cloneContent();
     const z = content.zones.find((x) => x.id === 'zone:11')!;

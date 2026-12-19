@@ -17,7 +17,7 @@ import type { Item, Role, SlotKey } from '../../src/sim/types.ts';
  * the fight ends, a weapon upgrade at once.
  */
 
-const kit = { supplies: { food: 5, drink: 0, potion: 3, mana: 0 }, restock: { food: 5, drink: 0, potion: 3, mana: 0 } };
+const kit = { outingGoal: { kind: 'hunt' as const }, supplies: { food: 5, drink: 0, potion: 3, mana: 0 }, restock: { food: 5, drink: 0, potion: 3, mana: 0 } };
 const GREEN = dollOf(CONTENT, 'Guerrier', 10, 'green');
 // Upgrades: pieces of a higher item level (at one level every piece scores the same).
 const PURPLE = dollOf(CONTENT, 'Guerrier', 16, 'purple', undefined, 11);

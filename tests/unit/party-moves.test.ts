@@ -56,7 +56,8 @@ describe('the group’s comings and goings', () => {
     frame(g, w, mv);
     let names = g.group.map((m) => m.name);
     let joiner: Mate | undefined;
-    for (let t = 0; t < 30 * MIN && !joiner; t += 20) {
+    // (90 minutes since step 9 of #481: a route's outing meets its first stranger later than the rolled track's.)
+    for (let t = 0; t < 90 * MIN && !joiner; t += 20) {
       frame(g, w, mv);
       joiner = g.group.find((m) => !names.includes(m.name));
       names = g.group.map((m) => m.name);

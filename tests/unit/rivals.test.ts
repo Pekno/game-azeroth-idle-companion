@@ -114,7 +114,8 @@ describe('the other guilds: what it changes', () => {
       g.zone.invite = { mate, quest: 'Essai', t: 0, dur: 15_000 };
       g.dispatch({ type: 'acceptInvite' });
       for (let t = 0; g.group.includes(mate); t += CONFIG.tickMs) {
-        if (t > 8 * 60_000) throw new Error('still in the group');
+        // 20 minutes since step 9 of #481: the route's first quest is handed in after a walk to its hub and its camp.
+        if (t > 20 * 60_000) throw new Error('still in the group');
         g.step();
       }
       expect(g.zone.offer).toBeNull();

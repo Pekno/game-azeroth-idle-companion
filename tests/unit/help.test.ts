@@ -120,13 +120,12 @@ describe('the Aide window’s sections', () => {
     for (const w of ['sac à dos s’ouvre avec B', 'Aventure avec A', 'Fabrication avec T']) expect(text).toContain(w);
   });
 
-  it('keep the facts the window had wrong: the role is changed for free, distance pays no XP', () => {
+  it('keep the facts the window had wrong: the role is changed for free, the outing follows a route', () => {
     expect(textOf('Débuter')).toContain('gratuitement chez l’entraîneur');
     expect(textOf('Débuter')).not.toContain('contre de l’or');
-    expect(textOf('Les sorties')).toContain('ne rapporte pas d’XP en plus');
-    // The distance's damage is 1.5 % a step, not a rounded 2 %: step 10 is +15 %, step 30 +45 %.
-    expect(textOf('Les sorties')).toContain('1,5 % de plus à chaque étape');
-    expect(textOf('Les sorties')).toContain('à l’étape 10, les monstres frappent 15 % plus fort ; à l’étape 30, 45 %');
+    // (#481: the outing is a route on the zone's real places, and the length, with its step-by-step distance damage, is gone from the window.)
+    expect(textOf('Les sorties')).toContain('l’objectif choisi');
+    expect(textOf('Les sorties')).not.toContain('Rentrer après');
   });
 });
 

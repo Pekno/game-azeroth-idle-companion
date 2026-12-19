@@ -26,7 +26,7 @@ const P = CONFIG.pet;
 
 /** A hero of that class and level (a dwarf: the Alliance's hunters), at their first fight, in a doll of blues (the engine's fights are the monsters' own). */
 function fighter(cls: ClassId = 'Chasseur', level = 10, race = 'nain', seed = 31): Game {
-  const g = new Game({ content: CONTENT, seed, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls }), level, equipment: dollOf(CONTENT, cls, level, 'blue') } });
+  const g = new Game({ content: CONTENT, seed, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls }), level, outingGoal: { kind: 'hunt' as const }, equipment: dollOf(CONTENT, cls, level, 'blue') } });
   g.settings.invitePolicy = 'none';
   g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   return g;
@@ -130,7 +130,8 @@ describe("the hunter's pet", () => {
     const pet = petOf(g)!;
     const food0 = g.player.supplies.food;
     pet.hp = 20;
-    runUntil(g, () => g.zone.phase === 'rest');
+    // (10 minutes since step 9 of #481: the pet is hurt in the first fight, and the route's hunt walks to its camp before it.)
+    runUntil(g, () => g.zone.phase === 'rest', 10 * MIN);
     expect(g.player.supplies.food).toBeLessThan(food0);
     const hp0 = pet.hp;
     runUntil(g, () => g.zone.phase !== 'rest');

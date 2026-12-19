@@ -18,7 +18,7 @@ import type { OutingNode } from './types.ts';
 /*
  * The route of an outing as a list of stops (#481, step 4): where the hero goes, built from the quest log, never drawing from a stream and never
  * writing. The fights met on the way come from the spawn grid when the leg is planned (spawns.ts `meetAlong`); `extrasFor` is what a walk of so many
- * yards meets besides (a chest, a stranger, a rare, a resource node, enemy players), the draws `rollNodes` made per rolled slot, per yard walked.
+ * yards meets besides (a chest, a stranger, a rare, a resource node, enemy players), the draws the rolled track made per slot, per yard walked.
  */
 
 const R = CONFIG.zone.route;
@@ -196,7 +196,7 @@ function rolls(c: number, chance: (p: number) => boolean): number {
 }
 
 /**
- * What a walk of `yd` yards meets besides the fights, `absYd` being the yards already walked this outing: the draws of `rollNodes` per rolled slot,
+ * What a walk of `yd` yards meets besides the fights, `absYd` being the yards already walked this outing: the draws the rolled track made per slot,
  * scaled to the yards (`yd / slotYd` slots), on the same streams and in the same order. A chance above 1 is several rolls. A place is not a slot: the
  * extras are per yard walked, not per fight met, so the aggro rule moves none of their rates.
  */

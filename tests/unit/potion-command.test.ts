@@ -9,7 +9,7 @@ import { carriedTier, potionPocket } from '../../src/sim/road.ts';
 
 /* The drinkPotion command (sim/potion.ts): a healing potion drunk by hand, in a fight and out of one. */
 
-const kit = { supplies: { food: 5, drink: 0, potion: 3, mana: 0 }, restock: { food: 5, drink: 0, potion: 3, mana: 0 } };
+const kit = { outingGoal: { kind: 'hunt' as const }, supplies: { food: 5, drink: 0, potion: 3, mana: 0 }, restock: { food: 5, drink: 0, potion: 3, mana: 0 } };
 
 function hero(over: object = {}, seed = 5): Game {
   const g = new Game({ content: CONTENT, seed, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'nain', cls: 'Guerrier' }), level: 10, equipment: dollOf(CONTENT, 'Guerrier', 10, 'blue'), ...kit, ...over } });
