@@ -46,7 +46,10 @@ export function outingSave(g: Game): OutingSave {
     const i = plans.indexOf(p);
     return i >= 0 ? i : plans.push(p) - 1;
   };
-  const track = z.track.map((n): OutingNodeSave => {
+  // An order's nodes are runtime (the order is saved on the player and put back on load): the track keeps the route's alone.
+  const kept0 = z.track.filter((n) => !n.order);
+  const at0 = z.track.slice(0, z.outing).filter((n) => !n.order).length;
+  const track = kept0.map((n): OutingNodeSave => {
     const s: OutingNodeSave = { kind: n.kind };
     if (n.plan) s.plan = planIndex(n.plan);
     if (n.mob) s.mob = n.mob.id;
@@ -74,7 +77,7 @@ export function outingSave(g: Game): OutingSave {
     route: true,
     plans: plans.map(planSave),
     track,
-    at: z.outing,
+    at: at0,
     log,
     ...(active >= 0 ? { active } : {}),
     state,

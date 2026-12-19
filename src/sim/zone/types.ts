@@ -65,8 +65,8 @@ export interface ZoneCast {
   gather?: ZoneGather;
 }
 
-/** A step of the outing track: a fight, a quest giver then its objective, a chest, a stranger on the road, a rare monster far out, a resource node (Mining, Herbalism). */
-export const NODE_KINDS = ['fight', 'quest', 'objective', 'chest', 'adventurer', 'rare', 'node', 'pvp'] as const;
+/** A step of the outing track: a fight, a quest giver then its objective, a chest, a stranger on the road, a rare monster far out, a resource node (Mining, Herbalism), a town an order sends the hero to. */
+export const NODE_KINDS = ['fight', 'quest', 'objective', 'chest', 'adventurer', 'rare', 'node', 'pvp', 'town'] as const;
 export type NodeKind = (typeof NODE_KINDS)[number];
 
 /**
@@ -137,8 +137,38 @@ export interface OutingGoal {
   at?: [number, number];
 }
 
+/** What a click on a mark of the zone map orders (issue #500): a giver's quests to take, a hand-in, a quest's objective, a camp of the route, a rare, a town. */
+export const ORDER_KINDS = ['giver', 'ender', 'objective', 'camp', 'rare', 'town'] as const;
+
+/**
+ * The order the player gave from the zone map (issue #500): one at a time, kept until its job is done, cancelled or the hero's third death.
+ * Saved (`Player.mapOrder`); the node it puts on the outing's track is runtime.
+ */
+export interface MapOrder {
+  /** What the click orders. */
+  kind: (typeof ORDER_KINDS)[number];
+  /** The zone the mark is in (the hero's own, or another one: the trip comes first). */
+  zone: string;
+  /** The mark's place, in yards of the zone. */
+  at: [number, number];
+  /** An `objective`'s quest (its dump entry), or the one a `giver` or an `ender` mark was clicked for. */
+  quest?: number;
+  /** A `camp`'s or a `rare`'s monster id. */
+  mob?: string;
+  /** A `camp`'s spawn point (an index into the zone's points). */
+  point?: number;
+  /** A `town`'s id (sim/towns.ts). */
+  town?: string;
+  /** The hero's deaths since the order was given: it ends at `death.outingMax` (kept here, the outing's own count is forgotten on a reload). */
+  deaths: number;
+}
+
 export interface OutingNode {
   kind: NodeKind;
+  /** The node an order put on the track (`MapOrder`). Runtime, never saved: the next outing and a load put it back (sim/zone/order.ts). */
+  order?: true;
+  /** A `town` step's town, by id (sim/towns.ts). */
+  town?: string;
   /** The stop's planned spot, in yards of the zone. */
   at?: [number, number];
   /** A stop made of fights at a camp, for a goal that grinds (or a log with nothing workable). */

@@ -3,7 +3,7 @@
 import type { CraftSkillId, ProfessionId, School, TotemElement } from '../content/types.ts';
 import type { LootEntry } from './player.ts';
 import { CONFIG } from './config.ts';
-import type { OutingGoal } from './zone/types.ts';
+import type { MapOrder, OutingGoal } from './zone/types.ts';
 
 export type Role = 'tank' | 'heal' | 'dps';
 
@@ -762,6 +762,8 @@ export interface Player {
   honor: HonorState;
   /** The hunter's tamed pet (sim/hunter-pet.ts), or null: the race's beast, at the hero's level. */
   hunterPet: HunterPetState | null;
+  /** The order the player gave from the zone map (sim/zone/order.ts), or null: the route is what the hero does. Saved. */
+  mapOrder: MapOrder | null;
   /** The hunter's stable (sim/hunter-pet.ts): the slots bought and the pets kept in them (at most `slots`). */
   stable: StableState;
   /** The battlegrounds' state (sim/bg/): the deserter's wait left, game ms. */
