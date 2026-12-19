@@ -2,6 +2,7 @@ import { type Page, type Locator, type test, expect } from '@playwright/test';
 import { dollOf } from '../../unit/helpers/gear.ts';
 import { CONTENT } from '../../unit/helpers/content.ts';
 import { CONFIG } from '../../../src/sim/config.ts';
+import { buildTowns } from '../../../src/sim/towns.ts';
 
 /*
  * The stories (tests/e2e/story-*.spec.ts) at ×8 on the game's one world (the CMaNGOS import) and the client's frames: character creation
@@ -71,6 +72,41 @@ export async function boot(page: Page, storage: Record<string, unknown> = {}, qu
   }, storage);
   await page.goto(`/${query}`);
   if (Object.keys(storage).length) await enterWorld(page);
+}
+
+/**
+ * The id of the town called `name` (a capital's name, a flight camp's or an inn's: « Orgrimmar », « Razor Hill »), resolved through the world's own towns
+ * (issue #502: a town offers only what Classic has there, so a spec that opens a tab the zone's home town lacks sends the hero to a town that has it).
+ */
+export function townId(name: string): string {
+  const t = buildTowns(CONTENT).find((x) => x.name === name);
+  if (!t) throw new Error(`no town called ${name}`);
+  return t.id;
+}
+
+/**
+ * Sets the night's town to `name` as the night begins (the sim picks its own town when the group turns home, so the choice is made once the phase is
+ * `inn`, before the legs reach the Town; no trip to a trainer is played): the Town window opens there, whatever the zone's home town offers.
+ */
+export async function nightAt(page: Page, name: string): Promise<void> {
+  const id = townId(name);
+  await page.waitForFunction((town) => {
+    const g = (window as any).__ga.game;
+    if (g.zone.phase !== 'inn') return false;
+    g.zone.town = town;
+    g.zone.trainMs = 0;
+    return true;
+  }, id, { polling: 'raf', timeout: 60_000 });
+}
+
+/** The Hearthstone, then the night at the town called `name` (`nightAt`). */
+export async function hearthTo(page: Page, name: string): Promise<void> {
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    g.player.hearthCd = 0;
+    g.dispatch({ type: 'hearth' });
+  });
+  await nightAt(page, name);
 }
 
 export const inZone = (page: Page) => expect(page.locator('#tracker')).toContainText('Quêtes', { timeout: 60_000 });
