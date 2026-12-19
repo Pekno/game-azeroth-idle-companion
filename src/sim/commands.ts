@@ -45,6 +45,7 @@ import { backToZone, giveUp, recruitMate } from './run.ts';
 import { DOLL_SLOTS, INVITE_POLICIES, SLOTS, type SlotKey, RECRUIT_POLICIES, ROLL_POLICIES, type InvitePolicy, type LootPolicy, type LootRule, type RecruitPolicy, type RollChoice, type RollPolicy, type Role, type MealKind, type PotionKind, type SupplyKind } from './types.ts';
 import { setWishFirst, unwish, wish } from './wishlist.ts';
 import { resetDummy, setDummyLevel, startDummy, stopDummy } from './dummy.ts';
+import { giveOrder, isOrderAsk, type MapOrderAsk } from './zone/order.ts';
 import { acceptInvite, acceptQuest, closeShop, completeQuest, declineInvite, dismissOffer, eatByHand, goTown, recruitOffer, releaseSpirit, setAutoTravel, skipQuest, takeQuestBack, travelTo, useHearth, type TownPage } from './zone.ts';
 
 /**
@@ -58,6 +59,8 @@ export type Command =
   | { type: 'recruitOffer' }
   | { type: 'dismissOffer' }
   | { type: 'travel'; zoneId: string }
+  /** A click on a mark of the zone map (issue #500): the order it gives, or null to cancel the pending one. (`order` is the artisans'.) */
+  | { type: 'mapOrder'; order: MapOrderAsk | null }
   | ({ type: 'startQueue' } & QueueRequest)
   | { type: 'leaveQueue' }
   | { type: 'acceptProposal' }
@@ -334,6 +337,7 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'recruitOffer': return recruitOffer(g);
     case 'dismissOffer': return dismissOffer(g);
     case 'travel': return travelTo(g, c.zoneId);
+    case 'mapOrder': return c.order === null || isOrderAsk(c.order) ? giveOrder(g, c.order) : false;
     case 'startQueue': return startQueue(g, c);
     case 'leaveQueue': return leaveQueue(g);
     case 'acceptProposal': return acceptProposal(g);
