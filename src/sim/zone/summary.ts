@@ -30,6 +30,7 @@ export function beginSum(g: Game): void {
     handedIn: z.tally.handedIn,
     rares: raresKilled(g),
     gathers: 0,
+    roads: { n: 0, good: 0, xp: 0 },
     loot: [],
     dry: p.outingGoal.kind === 'quests' && z.track.length > 0 && z.track.every((n) => n.grind),
   };

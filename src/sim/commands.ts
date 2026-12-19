@@ -3,6 +3,7 @@ import { buyBag, setAutoBag } from './bags.ts';
 import { calendarClock, cancelEvent, planEvent } from './calendar.ts';
 import { repairGear, setAutoRepair } from './forge.ts';
 import type { Game } from './game.ts';
+import { roadChoice } from './zone/moments.ts';
 import { CRAFTS, TOTEM_ELEMENTS, type CraftSkillId, type PvpSide, type ProfessionId, type TotemElement } from '../content/types.ts';
 import { setAutoBuffs, useItem } from './buffs.ts';
 import { cancelOrder, giveRecipe, orderWant, placeOrder } from './artisans.ts';
@@ -32,7 +33,7 @@ import { exchange } from './exchange.ts';
 import { setKeepFor, turnIn } from './turnin.ts';
 import { runRelease } from './run.ts';
 import { acceptProposal, enterDungeon, leaveQueue, startQueue, type QueueRequest } from './queue.ts';
-import type { OutingGoal } from './zone/types.ts';
+import type { OutingGoal, RoadPick } from './zone/types.ts';
 import { setOutingGoal, setWornBelow } from './zone/goal.ts';
 import { buySupply, pickSupply, setHearthWhenFull, setHearthWhenOut, setInnShop, setRestock } from './road.ts';
 import { gameWeek, raidChoose, setLootRule, startRaid } from './raid.ts';
@@ -303,6 +304,7 @@ export type Command =
    * The quest giver's frames (zone.ts): « Accepter » on the offer, « Terminer la quête » on the reward; outside their
    * frame, nothing.
    */
+  | { type: 'roadChoice'; id: number; pick: RoadPick }
   | { type: 'acceptQuest' }
   | { type: 'completeQuest' }
   /**
@@ -496,6 +498,7 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'loot': return lootRow(g, c.i);
     case 'lootAll': return lootAll(g);
     case 'setLootPolicy': return setLootPolicy(g, c.policy);
+    case 'roadChoice': return roadChoice(g, c.id, c.pick);
     case 'acceptQuest': return acceptQuest(g);
     case 'completeQuest': return completeQuest(g);
     case 'guildAway': return offlineMembers(g, c.hours);
