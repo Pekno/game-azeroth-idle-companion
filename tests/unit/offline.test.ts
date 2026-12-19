@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, openDoors } from './helpers/content.ts';
+import { trainerSave } from './helpers/towns.ts';
 import { NO_POSITIONS } from './helpers/no-positions.ts';
 import { dollOf, veteranSave } from './helpers/gear.ts';
 import { toSave } from '../../src/save/migrate.ts';
@@ -991,4 +992,32 @@ describe('a raid night in absence', () => {
     while (j < g.journal.length) back.dispatch(g.journal[j++]!.cmd);
     expect(fingerprint(back)).toBe(fingerprint(g));
   }, 240_000);
+});
+
+describe('the towns in the catch-up (issue #502)', () => {
+  it('ends the nights at the same towns, with the same trips, as the live game on the same seed', () => {
+    const save = trainerSave();
+    const nights = (g: Game, run: ((ms: number) => void)): string[] => {
+      const seen: string[] = [];
+      let last = '';
+      for (let i = 0; i < 90; i++) {
+        run(60_000);
+        const z = g.zone;
+        const key = z.phase === 'inn' && z.town ? `${z.town}:${z.trainMs}` : '';
+        if (key && key !== last) seen.push(key);
+        last = key;
+      }
+      return seen;
+    };
+    const live = new Game({ seed: 11, content: CONTENT, save });
+    const liveNights = nights(live, (ms) => simulate(live, ms, OFFLINE_PILOT));
+    const away = new Game({ seed: 11, content: CONTENT, save });
+    const caught = beginCatchUp(away, 90 * 60_000, { minMs: 0 })!;
+    expect(caught).not.toBeNull();
+    const awayNights = nights(away, (ms) => void playCatchUp(caught, ms));
+    expect(liveNights.length).toBeGreaterThan(0);
+    expect(liveNights.some((n) => !n.endsWith(':0'))).toBe(true);
+    // (The first nights: the catch-up's own clock commands and away flag part the two streams later on.)
+    expect(awayNights.slice(0, 2)).toEqual(liveNights.slice(0, 2));
+  });
 });

@@ -1,4 +1,4 @@
-import { nearestTown, townById, townPages } from '../towns.ts';
+import { nearestTown, townById, townPages, type Town } from '../towns.ts';
 import { TOWN_PAGES, type InnWhy, type TownPage } from './types.ts';
 import { CONFIG } from '../config.ts';
 import { autoBuyBag, bagsNews } from '../bags.ts';
@@ -77,13 +77,28 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
       stat(g, 'trainTrips');
     }
   }
+  // The home town is in another zone (the side has none here: the Horde in Redridge, the Alliance in Swamp of Sorrows…): the night is spent there, so the group travels to it, out and back, as to a trainer's town.
+  const night = z.town ? townById(g.content, z.town) : null;
+  let far = false;
+  if (!trip && night && night.zone !== g.player.zone) {
+    const here: Town = { ...night, id: 'town:here', zone: g.player.zone, at: heroAt(g), name: g.zoneDef().name, people: [] };
+    const cost = townTrip(g, here, night);
+    if (cost) {
+      z.trainMs = cost.ms;
+      g.player.gold = Math.max(0, g.player.gold - cost.fare * 2);
+      trip = { name: night.name, ms: cost.ms, fare: cost.fare * 2 };
+      far = true;
+    }
+  }
   const trainSay = (): void => {
     if (!trip) return;
     const s = Math.round(trip.ms / 1000);
-    g.say(`Des sorts t’attendent : ${g.group.length > 1 ? 'le groupe part' : 'tu pars'} t’entraîner à ${trip.name} (${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')})${trip.fare > 0 ? ` · ${trip.fare} cuivre de voyage` : ''}.`, 'dim');
+    const time = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const fare = trip.fare > 0 ? ` · ${trip.fare} cuivre de voyage` : '';
+    g.say(far ? `${g.group.length > 1 ? 'Le groupe part' : 'Tu pars'} pour ${trip.name} (${time})${fare}.` : `Des sorts t’attendent : ${g.group.length > 1 ? 'le groupe part' : 'tu pars'} t’entraîner à ${trip.name} (${time})${fare}.`, far ? 'dim' : 'gold');
   };
   // (The first leg still goes home; the trip to the trainer's town is said on its own line.)
-  const inn = trip && home ? home.name : townNameOf(g);
+  const inn = trip && home && !far ? home.name : far ? g.zoneDef().name : townNameOf(g);
   const stones = stonesText(g);
   const at = `étape ${z.outing}/${z.track.length}`;
   // The Hearthstone is on its hour's cooldown (Classic's): the group walks back the road it walked out, every walk between two pulls

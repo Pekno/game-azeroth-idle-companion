@@ -3,6 +3,8 @@ import { CONTENT, game } from '../helpers/content.ts';
 import { startInn } from '../../../src/sim/zone/inn.ts';
 import { homeSpot, homeTown, townNameOf } from '../../../src/sim/zone/walk.ts';
 import { townById, usableTown, zoneTowns } from '../../../src/sim/towns.ts';
+import { replay } from '../../../src/sim/headless.ts';
+import { trainerGame, trainerSave } from '../helpers/towns.ts';
 import { outingSave, resumeOuting } from '../../../src/sim/resume.ts';
 
 /* Home and the night's town (issue #502): the home is a town, the night's town is `ZoneState.town`. */
@@ -50,11 +52,34 @@ describe('the home town', () => {
   });
 
   it('is the same on a replay', () => {
-    const a = hero('orc', 'zone:14');
-    const b = hero('orc', 'zone:14');
-    startInn(a, 'end');
-    startInn(b, 'end');
-    expect(a.zone.town).toBe(b.zone.town);
+    const save = trainerSave();
+    const a = trainerGame(5, save);
+    a.dispatch({ type: 'setAutoTrain', on: true });
+    // (Until a night with a trip: the first outings end on supplies or a full bag, which go home.)
+    for (let i = 0; i < 1_500_000 && !(a.zone.phase === 'inn' && a.zone.trainMs > 0); i++) a.step();
+    expect(a.zone.trainMs).toBeGreaterThan(0);
+    const b = replay({ seed: 5, content: CONTENT, save }, a.journal, a.tick);
+    expect([b.zone.town, b.zone.trainMs]).toEqual([a.zone.town, a.zone.trainMs]);
+  });
+
+  it('ends at a real town with a trip leg for every zone and both sides, and pays its fare out and back', () => {
+    for (const race of ['orc', 'human']) {
+      for (const z of CONTENT.zones) {
+        const g = hero(race, z.id);
+        const home = homeTown(g)!;
+        startInn(g, 'end');
+        const night = townById(CONTENT, g.zone.town!);
+        expect(night, `${race} ${z.id}`).not.toBeNull();
+        expect(usableTown(g, night!), `${race} ${z.id}`).toBe(true);
+        // (A Horde hero in Teldrassil has no route to Moonglade, the one town the world gives him: he is not there in play.)
+        if (home.zone !== z.id && !(race === 'orc' && z.id === 'zone:141')) {
+          expect(g.zone.trainMs, `${race} ${z.id} leaves for ${home.name}`).toBeGreaterThan(0);
+          expect(night!.zone).not.toBe(z.id);
+        } else if (home.zone === z.id) {
+          expect(g.zone.trainMs, `${race} ${z.id}`).toBe(0);
+        }
+      }
+    }
   });
 });
 
