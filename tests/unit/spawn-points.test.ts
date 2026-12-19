@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
-import { aggroYd, killPoint, meetAlong, questCamps, zonePoints } from '../../src/sim/zone/spawns.ts';
+import { aggroYd, killPoint, meetAlong, pointUp, questCamps, zonePoints } from '../../src/sim/zone/spawns.ts';
 
 const ELWYNN = 'zone:12';
 const elwynn = (level = 5) => {
@@ -45,12 +45,47 @@ describe('spawn points and the aggro rule (#481 step 2)', () => {
     expect(p).toBeTruthy();
     const line = around(p.at);
     const i = p.i;
-    killPoint(g, i);
+    killPoint(g, ELWYNN, i);
     expect(meetAlong(g, line).some((m) => m.p.i === i)).toBe(false);
-    g.time += p.respawnS * 1000 - 1;
+    const back = g.player.spawnBack[ELWYNN].m[i][0];
+    g.time = back - 1;
     expect(meetAlong(g, line).some((m) => m.p.i === i)).toBe(false);
-    g.time += 1;
+    g.time = back;
     expect(meetAlong(g, line).some((m) => m.p.i === i)).toBe(true);
+  });
+
+  it('a kill rolls its respawn within the dump\'s minimum and maximum, the same for one seed', () => {
+    const g = elwynn(5);
+    const pts = zonePoints(g.zoneDef());
+    const wide = pts.find((q) => q.respawnMax > q.respawnS) ?? pts[0];
+    const seen = new Set<number>();
+    for (let k = 0; k < 30; k++) {
+      g.time = 0;
+      killPoint(g, ELWYNN, wide.i);
+      const s = g.player.spawnBack[ELWYNN].m[wide.i][0] / 1000;
+      expect(s).toBeGreaterThanOrEqual(wide.respawnS);
+      expect(s).toBeLessThanOrEqual(wide.respawnMax);
+      seen.add(s);
+    }
+    if (wide.respawnMax > wide.respawnS) expect(seen.size).toBeGreaterThan(1);
+    const again = elwynn(5);
+    const twin = elwynn(5);
+    killPoint(again, ELWYNN, wide.i);
+    killPoint(twin, ELWYNN, wide.i);
+    expect(again.player.spawnBack[ELWYNN].m[wide.i]).toEqual(twin.player.spawnBack[ELWYNN].m[wide.i]);
+  });
+
+  it('draws only on the spawn stream, and keeps another zone\'s state across a zone change', () => {
+    const g = elwynn(5);
+    const before = JSON.stringify(g.rng.zone.state);
+    killPoint(g, ELWYNN, 0);
+    expect(JSON.stringify(g.rng.zone.state)).toBe(before);
+    expect(pointUp(g, ELWYNN, 0)).toBe(false);
+    g.player.zone = 'zone:14';
+    expect(pointUp(g, ELWYNN, 0)).toBe(false);
+    expect(pointUp(g, 'zone:14', 0)).toBe(true);
+    g.time += 10_000_000;
+    expect(pointUp(g, ELWYNN, 0)).toBe(true);
   });
 
   it('questCamps gives camps only when the target has one, and draws nothing', () => {

@@ -93,7 +93,6 @@ export function newOuting(g: Game): void {
 export function createZone(g: Game): ZoneState {
   return {
     sum: null,
-    down: new Map(),
     stuck: null,
     routeTrack: null,
     metPts: new Set(),

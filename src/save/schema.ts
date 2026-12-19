@@ -1,5 +1,6 @@
 import type { CraftSkillId, ProfessionId, TotemElement } from '../content/types.ts';
 import type { CalendarSave, ContactSave, CraftEntry, CraftOrder, DummyTry, BgState, DungeonHabit, FormBars, HonorState, HunterPetState, StableState, FormerSave, Gender, Item, LootRule, MealKind, MemberSave, MountTier, RaidLock, Role, Settings, SlotKey, SupplyKind, TripKind } from '../sim/types.ts';
+import type { ZoneSpawnDown } from '../sim/spawn-state.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import type { NodeKind } from '../sim/zone.ts';
 import type { OutingGoal, TravelRoute } from '../sim/zone/types.ts';
@@ -278,6 +279,12 @@ export interface SaveV4 {
    */
   rares: Record<string, number>;
   rareDown: Record<string, number>;
+  /**
+   * The zone's spawn points still down (#499): per zone id, the monsters `m` (`[point index, game ms left, the set alternative that comes back]`), the nodes
+   * `n` (`[index, ms left]`) and the standing members of its pools with a limit `p` (pool index → point indexes). Added to v4 without a bump
+   * (nothing is live); sanitizeV4 checks the indexes against the zone's points (sanitize/spawns.ts).
+   */
+  spawnDown: Record<string, ZoneSpawnDown>;
   collections: string[];
   /**
    * The class's posture (null: automatic, a line name: pinned, 'none': none) and the cooldowns out of fights (game ms left by
@@ -529,7 +536,7 @@ export interface LootEntrySave {
 /** Fields added to v4 without a version bump: older v4 saves lack them. */
 type V4Late =
   | 'gender' | 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt' | 'questChoice' | 'outingGoal' | 'wornBelow' | 'rareSeen' | 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag' | 'settings' | 'wishlist'
-  | 'reputations' | 'tabards' | 'tabard' | 'potions' | 'factionItems' | 'attuned' | 'mount' | 'raidLocks' | 'calendar' | 'dkp' | 'lootLog' | 'trips' | 'achievements' | 'stats' | 'explored' | 'bossKills' | 'role' | 'respecs' | 'talents' | 'professions' | 'crafts' | 'recipes' | 'craftCds' | 'craftQueue' | 'craftOrders' | 'orderWants' | 'orderSeq' | 'spells' | 'bar' | 'formBars' | 'rares' | 'rareDown' | 'awayHabit' | 'honor' | 'hunterPet' | 'stable' | 'bg' | 'marksDone' | 'taxi' | 'collections' | 'posture' | 'totems' | 'poisons' | 'spellCds' | 'potionCd' | 'buffs' | 'autoBuffs' | 'keepFor' | 'dummyTries' | 'outing' | 'savedAt' | 'bags';
+  | 'reputations' | 'tabards' | 'tabard' | 'potions' | 'factionItems' | 'attuned' | 'mount' | 'raidLocks' | 'calendar' | 'dkp' | 'lootLog' | 'trips' | 'achievements' | 'stats' | 'explored' | 'bossKills' | 'role' | 'respecs' | 'talents' | 'professions' | 'crafts' | 'recipes' | 'craftCds' | 'craftQueue' | 'craftOrders' | 'orderWants' | 'orderSeq' | 'spells' | 'bar' | 'formBars' | 'rares' | 'rareDown' | 'spawnDown' | 'awayHabit' | 'honor' | 'hunterPet' | 'stable' | 'bg' | 'marksDone' | 'taxi' | 'collections' | 'posture' | 'totems' | 'poisons' | 'spellCds' | 'potionCd' | 'buffs' | 'autoBuffs' | 'keepFor' | 'dummyTries' | 'outing' | 'savedAt' | 'bags';
 
 /** v5 before character creation: same fields, no hero (every hero was the content's default class). */
 export type SaveV3 = Omit<SaveV4, 'v' | 'name' | 'race' | 'cls' | V4Late> & { v: 3 };

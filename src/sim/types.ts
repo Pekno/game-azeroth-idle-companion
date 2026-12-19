@@ -3,6 +3,7 @@
 import type { CraftSkillId, ProfessionId, School, TotemElement } from '../content/types.ts';
 import type { LootEntry } from './player.ts';
 import { CONFIG } from './config.ts';
+import type { ZoneSpawnBack } from './spawn-state.ts';
 import type { OutingGoal } from './zone/types.ts';
 
 export type Role = 'tank' | 'heal' | 'dps';
@@ -756,6 +757,8 @@ export interface Player {
   rares: Record<string, number>;
   /** The rares away after a kill, by monster id: the game time (`Game.time`, ms) they are back; an entry at or under the time is up (sim/rares.ts; the save's `rareDown` is the ms left). */
   rareBack: Record<string, number>;
+  /** The spawn points down, by zone id (sim/spawn-state.ts): the game time each killed monster or gathered node is up again, and the pools' standing members. The save's `spawnDown` is the ms left. */
+  spawnBack: Record<string, ZoneSpawnBack>;
   /** The player's habit of random dungeons while online (sim/habit.ts): the game ms played in the zone or a dungeon, and in a dungeon; the offline catch-up's share of dungeons follows it. */
   awayHabit: DungeonHabit;
   /** The hero's honor (sim/honor.ts): this week's honorable kills and honor, the rank points, the best rank held, and last week's settle. */

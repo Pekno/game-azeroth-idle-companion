@@ -621,7 +621,7 @@ export function fightEnd(g: Game): void {
   const t = f.obj ? z.task : null;
   // A fight on the way (met at a spawn point of the grid) puts that point down for its respawn.
   const met = z.track[z.outing];
-  if (met?.kind === 'fight' && met.point !== undefined) killPoint(g, met.point);
+  if (met?.kind === 'fight' && met.point !== undefined) killPoint(g, g.player.zone, met.point);
   if (t) {
     t.turns++;
     if (f.obj === 'escort' && f.line >= 0) t.got[f.line] = (t.got[f.line] ?? 0) + 1;

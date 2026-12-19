@@ -3,23 +3,28 @@ import type { MobDef, NodeDef, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { isRareRank } from '../rares.ts';
+import { zoneById } from '../../content/index.ts';
+import { spawnZone } from '../spawn-state.ts';
 import { pullPool } from './mobs.ts';
 import type { Pt } from './walk.ts';
 
 /*
  * The zone's spawn points as the route meets them (#481, step 2; #499's seam). Each point of `ZoneDef.spawns.mobs` is one monster standing in the
- * world; the route walks a path and meets the points whose aggro range (CMaNGOS's `Unit::GetAttackDistance`) reaches it. Nothing here draws from a
- * stream or writes a save: a killed point is down in a runtime map (`ZoneState.down`) and #499 saves it, rolls the respawn, applies pools and sets.
+ * world; the route walks a path and meets the points whose aggro range (CMaNGOS's `Unit::GetAttackDistance`) reaches it. A killed point is down in
+ * `Player.spawnBack` (sim/spawn-state.ts, saved as `spawnDown`) until a respawn rolled on `g.rng.spawn` between the dump's minimum and maximum.
+ * Reading never draws and never writes; only `killPoint` does.
  */
 
 const R = CONFIG.zone.route;
 
-/** One monster's spawn point: `i` its index in the zone's points, `mob` who spawns, `at` where, `respawnS` its minimum respawn in seconds. */
+/** One monster's spawn point: `i` its index in the zone's points, `zone` the zone's id, `mob` who spawns, `at` where, `respawnS` / `respawnMax` its respawn in seconds, the dump's minimum and maximum. */
 export interface SpawnPoint {
   i: number;
+  zone: string;
   mob: MobDef;
   at: Pt;
   respawnS: number;
+  respawnMax: number;
 }
 
 const cache = new WeakMap<ZoneDef, SpawnPoint[]>();
@@ -42,7 +47,7 @@ export function zonePoints(zd: ZoneDef): SpawnPoint[] {
     }
     const mob = zd.mobs[who];
     if (!mob) continue;
-    for (let k = 5; k + 1 < r.length; k += 2) out.push({ i: out.length, mob, at: [r[k], r[k + 1]], respawnS: r[3] });
+    for (let k = 5; k + 1 < r.length; k += 2) out.push({ i: out.length, zone: zd.id, mob, at: [r[k], r[k + 1]], respawnS: r[3], respawnMax: Math.max(r[3], r[4]) });
   }
   cache.set(zd, out);
   return out;
@@ -94,9 +99,10 @@ function toSegment(p: Pt, a: Pt, b: Pt): { d: number; t: number } {
  * `meet` that place. Left out: a point that is down, one whose monster is not in `pullPool` (skulls, the unfightable), a rare (rolled until #499), one
  * in `skip`. Never draws, never writes.
  */
-export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number>): Array<{ p: SpawnPoint; along: number; meet: Pt }> {
+export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number>, zoneId: string = g.player.zone): Array<{ p: SpawnPoint; along: number; meet: Pt }> {
   if (!pts.length) return [];
-  const zd = g.zoneDef();
+  const zd = zoneId === g.player.zone ? g.zoneDef() : zoneById(g.content, zoneId);
+  if (!zd) return [];
   const all = zonePoints(zd);
   if (!all.length) return [];
   const L = g.player.level;
@@ -108,7 +114,7 @@ export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number
   for (const p of all) {
     const [x, y] = p.at;
     if (x < x0 - reach || x > x1 + reach || y < y0 - reach || y > y1 + reach) continue;
-    if (skip?.has(p.i) || (g.zone.down.get(p.i) ?? -Infinity) > g.time) continue;
+    if (skip?.has(p.i) || !pointUp(g, zoneId, p.i)) continue;
     if (isRareRank(p.mob.rank) || !pool.has(p.mob.id)) continue;
     const range = aggroYd((p.mob.level[0] + p.mob.level[1]) / 2, L);
     let best: { d: number; along: number; meet: Pt } | null = null;
@@ -128,10 +134,19 @@ export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number
   return out.sort((a, b) => a.along - b.along || a.p.i - b.p.i);
 }
 
-/** A point killed is down for its respawn time (runtime; #499 saves it and rolls between the minimum and the maximum). */
-export function killPoint(g: Game, i: number): void {
-  const p = zonePoints(g.zoneDef())[i];
-  if (p) g.zone.down.set(i, g.time + p.respawnS * 1000);
+/** Whether the zone's monster point `i` stands: it was never killed, or its respawn has run out. */
+export function pointUp(g: Game, zoneId: string, i: number): boolean {
+  return (g.player.spawnBack[zoneId]?.m[i]?.[0] ?? -Infinity) <= g.time;
+}
+
+/** A point killed is down for a respawn rolled whole seconds between the dump's minimum and maximum (`g.rng.spawn`, forked last: no other stream moves). */
+export function killPoint(g: Game, zoneId: string, i: number): void {
+  const zd = zoneId === g.player.zone ? g.zoneDef() : zoneById(g.content, zoneId);
+  const p = zd ? zonePoints(zd)[i] : undefined;
+  if (!p) return;
+  const s = p.respawnS + g.rng.spawn.int(p.respawnMax - p.respawnS + 1);
+  const z = spawnZone(g.player, zoneId);
+  z.m[i] = [g.time + s * 1000, z.m[i]?.[1] ?? 0];
 }
 
 /**

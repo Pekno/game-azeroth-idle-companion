@@ -277,8 +277,6 @@ export interface ZoneInvite {
 export interface ZoneState {
   /** The outing under way's start (sim/zone/summary.ts), until its end is said; null between two. Runtime. */
   sum: OutingSum | null;
-  /** The spawn points killed, by index: the game clock when each is up again. Runtime, not saved (#499 saves it). */
-  down: Map<number, number>;
   /** Why the route was dropped (the bar says it), else null. */
   stuck: string | null;
   /** The track the route made (`routeStops`): the route's rules (refresh, the fights on the way, the stuck rule) apply only while `track` is this very array, so a track set by hand is left as it is. Runtime. */

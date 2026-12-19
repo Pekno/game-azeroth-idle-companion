@@ -26,6 +26,7 @@ import { sanitizeRares } from './rares.ts';
 import { sanitizeRole } from './role.ts';
 import { sanitizeSettings } from './settings.ts';
 import { sanitizeSpells } from './spells.ts';
+import { sanitizeSpawns } from './spawns.ts';
 import { sanitizeStart } from './start.ts';
 import { sanitizeSupplies } from './supplies.ts';
 import { sanitizeTalents } from './talents.ts';
@@ -76,6 +77,7 @@ export function sanitizeV4(raw: unknown, d: SaveV4, content?: Content): SaveV4 {
     ...sanitizeHonor(c),
     ...sanitizeHunterPet(c),
     ...sanitizeMarks(c),
+    ...sanitizeSpawns(c),
     ...sanitizeStart(c),
     ...sanitizeTalents(c),
     ...sanitizeTaxi(c),
