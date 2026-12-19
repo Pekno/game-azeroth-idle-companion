@@ -30,7 +30,7 @@ const STRAIGHT = ((): Content => {
 
 const heroGame = (seed: number, zone = 'zone:40', race = 'humain', cls = 'Druide', over: Record<string, unknown> = {}): Game => {
   const save = trainedSave(CONTENT, { name: 'Testeur', race, cls });
-  const g = new Game({ content: STRAIGHT, seed, save: { ...save, zone, level: 18, outingSteps: 8, ...over } });
+  const g = new Game({ content: STRAIGHT, seed, save: { ...save, zone, level: 18, ...over } });
   g.settings.invitePolicy = 'none';
   return g;
 };
@@ -87,7 +87,8 @@ describe('where the hero stands', () => {
 
   it('is sanitized: a bad position is dropped, a good one rounded', () => {
     const g = heroGame(3);
-    runUntil(g, () => g.zone.outing >= 2 && g.zone.phase === 'wait');
+    // (The first stop's objective takes several fights on a route, so the test waits for the walk to the second leg, not for a second step.)
+    runUntil(g, () => g.zone.outing >= 1 && g.zone.phase === 'wait');
     const base = JSON.parse(JSON.stringify({ ...toSave(g.player), outing: outingSave(g) }));
     for (const bad of ['x', [1], [1, 2, 3], [NaN, 3], [1, Infinity], [99999, 0], null, { a: 1 }]) {
       const s = sanitizeV4({ ...base, outing: { ...base.outing, pos: bad } }, toSave(g.player));

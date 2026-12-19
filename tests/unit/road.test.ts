@@ -198,7 +198,8 @@ describe('how far the gear holds', () => {
 describe('meals and supplies', () => {
   /** A hero who just won a fight, low on life (and on mana, `mana`), with `food` (and `drink`) left; `setup` before the fight. */
   const lowAfterFight = (food: number, hearthWhenOut = true, cls: ClassId = 'Guerrier', setup?: (g: Game) => void, drink = 0, mana = 100) => {
-    const g = heroGame(5, cls, undefined, { supplies: { food, drink }, hearthWhenOut });
+    // (Gold in the purse: a hero who cannot pay for a meal rests on, and the coins one fight drops depend on the seed's draws.)
+    const g = heroGame(5, cls, undefined, { supplies: { food, drink }, hearthWhenOut, gold: 100 });
     setup?.(g);
     g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'die');
@@ -318,17 +319,23 @@ describe('the hearthstone', () => {
     expect(g.dispatch({ type: 'hearth' })).toBe(true);
     expect(g.zone.hearth).toBe(true);
     runUntil(g, () => g.zone.phase === 'inn');
+    const handed = g.zone.log.map((t) => t.plan.name);
     expect(g.zone.outing).toBe(2);
     expect(g.zone.task).toBeNull();
     expect(chat(g).some((l) => /^Tu utilises ta pierre de foyer pour rentrer à .* \(étape 2\/10\)\.$/.test(l))).toBe(true);
     runUntil(g, () => g.zone.phase === 'wait');
     expect(g.zone.outing).toBe(0);
     expect(g.player.questsDone).toEqual([]);
-    expect(g.zone.track.find((n) => n.kind === 'quest')!.plan!.name).toBe(plan.name);
+    // (On a route the quest the giver handed out is in the log, the one whose giver stands at the hub; the new outing's stops work it, an objective with its plan.)
+    expect(handed.length).toBeGreaterThan(0);
+    expect(g.zone.log.map((t) => t.plan.name)).toEqual(handed);
+    expect(g.zone.track.find((n) => n.kind === 'objective')!.plan!.name).toBe(handed[0]);
   });
 
   it('used during a fight: home once it is won', () => {
     const g = heroGame(14);
+    // (A track of fights set by hand: on a route the first quests are handed in within a minute and the goal ends the outing before any fight has come.)
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'come');
     const k = g.zone.outing;
     g.dispatch({ type: 'hearth' });
@@ -1066,6 +1073,8 @@ describe('durability and the Forge', () => {
   it('a death costs each worn item trunc(10 % of its points), at least 1, once; the chat says what the Forge will ask; no gold goes on the spot', () => {
     const g = geared(22, { gold: 5000 });
     noWear(g);
+    // (A track of fights set by hand: the route's first stop is a giver who asks 5 coins for a quest, and "no gold goes on the spot" is about the death.)
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     const eq = g.player.equipment;
     eq.legs = gear({ name: 'Jambières d’essai', kind: 'legs', slot: 'legs', maxDur: 5 });
     const maxes = wornItems(g).map(([k, it]) => [k, it.maxDur!] as const);
@@ -1291,6 +1300,8 @@ describe('the road replays', () => {
     g.dispatch({ type: 'setInvitePolicy', policy: 'none' });
     g.dispatch({ type: 'setInnShop', on: true });
     g.dispatch({ type: 'setAutoRepair', on: false });
+    // (The goal « Chasser »: the default « Quêtes » ends the outing within the minute, the first quests handed in, and the hearthstone is spent before the test uses it.)
+    g.dispatch({ type: 'setOutingGoal', goal: { kind: 'hunt' } });
     // (A level-1 warrior pulls two: a fight takes about a minute on the engine.)
     simulate(g, 120_000);
     expect(g.player.equipment.weapon!.dur).toBeLessThanOrEqual(15);
