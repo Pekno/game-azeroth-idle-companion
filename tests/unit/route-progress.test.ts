@@ -2,8 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/sim/config.ts';
 import { autopilot, simulate } from '../../src/sim/headless.ts';
 import { suggestZone } from '../../src/sim/zone/track.ts';
-import { checkStuck } from '../../src/sim/zone/stops.ts';
-import { game } from './helpers/content.ts';
+import { checkStuck, refreshRoute } from '../../src/sim/zone/stops.ts';
+import { fightable, noteOutingDeath } from '../../src/sim/zone/danger.ts';
+import { planWork } from '../../src/sim/zone/plan.ts';
+import { planQuest, takeQuest } from '../../src/sim/zone/quests.ts';
+import { markStep } from '../../src/sim/zone/step.ts';
+import { farDamage } from '../../src/sim/zone/trip.ts';
+import { ensureLeg, heroAt, standAt } from '../../src/sim/zone/walk.ts';
+import { farDamageAt } from '../../src/sim/road.ts';
+import { questEntry, questsReady } from '../../src/sim/quests.ts';
+import type { OutingNode } from '../../src/sim/zone.ts';
+import { CONTENT, game } from './helpers/content.ts';
+import { questNamed } from './helpers/quests.ts';
 
 /** The plan asks for 20 minutes. At level 45 in Stranglethorn Vale the first quest places lie ≈ 1,700 yards from the inn along open ground (about 4 minutes a leg, walked freely: #481 « open ground is walked freely »), and a death sends the hero home: seed 5 shows 25 minutes with no XP that are walks and a ghost run, not a stall. The window there is 30 minutes (the owner's call to tighten). */
 const WINDOW = 20 * 60_000;
@@ -59,5 +69,102 @@ describe('the route keeps the hero going', () => {
     const first = g.player.trips;
     simulate(g, 2 * 3_600_000, {});
     expect(g.player.trips).toBeGreaterThan(first + 1);
+  });
+});
+
+/** What stuck the climb on the route (#481: 8 seeds of 8, traced on seeds 1, 2 and 8), one test a cause. */
+describe('the causes of the stuck climb', () => {
+  const D = CONFIG.zone.death;
+
+  it('draws no extras on the walk to an extra: only the fights met on the way', () => {
+    let walked = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const g = game(seed, { level: 8 });
+      const z = g.zone;
+      const here = heroAt(g);
+      // The zone's farthest monster spot: a dozen slots of extras, when the walk to an extra drew them (the track of seed 1 grew from 717 to 5,395 nodes in Elwynn).
+      const far = g.zoneDef().mobs.flatMap((m) => (m.at ?? []).map((sp) => ({ m, sp }))).sort((a, b) => Math.hypot(b.sp[0] - here[0], b.sp[1] - here[1]) - Math.hypot(a.sp[0] - here[0], a.sp[1] - here[1]))[0];
+      const node: OutingNode = { kind: 'rare', mob: far.m, at: [far.sp[0], far.sp[1]] };
+      z.track.splice(z.outing, 0, node);
+      z.leg = null;
+      ensureLeg(g);
+      if (node.drawn) walked++;
+      expect(z.track.slice(z.outing, z.track.indexOf(node)).every((n) => n.kind === 'fight' && n.met), `seed ${seed}`).toBe(true);
+    }
+    expect(walked).toBeGreaterThan(4);
+  });
+
+  it('gives up the quest of a stop no path leads to, its own and no other, and does not route it again', () => {
+    // No path leads from this spot of Darkshore to the cave of « Cave Mushrooms »: seed 1 of the climb stood there and failed that stop 561 times.
+    const g = game(1, { level: 17, zone: 'zone:148' });
+    const z = g.zone;
+    const zd = g.zoneDef();
+    standAt(g, [7076, 437]);
+    const cave = takeQuest(g, planQuest(g, questNamed(CONTENT, 'zone:148', 'Cave Mushrooms'), zd));
+    const other = takeQuest(g, planQuest(g, questNamed(CONTENT, 'zone:148', 'Washed Ashore'), zd));
+    const node: OutingNode = { kind: 'objective', plan: cave.plan };
+    z.track.splice(z.outing, 0, node);
+    z.leg = null;
+    ensureLeg(g);
+    expect(node.failed).toBe(true);
+    expect(z.log).not.toContain(cave);
+    expect(z.log).toContain(other);
+    refreshRoute(g);
+    expect(z.track.some((n) => !n.failed && n.plan === cave.plan)).toBe(false);
+  });
+
+  it('does not count an extra as a stop reached: the stuck clock runs on', () => {
+    const g = game(5, { level: 5 });
+    const z = g.zone;
+    z.track.splice(z.outing, 0, { kind: 'chest' });
+    const stamp = z.lastStopAt;
+    g.time += 60_000;
+    markStep(g);
+    expect(z.lastStopAt).toBe(stamp);
+  });
+
+  it('adds no distance damage on a route, and keeps it on a track set by hand', () => {
+    const g = game(6, { level: 5 });
+    const z = g.zone;
+    z.outing = 40;
+    expect(farDamage(z)).toBe(1);
+    z.routeTrack = null;
+    expect(farDamageAt(40)).toBeGreaterThan(1);
+    expect(farDamage(z)).toBe(farDamageAt(40));
+  });
+
+  it('counts on a route the deaths of the last outingWindowMs alone', () => {
+    const g = game(7, { level: 5 });
+    const zd = g.zoneDef();
+    for (let k = 0; k < D.outingMax + 2; k++) {
+      noteOutingDeath(g);
+      g.time += D.outingWindowMs;
+    }
+    expect(fightable(g, zd)).toBe(true);
+    for (let k = 0; k < D.outingMax; k++) {
+      noteOutingDeath(g);
+      g.time += 1000;
+    }
+    expect(fightable(g, zd)).toBe(false);
+  });
+
+  it('gives the first zone lost back when the zones left to fight in hold no quest for the hero', () => {
+    const L = 19;
+    const g = game(2, { level: L });
+    const home = g.player.zone;
+    const mine = () => g.content.zones.filter((zd) => zd.maxLevel >= L && fightable(g, zd) && questsReady(g, zd).length > 0);
+    // One zone of his level is dry (its quests done) and stays open to him; he dies out of every other that has a quest for him. The dry zone made the planner think he had somewhere to level (seed 2 then
+    // ground a gray Dun Morogh at level 19, for ever).
+    const dry = mine().at(-1)!;
+    for (const d of dry.quests) g.player.questsDone.push(questEntry(d));
+    for (const zd of mine()) {
+      g.player.zone = zd.id;
+      for (let k = 0; k < D.outingMax; k++) noteOutingDeath(g);
+    }
+    g.player.zone = home;
+    expect(mine()).toHaveLength(0);
+    expect(fightable(g, dry)).toBe(true);
+    planWork(g);
+    expect(mine().length).toBeGreaterThan(0);
   });
 });
