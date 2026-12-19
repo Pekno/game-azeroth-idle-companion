@@ -47,6 +47,28 @@ export const zone = {
    */
   eventMs: { quest: 1500, offer: 3500, turnin: 3500, chest: 1300, adventurer: 1500, gather: 1800, deliver: 1500, explore: 2000 },
   /**
+   * Road moments (sim/zone/moments.ts, issue #482): a timed « Sur la route » frame raised when the walk to a rare, a resource node, an elite met on the path or a band
+   * of enemy players is planned; the cautious pick (skip, or go around) is taken when nobody answers. The non-default pick plays the node as before: no multiplier.
+   * Budget: none in the first `leadMs`, then 1 per `everyMs` of outing (`max` at most), `gapMs` apart: moments stay events, not noise.
+   * `timerMs`: game time before the default is taken (a rare or a node is a small choice, a camp or an elite pack a bigger one).
+   * Camp: `pvpAroundMs` the way around costs, `pvpWaitMs` « Attendre » waits, `pvpLeave` the chance the players left by then.
+   * `risk`: the pips, as fractions of `objectives.maxCost` (up to `low` is 1 pip, up to `mid` is 2, above is 3).
+   * `bot`: the balance bot that answers well takes a pick whose XP per second added is `ratio` times the hero's own rate, at `maxRisk` pips or less,
+   * and a node detour of `nodeMaxMs` or less.
+   */
+  roadMoments: {
+    leadMs: 60_000,
+    everyMs: 360_000,
+    max: 3,
+    gapMs: 90_000,
+    timerMs: { rare: 8000, node: 8000, camp: 10_000, pack: 10_000 },
+    pvpAroundMs: 40_000,
+    pvpWaitMs: 30_000,
+    pvpLeave: 0.5,
+    risk: { low: 0.5, mid: 1 },
+    bot: { ratio: 1.2, maxRisk: 2, nodeMaxMs: 30_000 },
+  },
+  /**
    * An objective is given up after `maxDeaths` deaths on it, or `maxTries` turns at a line whose targets are all away (a rare killed, not
    * back yet). A quest given up comes back once the hero has gained `backLevels` levels (quests.ts questBack). One death and two levels since issue #281
    * (the owner, 9 Dec 2026: « yes wait 1 level, if no improvment in the simulation test to wait 2 levels »; one level left a climb seed of eight stuck at 22, two gave fewer deaths an hour in every bracket): with the quest log most deaths fall on a quest, and the second try at the monster
