@@ -8,9 +8,12 @@ import { goalMet, routeStops } from '../../src/sim/zone/stops.ts';
 import { markStep, nextStep } from '../../src/sim/zone/step.ts';
 import { setRareDown } from '../../src/sim/rares.ts';
 import { autopilot, simulate } from '../../src/sim/headless.ts';
+import { gatherUse } from '../../src/sim/zone/cast.ts';
+import { gathererFor } from '../../src/sim/professions.ts';
 import { game } from './helpers/content.ts';
 import { xpTotal } from '../../src/sim/zone/summary.ts';
 import type { SimEvent } from '../../src/sim/events.ts';
+import type { NodeDef } from '../../src/content/types.ts';
 import type { Game } from '../../src/sim/game.ts';
 
 const R = CONFIG.zone.route;
@@ -56,6 +59,31 @@ describe('the outing goals in the sim', () => {
     g.zone.gathered = 3;
     expect(goalMet(g)).toBe(true);
     expect(routeStops(g)).toEqual([]);
+  });
+
+  it('Récolter counts the items of the goal’s node: the target alone, or with none the route’s own goal stops', () => {
+    const g = hero(2);
+    const nodes = g.zoneDef().nodes;
+    const target = goalLines(g).gather[0].target!;
+    const def = nodes.find((n) => n.id === target)!;
+    const play = (d: NodeDef, n: number): number => {
+      const gt = { prof: d.prof, who: gathererFor(g, d.prof, d.skill)!, req: d.skill, left: 99, pickup: [], node: d, name: d.name, src: 'node' as const, loot: d.loot, uses: 0 };
+      const before = g.zone.gathered;
+      for (let i = 0; i < n; i++) gatherUse(g, { line: null, spell: 0, ms: 0, why: 'gather', from: 0, gather: gt } as never, gt);
+      return g.zone.gathered - before;
+    };
+    g.dispatch({ type: 'setOutingGoal', goal: { kind: 'gather', target, count: 99 } });
+    expect(play(def, 20)).toBeGreaterThanOrEqual(20);
+    // Another node than the target: nothing counted.
+    const other = nodes.find((n) => n.id !== target && gathererFor(g, n.prof, n.skill));
+    if (other) expect(play(other, 10)).toBe(0);
+    // No target: counted only while the node under way is one of the goal's stops.
+    g.dispatch({ type: 'setOutingGoal', goal: { kind: 'gather', count: 99 } });
+    g.zone.track = [{ kind: 'node', node: def } as never];
+    g.zone.outing = 0;
+    expect(play(def, 10)).toBe(0);
+    g.zone.track = [{ kind: 'node', node: def, goal: true } as never];
+    expect(play(def, 10)).toBeGreaterThanOrEqual(10);
   });
 
   it('Traquer: one rare stop at its spot, and the goal is met once it is passed', () => {

@@ -290,7 +290,7 @@ export interface ZoneState {
   /** The game clock of the last XP gained and of the last stop reached: the stuck rule's two clocks (stops.ts `checkStuck`). Runtime. */
   lastGainAt: number;
   lastStopAt: number;
-  /** The goal « Récolter »: the uses gathered this outing, and the node points (sim/zone/spawns.ts `nodePoints`) already visited. Runtime. */
+  /** The goal « Récolter »: the items gathered this outing, and the node points (sim/zone/spawns.ts `nodePoints`) already visited. Runtime. */
   gathered: number;
   nodePts: Set<number>;
   /** The goal « Traquer »: the game clock the hero began to wait for the rare at its spot (null: not waiting). Runtime. */
