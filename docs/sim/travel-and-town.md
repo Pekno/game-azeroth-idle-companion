@@ -84,3 +84,5 @@ Part of the simulation's docs (docs/sim.md).
   The tracker has a goal line for it (`goals.ts`, `quartermaster`, after the emissary's): « Intendant : <piece> est à ta portée (grade N). » or « Intendant : tu as de quoi remettre 3 × … . » with « Aller à l’intendant ».
   **He stands in the street** (`quartermaster`, a `TownSpot` after the emissary's, the baked `quartermaster` NPC role: an officer of the side's army, `docs/ui/guild-and-town-people.md`): with his tab open the hero walks to him and his plate « Intendant » / « Intendante » is gold.
   The pilot's `quartermaster` option (off by default, so every fingerprint is unchanged) hands in the Marks' quests and buys each affordable rank upgrade when the Town is open.
+
+- **Leaving the Town (#481):** « Repartir » carries the outing's goal (`Player.outingGoal`, « Quêtes » by default); `outingSteps` is gone. The outing's ends are in `docs/sim/outing.md`.

@@ -169,3 +169,5 @@ The sim reads them in `docs/sim/outing.md`, « Where a new hero starts ».
 
 The walks between the spots are straight lines (`docs/sim/outing.md`, « The real walks »): the dump gives no path, and the roads and the terrain are issue #286.
 A place in another zone (`Place.zone`) or in a capital outside every zone (`Place.map`) is not walked to in a straight line (a 6,000-yard line through other zones is no road): the sim prices it as a trip (flight master, flight, walk to the NPC and back; `docs/sim/outing.md`, issue #298). The capitals have no grid: their walk is a flat distance. A quest the dump gives no spot (37 quests, 26 objectives) is still played where the hero stands.
+
+The sim reads the points since #481 (`src/sim/zone/spawns.ts`, `docs/sim/outing.md`): `zonePoints` decodes them, `meetAlong` returns those within aggro range of a walked path, `questCamps` gives a quest's monsters' camps. The state of a point (`down`) is a runtime map, not saved; #499 saves it.

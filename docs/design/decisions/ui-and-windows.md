@@ -77,7 +77,7 @@ Part of the design docs (docs/design.md).
   (Reverses the 24 Oct choice "no pause on hover" for the town.)
 - The + and - of the outing bar change the current outing and the following ones: the obtained length becomes the « Rentrer après N étapes » setting, saved at once.
   27 Oct 2026.
-  (Reverses the 25 Oct rejection.)
+  (Reverses the 25 Oct rejection. **Superseded on 16 Dec 2026 by issue #481**: the outing has no length, a goal replaces it and the bar has no + and -; this setting and `Player.outingSteps` are gone.)
   Superseded on 16 Dec 2026 (issue #480, built by #481): the outing's length goes. An outing has a goal and ends for a reason, and the goal's dropdown takes the + and -'s place on the bar (`zones-and-quests.md`).
 - The loot window (K) is removed; its button stays greyed in the micro-menu as « Hauts faits (bientôt) », waiting for a real achievements window (reputations, levels, zones, elites); the loot history lives in a « Butin » tab of the Aventure window, last 50 items under a title per outing or run, saved; in a dungeon A opens on that tab.
   28 Oct 2026 (v45).

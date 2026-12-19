@@ -1,3 +1,12 @@
+## Summary
+
+- The outing becomes a route over the zone's real places, built from the quest log and a goal (Quêtes, Chasser, Récolter, Traquer); the rolled track, `outingSteps` and the bar's + and - are gone.
+- The fights on the way are the real spawn points within CMaNGOS's aggro range of the path: `max(5, 18 + min(25, mobLevel - heroLevel))` yards, no cap in yards (18 / 25 / 43 / 5).
+- The bar shows the stops, the goal window picks the goal, the zone map draws the route, a non-modal summary greets the hero back home.
+- Docs of every topic page updated.
+
+Closes #481
+
 ## Measured
 
 `npm run balance` blocks `climb` and `zone`, same seeds, GitHub runners, base `0a7dd84` (merge-base) against head `3eff796` and the variant `c351443` (bags-full on). The run measured the head and `bags-full on`; the `old-defaults` variant of the plan was not measured (a measure was asked twice at most).
@@ -51,6 +60,9 @@ The same fixes with the death cap left on the whole outing: 1 seed of 8 stuck, l
 - `tests/unit/climb-replay.test.ts` plays 8 hours (5 before): its hero has no quest in Durotar, grinds there and leaves in his seventh hour on the route.
 
 ## Open
+
+- **The stand-ins #499 takes over:** one monster per spawn point (a set's most likely alternative), the monster's mid level, `detect` 18 for every creature.
+- **What #499 also takes over:** saving the points' state, the rolled respawn, pools and sets, monsters standing together pulled as one group, the path around camps, the same rule on the other walks, nodes and rares met as points.
 
 - **The route's pace** (#514): with the fixes no seed is stuck, and the route is a quarter to a third slower than `main` at levels 11 to 30, with half the quests an hour and more deaths, because the hero fights every monster in aggro range of his path. The plan measures the pace and does not gate it; whether it is the pace wanted, and the two rule choices above, are the owner's to confirm there.
 - Five `road.test.ts` tests fail on the branch before this step too (« with nothing left », two hearthstone tests, the death's wear and the Forge journal): they come from step 5's route and the `hearthWhenFull` default, not from the goals.

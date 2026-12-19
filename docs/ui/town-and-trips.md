@@ -112,3 +112,12 @@ Part of the UI and rendering docs (docs/ui.md).
   `ui/app.ts` starts after it.
 
 - **The « Écuries » tab holds the pet stable too** (issue #225; still ten tabs): two sub-headings, « Montures » and « Familiers ». Under « Familiers » the active pet and the 2 slots are `townRow` rows (`petPaneHTML`, price, button, written reason `.rwhy`): « Acheter un emplacement (5 pa) » then « (5 po) » send `buyStableSlot`, « Échanger » sends `stablePet`.
+
+## The route on the bar, the goal window and the summary (issue #481)
+
+The bar's + and − and the `stretchOuting` command are gone (the 25 Oct 2026 length decision is superseded). Above it:
+
+- **The outing bar** (`ui/outing.ts`) draws the route's stops, each as wide as its walk, with the client's marks (`!` giver, `?` hand-in, `◆` objective, `⌂` home): the fights met on the way are ticks on their segment, never stops, and the fog (`▒`) lies past `route.ahead` stops. A goal button (« Quêtes ▾ ») opens the goal window; a grind and a stuck route say so in the caption (« Itinéraire bloqué : chasse X »).
+- **The goal window** « Objectif de la sortie » (`ui/goal.ts`, model `ui/goal-model.ts`): four rows (Quêtes, Chasser, Récolter, Traquer, the last greyed with no rare seen), each with its estimate, and the three « Rentrer quand » boxes (sacs pleins, provisions épuisées, équipement < 25 %). « Partir / Annuler » at « Repartir », « D'accord / Annuler » mid-outing, with « Effet à la prochaine étape ». It never opens by itself. One goal control: the bar's and « Repartir »'s.
+- **The zone map and the minimap** draw the route line and the points met on it (`routeLine`, `routeMet`, `ui/map-marks.ts`), with a row in the legend.
+- **The summary back home** (`ui/outing-summary.ts`, « Retour à … »): the goal's result, the end, the time, XP and gold, the loot. **A named departure from the client**, which has no timed popup: it is non-modal, takes no focus, closes after 8 s, on « D'accord » or on Escape, and its facts stay in the chat line and the loot tab. Not shown after an offline catch-up (the report holds those lines).

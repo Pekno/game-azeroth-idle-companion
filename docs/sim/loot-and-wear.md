@@ -59,3 +59,5 @@ Part of the simulation's docs (docs/sim.md).
 ## A procedural wand's school (issue #12, 2026-11-30)
 
 The « Baguette » base lists `schools` (fire, frost, shadow, arcane, nature); `makeItem` gives each wand one from the FNV-1a hash of its name (`school:<name>`), with no draw from a stream. The name is saved, so the school survives a reload. The content validator checks `schools` is a non-empty list of magic schools on a weapon base.
+
+- **The wear threshold for going home (#481):** `Player.wornBelow` (default 0.25, options 0 / 0.1 / 0.25 / 0.4, 0 off) replaces `CONFIG.repair.homeBelow` (0.4); `homeWorn` reads it. « Équipement < » is a box of Aventure and of the goal window; `setWornBelow` sets it.

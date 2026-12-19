@@ -72,3 +72,5 @@ Why the log holds quests he never hands in at 41-60 (15-17 quests): about 9 are 
 ## Measured
 
 See `release/next/zone-loop/notes.md` (`## Measured`) for the climb against main's: the hours, the levels, the quests and deaths an hour, the zone changes and the time by phase.
+
+- **The route (#481):** the planner's quest counts feed `routeStops` (`docs/sim/outing.md`): the zone stays while the log holds work, and the hero's goal is played through the route, not a rolled length.
