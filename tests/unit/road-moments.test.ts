@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { game } from './helpers/content.ts';
+import { CONTENT, game, saveWith } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
-import { fingerprint } from '../../src/sim/headless.ts';
+import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
+import { OFFLINE_PILOT } from '../../src/sim/offline.ts';
 import { stepWaitMs } from '../../src/sim/mount.ts';
 import { foeSeconds } from '../../src/sim/road.ts';
 import { meetLevel } from '../../src/sim/zone/mobs.ts';
-import { budgetLeft, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
+import { answerWell, budgetLeft, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
 import { beginSum } from '../../src/sim/zone/summary.ts';
 import { ensureLeg, heroAt } from '../../src/sim/zone/walk.ts';
 import type { OutingNode, RoadMoment } from '../../src/sim/zone/types.ts';
@@ -246,5 +247,103 @@ describe('road moments: raising and resolving', () => {
     const without = stepWaitMs(g) - 12_000;
     leg.aroundMs = 0;
     expect(stepWaitMs(g)).toBe(without);
+  });
+});
+
+describe('road moments: the pilots', () => {
+  /** A hero a few levels in, on a long outing with real extras placed on the route (rares and a node) ahead of the first moments. */
+  const longGame = (seed: number) => game(seed);
+  const opt = (pick: RoadMoment['options'][number]['pick'], label: string, addMs: number, risk: 0 | 1 | 2 | 3, xp: number) => ({ pick, label, addMs, risk, xp, reward: '' });
+  const rare = (risk: 0 | 1 | 2 | 3, addMs: number, xp: number): RoadMoment => ({
+    id: 1, kind: 'rare', step: 0, name: 'Mother Fang', t: 0, dur: 8000, defaultPick: 'skip',
+    options: [opt('skip', 'Continuer', 0, 0, 0), opt('go', 'Y aller', addMs, risk, xp)],
+  });
+
+  it('answerWell picks « Y aller » for a cheap high-XP rare and « Continuer » for a ▮▮▮ one', () => {
+    const g = longGame(4);
+    beginSum(g);
+    g.time = g.zone.sum!.t + 120_000;
+    expect(answerWell(g, rare(1, 30_000, 3000))).toBe('go');
+    expect(answerWell(g, rare(3, 30_000, 3000))).toBe('skip');
+    g.player.xp += 5000; // the hero has earned 5,000 XP in two minutes: 42 XP/s, a 10 XP rare 300 s away is no bargain
+    expect(answerWell(g, rare(1, 300_000, 10))).toBe('skip');
+  });
+
+  it('answerWell takes a short node detour, goes around a ▮▮▮ camp and fights a lighter one', () => {
+    const g = longGame(4);
+    beginSum(g);
+    const node = (ms: number): RoadMoment => ({ id: 1, kind: 'node', step: 0, name: 'Copper Vein', t: 0, dur: 8000, defaultPick: 'skip', options: [opt('skip', 'Continuer', 0, 0, 0), opt('go', 'Détour', ms, 0, 0)] });
+    expect(answerWell(g, node(25_000))).toBe('go');
+    expect(answerWell(g, node(45_000))).toBe('skip');
+    const camp = (risk: 1 | 2 | 3): RoadMoment => ({ id: 1, kind: 'camp', step: 0, name: 'Joueurs ennemis', t: 0, dur: 10_000, defaultPick: 'around', options: [opt('around', 'Contourner', 40_000, 0, 0), opt('fight', 'Combattre', 20_000, risk, 0), opt('wait', 'Attendre', 30_000, 1, 0)] });
+    expect(answerWell(g, camp(2))).toBe('fight');
+    expect(answerWell(g, camp(3))).toBe('around');
+  });
+
+  it('the default pilot answers a moment the tick it opens, with a journaled default and no open frame over a tick', () => {
+    const g = game(4);
+    const z = g.zone;
+    const L = g.player.level;
+    const mob = [...g.zoneDef().mobs].sort((a, b) => foeSeconds(g, a.id, meetLevel(a, L)) - foeSeconds(g, b.id, meetLevel(b, L)))[0];
+    const here = heroAt(g);
+    z.track = z.routeTrack = [{ kind: 'rare', mob, at: [here[0], here[1] + 120] }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
+    z.outing = 0;
+    z.phase = 'wait';
+    z.t = 0;
+    z.leg = null;
+    beginSum(g);
+    g.time = z.sum!.t + 61_000;
+    // The frame opens in a tick's step and the pilot answers it at the next tick's start: never open over two checks.
+    let open = 0;
+    let runs = 0;
+    for (let i = 0; i < 40; i++) {
+      simulate(g, CONFIG.tickMs, {});
+      runs = z.moment ? runs + 1 : 0;
+      open = Math.max(open, runs);
+    }
+    expect(open).toBeLessThanOrEqual(1);
+    expect(z.roads.raised).toBe(1);
+    const picks = g.journal.filter((j) => j.cmd.type === 'roadChoice');
+    expect(picks).toHaveLength(1);
+    expect(picks[0].cmd).toMatchObject({ pick: 'skip' });
+    expect(z.track[0].done).toBe(true);
+  });
+
+  it('the pilot that answers well goes to the rare', () => {
+    const g = game(4);
+    const z = g.zone;
+    const L = g.player.level;
+    const mob = [...g.zoneDef().mobs].sort((a, b) => foeSeconds(g, a.id, meetLevel(a, L)) - foeSeconds(g, b.id, meetLevel(b, L)))[0];
+    const here = heroAt(g);
+    z.track = z.routeTrack = [{ kind: 'rare', mob, at: [here[0], here[1] + 120] }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
+    z.outing = 0;
+    z.phase = 'wait';
+    z.t = 0;
+    z.leg = null;
+    beginSum(g);
+    g.time = z.sum!.t + 61_000;
+    simulate(g, 2000, { moments: 'well' });
+    const picks = g.journal.filter((j) => j.cmd.type === 'roadChoice');
+    expect(picks).toHaveLength(1);
+    expect(picks[0].cmd).toMatchObject({ pick: 'go' });
+  });
+
+  it('the absence\'s pilot takes the defaults: no moment stays open and no choice is anything but a default', () => {
+    const g = game(4);
+    for (let i = 0; i < 600; i++) {
+      simulate(g, 5000, OFFLINE_PILOT);
+      if (g.zone.moment) simulate(g, CONFIG.tickMs, OFFLINE_PILOT);
+      expect(g.zone.moment).toBeNull();
+    }
+    for (const j of g.journal) if (j.cmd.type === 'roadChoice') expect(['skip', 'around']).toContain(j.cmd.pick);
+  });
+
+  it('a replay of a session with moments answered gives the live fingerprint', () => {
+    for (const moments of [undefined, 'well'] as const) {
+      const g = game(4);
+      simulate(g, 40 * 60_000, { moments });
+      const r = replay({ seed: 4, content: CONTENT, save: saveWith() }, g.journal, g.tick);
+      expect(fingerprint(r)).toBe(fingerprint(g));
+    }
   });
 });
