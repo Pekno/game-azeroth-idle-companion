@@ -47,6 +47,7 @@ export const STATS = [
   { id: 'questsPutOff', label: 'Quêtes remises (sac plein ou bourse vide)', cat: 'quests' },
   { id: 'outings', label: 'Sorties', cat: 'travel' },
   { id: 'hearths', label: 'Pierre de foyer utilisée', cat: 'travel' },
+  { id: 'trainTrips', label: 'Voyages chez le maître de classe', cat: 'travel' },
   { id: 'walksHome', label: 'Retours à pied (pierre de foyer pas prête)', cat: 'travel' },
   { id: 'flights', label: 'Vols pris', cat: 'travel' },
   { id: 'discovered', label: 'Sous-zones découvertes', cat: 'travel' },

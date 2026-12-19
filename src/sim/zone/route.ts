@@ -7,6 +7,7 @@ import { homeWalkMs, roadK } from '../mount.ts';
 import { routeBetween, routeMs } from './path.ts';
 import { mapOfZone, type PlaceAt } from './places.ts';
 import { boardWaitMs, boardingPoint, ridable, type Place } from './transport.ts';
+import type { Town } from '../towns.ts';
 import type { RouteLeg, TravelRoute } from './types.ts';
 import { heroAt, homeSpot, realWalks, sideOf, type Pt } from './walk.ts';
 
@@ -331,4 +332,29 @@ export function tripTo(g: Game, dest: Dest): Trip | null {
   if (!found) return null;
   const legs = [...(homeLegMs ? [homeLegMs] : []), ...found.legs.map((l) => ({ ...l, ms: Math.round(l.ms) }))];
   return { ms: Math.round(lead) + legs.reduce((s, l) => s + l.ms, 0), lead: Math.round(lead), hearth, fare: found.fare, legs, ...(walkedFor ? { walkedFor } : {}) };
+}
+
+/**
+ * The trip from the home town to another town (issue #502: the class trainer's), one way: the walk over the grid at the hero's pace when both stand in one zone, else the route between the two
+ * (`routeFrom`: the flights he knows, the boats, the ground between zones) from the home town's place. The lead (the stone or the walk home) is not counted: the way home plays it first. The
+ * fare is one way, in copper; the trip is paid out and back, so the fare of a route the purse cannot pay twice is repriced on foot, as `tripTo` does. Null when the walks are not real or no way exists.
+ */
+export function townTrip(g: Game, home: Town, town: Town): { ms: number; fare: number } | null {
+  if (!realWalks(g)) return null;
+  if (home.id === town.id) return { ms: 0, fare: 0 };
+  if (home.zone === town.zone) {
+    const route = routeBetween(g, home.at, town.at, town.zone);
+    return route ? { ms: Math.max(1, Math.round(routeMs(route, roadK(g)))), fare: 0 } : null;
+  }
+  if (!g.content.flights) return null;
+  const stop = (t: Town): Stop | null => {
+    const map = mapOfZone(g.content, t.zone);
+    return map === null ? null : { place: { map, zone: t.zone, at: [t.at[0], t.at[1]] }, name: t.name };
+  };
+  const a = stop(home);
+  const b = stop(town);
+  if (!a || !b) return null;
+  let found = routeFrom(g, a, [b], g.time, true);
+  if (found && found.fare * 2 > g.player.gold) found = routeFrom(g, a, [b], g.time, false);
+  return found ? { ms: Math.max(1, Math.round(found.ms)), fare: found.fare } : null;
 }

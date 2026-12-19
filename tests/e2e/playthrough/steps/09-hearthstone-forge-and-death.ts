@@ -38,7 +38,7 @@ export async function hearthstoneForgeAndDeath(ctx: Ctx): Promise<void> {
   await expect(stone).toHaveClass(/\blit\b/);
   await closeOpen(page);
   // (A loot window left open at that moment holds the cast until its time runs out: more than the 20 s of a hero who had cleared it.)
-  await expect(chat).toContainText(new RegExp(`Tu utilises ta pierre de foyer pour rentrer à l’auberge \\(étape \\d+/${steps + 5}\\)`), { timeout: 45_000 });
+  await expect(chat).toContainText(new RegExp(`Tu utilises ta pierre de foyer pour rentrer à (?:l’auberge|Innkeeper [A-Za-z]+) \\(étape \\d+/${steps + 5}\\)`), { timeout: 45_000 });
   await expect(shop).toBeVisible({ timeout: 10_000 });
   // No repair by itself this time: the blacksmith's tab lists the worn staff, its durability and price, and « Réparer tout ».
   await expect(tab('forge')).toHaveAttribute('title', /^\d+ objets? usés? · \d+ p[co]/);

@@ -4,7 +4,7 @@ import type { Mate } from '../sim/types.ts';
 import { roadK, stepWaitMs } from '../sim/mount.ts';
 import { APPROACH_PX, arriveSteps, departSteps, type TowerStep } from './dock-tower.ts';
 import { APPROACH_PX as PIER_APPROACH_PX, arriveSteps as pierArrive, departSteps as pierDepart, GLIDE_PX, type PierStep } from './dock-pier.ts';
-import { approachK, ghostRoadMs, ghostRunMs, heroDock, heroGhost, heroRide, routeNow, travelLegOf, heroRideAhead, heroSeg, heroWaterAhead, objectiveEvent, walkHome, walkSkipped, type DockView, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { approachK, ghostRoadMs, ghostRunMs, heroDock, heroGhost, heroRide, legOf, nightTown, routeNow, travelLegOf, heroRideAhead, heroSeg, heroWaterAhead, objectiveEvent, walkHome, walkSkipped, type DockView, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { POSE_FRAMES, type Pose } from './body.ts';
 import type { FoeAct } from './combat.ts';
 import { lyingFrame, type ActorSpec } from './actor.ts';
@@ -227,7 +227,8 @@ export function targetSpeed(g: Game, w: WalkView): number {
       return (visitor(z.event) && z.t < z.event!.dur * MEET) || (z.event?.kind === 'turnin' && w.stop !== null && w.stop - w.x > STOP_PX) ? ROAD_SPEED : 0;
     // The hearthstone on its cooldown: the group walks the road back, the same pace as between two steps (negative: the road goes by the other way).
     case 'inn':
-      return walkHome(g) ? -ROAD_SPEED * roadK(g) : 0;
+      // (The trip to a class trainer's town in the zone, issue #502, walks the road too: the way home's pace.)
+      return walkHome(g) || (legOf(g)?.leg === 'train' && nightTown(g)?.zone === g.player.zone) ? -ROAD_SPEED * roadK(g) : 0;
     // A zone change's route (#339, step 2): the road goes by on a walk, at the dock it stands and under a crossing the scenery slides, as for a trip's own walk.
     case 'travel': {
       // The way to the town on foot (the stone on its cooldown, z.walk > 0): the road goes by the other way, as on the way home from the inn (#414).

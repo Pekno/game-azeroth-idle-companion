@@ -2,7 +2,6 @@ import { art, im, itemIcon, itemIconSide, professionIcon, spellIcon, uiIcon, uiI
 import { thisWeek } from './raid.ts';
 import { heroFace } from '../render/monsters.ts';
 import type { Rect } from '../assets/types.ts';
-import { innOf, townOf } from '../content/index.ts';
 import { PROFESSIONS, type CraftSkillId, type ProfessionId, type RecipeDef, type SupplyTier } from '../content/types.ts';
 import { bagBlock, bagCells, bagGain, bagsNews, bagUp, merchantBags, wornBags } from '../sim/bags.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -57,7 +56,8 @@ import { petPaneHTML } from './pet-pane.ts';
 import { specLabel, spent } from '../sim/talents.ts';
 import { learnable, upcoming, resetBlock, respecPrice, roleBlock, specName, trainBlock, trainerName, type Learnable } from '../sim/trainer.ts';
 import { SUPPLY_KINDS, type Item, type MealKind, type PotionKind, type Role, type SupplyKind } from '../sim/types.ts';
-import { farDamage, hearthBlocked } from '../sim/zone.ts';
+import { farDamage, hearthBlocked, homeNameOf, nightTown, townNameOf } from '../sim/zone.ts';
+import { buildTowns, townPages } from '../sim/towns.ts';
 import { bindBars, frameArt, frameTitle, frameX, ringImg, scrollPart, scrollWidth, setFramed, syncBars } from './frame.ts';
 import { $, artImg, at, cap, cbx, coins, durText, esc, FACTION_COLOR, factionCrest, FRAME_K, frameImg, linkAttr, QC, RANK_COLOR, repBar, RL, slotLine, standingText, TONE, wearCls } from './kit.ts';
 import { dummyBody, dummyDoor } from './dummy.ts';
@@ -211,7 +211,7 @@ const tierLink = (g: Game, t: SupplyTier, text = t.name): string => `<span${link
 
 function hearthTip(g: Game): string {
   const z = g.zone;
-  const inn = innOf(g.zoneDef());
+  const inn = homeNameOf(g);
   const no = hearthBlocked(g);
   const far = distanceText(g);
   return (
@@ -293,7 +293,7 @@ export function roadDetail(app: App, c: RoadCell): string {
   const far = distanceText(g);
   const state = g.zone.hearth ? `<div style="color:${TONE.gold}">En route dès la fin du combat.</div>` : no ? `<div style="color:${TONE.red}">${esc(no)}</div>` : far ? `<div>Éloignement : ${esc(far)}</div>` : '';
   return (
-    `<div class="rdet">${tipName('Pierre de foyer')}<div style="color:#2fe04a">Te ramène à ${esc(innOf(g.zoneDef()))} après le combat en cours.</div>${state}` +
+    `<div class="rdet">${tipName('Pierre de foyer')}<div style="color:#2fe04a">Te ramène à ${esc(homeNameOf(g))} après le combat en cours.</div>${state}` +
     `<div class="row"><button class="btn" data-act="hearth"${no ? ` disabled title="${esc(no)}"` : ''}>${g.zone.hearth ? 'Ranger' : 'Utiliser'}</button></div>${ADV_LINK}</div>`
   );
 }
@@ -333,6 +333,21 @@ const TOWN_TABS: ReadonlyArray<readonly [TownTab, string]> = [
   ['professions', 'Métiers'],
   ['dummy', 'Mannequin'],
 ];
+
+/** The tabs the night's town opens, in the window's fixed order (every tab in a content with no towns). */
+export function openTabs(g: Game): ReadonlyArray<readonly [TownTab, string]> {
+  const town = nightTown(g);
+  if (!town) return buildTowns(g.content).length ? [] : TOWN_TABS;
+  const pages = townPages(g, town);
+  return TOWN_TABS.filter(([t]) => pages.includes(t));
+}
+
+/** The window's title: the town's name, cut with « … » (and the full name in its tooltip) when it is long. */
+function townTitle(g: Game): string {
+  const name = cap(townNameOf(g));
+  const short = name.length > 20 ? `${name.slice(0, 19).trimEnd()}…` : name;
+  return `<span title="${esc(name)}">${esc(short)}</span>`;
+}
 
 /** A tab whose news opened the window tonight: the innkeeper's new tier, the goods vendor's bag, the registrar's, the emissary's or the stables' offer. */
 function tabNews(g: Game, tab: TownTab): boolean {
@@ -569,7 +584,7 @@ export function bindGoodTips(app: App, root: Element): void {
  */
 export function innGreeting(g: Game): string {
   const s = g.zone.shop;
-  const inn = innOf(g.zoneDef());
+  const inn = townNameOf(g);
   // A new tier at the hero's level (the news that opened the window).
   const news = s?.supplies?.filter((k) => !isPotionKind(k)) ?? [];
   const fresh = news.length ? ` J’ai du nouveau pour toi : ${news.map((k) => esc(bestTier(g.content, k, g.player.level).name)).join(', ')}.` : '';
@@ -1648,7 +1663,7 @@ function townFramed(app: App, f: Art): string {
   const tab = app.ui.townTab;
   const dots = tabDots(g);
   // Each tab's tooltip: what its service has for the hero tonight (hovered, the band previews it too).
-  const tabs = TOWN_TABS.map(
+  const tabs = openTabs(g).map(
     ([t, label]) =>
       `<button class="cat ftab${tab === t ? ' on' : ''}" data-act="townTab" data-tab="${t}" role="tab" aria-selected="${tab === t}" title="${esc(doorText(doorStatus(g, t)))}">${label}${dots[t]}</button>`,
   ).join('');
@@ -1667,7 +1682,7 @@ function townFramed(app: App, f: Art): string {
   return (
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
-    frameTitle(A.title, esc(cap(townOf(g.zoneDef())))) +
+    frameTitle(A.title, townTitle(g)) +
     frameX('data-act="closeShop" aria-label="Repartir"', A.close) +
     merchantBand(app, A.head) +
     body +
@@ -1705,6 +1720,9 @@ export function renderTown(app: App): void {
     // The player came for a tab (a goal of the absence summary): that one.
     app.ui.townTab = s.asked ? s.asked : s.short || s.supplies?.length ? 'inn' : s.repairShort ? 'forge' : s.registrar ? 'guild' : s.stables ? 'stables' : s.emissary ? 'emissary' : s.quartermaster ? 'quartermaster' : s.merchant ? 'merchant' : s.crafting ? 'professions' : 'inn';
   }
+  // A tab the town does not open falls back to its first open one.
+  const open = openTabs(g);
+  if (open.length && !open.some(([t]) => t === app.ui.townTab)) app.ui.townTab = open[0]![0];
   el.hidden = false;
   const f = frameArt('merchantFrame');
   setFramed(el, f, 'tframed');

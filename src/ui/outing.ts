@@ -1,7 +1,6 @@
 import { clockText } from './buffs-model.ts';
 import { recapState } from './release.ts';
 import { art, im } from '../assets/index.ts';
-import { innOf, townOf } from '../content/index.ts';
 import { reduced } from '../fx/anim.ts';
 import type { Ctx2D } from '../render/pixel.ts';
 import { drawRoadFog } from '../render/road-fog.ts';
@@ -16,6 +15,7 @@ import { gathererFor, heroShort, profName } from '../sim/professions.ts';
 import { farDamageAt, safeSteps } from '../sim/road.ts';
 import {
   ghostRunMs, waitLeftMs, hearthLeftMs, legLeft, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState, type ZoneTask,
+  homeNameOf, townNameOf,
 } from '../sim/zone.ts';
 import { $, artImg, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
@@ -616,18 +616,19 @@ export function renderOuting(app: App, time: number): void {
       if (fogW !== W) fogX = null;
       fogW = W;
     }
-    const inn = innOf(g.zoneDef());
+    const inn = homeNameOf(g);
+    const night = townNameOf(g);
     const left = N - k;
     const dist = distanceText(g);
     const meals = mealCount(z);
     const label = trip
-      ? trip.leg === 'hearth' ? `Pierre de foyer : retour à ${inn}` : trip.leg === 'walk' ? `${walkText(g)} jusqu’à ${inn}` : trip.leg === 'stay' ? (z.shop ? `Chez l’aubergiste et le forgeron, à ${townOf(g.zoneDef())}` : `Une nuit à ${inn}`) : 'Retour à la chasse'
+      ? trip.leg === 'hearth' ? `Pierre de foyer : retour à ${inn}` : trip.leg === 'walk' ? `${walkText(g)} jusqu’à ${inn}` : trip.leg === 'train' ? `${inn === night ? 'Trajet' : 'Entraînement'} : ${night}` : trip.leg === 'stay' ? (z.shop ? `En ville, à ${night}` : `Une nuit à ${night}`) : 'Retour à la chasse'
       : dead ? `Ton fantôme revient de ${inn}`
         : mourn ? `${mourn}. Libère ton esprit pour partir en fantôme`
         : `${fallen ? `${rezzer(g) ? 'Résurrection en cours' : 'Le groupe attend un fantôme'}. ` : ''}Encore ${left} étape${left > 1 ? 's' : ''} avant ${inn}. Maintenant : ${z.track[k] ? nodeTitle(z.track[k], g.content, { worked: workedAt(z, k) }) : ''}` +
         (dist ? `. Éloignement : ${dist}` : '') + (meals ? `. Pauses : ${meals}` : '') + (z.hearth ? '. Pierre de foyer : retour après ce combat' : '') + `. ${holdsText(g)}`;
     const now = trip
-      ? trip.leg === 'hearth' ? 'Pierre de foyer' : trip.leg === 'walk' ? walkText(g) : trip.leg === 'stay' ? (z.shop ? 'En ville' : `Une nuit à ${inn}`) : 'Retour à la chasse'
+      ? trip.leg === 'hearth' ? 'Pierre de foyer' : trip.leg === 'walk' ? walkText(g) : trip.leg === 'train' ? `${inn === night ? 'Trajet' : 'Entraînement'} : ${night}` : trip.leg === 'stay' ? (z.shop ? 'En ville' : `Une nuit à ${night}`) : 'Retour à la chasse'
       : dead ? 'Ton fantôme revient'
         : mourn ? mourn
         : fallen ? fallen

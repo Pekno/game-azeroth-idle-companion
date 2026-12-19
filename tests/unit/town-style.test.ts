@@ -84,17 +84,17 @@ describe('townLayout', () => {
   it('hangs a shop sign on each service that carries one and puts the anvil’s face under the blacksmith’s hammer, in front of the forge’s door', () => {
     expect(L.signs.map((s) => s.key)).toEqual(SERVICE_SIGNS.map((k) => `human.${k}`));
     for (const s of L.signs) expect(s.y, s.key).toBeGreaterThan(0);
-    expect(L.trainerSign.x).toBeGreaterThan(0);
-    expect(L.anvil.x).toBeLessThan(L.spots.forge);
-    expect(L.anvil.x).toBeGreaterThan(L.spots.forge - 40);
-    expect(L.anvil.top).toBeLessThan(FEET);
+    expect(L.trainerSign!.x).toBeGreaterThan(0);
+    expect(L.anvil!.x).toBeLessThan(L.spots.forge!);
+    expect(L.anvil!.x).toBeGreaterThan(L.spots.forge! - 40);
+    expect(L.anvil!.top).toBeLessThan(FEET);
     expect(L.stood.some((s) => s.piece === 'anvil')).toBe(true);
   });
 
   it('puts each service’s person at its door, left to right in the street’s order', () => {
-    const xs = SPOT_ORDER.map((s) => L.spots[s]);
+    const xs = SPOT_ORDER.map((s) => L.spots[s]!);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
-    expect(L.doorCx).toBeGreaterThan(L.spots.forge);
+    expect(L.doorCx).toBeGreaterThan(L.spots.forge!);
     expect(L.ox).toBeGreaterThanOrEqual(0);
     expect(L.perchX2).toBeLessThan(L.perchX);
     expect(L.perch.top).toBeLessThan(FEET);
@@ -105,9 +105,39 @@ describe('townLayout', () => {
     expect(TOWN_PIECES as readonly string[]).not.toContain('quartermaster');
     for (const style of Object.keys(INFO).map((k) => k.split('.')[0]).filter((s, i, a) => a.indexOf(s) === i)) {
       const S = townLayout(style);
-      expect(S.spots.quartermaster - S.spots.emissary, style).toBe(44);
-      expect(S.spots.flight - S.spots.quartermaster, style).toBeGreaterThanOrEqual(40);
+      expect(S.spots.quartermaster! - S.spots.emissary!, style).toBe(44);
+      expect(S.spots.flight! - S.spots.quartermaster!, style).toBeGreaterThanOrEqual(40);
     }
+  });
+});
+
+describe('townLayout with some pages open', () => {
+  it('drops the buildings, signs, banners and people of the pages that are not open, keeping the inn and the flight master', () => {
+    const full = townLayout('human');
+    const part = townLayout('human', ['inn', 'forge']);
+    expect(townLayout('human', ['inn', 'forge'])).toBe(part);
+    expect(part).not.toBe(full);
+    expect(part.spots.trainer).toBeUndefined();
+    expect(part.spots.dummy).toBeUndefined();
+    expect(part.spots.forge).toBeDefined();
+    expect(part.spots.inn).toBeDefined();
+    expect(part.spots.flight).toBeDefined();
+    expect(part.stood.some((s) => s.piece === 'trainer')).toBe(false);
+    expect(part.trainerSign).toBeNull();
+    expect(part.stall).toBeNull();
+    expect(part.furnace).not.toBeNull();
+    expect(part.width).toBeLessThan(full.width);
+  });
+
+  it('keeps the inn and the flight perch alone, and the emissary’s tent for the quartermaster', () => {
+    const bare = townLayout('human', []);
+    expect(bare.furnace).toBeNull();
+    expect(bare.anvil).toBeNull();
+    expect(Object.keys(bare.spots).sort()).toEqual(['flight', 'inn']);
+    const qm = townLayout('human', ['quartermaster']);
+    expect(qm.spots.quartermaster).toBeDefined();
+    expect(qm.spots.emissary).toBeUndefined();
+    expect(qm.stood.some((s) => s.piece === 'emissary')).toBe(true);
   });
 });
 

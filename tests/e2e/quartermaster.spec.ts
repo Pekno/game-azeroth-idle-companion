@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { watchErrors, boot, inZone, setSpeed, onStage, SHOTS } from './playthrough/fixture.ts';
+import { watchErrors, boot, hearthTo, inZone, setSpeed, onStage, SHOTS } from './playthrough/fixture.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 
 /*
@@ -17,7 +17,7 @@ const save = (over: Record<string, unknown> = {}) => ({
   honor: { week: '', kills: 0, points: 0, rp: KNIGHT_RP, best: 0, last: null }, ...over,
 });
 
-/** The Marks go in the bag from the page (the world's own item), the hearthstone takes the hero to the Town and the window opens. */
+/** The Marks go in the bag from the page (the world's own item), the hearthstone takes the hero to Stormwind's Town and the window opens. */
 async function toTown(page: Page, marks: number): Promise<void> {
   await inZone(page);
   await page.evaluate(([id, n]) => {
@@ -25,7 +25,8 @@ async function toTown(page: Page, marks: number): Promise<void> {
     if (n) g.player.bag.push({ ...g.content.items[id], count: n });
   }, [AB_MARK, marks] as const);
   await setSpeed(page, 8);
-  await page.evaluate(() => ((g) => { g.player.hearthCd = 0; return g.dispatch({ type: 'hearth' }); })((window as any).__ga.game));
+  // Only the capitals have a PvP quartermaster (issue #502): the Alliance's is Stormwind's.
+  await hearthTo(page, 'Stormwind City');
   await expect(page.locator('#wTown')).toBeVisible({ timeout: 120_000 });
   await setSpeed(page, 1);
 }

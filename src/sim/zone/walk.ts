@@ -1,7 +1,8 @@
 import type { Landmark, MobDef, Place, QuestGoal, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
-import { startZoneFor } from '../../content/index.ts';
+import { innOf, startZoneFor } from '../../content/index.ts';
+import { nearestTown, townById, usableTown, zoneTowns, type Town } from '../towns.ts';
 import { factionOf } from '../hero.ts';
 import { mealKinds, restock } from '../road.ts';
 import { Rng } from '../rng.ts';
@@ -67,6 +68,9 @@ export function homeSpot(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDe
   // A new hero's home is where its race starts, in its starting zone, until it first stands at an inn (`standAt`): Classic binds the Hearthstone to the starting location.
   const bind = g.player.startBind;
   if (bind && zd.id === g.player.zone && zd.id === startZoneFor(g.content, g.hero.race.id)) return { at: [bind[0], bind[1]], src: 'start', name: zd.name };
+  // The home town (issue #502): the nearest inn or capital of the side, else any town of the zone. One of another zone is where the hero sleeps by name only: the group stands where the old fallback puts it.
+  const town = homeTown(g, from, zd);
+  if (town && town.zone === zd.id) return { at: [town.at[0], town.at[1]], src: town.kind === 'flight' ? 'flight' : 'inn', name: town.name };
   const pl = zd.places;
   const ok = usable(g);
   for (const [src, list] of [['inn', pl?.inns], ['flight', pl?.flights], ['graveyard', pl?.graveyards]] as const) {
@@ -75,6 +79,52 @@ export function homeSpot(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDe
   }
   const b = zd.extent!.box;
   return { at: [Math.round((b[0] + b[2]) / 2), Math.round((b[1] + b[3]) / 2)], src: 'centre', name: zd.name };
+}
+
+/**
+ * The hero's home town in a zone (issue #502): the nearest town of his side that is an inn or a capital, else any town of the zone (a flight master's or a
+ * repairer's camp), else the nearest town of his side in another zone (the zone has none for him). `from` null: the first of the list (a hero arriving).
+ * Null only in a content with no towns (no `ZoneDef.people`).
+ */
+export function homeTown(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDef()): Town | null {
+  const mine = zoneTowns(g.content, zd.id).filter((t) => usableTown(g, t));
+  const pick = (list: Town[]): Town | null => {
+    let best: Town | null = null;
+    let bd = Infinity;
+    for (const t of list) {
+      const d = from ? dist(from, t.at) : 0;
+      if (d < bd) [best, bd] = [t, d];
+    }
+    return best;
+  };
+  // (A hero arriving, `from` null, takes the zone's own first inn before a capital that stands in its box.)
+  const inns = mine.filter((t) => t.kind === 'inn');
+  const near = (!from ? pick(inns) : null) ?? pick(mine.filter((t) => t.kind === 'inn' || t.kind === 'city')) ?? pick(mine);
+  if (near) return near;
+  const b = zd.extent?.box;
+  const from2: Pt = from ? [from[0], from[1]] : b ? [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] : [0, 0];
+  return nearestTown(g, from2, zd.id, null);
+}
+
+/** The town the night is spent in: `ZoneState.town` resolved, else the hero's home town, else null (a content with no towns). */
+export function nightTown(g: Game): Town | null {
+  const z = g.zone;
+  const t = z.town ? townById(g.content, z.town) : null;
+  if (t) return t;
+  const home = homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null);
+  // A home in another zone with no leg to it (the night stayed here with no town): none, never another zone's street, pages or name.
+  return home && home.zone !== g.player.zone && z.phase === 'inn' ? null : home;
+}
+
+/** The name of the night's town, else the zone's inn as the content names it. For the sim's chat lines. */
+export function townNameOf(g: Game): string {
+  return nightTown(g)?.name ?? innOf(g.zoneDef());
+}
+
+/** The name of the hero's home town (where the way home ends), else the zone's inn. */
+export function homeNameOf(g: Game): string {
+  const z = g.zone;
+  return homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null)?.name ?? innOf(g.zoneDef());
 }
 
 /** The nearest vendor of food or drink the hero's side may use in the zone, from `from`, or null. */
@@ -107,7 +157,8 @@ export function standAt(g: Game, at: Pt): void {
   g.zone.at = [at[0], at[1]];
   g.zone.atZone = g.player.zone;
   // The first time the hero stands at an inn of its side, it binds there (Classic's innkeeper): the starting spot is its home no more.
-  if (g.player.startBind && (g.zoneDef().places?.inns ?? []).some((i) => usable(g)(i) && dist(at, i.at) <= W.hubRadius)) {
+  if (g.player.startBind && (zoneTowns(g.content, g.player.zone).some((t) => (t.kind === 'inn' || t.kind === 'city') && usableTown(g, t) && dist(at, t.at) <= W.hubRadius)
+    || (g.zoneDef().places?.inns ?? []).some((i) => usable(g)(i) && dist(at, i.at) <= W.hubRadius))) {
     g.player.startBind = null;
     g.touch('save');
   }

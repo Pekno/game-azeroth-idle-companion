@@ -52,6 +52,7 @@ Part of the simulation's docs (docs/sim.md).
   No pilot sends it: the balance report doesn't move.
 
 - **Orders** (issue #2): the casts and the members' skill rise run in `guildStep`, which the catch-up's `advance` plays, and the deliveries in the Town visits `errands` runs: an order placed before leaving is cast and delivered in the absence like a live one (a unit test plays both).
+- **Towns and the trainer's trip** (issue #502): the catch-up plays the same night as the live game, so the town an outing ends in and the trip to a class trainer's town (`ZoneState.town`, `trainMs`) are the live ones on the same seed, inside the 8 h cap, since the catch-up is the same simulation (the ranks bought show in its `errands` events).
   `OfflineReport.orders` lists the orders whose state changed (`{ member, recipe, state: 'ready' | 'done' | 'back' }`, from a `before` kept by `seq`); the return summary says « Commandes : … » beside the professions' line.
 - **The racials' actives** play through the same engine as any rotation line (`sim/combat/racials.ts`), with no extra rule: an orc hero's catch-up fires Blood Fury in a boss fight of the dungeons in absence and none in zone play, and the away summary lists no racial (`tests/unit/offline-racials.test.ts`).
 

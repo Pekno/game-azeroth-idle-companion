@@ -12,8 +12,8 @@ import { CONTENT, game, saveWith } from './helpers/content.ts';
  * bug of the optimisation, never a balance move.
  */
 
-// Seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
-const SEED = 1;
+// Seed 4 since the towns (#502: a town per inn, the trips to a class trainer or to a home town in another zone, and the first bind of the hero kept: at seed 1 the hero no longer left Durotar within five hours); seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
+const SEED = 4;
 const START = 'zone:14';
 const HOURS = 5;
 const RARE_LEFT_MS = 5 * 60_000;
@@ -37,6 +37,8 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
+    // Re-recorded on 2026-12-19 on the trip to a class trainer (issue #502: with ranks to buy and no class trainer at home, the outing ends at the nearest town that has one), the old record being: 27d1d8e5900c2c0fa3727a9943d934b917579c71.
+    // Re-recorded on 2026-12-18 on the towns (issue #502: the night is spent in a town of the world, and its errands follow the town's pages), the old record being: 5fcb2c23ad5fb61cc8250f33ac8d3797371a661a.
     // Re-recorded on 2026-12-18 on the spawn grid (issue #497: the monsters' and nodes' camps are the clusters of their spawn points rounded to the yard, so a cluster of a few of them moved a little, 1,492 of 2,586 monsters'; clustering the unrounded points reproduces the old camps for all 2,961), the old record being: 3ec97776a14840391b4d1c513895300ae9c68097.
     // Re-recorded on 2026-12-18 on the DPS shaman's pull (issue #492: Lightning Bolt is the second line of his bar, cast at a foe no blow has reached, so the fights a shaman partner is in move), the old record being: 6ec55fc92b1b06011e0e7ea229dde48078e2e1fb.
     // Re-recorded on 2026-12-16 on the planner's start-zone rule (issue #469: a hero's own starting zone with work keeps another race's out of his plan; a zone's chain counted), the old record being: 1d06b6f1f672155349f9ecb8bbee4d4650089018.
@@ -45,6 +47,7 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-12 on the planner (issue #339 step 3: one function, `bestWork`, says which zone the hero works in; the quests' round trips and the zone-change rule are gone, a zone is finished before it is left), the old record being: 20cd809410af2d7a5f3b83687daeeb2708cbb8a7.
     // Re-recorded on 2026-12-12 on the zone change as a played route (issue #339 step 2: real flights between the masters the hero knows, the fare paid, boats with their wait, discovery on landing), the old record being: a18ad03b31474e26187e403bd4e5e568530db4ad.
     // Re-recorded on 2026-12-09 on the quest trips caught up with main (issue #298 on top of the one-death rule and the swim and lift walks), the old record being: e118e2d2476d534a04faf33602d764e671496b90.
+    // Re-recorded on 2026-12-19 on the towns (issue #502: the night's town and its trips; seed 4 now, the old record at seed 1 being: 9b6bdacbbeb104c2edd3e075899e897c5706678c).
     // Re-recorded on 2026-12-09 on the one-death rule (issue #281: a quest that kills the hero is given up at once and comes back two levels on), the old record being: b2bb94b04bb1fa0b36f1d6b02ed361a69685952e.
     // Re-recorded on 2026-12-09 on the quest trips' offers (issue #298 step 4: a giver in another zone or a capital is offered by a trip), the old record being: fc3d593a9a64fb0c7b69495fbbf714c537a381b2.
     // Re-recorded on 2026-12-09 on the quest trips (issue #298: a quest whose ender stands in another zone is handed in by a trip), the old record being: b2bb94b04bb1fa0b36f1d6b02ed361a69685952e.
@@ -55,7 +58,7 @@ describe('a replayed climb session', () => {
     // Before: re-recorded on 2026-12-01 after the world-import batch caught up with main (issues #10, #37, #139 and #19 on top of #5, Frost Armor's chill, the guild's versions), the old record of #5 being: bc66342c8b8c589f564b38a06813960d0800e047.
     // Before: after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
     // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
-    expect(hash(g)).toBe('5fcb2c23ad5fb61cc8250f33ac8d3797371a661a');
+    expect(hash(g)).toBe('dd8161de2727d49c555237bcf38c5979fafe6a25');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {
