@@ -222,7 +222,7 @@ describe('the pipeline: the personas and their brief', () => {
     expect(personaOf('qa', [])).toMatchObject({ agent: 'qa', model: 'sonnet', kind: 'qa' });
     expect(personaOf('build', [])).toMatchObject({ agent: 'builder', model: 'sonnet', kind: 'build' });
     expect(personaOf('build', [FABLE_LABEL])?.model).toBe('sonnet');
-    expect(personaOf('review', [])).toMatchObject({ agent: 'reviewer', model: 'haiku', kind: 'review' });
+    expect(personaOf('review', [])).toMatchObject({ agent: 'reviewer', model: 'haiku', turns: 80, kind: 'review' });
     // The landing is scripts, with no model run: its hand-off is signed by the pipeline. The release editor runs at the cut alone.
     expect(personaOf('land', [])).toMatchObject({ agent: 'pipeline', model: 'no model', kind: 'land' });
     expect(RELEASE_EDITOR).toMatchObject({ agent: 'release-editor', model: 'sonnet' });

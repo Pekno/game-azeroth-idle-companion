@@ -933,8 +933,9 @@ export function personaOf(stage: Stage, labels: readonly string[]): Persona | nu
   // 80 turns: the plan of a wide feature (#225: taming, the stable, pet XP, a window, the save) ran out of 40 twice, before writing its file.
   if (stage === 'plan') return { agent: 'planner', title: 'Planner', model: fable ? FABLE : 'opus', turns: 80, kind: 'plan' };
   if (stage === 'build') return { agent: 'builder', title: 'Builder', model: 'sonnet', turns: 120, kind: 'build' };
-  // 30 turns: a fresh review of a large diff (#83: a dozen UI files more) ran out of 15 twice, before writing its report.
-  if (stage === 'review') return { agent: 'reviewer', title: 'Reviewer', model: 'haiku', turns: 30, kind: 'review' };
+  // 80 turns: a fresh review of a large diff ran out of 15 twice (#83: a dozen UI files more), then of 30 twice (#481: 145 files, a diff cut at
+  // DIFF_MAX), each time before writing its report.
+  if (stage === 'review') return { agent: 'reviewer', title: 'Reviewer', model: 'haiku', turns: 80, kind: 'review' };
   return null;
 }
 
