@@ -113,6 +113,7 @@ export const zones: Validator = (ctx) => {
         if (m.weight != null && !(isNum(m.weight) && m.weight > 0)) err(`${mt}.weight`, 'expected a positive number');
         if (m.respawn != null && !(Number.isInteger(m.respawn) && (m.respawn as number) > 0)) err(`${mt}.respawn`, 'expected a positive whole number of seconds');
         else if (m.respawn == null && (m.rank === 'rare' || m.rank === 'rareElite')) err(`${mt}.respawn`, 'a rare needs its respawn timer (seconds)');
+        if (m.detect != null && !(Number.isInteger(m.detect) && (m.detect as number) > 0)) err(`${mt}.detect`, 'expected a positive whole number of yards');
         if (!range(m.gold, 0)) err(`${mt}.gold`, 'expected [min, max] copper');
         if (!range(m.hp, 1)) err(`${mt}.hp`, 'expected [life at min level, life at max level]');
         if (m.shape != null && !MOB_SHAPES.includes(m.shape as never)) err(`${mt}.shape`, `unknown shape "${String(m.shape)}"`);

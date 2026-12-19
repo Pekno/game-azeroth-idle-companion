@@ -32,7 +32,7 @@ import { planFlights } from './flights.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
 import { peopleLookups, tallyPeople, type Side as PeopleSide } from './people.ts';
 import { buildProfessions, lockBook, type ProfessionsReport } from './professions.ts';
-import { areaChainOf, innkeeperRule, planPlaces, ZoneLocator, type PlacesReport } from './places.ts';
+import { areaChainOf, innkeeperRule, planPlaces, type PlacesReport } from './places.ts';
 import { dockZone, planTransports, type DockZone } from './transports.ts';
 import { planStarts } from './starts.ts';
 import { buildPvp, type PvpClient, type PvpReport } from './pvp.ts';
@@ -1137,7 +1137,9 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   /** Every zone with its report line and quest tally (the gates only see those with quests). */
   const zoneInfo: Array<{ zone: ZoneDef; line: ZoneReport; said: QuestTally }> = [];
   /** The creature ranks a quest may name (a world boss is an elite). */
-  const QUEST_RANKS: Record<number, MobRank> = { 0: 'normal', 1: 'elite', 2: 'rareElite', 3: 'elite', 4: 'rare' };
+  /** The detection range nearly every creature has, in yards (creature_template.Detection's default): a monster's `detect` is written only when it differs. */
+  const DETECT_USUAL = 18;
+  const QUEST_RANKS: Record<number, MobRank> ={ 0: 'normal', 1: 'elite', 2: 'rareElite', 3: 'elite', 4: 'rare' };
   /**
    * One creature as a monster of a zone: its template read once (every monster of the zone and every quest monster of it share this).
    * `quest`: a creature the zone's quests ask for (any rank, loot or not, never counted in the left-out tallies); null when it
@@ -1174,6 +1176,9 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       return null;
     }
     const { display: _first, ...looksRest } = looksOf(r);
+    // How far it notices a hero (creature_template.Detection): written only when it is not Classic's usual, DETECT_USUAL (a dump without the column: the tests' own).
+    const detect = ct.has('Detection') ? ct.num(r, 'Detection') : DETECT_USUAL;
+    if (!(Number.isInteger(detect) && detect > 0)) throw new Error(`creature ${entry}: Detection ${detect} is not a positive whole number of yards`);
     const mob: MobDef = {
       id: `npc:${entry}@${zoneId}`,
       name,
@@ -1186,6 +1191,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       hp: [hp0, hp1],
       ...(rank !== 'normal' ? { rank } : {}),
       ...(respawn > 0 ? { respawn } : {}),
+      ...(detect !== DETECT_USUAL ? { detect } : {}),
       shape: shapeOf(ct.num(r, 'Family'), type, ct.str(r, 'Name')),
       // Its loot table; one with coins only (no LootId) shares the empty table.
       loot: lootId ? `creature:${lootId}` : 'empty',
@@ -2264,9 +2270,9 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   // The flight network (flights.ts, #326): the flight masters and the lines between them, from the client's taxi tables and the dump's flight masters.
   let flights: World['flights'];
   if (client?.places && client.transportPaths && client.taxiPaths) {
-    const extents = new Map(zones.flatMap((z) => (z.extent ? [[Number(z.id.slice(5)), z.extent] as const] : [])));
-    const locator = new ZoneLocator(extents, spawns);
-    const planned = planFlights({ taxi: client.taxi, paths: client.taxiPaths, pathNodes: client.transportPaths, factions: client.factions, templates: ct, creatures: T('creature'), spawnEntries: T('creature_spawn_entry'), objects: T('gameobject_template'), zoneOf: (map, x, y) => locator.of(map, x, y) });
+    // A node is of the zone its master is listed in (places.ts: the ground he stands on, #507), so the network and the zones' marks agree; of none when the world lists him nowhere (Moonglade's).
+    const masters = zones.flatMap((z) => (z.places?.flights ?? []).map((f) => ({ entry: f.entry, at: f.at, zone: Number(z.id.slice(5)) })));
+    const planned = planFlights({ taxi: client.taxi, paths: client.taxiPaths, pathNodes: client.transportPaths, factions: client.factions, templates: ct, creatures: T('creature'), spawnEntries: T('creature_spawn_entry'), objects: T('gameobject_template'), zoneOf: (entry, x, y) => masters.find((m) => m.entry === entry && Math.hypot(m.at[0] - x, m.at[1] - y) < 2)?.zone ?? null });
     flights = planned.flights;
     report.flights = planned.report.summary;
   }

@@ -36,6 +36,12 @@ export interface MobDef {
    * spawn points' timers. Required on a rare (rank `rare` or `rareElite`), validated on any monster, read for rares only.
    */
   respawn?: number;
+  /**
+   * How far it notices a hero of its own level, in yards (CMaNGOS creature_template.Detection, the base of `Unit::GetAttackDistance`: a yard more or less
+   * for each level between them, 25 levels at most, never under 5 yards). Written only when it is not Classic's usual 18 (10,253 of the dump's 10,384
+   * creatures); missing: 18.
+   */
+  detect?: number;
   /** Copper per kill, min and max. */
   gold: [number, number];
   /** Life at its lowest and highest level (scale.ts mobLife). */

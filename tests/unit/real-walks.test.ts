@@ -59,9 +59,11 @@ describe('where the hero stands', () => {
     expect(home.src).toBe('inn');
     expect(zd.places!.inns!.some((i) => i.at[0] === home.at[0] && i.at[1] === home.at[1] && (!i.side || i.side === 'alliance'))).toBe(true);
     expect(heroAt(g)).toEqual(home.at);
-    // Thousand Needles has a Horde inn only: an Alliance hero starts at its flight master.
-    const tn = heroGame(1, 'zone:400');
-    expect(homeSpot(tn).src).toBe('flight');
+    // Feralas' Thalanaar has no inn: an Alliance hero in Feralas far from Feathermoon's stands at its flight master. Thousand Needles has a Horde inn only and no
+    // master of the Alliance's (Thalanaar's ground is Feralas, #507): an Alliance hero starts at a graveyard there.
+    const thalanaar = CONTENT.zones.find((z) => z.id === 'zone:357')!.places!.flights.find((f) => f.name === 'Thyssiana')!;
+    expect(thalanaar.side).toBe('alliance');
+    expect(homeSpot(heroGame(1, 'zone:400')).src).toBe('graveyard');
   });
 
   it('keeps it through the outing and saves it with the outing: an old save without it starts at the inn', () => {
