@@ -17,4 +17,22 @@ Closes #502
 - The importer should name the inns' subzones (towns without a flight node show the innkeeper's name), and the emissary page should be tied to a person: both follow-ups to be filed as issues by the pipeline's reviewer (the builder has no `gh`).
 
 ## Measured
-Asked of the pipeline (`.pipeline/measure.json`: `climb`, `zone`); the numbers go here once it answers.
+The pipeline's climb (8 seeds, solo, auto-travel) and zone blocks, this branch against its base `b2d292b`:
+
+| | base | branch |
+|---|---|---|
+| Climb 1-60, simulated, hours at ×1 | 264.7 h (reached level 54.5) | 269.5 h (reached level 55.1), +1.8 % |
+| Climb at the zones' rates | 365.5 h | 370.7 h |
+| Levels 1-10, minutes per level | 29.7 | 29.8 |
+| Levels 11-20, minutes per level | 139.2 | 145.4 (+4.5 %) |
+| Levels 21-30 | 217.5 | 238.5 (+9.7 %) |
+| Levels 31-40 | 391.6 | 386.7 |
+| Levels 41-50 | 497.2 | 499.3 |
+| Levels 51-60 | 560.3 | 558.3 |
+| Halfway level (by time) | 40.0 | 39.6 |
+| Nights the Forge left a worn item unpaid | 1 | 3.6 a seed |
+
+- Beyond the noise: `climb.mount.gain` (-0.06 → -0.04 share) and, in `zone`, `zone.solo.sinks` (0.09 → 0.15 share) and `zone.solo.out10` (0.58 → 0.92 per 10 min). Nothing else moved.
+- The slowdown sits in levels 11-30, where the class trainer's town is farther than the inn: the trainer trips are new walks. The levels 1-20 band as a whole goes from 168.9 to 175.2 minutes (the two brackets summed) (+3.7 %).
+- The climb has no metric for the share of the time spent on trainer trips; it is not measured (the `trainTrips` stat counts them, the block does not read it).
+- Reported, not tuned (#494): no number was changed to hide it.
