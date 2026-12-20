@@ -36,3 +36,16 @@ Second measure (after the fix), `zone`, `zone-grouped`, `outing-length`, `climb`
 | climb bracket 21-30 / 31-40 / 41-50 / 51-60 zones (min/level) | 426 / 666 / 485 / 487 | 5378 / 941 / 872 / 755 |
 
 Reading: the first levels no longer die on the same camp (level-1 deaths down 13 %), but from level 21 on the climb stalls: 3 seeds in 4 get stuck, the 21-30 bracket takes 12x longer, and the sim's seeds reach about level 39 instead of 53 in the hours given. Likely cause: packs (every up point within 10 yd joins, with no faction check, so packs are larger than Classic's), skulls no longer skipped on the route, and the death caps (1 an objective, 3 an outing, the zone lost for 2 levels) binding far more often. Nothing was softened (the owner's word) and no lever was retuned in this run; the pack fights/h and pack deaths/h lines of the climb's bracket table are in place to tell the packs' share. The climb's own rows give hours to 60 (`simReached`, `halfwayLevel`) and seeds at 60 (`stuck`). The pack fights/h count is a floor: the block samples once per simulated second. Not measured: `zones`, the `offline` block (heavy, at the cut).
+
+Third measure (the climb, this branch `14c2cca` against base `696fd93`, 8 seeds, mean (sd), n = seeds that reached the bracket): the hero's deaths an hour in every fight, and the fights and deaths against a pack of 2 or more (the base has no pack lines: its fights are single).
+
+| Bracket | deaths/h base | deaths/h branch | pack fights/h | pack deaths/h |
+|---|---|---|---|---|
+| 1-10 | 0.88 (0.70) | 4.28 (2.93) | 5.79 (3.64) | 1.46 (0.66) |
+| 11-20 | 2.41 (0.70) | 5.59 (3.17) | 3.86 (2.41) | 1.38 (0.59) |
+| 21-30 | 1.67 (0.30) | 6.93 (3.42) | 5.10 (2.25) | 4.36 (2.55) |
+| 31-40 | 1.86 (0.43) | 5.59 (3.78), n 7 | 4.18 (2.58) | 2.74 (2.78) |
+| 41-50 | 1.48 (0.39) | 3.33 (0.98), n 3 | 3.10 (1.88) | 0.72 (0.50) |
+| 51-60 | 1.07 (0.69), n 6 | 3.47, n 1 | 1.61, n 1 | 0.77, n 1 |
+
+Reading: deaths an hour rise 2 to 4 times in every bracket, beyond 2×SE except 51-60 (one seed). Pack fights are 3 to 6 an hour, and packs account for most deaths in 21-30 (4.4 of 6.9 an hour), where the climb stalls; in 1-10 they are a third. Hours to 60 and seeds at 60 are the climb rows above (`simReached` 39.1, `stuck` 0.75): no seed in the sim's hours reaches 60 as a rule. Nothing was softened; the stall is listed under `## Open`. The trip's deaths are not split from the outing's (open).
