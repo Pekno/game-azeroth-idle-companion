@@ -7,7 +7,7 @@ import { stepWaitMs } from '../../src/sim/mount.ts';
 import { foeSeconds } from '../../src/sim/road.ts';
 import { meetLevel } from '../../src/sim/zone/mobs.ts';
 import { answerWell, budgetLeft, momentsAhead, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
-import { beginSum } from '../../src/sim/zone/summary.ts';
+import { beginSum, xpTotal } from '../../src/sim/zone/summary.ts';
 import { ensureLeg, heroAt } from '../../src/sim/zone/walk.ts';
 import type { OutingNode, RoadMoment } from '../../src/sim/zone/types.ts';
 
@@ -267,6 +267,12 @@ describe('road moments: the pilots', () => {
     expect(answerWell(g, rare(3, 30_000, 3000))).toBe('skip');
     g.player.xp += 5000; // the hero has earned 5,000 XP in two minutes: 42 XP/s, a 10 XP rare 300 s away is no bargain
     expect(answerWell(g, rare(1, 300_000, 10))).toBe('skip');
+    // At that positive rate the ratio decides: a cheap rare clears ratio × rate, an expensive one with the same reward does not.
+    const rate = (xpTotal(g.player.level, g.player.xp) - g.zone.sum!.xp) / 120;
+    expect(rate).toBeGreaterThan(0);
+    const need = CONFIG.zone.roadMoments.bot.ratio * rate; // XP per second a pick must add
+    expect(answerWell(g, rare(1, 30_000, Math.ceil(need * 30 * 1.1)))).toBe('go');
+    expect(answerWell(g, rare(1, 30_000, Math.floor(need * 30 * 0.9)))).toBe('skip');
   });
 
   it('answerWell takes a short node detour, goes around a ▮▮▮ camp and fights a lighter one', () => {
@@ -345,6 +351,29 @@ describe('road moments: the pilots', () => {
       const r = replay({ seed: 4, content: CONTENT, save: saveWith() }, g.journal, g.tick);
       expect(fingerprint(r)).toBe(fingerprint(g));
     }
+  });
+});
+
+describe('road moments: a hand answer', () => {
+  it('a roadChoice dispatched by hand while a moment is open is journaled', () => {
+    const g = game(4);
+    const z = g.zone;
+    const L = g.player.level;
+    const mob = [...g.zoneDef().mobs].sort((a, b) => foeSeconds(g, a.id, meetLevel(a, L)) - foeSeconds(g, b.id, meetLevel(b, L)))[0];
+    const here = heroAt(g);
+    z.track = z.routeTrack = [{ kind: 'rare', mob, at: [here[0], here[1] + 120] }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
+    z.outing = 0;
+    z.phase = 'wait';
+    z.t = 0;
+    z.leg = null;
+    beginSum(g);
+    g.time = z.sum!.t + 61_000;
+    for (let i = 0; i < 200 && !z.moment; i++) g.advance(CONFIG.tickMs);
+    expect(z.moment).not.toBeNull();
+    g.dispatch({ type: 'roadChoice', id: z.moment!.id, pick: 'go' });
+    expect(g.journal.filter((j) => j.cmd.type === 'roadChoice')).toHaveLength(1);
+    expect(z.moment).toBeNull();
+    expect(g.journal.find((j) => j.cmd.type === 'roadChoice')!.cmd).toMatchObject({ pick: 'go' });
   });
 });
 
