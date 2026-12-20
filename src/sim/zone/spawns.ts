@@ -128,7 +128,7 @@ function toSegment(p: Pt, a: Pt, b: Pt): { d: number; t: number } {
  * in `skip`. Skulls and monsters far under the hero are met: `pullPool` leaves them out for their level only, and « he fights what he cannot avoid » (#494).
  * The monster a set's point holds is the one `killPoint` rolled. Never draws, never writes.
  */
-export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number>, zoneId: string = g.player.zone): Array<{ p: SpawnPoint; along: number; meet: Pt }> {
+export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number>, zoneId: string = g.player.zone): Array<{ p: SpawnPoint; along: number; meet: Pt; pack: SpawnPoint[] }> {
   if (!pts.length) return [];
   const zd = zoneId === g.player.zone ? g.zoneDef() : zoneById(g.content, zoneId);
   if (!zd) return [];
@@ -138,14 +138,17 @@ export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number
   const reach = zoneReach(zd);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const q of pts) [x0, x1, y0, y1] = [Math.min(x0, q[0]), Math.max(x1, q[0]), Math.min(y0, q[1]), Math.max(y1, q[1])];
-  const out: Array<{ p: SpawnPoint; along: number; meet: Pt }> = [];
+  const out: Array<{ p: SpawnPoint; along: number; meet: Pt; pack: SpawnPoint[] }> = [];
+  const eligible = (p: SpawnPoint): MobDef | null => {
+    if (skip?.has(p.i) || !pointUp(g, zoneId, p.i) || !inPool(g, zoneId, 'm', p)) return null;
+    const mob = standing(g, zd, p);
+    return mob.rank === 'elite' || !rareUp(g.player, mob) ? null : mob;
+  };
   for (const p of all) {
     const [x, y] = p.at;
     if (x < x0 - reach || x > x1 + reach || y < y0 - reach || y > y1 + reach) continue;
-    if (skip?.has(p.i) || !pointUp(g, zoneId, p.i) || !inPool(g, zoneId, 'm', p)) continue;
-    const mob = standing(g, zd, p);
-    if (mob.rank === 'elite') continue;
-    if (!rareUp(g.player, mob)) continue;
+    const mob = eligible(p);
+    if (!mob) continue;
     const range = aggroYd(mob, L);
     let best: { d: number; along: number; meet: Pt } | null = null;
     let walked = 0;
@@ -159,9 +162,27 @@ export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number
       }
       walked += len;
     }
-    if (best) out.push({ p: mob === p.mob ? p : { ...p, mob }, along: best.along, meet: best.meet });
+    if (best) out.push({ p: mob === p.mob ? p : { ...p, mob }, along: best.along, meet: best.meet, pack: [] });
   }
-  return out.sort((a, b) => a.along - b.along || a.p.i - b.p.i);
+  out.sort((a, b) => a.along - b.along || a.p.i - b.p.i);
+  // Monsters that stand together come together: each point met takes the up points within `assistYd` of it (CMaNGOS's `CreatureFamilyAssistanceRadius`), each in one pack only, in path order.
+  // A point met that an earlier pack already took is not a pack of its own.
+  const taken = new Set<number>();
+  const packs: typeof out = [];
+  for (const h of out) {
+    if (taken.has(h.p.i)) continue;
+    taken.add(h.p.i);
+    h.pack = [h.p];
+    for (const q of all) {
+      if (taken.has(q.i) || Math.hypot(q.at[0] - h.p.at[0], q.at[1] - h.p.at[1]) > R.assistYd) continue;
+      const m = eligible(q);
+      if (!m) continue;
+      taken.add(q.i);
+      h.pack.push(m === q.mob ? q : { ...q, mob: m });
+    }
+    packs.push(h);
+  }
+  return packs;
 }
 
 /** Whether the zone's monster point `i` stands: it was never killed, or its respawn has run out. */

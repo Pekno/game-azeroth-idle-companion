@@ -99,7 +99,7 @@ export function goalLines(g: Game): GoalLines {
       if (!n.at) continue;
       const yd = Math.hypot(n.at[0] - cur[0], n.at[1] - cur[1]);
       ms += legMs({ kind: 'objective', from: cur, to: n.at, yd, step: 0 }, roadK(g));
-      for (const h of meetAlong(g, [cur, n.at])) ms += secs(g, h.p.mob, L) * 1000;
+      for (const h of meetAlong(g, [cur, n.at])) for (const m of h.pack) ms += secs(g, m.mob, L) * 1000;
       cur = n.at;
     }
   }

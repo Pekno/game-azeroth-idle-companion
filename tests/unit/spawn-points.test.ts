@@ -160,8 +160,46 @@ describe('spawn points and the aggro rule (#481 step 2)', () => {
     const rp = zonePoints(zr).find((q) => q.set === undefined && (q.mob.rank === 'rare' || q.mob.rank === 'rareElite') && inPool(rg, zr.id, 'm', q))!;
     expect(rp).toBeTruthy();
     const rl = line(rp.at);
-    expect(meetAlong(rg, rl).some((m) => m.p.i === rp.i)).toBe(true);
+    expect(meetAlong(rg, rl).some((m) => m.pack.some((q) => q.i === rp.i))).toBe(true);
     rg.player.rareBack[rp.mob.id] = 1e12;
-    expect(meetAlong(rg, rl).some((m) => m.p.i === rp.i)).toBe(false);
+    expect(meetAlong(rg, rl).some((m) => m.pack.some((q) => q.i === rp.i))).toBe(false);
+  });
+
+  it('monsters that stand together come as one pack, and a down member is not in it', () => {
+    const g = game(7, { zone: ELWYNN, level: 20 });
+    const zd = g.zoneDef();
+    const ok = (q: ReturnType<typeof zonePoints>[number]) => q.set === undefined && !q.mob.rank && inPool(g, ELWYNN, 'm', q);
+    const pts = zonePoints(zd).filter(ok);
+    const d = (a: { at: [number, number] }, b: { at: [number, number] }) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]);
+    const near = (a: (typeof pts)[number], r: number) => zonePoints(zd).filter((q) => q.i !== a.i && d(a, q) <= r);
+    const line = (q: [number, number]): [number, number][] => [[q[0] - 1, q[1]], [q[0] + 1, q[1]]];
+    // Two points 8 yards apart, no third within 10 of either: one pack of 2.
+    let pair: [(typeof pts)[number], (typeof pts)[number]] | undefined;
+    for (const a of pts) {
+      const b = near(a, 8).find((q) => ok(q));
+      if (b && near(a, 10).length === 1 && near(b, 10).length === 1) { pair = [a, b]; break; }
+    }
+    expect(pair).toBeTruthy();
+    const [a, b] = pair!;
+    const hits = meetAlong(g, line(a.at));
+    const mine = hits.filter((h) => h.pack.some((m) => m.i === a.i));
+    expect(mine).toHaveLength(1);
+    expect(mine[0].pack.map((m) => m.i).sort()).toEqual([a.i, b.i].sort());
+    expect(hits.filter((h) => h.pack.some((m) => m.i === b.i))).toHaveLength(1);
+    // A down member leaves the pack.
+    g.player.spawnBack[ELWYNN] = { m: { [b.i]: [g.time + 1e9, 0] }, n: {} };
+    const alone = meetAlong(g, line(a.at)).find((h) => h.p.i === a.i)!;
+    expect(alone.pack.map((m) => m.i)).toEqual([a.i]);
+    // Two points between 11 and 17 yards apart, each with nothing else within 10: two packs.
+    const g2 = game(7, { zone: ELWYNN, level: 20 });
+    let far: [(typeof pts)[number], (typeof pts)[number]] | undefined;
+    for (const x of pts) {
+      const y = zonePoints(zd).find((q) => q.i !== x.i && ok(q) && d(x, q) > 11 && d(x, q) < 17);
+      if (y && near(x, 10).length === 0 && near(y, 10).length === 0) { far = [x, y]; break; }
+    }
+    expect(far).toBeTruthy();
+    const two = meetAlong(g2, [far![0].at, far![1].at]);
+    expect(two.find((h) => h.pack.some((m) => m.i === far![0].i))!.pack).toHaveLength(1);
+    expect(two.find((h) => h.pack.some((m) => m.i === far![1].i))!.pack).toHaveLength(1);
   });
 });

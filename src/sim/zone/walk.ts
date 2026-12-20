@@ -268,8 +268,9 @@ function planLeg(g: Game): WalkLeg {
   if (leg.from[0] === leg.to[0] && leg.from[1] === leg.to[1]) return leg;
   const pts = leg.route?.pts ?? [leg.from, leg.to];
   const hits = meetAlong(g, pts, z.metPts);
-  const found: OutingNode[] = hits.map((h) => ({ kind: 'fight', met: true, mob: h.p.mob, point: h.p.i, at: [Math.round(h.meet[0]), Math.round(h.meet[1])] }));
-  for (const h of hits) z.metPts.add(h.p.i);
+  const found: OutingNode[] = hits.map((h) => ({ kind: 'fight', met: true, mob: h.p.mob, point: h.p.i, at: [Math.round(h.meet[0]), Math.round(h.meet[1])],
+    ...(h.pack.length > 1 ? { pack: h.pack.map((m) => ({ mob: m.mob, point: m.i, zone: m.zone })) } : {}) }));
+  for (const h of hits) for (const m of h.pack) z.metPts.add(m.i);
   // (The extras of a stop's walk are drawn once: the walk planned again after a fight on the way covers the same ground. Only a stop of the route draws them: an extra's own walk, to a rare's or a
   // node's spot, drew extras again, each with its own walk, and the track grew without end.)
   const routeStop = !!node.goal || node.kind === 'quest' || node.kind === 'objective' || (node.kind === 'fight' && !!node.grind);
