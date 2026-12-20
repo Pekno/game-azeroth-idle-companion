@@ -66,3 +66,7 @@
 .wmk.go{cursor:pointer}
 .wmk.go:hover{filter:drop-shadow(0 0 3px #ffd36b)}
 .wmk.ordered{outline:2px solid #ffd36b;outline-offset:2px;border-radius:50%}
+/* The order's line in the map's strip (#500): the label is cut with « … », « Annuler » keeps its width. */
+.wmstrip .mzord{display:flex;align-items:center;gap:6px;min-width:0;color:#ffd36b}
+.wmstrip .mzol{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wmstrip .mzord .btn{flex:none}

@@ -125,3 +125,19 @@ describe('another zone’s map shows its quests (issue #500, step 7)', () => {
     expect(g.zone.travel?.to).toBe(zd.id);
   });
 });
+
+describe('the map strip’s order line (issue #500, step 8)', () => {
+  it('holds the label and « Annuler » while an order is pending, and neither without', async () => {
+    const { orderStripHTML } = await import('../../src/ui/worldmap.ts');
+    const { g, app, zd } = setup();
+    expect(orderStripHTML(app)).toBe('');
+    const m = first(g, 'giver');
+    const ask = orderAction(app, zd, m).ask!;
+    giveOrder(g, ask);
+    expect(g.player.mapOrder).toBeTruthy();
+    const html = orderStripHTML(app);
+    expect(html).toContain('Ordre : Prendre les quêtes');
+    expect(html).toContain('data-maporder-cancel');
+    expect(html).toContain('Annuler');
+  });
+});
