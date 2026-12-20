@@ -7,6 +7,7 @@ import { sanitizeV4 } from '../../src/save/migrate.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { Game } from '../../src/sim/game.ts';
 import { CONFIG } from '../../src/sim/config.ts';
+import { catchUp } from '../../src/sim/offline.ts';
 import { death } from '../../src/sim/zone/fight.ts';
 import { zoneReset } from '../../src/sim/zone/step.ts';
 import { meetsOf, tripMeets } from '../../src/sim/zone/travel.ts';
@@ -106,6 +107,10 @@ describe('a trip that fights', () => {
     expect(r.ms).toBeGreaterThan(0);
     expect(g.player.zone).toBe(BARRENS);
     expect(r.fights).toBeGreaterThan(0);
+    // Each fight of the way is one `tripFight` event, won here.
+    const ev = g.takeEvents().filter((e) => e.type === 'tripFight');
+    expect(ev.length).toBeGreaterThan(0);
+    expect(ev.every((e) => !e.died && !e.gaveUp)).toBe(true);
     expect(r.phases.has('fight')).toBe(true);
     expect(g.zone.travel).toBeNull();
   });
@@ -148,6 +153,15 @@ describe('a trip that fights', () => {
   });
 });
 
+describe('the offline summary', () => {
+  it('counts the fights of a trip crossed in an absence', () => {
+    const g = walker(60);
+    const r = catchUp(g, 3_600_000)!;
+    expect(r.travel.fights).toBeGreaterThan(0);
+    expect(r.travel.fightDeaths).toBeLessThanOrEqual(r.travel.fights);
+  }, 120_000);
+});
+
 describe('a death on a trip', () => {
   it('keeps the trip below the outing’s death cap, and at the cap gives it up for the hearthstone home', () => {
     const g = walker(60);
@@ -160,6 +174,7 @@ describe('a death on a trip', () => {
       return (say as (...a: unknown[]) => unknown)(text, ...rest);
     }) as typeof g.say;
     const cap = CONFIG.zone.death.outingMax;
+    g.takeEvents();
     const point = g.zone.travel!.fight!.point!;
     for (let i = 1; i < cap; i++) {
       death(g);
@@ -174,6 +189,21 @@ describe('a death on a trip', () => {
     expect(g.zone.travel).toBeNull();
     expect(g.zone.hearth).toBe(true);
     expect(lines).toContain('Tu abandonnes le voyage.');
+    // Every death on the trip is a `tripFight` event; the last one, at the cap, gave it up.
+    const ev = g.takeEvents().filter((e) => e.type === 'tripFight');
+    expect(ev.map((e) => e.died)).toEqual(Array(cap).fill(true));
+    expect(ev.map((e) => e.gaveUp)).toEqual([...Array(cap - 1).fill(false), true]);
+  });
+
+  it('is one fight: the trip that goes on after the ghost run says no second one', () => {
+    const g = walker(60);
+    for (let t = 0; t < 3 * 3_600_000 && g.zone.travel?.paused === undefined; t += 100) g.advance(100);
+    g.takeEvents();
+    death(g);
+    for (let t = 0; t < 3_600_000 && g.zone.travel?.paused !== undefined; t += 100) g.advance(100);
+    expect(g.zone.travel?.to).toBe(BARRENS);
+    expect(g.zone.travel?.paused).toBeUndefined();
+    expect(g.takeEvents().filter((e) => e.type === 'tripFight')).toEqual([{ type: 'tripFight', died: true, gaveUp: false }]);
   });
 });
 

@@ -112,11 +112,10 @@ export interface OfflineReport {
   /** The zone the absence started in and the one it ended in (auto-travel). */
   zone: { from: string; to: string };
   /**
-   * The travel of the absence (issue #339), counted from the sim's own events when they happen: the zone changes (
-, each a 	ravel event, with a route or not), the flights and boat or zeppelin crossings in their routes,
-   * their planned game ms, the copper of the fares paid (as the flyers took off), the changes made on foot for want of gold (roke) and the flight masters learned (their names).
+   * The travel of the absence (issue #339), counted from the sim's own events when they happen: the zone changes (`n`, each a `travel` event, with a route or not), the flights and boat or zeppelin crossings in their routes,
+   * their planned game ms, the copper of the fares paid (as the flyers took off), the changes made on foot for want of gold (`broke`), the fights met on a trip's way (`fights`), the deaths in them (`fightDeaths`), the trips given up at the death cap (`gaveUp`: `tripFight` events) and the flight masters learned (their names).
    */
-  travel: { n: number; ms: number; flights: number; boats: number; fare: number; broke: number; learned: string[] };
+  travel: { n: number; ms: number; flights: number; boats: number; fare: number; broke: number; fights: number; fightDeaths: number; gaveUp: number; learned: string[] };
   /**
    * The game ms the hero spent in a zone grey to them (its top at their gray level or under: almost no XP, zone.ts zoneMobs' farming ground),
    * and the last such zone's id ('' when none): the summary says it, with the auto-travel setting that would have moved them on (#97).
@@ -192,7 +191,7 @@ export interface CatchUpRun {
   /** The game ms spent in a zone grey to the hero, and the last one (OfflineReport.grey). */
   readonly grey: { ms: number; zone: string };
   /** The travel counted so far (OfflineReport.travel), the masters by id. */
-  readonly travel: { n: number; ms: number; flights: number; boats: number; fare: number; broke: number; learned: string[] };
+  readonly travel: { n: number; ms: number; flights: number; boats: number; fare: number; broke: number; fights: number; fightDeaths: number; gaveUp: number; learned: string[] };
   /** The level the first dungeon unlocks at (queue.ts firstDungeonLevel): under it the pilot never queues, so no red line in the chat. */
   readonly firstDungeon: number;
   readonly leftQueue: boolean;
@@ -275,7 +274,7 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   if (goal.kind !== 'quests') setOutingGoal(g, { kind: 'quests' });
   // The level's highlight first, whenever it comes.
   const highlights = new Map<string, Seg[]>([['level', []]]);
-  return { game: g, goal, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, travel: { n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, ends: { goal: 0, full: 0, out: 0, worn: 0, hearth: 0, stuck: 0, dry: 0 }, fell: { dry: 0, stuck: 0 }, handedIn: 0, order: { given: g.player.mapOrder ? orderLabel(g, g.player.mapOrder) : null, ended: null }, nodes: 0, skins: 0, petFrom: g.player.hunterPet?.level ?? 0, petTo: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
+  return { game: g, goal, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, travel: { n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, fights: 0, fightDeaths: 0, gaveUp: 0, learned: [] }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, ends: { goal: 0, full: 0, out: 0, worn: 0, hearth: 0, stuck: 0, dry: 0 }, fell: { dry: 0, stuck: 0 }, handedIn: 0, order: { given: g.player.mapOrder ? orderLabel(g, g.player.mapOrder) : null, ended: null }, nodes: 0, skins: 0, petFrom: g.player.hunterPet?.level ?? 0, petTo: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
 }
 
 function count(run: CatchUpRun, e: SimEvent): void {
@@ -294,6 +293,11 @@ function count(run: CatchUpRun, e: SimEvent): void {
       }
       break;
     }
+    case 'tripFight':
+      run.travel.fights++;
+      if (e.died) run.travel.fightDeaths++;
+      if (e.gaveUp) run.travel.gaveUp++;
+      break;
     case 'fare':
       run.travel.fare += e.copper;
       break;

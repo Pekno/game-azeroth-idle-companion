@@ -548,6 +548,7 @@ export function death(g: Game): void {
   // A death on a trip's walk counts for the zone the pack stood in; at the cap the trip is given up (the hearthstone home, noteOutingDeath), not resumed.
   const trip = held(g);
   const capped = noteOutingDeath(g, trip ? z.travel!.fight?.pack?.[0]?.zone : undefined);
+  if (trip) g.emit({ type: 'tripFight', died: true, gaveUp: !!capped });
   if (trip && capped) {
     z.travel = null;
     g.say('Tu abandonnes le voyage.', 'orange');

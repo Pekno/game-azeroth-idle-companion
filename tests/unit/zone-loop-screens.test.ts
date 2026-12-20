@@ -112,14 +112,19 @@ describe('where a quest is worked next', () => {
 
 describe('the offline summary’s travel', () => {
   it('says the zone changes, the flights and crossings, the time, the fares and the masters learned', () => {
-    const l = travelLines({ n: 3, ms: 25 * 60_000, flights: 4, boats: 1, fare: 1250, broke: 0, learned: ['Crossroads, The Barrens'] });
+    const l = travelLines({ n: 3, ms: 25 * 60_000, flights: 4, boats: 1, fare: 1250, broke: 0, fights: 0, fightDeaths: 0, gaveUp: 0, learned: ['Crossroads, The Barrens'] });
     expect(l[0]).toBe('Voyages : 3 changements de zone · 4 vols · 1 traversée · 25 min de route');
     expect(l[1]).toMatch(/^Tarifs payés aux maîtres de vol : 12 pa 50 pc$/);
     expect(l[2]).toBe('Nouveaux trajets aériens : Crossroads, The Barrens');
   });
   it('says nothing for an absence with no travel', () => {
     expect(travelLines(null)).toEqual([]);
-    expect(travelLines({ n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] })).toEqual([]);
+    expect(travelLines({ n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, fights: 0, fightDeaths: 0, gaveUp: 0, learned: [] })).toEqual([]);
+  });
+  it('says the fights met on the way, the deaths in them and the trips given up', () => {
+    const none = { n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] };
+    expect(travelLines({ ...none, n: 1, fights: 1, fightDeaths: 0, gaveUp: 0 })[2]).toBe('Sur la route : 1 combat');
+    expect(travelLines({ ...none, fights: 12, fightDeaths: 2, gaveUp: 1 })).toEqual(['Sur la route : 12 combats · 2 morts · 1 voyage abandonné']);
   });
 });
 

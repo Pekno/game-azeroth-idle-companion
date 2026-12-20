@@ -103,8 +103,14 @@ export function placeHint(): void {
     if (s !== 'below') [wr, side] = [pr, s];
   }
   const h = el.offsetHeight || HINT_H;
-  // The bubble stays above the bars along the screen's foot (the action bar, the outing bar), whatever the control's height.
-  const floor = Math.min(screenH() - 4, ...['bbar', 'trip'].map((id) => { const b = document.getElementById(id); return b && !b.hidden ? rel(b).y - 4 : Infinity; }));
+  // The bubble stays above the bars along the screen's foot (the action bar, the outing bar), whatever the control's height,
+  // except a bar the control itself lies over (the map's box at 1152 is drawn on the outing bar): the window covers it there, so it holds the bubble up for nothing.
+  const floor = Math.min(screenH() - 4, ...['bbar', 'trip'].map((id) => {
+    const b = document.getElementById(id);
+    if (!b || b.hidden) return Infinity;
+    const br = rel(b);
+    return ar.x < br.r && br.x < ar.r && ar.y < br.b && br.y < ar.b ? Infinity : br.y - 4;
+  }));
   let x: number;
   let y: number;
   if (side === 'below') {

@@ -457,10 +457,21 @@ describe('the travel of an absence (#339)', () => {
   it('counts nothing when the hero never leaves his zone', () => {
     const g = new Game({ content: CONTENT, seed: 21, save: { ...GREY, settings: { ...GREY.settings, autoTravel: false } } });
     const r = catchUp(g, H)!;
-    expect(r.travel).toEqual({ n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] });
+    expect(r.travel).toEqual({ n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, fights: 0, fightDeaths: 0, gaveUp: 0, learned: [] });
   }, 60_000);
 
-  it('a zone change with no route is still a change (the 	ravel event without a route)', () => {
+  it('counts the fights of a trip, the deaths in them and a trip given up (the `tripFight` events)', () => {
+    const g = new Game({ content: CONTENT, seed: 21, save: { ...GREY, settings: { ...GREY.settings, autoTravel: false } } });
+    const run = beginCatchUp(g, H)!;
+    g.emit({ type: 'tripFight', died: false, gaveUp: false });
+    g.emit({ type: 'tripFight', died: true, gaveUp: false });
+    g.emit({ type: 'tripFight', died: true, gaveUp: true });
+    playCatchUp(run, 20);
+    const r = endCatchUp(run);
+    expect(r.travel).toMatchObject({ fights: 3, fightDeaths: 2, gaveUp: 1 });
+  }, 60_000);
+
+  it('a zone change with no route is still a change (the `travel` event without a route)', () => {
     const g = new Game({ content: CONTENT, seed: 21, save: { ...GREY, settings: { ...GREY.settings, autoTravel: false } } });
     const run = beginCatchUp(g, H)!;
     g.emit({ type: 'travel', to: 'zone:40' });

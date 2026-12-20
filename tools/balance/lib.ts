@@ -1639,7 +1639,7 @@ export interface ClimbSeed {
   /** By bracket: the XP points that came from a quest's turn-in, from the zone's kills and other sources, and from a dungeon run. */
   xp: Array<{ quest: number; kill: number; dungeon: number }>;
   /** By bracket: quests completed, quests given up, the given-up ones by objective kind, the quests put off (no room in the bag, no gold for the cost, a skull) and the hero's deaths (stat `deaths`, every fight). */
-  quests: Array<{ done: number; gaveUp: number; gaveUpBy: Record<string, number>; putOff: number; deaths: number; packFights: number; packDeaths: number }>;
+  quests: Array<{ done: number; gaveUp: number; gaveUpBy: Record<string, number>; putOff: number; deaths: number; packFights: number; packDeaths: number; tripDeaths: number; tripGaveUp: number }>;
   /**
    * By bracket (the quest log, 2026-12-06): the seconds played in the zone, the sum of the log's size each of them (the average is sum / sec), its peak, the giver steps that did something, the quests handed in,
    * the kills that paid a quest and the kills that paid two or more.
@@ -1724,7 +1724,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   let brokeNights = 0;
   const pvp: PvpBracket[] = BRACKETS.map(() => ({ min: 0, fights: 0, wins: 0, deaths: 0, hk: 0, honor: 0, fightS: 0, ghostS: 0 }));
   const xp: ClimbSeed['xp'] = BRACKETS.map(() => ({ quest: 0, kill: 0, dungeon: 0 }));
-  const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0, deaths: 0, packFights: 0, packDeaths: 0 }));
+  const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0, deaths: 0, packFights: 0, packDeaths: 0, tripDeaths: 0, tripGaveUp: 0 }));
   const logs: ClimbSeed['log'] = BRACKETS.map(() => ({ sec: 0, sum: 0, peak: 0, hubs: 0, handedIn: 0, credited: 0, shared: 0 }));
   let tally = { hubs: 0, handedIn: 0, credited: 0, shared: 0 };
   const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0, hearths: 0 }));
@@ -1861,6 +1861,11 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       if (e.type === 'gather' && e.who === 'me' && e.prof !== 'skinning') nodes[bi]++;
       // A night at the Town where the Forge left a worn item unpaid (the hero was broke).
       else if (e.type === 'errands' && e.repairShort) brokeNights++;
+      // The deaths on a trip's walk and the trips given up at the death cap (the sim's `tripFight` events).
+      else if (e.type === 'tripFight') {
+        if (e.died) quests[bi].tripDeaths++;
+        if (e.gaveUp) quests[bi].tripGaveUp++;
+      }
     }
     g.takeChanges();
     const now = money0();

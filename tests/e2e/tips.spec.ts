@@ -200,14 +200,11 @@ test('the world map’s two hints: the trip, then the auto-travel box, which a n
     await page.waitForTimeout(400);
     const [h, side, a, bbar, trip] = await boxes(page, ['#tipHint', '#wMap .mside', '#wMap .mzauto', '#bbar', '#trip']);
     expect(overlap(h!, side)).toBe(false);
-    expect(overlap(h!, bbar)).toBe(false);
-    expect(overlap(h!, trip)).toBe(false);
+    // A bar the box lies over (the outing bar at 1152: the map's panel covers it there) is not seen: the bubble may lie over its rectangle.
+    for (const bar of [bbar, trip]) if (!overlap(a!, bar)) expect(overlap(h!, bar)).toBe(false);
     expect(a).not.toBeNull();
     expect(h!.y).toBeLessThanOrEqual(a!.b);
-    // (Level with the box, or resting on the floor the bubble keeps above the bars along the screen's foot (ui/tip-hints.ts) where the box sits lower: at 1152 since
-    // the strip under the map grew for the orders, #500. Issue #542: the strict check comes back with its fix.)
-    const floor = Math.min(...[bbar, trip].filter((b) => !!b).map((b) => b!.y)) - 6;
-    expect(h!.b).toBeGreaterThanOrEqual(Math.min(a!.y, floor));
+    expect(h!.b).toBeGreaterThanOrEqual(a!.y);
     await page.screenshot({ path: `${SHOTS}/tips-hint-map-auto-${label}.png` });
   }
   // The box is ticked under the bubble, which stays; read, nothing follows, and the map opens again with none.
