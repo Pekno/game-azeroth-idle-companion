@@ -1,10 +1,16 @@
 ## Summary
 - Real monsters by place: each spawn point respawns on its own rolled delay, packs fight together, trips cross zones and fight what they meet, the path avoids camps that out-level the hero, nodes are met where they grow and shown on a gatherer's minimap.
 - Adds `pack fights/h` and `pack deaths/h` to the climb's quests-by-bracket table.
+- Finished by hand after the pipeline's QA stopped on a stall (the session, 2026-12-20), on top of the faction import of #535, which lands in the same pull request: a pack is the monster met with those of its own faction that answer its call for help (CMaNGOS's rule), no longer every neighbour within 10 yards, and a monster that does not attack on sight is neither met nor gone around.
+- A pack the group would not pull is gone around (`wouldPull`, the pull's own cap; the « pack » road moment asks first when the outing has one left), and a death on a fight met on the way makes the hero go around what killed him (#536).
+- The outing's summary counts as « combats en chemin » the monsters fought: it counted the resource nodes met on the walk too.
 - Closes #499
 
 ## Decisions
-- (Game Designer, autopilot, #499) Any up point within `assistYd` (10) joins a pack: the world has no factions or `creature_linking`; a recorded approximation.
+- Superseded: « any up point within `assistYd` (10) joins a pack » (the autopilot's approximation while the world had no factions). With #535 a pack is CMaNGOS's call for help: the up points within the caller's `call` (10 yards unless its template says) of its own faction, that answer calls and attack the hero on sight themselves.
+- Taken in the owner's absence, his to confirm (#536): a pack the group would not pull is gone around, and what killed the hero on the way is not walked into again. Both read rules the game had: the pull's cap (`objectives.maxCost`, « nobody pulls three at once on a mage ») and the step lost after a death (as a PvP death already loses it). A monster alone is still fought, skull or not: the owner, 2026-12-18, « he fights what he cannot avoid ».
+- The traces behind them: a level 1 hero died three times in a row to the same two Young Black Bears (neutral in Classic, a pack by the 10 yards) and lost the zone; a level 45 one to the same Bloodsail pack. `nextStep` asks the rule right before the fight: asked on the walk's first tick only, it was skipped whenever the step before ended on a loot window (the walk then starts past its first tick; the road moments of #482 have the same blind spot, left as it is).
+- The tests that assumed a safe walk, each kept on its assertion: the progress guard's hero above level 1 wears the greens of his level (`dollOf`, the helpers' own rule: « a hero set to a level without the gear that level has cannot play the flows the tests are about »; in his level 1 clothes at 45 every monster of Stranglethorn prices as a fight lost); `offline.test.ts` compares the first trip night of the catch-up and of the live game, as its title says (the nights around it never were the same stream: the absence queues for dungeons from the first tick); `outing-goals` asks for XP in one of the two outings (a level 5's stroll over Elwynn's mines now meets nothing that attacks him); `real-walks` gives its hero 20 minutes of game for three steps; `map-order` rounds a difference of two floats; `balance-bg` plays seed 2 (#537).
 - (Game Designer, autopilot, #499) `route.avoid` is a project lever, tuned only from measured deaths; no XP multiplier.
 - (Game Designer, autopilot, #499) Skulls are refused by the planner only; an order of the player's is not.
 - Planner consequence of step 11: a level-20 hero in the Barrens with no quest left no longer sets off for another zone at once, because the trip's fights are priced; he sets off once the zone is grey. `quests-list.test.ts` therefore runs that case at level 30. This is the planner's price at work, not a loosening.
@@ -12,12 +18,13 @@
 - (Game Designer, autopilot, #499) The pack counts in the balance block are read off the zone's fight, not a saved stat.
 
 ## Open
-- The offline summary (`docs/sim/offline.md`) does not yet count a trip's fights, deaths or a trip given up (autopilot answer 5): not built in this branch, to be filed as a follow-up issue by the pipeline.
-- The minimap's node marks have no hover (the canvas has no hit areas), so a node's name is not shown (autopilot answer 6): needs a decision on how a minimap mark gets a tooltip, follow-up issue to be filed by the pipeline.
-- The climb's table has no trip-deaths-apart-from-outing-deaths line (autopilot answer 7): the pack deaths/h are there, a trip's deaths are counted among them when they are in a pack; a separate line is to be added.
-- The climb stalls from level 21 (3 seeds in 4 stuck, bracket 21-30 at 5378 min/level, see `## Measured`): a real stall, not a pace to accept. To decide: the packs without a faction check, the zone lost after 3 deaths, the `avoid` cost. A follow-up issue to be filed by the pipeline.
-- `zone-plan.test.ts` « always names a zone… »: a cold `planWork` at level 60 now takes about 3 s (the planner prices every candidate trip's fights, and the paths' danger overlay is built per level); the test's timeout is raised to 90 s (16 plans, 24 s in all). A 3 s first plan at level 60 is worth a look.
-- Import the creatures' faction and `creature_linking` so packs match Classic's (follow-up issue to be filed by the pipeline).
+- #536: the two rules above, for the owner to confirm, change or remove.
+- #538: the offline summary does not yet count a trip's fights, deaths or a trip given up (autopilot answer 5).
+- The minimap's node marks have no hover (the canvas has no hit areas), so a node's name is not shown (autopilot answer 6): #539.
+- The climb's table has no trip-deaths-apart-from-outing-deaths line (autopilot answer 7): the pack deaths/h are there, a trip's deaths are counted among them when they are in a pack; a separate line is to be added: #540.
+- The stall the first measures show (3 seeds in 4 stuck from level 21) was the reason this branch was taken by hand; the climb measured again on the final branch is in the pull request's description, against `main`'s run of the same gate. What is left of the deaths is the owner's to weigh (« if it's increase the death by too much we'll see how we fix this »): #536, and #514 for the death cap.
+- #541: a cold `planWork` takes 0.2 to 0.9 s on the owner's PC (35 to 85 ms before): the planner prices every candidate trip's fights and the paths' danger overlay is built per level. `zone-plan.test.ts`'s timeout was raised to 90 s by the pipeline's build for its 16 cold plans; to put back with the fix.
+- #537: an Alterac Valley match of the balance block that outlasts its 6 hours on this branch's random state (seed 1, seat limit 20).
 
 ## Measured
 First measure (before the path fix below): a level-1 hero died 14 times per 10 min and gained 1.5 XP/min (base 71). Cause found: the path's smoothing (`smooth` in `src/sim/zone/path.ts`) straightened the route back through the camps the search had gone around, so the danger cost had no effect, and the hero walked into level 5-6 owls at level 1 and died on the same camp again and again. Fixed: a shortcut never crosses a cell the danger cost marks, and the danger radius is the aggro range plus one cell (the smoothed line can graze a cell's edge). A level-1 druid (seeds 1 to 3) now gets through 10 min without meeting them.
@@ -49,3 +56,5 @@ Third measure (the climb, this branch `14c2cca` against base `696fd93`, 8 seeds,
 | 51-60 | 1.07 (0.69), n 6 | 3.47, n 1 | 1.61, n 1 | 0.77, n 1 |
 
 Reading: deaths an hour rise 2 to 4 times in every bracket, beyond 2×SE except 51-60 (one seed). Pack fights are 3 to 6 an hour, and packs account for most deaths in 21-30 (4.4 of 6.9 an hour), where the climb stalls; in 1-10 they are a third. Hours to 60 and seeds at 60 are the climb rows above (`simReached` 39.1, `stuck` 0.75): no seed in the sim's hours reaches 60 as a rule. Nothing was softened; the stall is listed under `## Open`. The trip's deaths are not split from the outing's (open).
+
+Fourth measure (the final branch: the factions of #535 and the two rules of #536): the deaths before and after on the traced seeds. A level 1 hero (seed 5) no longer loses his zone to the two bears; `route-progress` passes at levels 1, 25 and 45 on its 8 seeds. The climb's table of this branch against `main`'s, measured by the landing's own gate, is in the pull request's description.

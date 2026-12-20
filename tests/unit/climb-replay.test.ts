@@ -69,7 +69,8 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-19, step 3 of #482: a road moment raises on a rare, a node, an elite met or a camp, and the pilot lets it time out to its default (a skip), the old record being: a5d7fa2f2f8f2a12cde0a861c9767c89a24b6a71.
     // Re-recorded on 2026-12-19 on #481 caught up with the towns of #502 (the night's town, the trips to a class trainer) and the hero three levels over the band, the old record being: 0053e32785f3b7faefe5074a7540d7030c4bdc9d.
     // Re-recorded on 2026-12-19, step 3 of #499: the pools' limits keep only their standing members up (and draw them on the spawn stream), the old record being: 499f16190561091560d735aff2536573b18b66f9.
-    expect(hash(g)).toBe('060b04fd691194fac97f9377b9d17f2987ce830f');
+    // Re-recorded on 2026-12-20, #499 with the factions of #535: a walk meets only what attacks the hero on sight, a pack is one faction's call for help, a pack the group would not pull and what killed him are gone around, the old record being: 060b04fd691194fac97f9377b9d17f2987ce830f.
+    expect(hash(g)).toBe('0b6e95dc6956f1a291bbe78d7fed06d8f83cdf70');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {
