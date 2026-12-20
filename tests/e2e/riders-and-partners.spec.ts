@@ -117,7 +117,8 @@ test('enemy players ride in, with their pets and totems, and ride off', async ({
     const z = g.zone;
     z.track.splice(z.outing, z.track.length - z.outing, ...Array.from({ length: 20 }, () => ({ kind: 'fight' })));
     Object.assign(z, { routeTrack: null, leg: null }); // a road set by hand: the route's rebuild leaves it alone, and its walk under way (to a stop minutes away) is dropped
-    z.track.splice(z.outing + 1, 0, { kind: 'pvp', pvp: [
+    // (The enemies come first: a plain fight before them is a real pack of the zone now (#499) that can kill the hero before the road reaches them.)
+    z.track.splice(z.outing, 0, { kind: 'pvp', pvp: [
       { name: 'Traqueur', race: 'orc', cls: 'Chasseur', gender: 'm', role: 'dps', level: 40, gs: 0.02 },
       { name: 'Sombre', race: 'mort-vivant', cls: 'Démoniste', gender: 'f', role: 'dps', level: 60, gs: 0.02 },
       { name: 'Foudre', race: 'tauren', cls: 'Chaman', gender: 'm', role: 'dps', level: 41, gs: 0.02 },

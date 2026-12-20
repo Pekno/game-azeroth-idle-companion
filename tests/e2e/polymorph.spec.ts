@@ -43,6 +43,7 @@ test('a Polymorphed monster is drawn as a sheep that wanders side to side while 
     (window as any).__ga.setSpeed(8);
   });
 
+  let found0: { i: number; foes: number; auras: string[]; alive: number } | null = null;
   // A fight with two monsters or more where the sheep is on the screen: the sim has laid it (an aura with a morph) and the choreography draws it.
   const seen = () => page.evaluate(() => {
     const ga = (window as any).__ga;
@@ -52,11 +53,14 @@ test('a Polymorphed monster is drawn as a sheep that wanders side to side while 
     const i = f.foeIds.findIndex((id: string) => ga.view.choreo.morphOf(f.foeIds.indexOf(id)) !== null);
     if (i < 0) return null;
     const units = f.foeIds.map((id: string) => f.combat.units.get(id));
+    // The pack fights on: another monster still stands beside the sheep, and the sheep itself is alive.
+    if (units.filter((u: any) => u.alive).length < 2 || !units[i].alive || !units[i].auras.some((a: any) => a.spell.name === 'Polymorph')) return null;
+    // Freeze in the same step that sees it: a pack fight can drop the sheep between two round trips.
+    ga.setSpeed(0);
     return { i, foes: f.foeIds.length, auras: units[i].auras.map((a: any) => a.spell.name), alive: units.filter((u: any) => u.alive).length };
   });
-  await expect.poll(seen, { timeout: 180_000, intervals: [60] }).not.toBeNull();
-  await page.evaluate(() => (window as any).__ga.setSpeed(0));
-  const found = (await seen())!;
+  await expect.poll(async () => { const r = await seen(); if (r) found0 = r; return r; }, { timeout: 180_000, intervals: [60] }).not.toBeNull();
+  const found = found0!;
   expect(found.auras).toContain('Polymorph');
   expect(found.alive).toBeGreaterThanOrEqual(2);
 

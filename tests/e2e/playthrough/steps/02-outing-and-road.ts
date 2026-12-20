@@ -14,10 +14,17 @@ export async function outingAndRoad(ctx: Ctx): Promise<void> {
   const trip = page.locator('#trip');
   await expect(trip).toBeVisible();
   await expect(trip.locator('.tn')).toHaveText(/^\d+\/\d+$/);
-  // Only the next stops are known (CONFIG.zone.route.ahead): what the walk to the valley's giver meets is in view, the giver itself, the fifth stop, is still fog.
+  // Only the next stops are known (CONFIG.zone.route.ahead): the fights of the walk are met where the monsters stand (#499), not stops of the route, so the
+  // valley's giver is the fourth stop and already in view; the stops past it are still fog.
   await expect(trip.locator('.tk').first()).toBeVisible();
-  await expect(trip.locator('.tk.q')).toHaveCount(0);
-  expect(await trip.locator('.td.fog').count()).toBeGreaterThan(0);
+  await expect(trip.locator('.tk.q')).toHaveCount(1);
+  // (The valley's route is four stops long now, none past the horizon: three grind fights are laid after them for the fog, and taken off once it is looked at.)
+  await page.evaluate(() => {
+    const z = (window as any).__ga.game.zone;
+    z.track.push({ kind: 'fight', fogProbe: true }, { kind: 'fight', fogProbe: true }, { kind: 'fight', fogProbe: true });
+    (window as any).__ga.game.touch('tracker');
+  });
+  await expect.poll(() => trip.locator('.td.fog').count()).toBeGreaterThan(0);
   // A fog canvas lies over them (render/road-fog.ts): some of its pixels are drawn.
   const fogA = await trip.locator('canvas.tfog').evaluate((c) => {
     const x = (c as HTMLCanvasElement).getContext('2d')!;
@@ -31,6 +38,11 @@ export async function outingAndRoad(ctx: Ctx): Promise<void> {
   await trip.locator('.td.fog').first().hover({ force: true });
   await expect(page.locator('#tip')).toContainText('Encore inconnue');
   await page.mouse.move(5, 5);
+  await page.evaluate(() => {
+    const z = (window as any).__ga.game.zone;
+    for (let i = z.track.length - 1; i >= 0; i--) if (z.track[i].fogProbe) z.track.splice(i, 1);
+    (window as any).__ga.game.touch('tracker');
+  });
   await expect(trip.locator('.tok .tarrow')).toHaveAttribute('src', /^data:image\/png/);
   // Over the XP bar's right half, its right end on the XP bar's.
   const [tb, xb] = await Promise.all([trip.boundingBox(), page.locator('#xpbar').boundingBox()]);
@@ -41,18 +53,18 @@ export async function outingAndRoad(ctx: Ctx): Promise<void> {
 
   // On the road: the scene goes by as the group walks up to the next monster, which stands on the ground until its charge.
   const road = () => page.evaluate(() => (window as any).__ga.view.walk.x as number);
-  // (The first walk is the real one of #285: from the inn to the nearest camp, a few hundred yards at 7 a second, over a minute at ×1. It is hurried at ×8 until
-  // the last seconds, then played at ×1: the approach of the monster, which this step looks at, lasts under a second.)
+  // (The walk is the real one: the valley's route leads to the giver over a kilometre and meets a monster only where one stands within sight of its path (#499), so there is
+  // no camp to walk up to at once. It is hurried at ×8 until a monster comes, and played at ×1 from the moment it does: its approach, which this step looks at, lasts under a second.)
   await page.evaluate(() => (window as any).__ga.setSpeed(8));
   await expect.poll(() => page.evaluate(() => {
-    const z = (window as any).__ga.game.zone;
-    return z.phase !== 'wait' || !z.leg || z.t >= (z.leg.yd / 7) * 1000 - 2_000;
-  }), { timeout: 60_000, intervals: [20] }).toBe(true);
-  await page.evaluate(() => (window as any).__ga.setSpeed(1));
-  await expect.poll(() => page.evaluate(() => {
     const ga = (window as any).__ga;
-    return ga.game.zone.phase === 'come' && ga.game.zone.mobX > 344 && ga.view.walk.v > 0.05;
-  }), { timeout: 30_000, intervals: [20] }).toBe(true);
+    if (ga.game.zone.phase === 'come' && ga.game.zone.mobX > 344) {
+      ga.setSpeed(1);
+      return true;
+    }
+    return false;
+  }), { timeout: 240_000, intervals: [10] }).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).__ga.view.walk.v > 0.05), { timeout: 10_000, intervals: [20] }).toBe(true);
   const walked = await road();
   await page.screenshot({ path: `${SHOTS}/01-zone-road.png` });
   await expect.poll(road, { timeout: 5_000 }).toBeGreaterThan(walked + 5);

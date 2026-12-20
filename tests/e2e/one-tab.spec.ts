@@ -3,8 +3,8 @@ import { watchErrors, boot, awaySave, inZone, enterWorld, SHOTS, savedHero } fro
 
 test('one tab plays the save: a second tab takes it over, the first stops', async ({ page }) => {
   const errors = watchErrors(page);
-  // A human warrior of level 12 in Elwynn Forest, saved just now (no catch-up).
-  await boot(page, { 'groupe-aleatoire-v4': { ...awaySave(0), name: 'Doublon', level: 12 } });
+  // A human warrior of level 60 (a trip fights what it crosses: a hero of the zone's level would be held by its packs) in Elwynn Forest, saved just now (no catch-up).
+  await boot(page, { 'groupe-aleatoire-v4': { ...awaySave(0), name: 'Doublon', level: 60, settings: { autoTravel: false, awayDungeons: false } } });
   await inZone(page);
   await expect(page.locator('#loc')).toHaveText('Elwynn Forest');
   // The game opened again in a second tab: it claims the save (save/storage.ts), the first writes its last state and stops.

@@ -49,6 +49,8 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
+    // (The story held the game at the fight's start: the night plays from here.)
+    (window as any).__ga.setSpeed(1);
     // (The road set by hand, off the outing's route: the fight under way is its last step.)
     z.track.splice(z.outing, z.track.length - z.outing, { kind: 'fight' });
     Object.assign(z, { routeTrack: null, task: null, leg: null });
@@ -66,6 +68,7 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
   });
   // Orgrimmar has every page (issue #502: a town offers only what Classic has there; the troll's home inn has no registrar, quartermaster or dummy).
   await nightAt(page, 'Orgrimmar');
+  await page.evaluate(() => clearInterval((window as any).__keepAlive));
   // (At ×8 the bar's « Une nuit » text lasts about 150 ms before the Town window opens and the text says so: either one is the night begun.)
   await expect(trip).toHaveAttribute('aria-valuetext', /^(Une nuit à Orgrimmar|En ville, à Orgrimmar|Chez l’aubergiste)/, { timeout: 30_000 });
   const shop = page.locator('#wTown');

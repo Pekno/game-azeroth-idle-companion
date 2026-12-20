@@ -3,7 +3,7 @@ import { watchErrors, boot, awaySave, inZone, SHOTS } from './playthrough/fixtur
 
 test('the zone title card after a flight plays on the walk into the zone, not under the Town window', async ({ page }) => {
   const errors = watchErrors(page);
-  await boot(page, { 'groupe-aleatoire-v4': { ...awaySave(0), name: 'Voyageuse', level: 12, zone: 'zone:12' } });
+  await boot(page, { 'groupe-aleatoire-v4': { ...awaySave(0), name: 'Voyageuse', level: 60, settings: { autoTravel: false, awayDungeons: false }, zone: 'zone:12' } });
   await inZone(page);
   await page.evaluate(() => (window as any).__ga.game.dispatch({ type: 'travel', zoneId: 'zone:40' }));
   await page.evaluate(() => (window as any).__ga.setSpeed(8));

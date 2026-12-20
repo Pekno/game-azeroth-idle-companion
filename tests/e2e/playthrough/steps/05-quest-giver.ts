@@ -26,6 +26,10 @@ export async function questGiver(ctx: Ctx): Promise<void> {
     const names = ['Vile Familiars', 'A Peon\u2019s Burden', "A Peon's Burden"];
     const keep = new Set([Number(def.id.slice(6)), ...zd.quests.filter((q: { name: string }) => names.includes(q.name)).map((q: { id: string }) => Number(q.id.slice(6)))]);
     for (const q of zd.quests) if (!keep.has(Number(q.id.slice(6)))) g.player.questChoice[Number(q.id.slice(6))] = 'skip';
+    // (The real walk of the step before reached the valley's first giver and took his quest: the log starts over, the hub below gives the story's.)
+    z.log.splice(0, z.log.length);
+    g.player.questGot = {};
+    g.player.questsDone = [];
     // The road set by hand, off the outing's route: the giver and its objective next, then plain fights.
     z.track.splice(0, z.track.length, { kind: 'quest', plan }, { kind: 'objective', plan }, ...Array.from({ length: 8 }, () => ({ kind: 'fight' })));
     Object.assign(z, { routeTrack: null, outing: 0, phase: 'wait', t: 0, fight: null, task: null, event: null, leg: null });
