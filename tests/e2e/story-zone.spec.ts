@@ -14,7 +14,8 @@ import { trackerAndQuestLog } from './playthrough/steps/06-tracker-and-quest-log
 
 test('story: zone and quests', async ({ page }) => {
   test.setTimeout(STORY_TIMEOUT);
-  const ctx = await bootStory(page, heroSave());
+  // (The seed's first route has five stops, one more than the bar shows ahead: the fog has a stop to cover.)
+  const ctx = await bootStory(page, heroSave(), '?seed=55');
   await test.step('outing-and-road', () => outingAndRoad(ctx));
   await test.step('action-bar-and-spellbook', () => actionBarAndSpellbook(ctx));
   await test.step('spell-tooltip-posture-and-loot', () => spellTooltipPostureAndLoot(ctx));

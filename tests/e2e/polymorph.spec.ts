@@ -12,7 +12,9 @@ const SHOTS = 'test-results/screens';
 
 test.use({ deviceScaleFactor: 2 });
 
-const save = { v: 4, name: 'Moutonneur', race: 'humain', gender: 'm', cls: 'Mage', level: 16, xp: 0, zone: 'zone:12', settings: { autoTravel: false, invitePolicy: 'all' }, savedAt: Date.now() };
+// (Level 8, where a mage learns Polymorph: the monsters are the world's own (#499), those of Elwynn stand at levels 5 to 10, and a group of level 16 killed the
+// sheep's neighbour before the sheep had walked.)
+const save = { v: 4, name: 'Moutonneur', race: 'humain', gender: 'm', cls: 'Mage', level: 8, xp: 0, zone: 'zone:12', settings: { autoTravel: false, invitePolicy: 'all' }, savedAt: Date.now() };
 
 test('a Polymorphed monster is drawn as a sheep that wanders side to side while the pack fights on', async ({ page }) => {
   test.setTimeout(240_000);
@@ -37,7 +39,7 @@ test('a Polymorphed monster is drawn as a sheep that wanders side to side while 
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     g.settings.invitePolicy = 'none';
-    const mate = (name: string, cls: string, race: string, role: string) => ({ name, cls, race, gender: 'm', role, traits: [], known: [], hp: 100, mana: 100, level: 16 });
+    const mate = (name: string, cls: string, race: string, role: string) => ({ name, cls, race, gender: 'm', role, traits: [], known: [], hp: 100, mana: 100, level: 8 });
     g.group.push(mate('Rempart', 'Guerrier', 'nain', 'tank'), mate('Lumiere', 'Prêtre', 'humain', 'heal'));
     g.touch('party');
     (window as any).__ga.setSpeed(8);

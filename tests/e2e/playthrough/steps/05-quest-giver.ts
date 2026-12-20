@@ -25,7 +25,15 @@ export async function questGiver(ctx: Ctx): Promise<void> {
     // Every other quest of the zone is passed by hand (what « Refuser » does, `questChoice`): the hub offers just the three.
     const names = ['Vile Familiars', 'A Peon\u2019s Burden', "A Peon's Burden"];
     const keep = new Set([Number(def.id.slice(6)), ...zd.quests.filter((q: { name: string }) => names.includes(q.name)).map((q: { id: string }) => Number(q.id.slice(6)))]);
-    for (const q of zd.quests) if (!keep.has(Number(q.id.slice(6)))) g.player.questChoice[Number(q.id.slice(6))] = 'skip';
+    // (What the valley's givers gave on the way to the first monster leaves the log first, as « Abandonner » does, and what was turned in there is forgotten: the
+    // hub's three start from an empty log, and its « Terminées » is step 6's to fill.)
+    for (const t of [...z.log]) g.dispatch({ type: 'skipQuest', quest: t.plan.quest });
+    g.player.questsDone = [];
+    for (const q of zd.quests) {
+      const id = Number(q.id.slice(6));
+      if (keep.has(id)) delete g.player.questChoice[id];
+      else g.player.questChoice[id] = 'skip';
+    }
     // The road set by hand, off the outing's route: the giver and its objective next, then plain fights.
     z.track.splice(0, z.track.length, { kind: 'quest', plan }, { kind: 'objective', plan }, ...Array.from({ length: 8 }, () => ({ kind: 'fight' })));
     Object.assign(z, { routeTrack: null, outing: 0, phase: 'wait', t: 0, fight: null, task: null, event: null, leg: null });

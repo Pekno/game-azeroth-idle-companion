@@ -14,7 +14,8 @@ export async function outingAndRoad(ctx: Ctx): Promise<void> {
   const trip = page.locator('#trip');
   await expect(trip).toBeVisible();
   await expect(trip.locator('.tn')).toHaveText(/^\d+\/\d+$/);
-  // Only the next stops are known (CONFIG.zone.route.ahead): what the walk to the valley's giver meets is in view, the giver itself, the fifth stop, is still fog.
+  // Only the next stops are known (CONFIG.zone.route.ahead): what the walk to the valley's giver meets is in view (two chests and two adventurers on the story's
+  // seed), the giver itself, the fifth stop, is still fog.
   await expect(trip.locator('.tk').first()).toBeVisible();
   await expect(trip.locator('.tk.q')).toHaveCount(0);
   expect(await trip.locator('.td.fog').count()).toBeGreaterThan(0);
@@ -41,13 +42,17 @@ export async function outingAndRoad(ctx: Ctx): Promise<void> {
 
   // On the road: the scene goes by as the group walks up to the next monster, which stands on the ground until its charge.
   const road = () => page.evaluate(() => (window as any).__ga.view.walk.x as number);
-  // (The first walk is the real one of #285: from the inn to the nearest camp, a few hundred yards at 7 a second, over a minute at ×1. It is hurried at ×8 until
-  // the last seconds, then played at ×1: the approach of the monster, which this step looks at, lasts under a second.)
-  await page.evaluate(() => (window as any).__ga.setSpeed(8));
-  await expect.poll(() => page.evaluate(() => {
-    const z = (window as any).__ga.game.zone;
-    return z.phase !== 'wait' || !z.leg || z.t >= (z.leg.yd / 7) * 1000 - 2_000;
-  }), { timeout: 60_000, intervals: [20] }).toBe(true);
+  // (The first walk is the real one of #285, from the inn to the starting valley, over a thousand yards at 7 a second. Its monsters are the world's own (#499), and
+  // the valley's boars and scorpids attack nobody on sight: the first monster is the first quest's, past the valley's givers, about six minutes in at ×1. The road
+  // there is hurried at ×8, but for the last seconds of a walk to an objective, played at ×1: the approach of the monster, which this step looks at, lasts under a second.)
+  await page.waitForFunction(() => {
+    const ga = (window as any).__ga;
+    const z = ga.game.zone;
+    if (z.phase === 'come') return true;
+    const k = z.track[z.outing]?.kind;
+    ga.setSpeed(z.phase === 'wait' && !!z.leg && (k === 'objective' || k === 'fight') && z.t >= (z.leg.yd / 7) * 1000 - 2_000 ? 1 : 8);
+    return false;
+  }, null, { polling: 'raf', timeout: 150_000 });
   await page.evaluate(() => (window as any).__ga.setSpeed(1));
   await expect.poll(() => page.evaluate(() => {
     const ga = (window as any).__ga;

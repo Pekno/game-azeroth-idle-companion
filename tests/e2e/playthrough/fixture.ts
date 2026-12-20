@@ -98,6 +98,21 @@ export async function nightAt(page: Page, name: string): Promise<void> {
   }, id, { polling: 'raf', timeout: 60_000 });
 }
 
+/**
+ * Walks the group by hand to the camp of the zone's lowest monsters, on a road of plain fights (off the outing's route, as the quest giver's step sets its own). With the
+ * world's own monsters (#499) the road of a staged level-3 hero leads from the inn to the level-6 marines of the inn's quest, who kill them, and the valley's boars
+ * attack nobody on the way: a story that looks at something else than that road starts from fights its hero's level can meet.
+ */
+export async function lowCamp(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    const z = g.zone;
+    const low = [...g.zoneDef().mobs].filter((m: { at?: number[][] }) => m.at?.length).sort((a: { level: number[] }, b: { level: number[] }) => a.level[0] - b.level[0])[0];
+    z.track.splice(0, z.track.length, ...Array.from({ length: 8 }, () => ({ kind: 'fight' })));
+    Object.assign(z, { routeTrack: null, outing: 0, phase: 'wait', t: 0, fight: null, task: null, event: null, leg: null, at: [low.at[0][0], low.at[0][1]] });
+  });
+}
+
 /** The Hearthstone, then the night at the town called `name` (`nightAt`). */
 export async function hearthTo(page: Page, name: string): Promise<void> {
   await page.evaluate(() => {
@@ -221,6 +236,12 @@ export const bgSave = () => ({ v: 4, name: 'Belliqueux', race: 'humain', gender:
 /** A v4 save written `h` hours ago (sanitizeV4 fills in the rest): a human warrior of level 5 in Elwynn Forest, the humans' start zone. */
 // Automatic travel on: a warrior outgrows Elwynn in two hours, and a hero left on gray monsters with no gold dies at step 0 forever (no XP to measure).
 export const awaySave = (h: number) => ({ v: 4, name: 'Absente', race: 'humain', gender: 'f', cls: 'Guerrier', level: 5, xp: 0.2, zone: 'zone:12', settings: { autoTravel: true, awayDungeons: false }, savedAt: Date.now() - h * 3_600_000 });
+
+/**
+ * The hero two specs send from Elwynn Forest to Westfall on foot: `awaySave` saved just now, at level 12 in the greens of that level. The walk meets the world's own
+ * monsters (#499: a dozen fights with the Defias and the wolves on the way, about ten minutes of game), which a level 12 in a new hero's outfit dies to twice.
+ */
+export const walkerSave = (name: string) => ({ ...awaySave(0), name, level: 12, equipment: dollOf(CONTENT, 'Guerrier', 12) });
 
 export const H = 3_600_000;
 
