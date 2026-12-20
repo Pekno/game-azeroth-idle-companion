@@ -561,7 +561,7 @@ export function legLeft(g: Game): LegLeft | null {
     const f = seg === 'ride' ? ferryNow(g) : null;
     let ride: LegLeft['ride'] | null = null;
     if (f) ride = { kind: f.boat.kind, dock: f.boat.dock, boarding: f.into < f.boat.wait, leftMs: f.into < f.boat.wait ? f.boat.wait - f.into : f.ms - f.into };
-    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(ride ? { ride } : {}), ...(seg ? { seg } : {}) };
+    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, (legMs(leg, roadK(g)) + (leg.aroundMs ?? 0)) * rest), then: leg.then, vendor: leg.vendor, ...(ride ? { ride } : {}), ...(seg ? { seg } : {}) };
   }
   if (heroGhost(g) && (z.phase === 'dead' || z.phase === 'fallen')) {
     const total = ghostRunMs(g);
