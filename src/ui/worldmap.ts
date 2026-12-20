@@ -16,7 +16,8 @@ import { closeButton, columnTabs, rowGlow, scrollWell, type Columns } from './fr
 import { $, at, cap, cbx, CON_COLOR, conLevel, esc, imPx, FACTION_COLOR, FRAME_K, gsColor, imWhole, repBar, standingText } from './kit.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
-import { hideTip } from './tooltip.ts';
+import { hideTip, placeTip } from './tooltip.ts';
+import { orderLabel } from '../sim/zone/order.ts';
 import { panelAction, roadOf, tripLine } from './map-travel.ts';
 import { clampView, DRAG_PX, panBy, VIEW_1, zoomAt, zoomLabel, type MapView } from './map-zoom.ts';
 
@@ -255,6 +256,14 @@ function flightsLine(app: App, z: ZoneDef): string {
   return `${fm}<div class="mzi mztr">${esc(way)}</div>`;
 }
 
+/** The strip's first line while an order is pending (issue #500): its words cut with « … » (the full ones in the game's tooltip) and the red « Annuler » that never shrinks. Empty with no order. */
+export function orderStripHTML(app: App): string {
+  const o = app.game.player.mapOrder;
+  if (!o) return '';
+  const label = `Ordre : ${orderLabel(app.game, o)}`;
+  return `<div class="mzi mzord"><span class="mzol" data-tip="${esc(label)}">${esc(label)}</span><button class="btn red" data-maporder-cancel>Annuler</button></div>`;
+}
+
 const HOVER_HINT = 'Survole une zone, clique pour voir sa carte.';
 
 /** Under the map (on the frame's band): the hovered zone, or the zoomed zone and the way back to the world. */
@@ -274,7 +283,7 @@ function captionHTML(app: App): string {
 export const MAP_K = 2;
 
 /** The caption strip's height under the frame, which the zone panel beside it grows by (issue #356): the panel and the strip end on one line. */
-const STRIP_H = 116;
+const STRIP_H = 150;
 
 /** The zone list's columns, as its rows share their width (main.css .mz): each header's word whole in its column tab. */
 const ZONE_COLS: Columns = [
@@ -310,7 +319,7 @@ export function mapFramed(app: App, f: Art): string {
     // The hero on the whole-world canvas: an image over it, pixelated (the canvas is smoothed by the screen; issue #411).
     `<img id="wmpin" class="wmhero wmpin" alt="" hidden></div>` +
     // Under the frame, the zone's flight masters and the trip to it: they were the zone detail's tallest lines, which left the list four rows at 1152.
-    `<div class="wmstrip" style="left:0;top:${f.height * k + 2}px;width:${f.width * k}px;min-height:${STRIP_H - 2}px">${app.ui.mapZoom ? '<div class="mzi mzgest"><span>Molette : zoom · Glisser : déplacer</span><b id="wmzk">×1</b></div>' : ''}${flightsLine(app, selected(app))}</div>` +
+    `<div class="wmstrip" style="left:0;top:${f.height * k + 2}px;width:${f.width * k}px;min-height:${STRIP_H - 2}px">${app.ui.mapZoom ? `${orderStripHTML(app)}<div class="mzi mzgest"><span>Molette : zoom · Glisser : déplacer</span><b id="wmzk">×1</b></div><div class="mzi mzgest"><span>Clic sur une icône : y aller</span></div>` : ''}${flightsLine(app, selected(app))}</div>` +
     `<div class="mside" style="left:${f.width * k + 6}px;top:0;height:${f.height * k + STRIP_H}px">` +
     scrollWell('mlist', zoneList(app), `<div class="fcols mcols">${columnTabs(ZONE_COLS)}</div>`) +
     `<div class="mdiv"></div>${zoneDetail(app)}</div>`
@@ -366,6 +375,12 @@ export function bindMap(app: App, onSelect: () => void): void {
       applyView(app);
     };
     document.querySelectorAll<HTMLElement>('[data-mapstep]').forEach((b) => b.addEventListener('click', () => step(Number(b.dataset.mapstep))));
+    document.querySelector('[data-maporder-cancel]')?.addEventListener('click', () => app.send({ type: 'mapOrder', order: null }));
+    const ol = document.querySelector<HTMLElement>('.mzol');
+    if (ol) {
+      ol.addEventListener('pointerover', () => placeTip(esc(ol.dataset.tip ?? ''), ol));
+      ol.addEventListener('pointerout', hideTip);
+    }
     const clip = $('wmclip');
     // The pointer in the frame's own CSS pixels: the screen's scale is read live from the layout.
     const local = (e: MouseEvent) => {

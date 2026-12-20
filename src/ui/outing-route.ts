@@ -2,6 +2,7 @@ import type { Game } from '../sim/game.ts';
 import { CONFIG } from '../sim/config.ts';
 import { routed, stopYards } from '../sim/zone/stops.ts';
 import type { OutingNode } from '../sim/zone.ts';
+import { orderLabel } from '../sim/zone/order.ts';
 
 /*
  * The outing bar's layout for a route (#481, step 10), pure and read-only: each stop as wide as its walk (stopYards), the fights met on the way as ticks
@@ -70,6 +71,9 @@ export function routeCaption(g: Game): string | null {
   if (!routed(g)) return null;
   const grind: OutingNode | undefined = z.track.slice(z.outing).find((n) => n.grind && n.mob) ?? z.track.find((n) => n.grind && n.mob);
   const name = grind?.mob?.name;
+  // A pending order is the next stop (issue #500).
+  const o = g.player.mapOrder;
+  if (o && z.track.slice(z.outing).some((n) => n.order)) return `Prochain : ${orderLabel(g, o)}`;
   if (z.stuck) return name ? `Itinéraire bloqué : chasse ${name}` : 'Itinéraire bloqué';
   if (g.player.outingGoal.kind === 'quests' && name && z.track.slice(z.outing).every((n) => n.grind || n.met)) return `Chasse : ${name} (rien à faire au journal)`;
   return null;

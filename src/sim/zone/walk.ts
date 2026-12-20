@@ -1,7 +1,8 @@
 import type { Landmark, MobDef, Place, QuestGoal, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
+import { learnAlong } from './discover.ts';
 import type { Game } from '../game.ts';
-import { innOf, startZoneFor } from '../../content/index.ts';
+import { innOf, startZoneFor, zoneById } from '../../content/index.ts';
 import { nearestTown, townById, usableTown, zoneTowns, type Town } from '../towns.ts';
 import { factionOf } from '../hero.ts';
 import { mealKinds, restock } from '../road.ts';
@@ -10,7 +11,7 @@ import { roadK } from '../mount.ts';
 import { encounterWeight, pullPool } from './mobs.ts';
 import { enderSpots, giverSpots, hubSpots, lineSpots, logWork, taskSpots } from './log.ts';
 import { legMs, rideOf, routeAt, routeBetween, routeCut, routeMs, segMs, type Route, type RouteSeg } from './path.ts';
-import { questsReady } from '../quests.ts';
+import { questEntry, questsReady } from '../quests.ts';
 import { deliverOnly, giveUp, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
@@ -18,6 +19,8 @@ import { ghostRunMs, hearthLeftMs, heroGhost, routeNow, walkHome } from './trip.
 import type { OutingNode, TravelRoute, WalkKind, WalkLeg } from './types.ts';
 import { meetAlong } from './spawns.ts';
 import { checkStuck, extrasFor, routed } from './stops.ts';
+import { orderTask } from './order.ts';
+import { listedZone, offersAt } from './where.ts';
 
 const W = CONFIG.zone.walk;
 const P = CONFIG.zone.pace;
@@ -255,13 +258,13 @@ function planLeg(g: Game): WalkLeg {
   const leg = planStop(g);
   const node: OutingNode | undefined = z.track[z.outing];
   if (!node || node.failed || node.met || leg.flat || !realWalks(g)) return leg;
-  const stop = node.kind === 'quest' || node.kind === 'objective' || node.kind === 'rare' || node.kind === 'node' || (node.kind === 'fight' && node.at);
+  const stop = node.kind === 'town' || node.kind === 'quest' || node.kind === 'objective' || node.kind === 'rare' || node.kind === 'node' || (node.kind === 'fight' && node.at);
   if (!stop) return leg;
   // A stop whose way is none (a zone with a grid and no path to it) is failed; the route goes on.
   if (leg.yd > 0 && leg.from !== leg.to && !leg.route && g.content.walkGrids?.[g.player.zone]) {
     node.failed = true;
     // Its quest is given up (back after `quest.backLevels` levels, as any quest given up): left in the log, the refresh would make the same stop again at every step.
-    const lost = node.kind === 'objective' ? logWork(g) : null;
+    const lost = node.kind === 'objective' ? (node.order ? orderTask(g, g.player.mapOrder ?? {}) : logWork(g)) : null;
     if (lost) giveUp(g, lost, 'aucun chemin n’y mène');
     return flat(g, 'fight', z.outing);
   }
@@ -298,7 +301,10 @@ function planStop(g: Game): WalkLeg {
     }
     case 'rare': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], P.walkYards)) || (node.mob?.at && legTo(g, 'fight', step, node.mob.at, P.walkYards)) || flat(g, 'fight', step);
     case 'node': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], 0)) || (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
+    case 'town': return (node.at && legTo(g, 'giver', step, [[node.at[0], node.at[1], 0, 1]], 0)) || flat(g, 'giver', step);
     case 'quest': {
+      // An order's giver or ender is walked to at the mark's place, not at the nearest one.
+      if (node.order && node.at) return legTo(g, 'giver', step, [[node.at[0], node.at[1], 0, 1]], 0) || flat(g, 'giver', step);
       const spots = hubSpots(g, node);
       if (spots) return legTo(g, 'giver', step, spots, 0) || flat(g, 'giver', step);
       // Nothing to do near: the step is played where the hero stands.
@@ -306,7 +312,7 @@ function planStop(g: Game): WalkLeg {
     }
     case 'objective': {
       // The quest the step will work (nextStep asks logWork the same), if it is played at a place: a pull, a gathering, a use, an exploration, the ender's visit.
-      const t = logWork(g);
+      const t = node.order ? orderTask(g, g.player.mapOrder ?? {}) : logWork(g);
       const work = t && !t.ambush && t.turns < CONFIG.zone.quest.maxTurns ? taskSpots(g, t) : null;
       if (!work) return flat(g, 'objective', step);
       return legTo(g, work.hand ? 'handin' : 'objective', step, work.spots, work.hand ? 0 : P.walkYards) ?? flat(g, 'objective', step);
@@ -332,7 +338,10 @@ export function ensureLeg(g: Game): WalkLeg {
 export function finishLeg(g: Game): WalkLeg['then'] {
   const leg = ensureLeg(g);
   leg.done = true;
-  if (!leg.flat) standAt(g, leg.to);
+  if (!leg.flat) {
+    learnAlong(g, leg.route?.pts ?? [leg.from, leg.to]);
+    standAt(g, leg.to);
+  }
   noteLeg(g, leg);
   return leg.then;
 }
@@ -494,6 +503,8 @@ export interface QuestMark {
   text: string;
   /** The kind of the line (an `objective` mark's). */
   goal?: QuestGoal['kind'];
+  /** The quest's dump entry (what an order from the map names). */
+  quest?: number;
   spots: Spot[];
 }
 
@@ -502,36 +513,67 @@ export interface QuestMark {
  * the log lacks and a giver would offer (`questsReady`) at their givers. A quest the dump gives no spot for, or whose spot is in another zone or a capital
  * (`placeSpots`), has no mark: it is played where the hero stands. Empty when the walks are not real.
  */
-export function questMarks(g: Game): QuestMark[] {
+export function questMarks(g: Game, zoneId: string = g.player.zone): QuestMark[] {
   const out: QuestMark[] = [];
   if (!realWalks(g)) return out;
+  if (zoneId !== g.player.zone) return otherZoneMarks(g, zoneId);
   const zone = g.player.zone;
   for (const t of g.zone.log) {
     if (t.zone !== zone) {
       // A done quest of another zone whose ender stands here is handed in here.
       const spots = t.done ? enderSpots(g, t.plan.def, t.zone) : [];
-      if (spots.length) out.push({ kind: 'ender', name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
       continue;
     }
     if (t.done || deliverOnly(t.plan)) {
       const spots = enderSpots(g, t.plan.def);
-      if (spots.length) out.push({ kind: 'ender', name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
       continue;
     }
     t.plan.goals.forEach((goal, i) => {
       if (lineMet(g, t, i)) return;
       const spots = lineSpots(g, goal);
-      if (spots.length) out.push({ kind: 'objective', name: t.plan.name, text: goalLine(g, t, i), goal: goal.kind, spots });
+      if (spots.length) out.push({ kind: 'objective', quest: questEntry(t.plan.def), name: t.plan.name, text: goalLine(g, t, i), goal: goal.kind, spots });
     });
     // The client's grey « ? » at the ender of a quest held and not finished.
     const enders = enderSpots(g, t.plan.def);
-    if (enders.length) out.push({ kind: 'incomplete', name: t.plan.name, text: `À rendre à ${t.plan.ender}, quand elle sera faite`, spots: enders });
+    if (enders.length) out.push({ kind: 'incomplete', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}, quand elle sera faite`, spots: enders });
   }
   const held = new Set(g.zone.log.map((t) => t.plan.def));
   for (const def of questsReady(g, g.zoneDef())) {
     if (held.has(def)) continue;
     const spots = giverSpots(g, def);
-    if (spots.length) out.push({ kind: 'giver', name: def.name, text: def.giver ? `Donnée par ${def.giver}` : 'À prendre ici', spots });
+    if (spots.length) out.push({ kind: 'giver', quest: questEntry(def), name: def.name, text: def.giver ? `Donnée par ${def.giver}` : 'À prendre ici', spots });
+  }
+  return out;
+}
+
+/**
+ * The quests of another zone the hero could do there (the map of a zone he is not in, issue #500): the quests a giver there would offer, the ready ones of the log whose ender stands there, and the spots of the
+ * lines of the log's quests of that zone. A kill line's camps are the grid's of the hero's own zone: another zone's marks use the dump's places alone.
+ */
+function otherZoneMarks(g: Game, zoneId: string): QuestMark[] {
+  const out: QuestMark[] = [];
+  const zd = zoneById(g.content, zoneId);
+  if (!zd) return out;
+  for (const t of g.zone.log) {
+    if (t.done || deliverOnly(t.plan)) {
+      const spots = placeSpots(g, t.plan.def.at?.ender, t.zone, zoneId);
+      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      continue;
+    }
+    if (t.zone !== zoneId) continue;
+    t.plan.goals.forEach((goal, i) => {
+      if (lineMet(g, t, i)) return;
+      const spots = placeSpots(g, (goal as { at?: Place[] }).at, t.zone, zoneId);
+      if (spots.length) out.push({ kind: 'objective', quest: questEntry(t.plan.def), name: t.plan.name, text: goalLine(g, t, i), goal: goal.kind, spots });
+    });
+  }
+  const held = new Set(g.zone.log.map((t) => t.plan.def));
+  for (const def of offersAt(g, zd)) {
+    if (held.has(def)) continue;
+    const spots = placeSpots(g, def.at?.giver, listedZone(g, def)?.id ?? zoneId, zoneId);
+    if (spots.length) out.push({ kind: 'giver', quest: questEntry(def), name: def.name, text: def.giver ? `Donnée par ${def.giver}` : 'À prendre ici', spots });
   }
   return out;
 }
@@ -656,6 +698,7 @@ export function goHome(g: Game, why: string): void {
   const to = homeSpot(g, from).at;
   const route = routeBetween(g, from, to);
   z.leg = { kind: 'home', from, to, yd: route?.yd ?? dist(from, to), step: z.outing, done: true, ...(route ? { route } : {}) };
+  learnAlong(g, route?.pts ?? [from, to]);
   noteHome(g, why, z.walk > 0 ? z.leg.yd : 0, z.leg);
   standAt(g, to);
 }

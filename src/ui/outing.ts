@@ -160,7 +160,7 @@ export function spreadPins(xs: readonly number[], ws: readonly number[], width: 
 const stateKey = (z: ZoneState) => z.track.map((n, i) => (n.failed ? 'x' : n.done ? '1' : '0') + (n.meals ?? '') + (n.kind === 'pvp' && stepSeen(z, i) ? 's' : '')).join(',') + (z.task ? `${z.task.plan.name}:${z.task.got.join('.')}` : '');
 
 /** What the route's bar shows besides the nodes: the goal on its button and the stuck reason. */
-const routeKey = (g: Game) => `${g.player.outingGoal.kind}|${g.zone.stuck ?? ''}`;
+const routeKey = (g: Game) => `${g.player.outingGoal.kind}|${g.zone.stuck ?? ''}|${g.player.mapOrder ? routeCaption(g) : ''}`;
 
 /** The count under the pin of the objective step under way (« 7/10 »): the first counted line still to do of the quest it works; '' for a place, an item to take, a met objective or another step. */
 function progress(g: Game): string {
@@ -659,13 +659,25 @@ export function renderOuting(app: App, time: number): void {
       const stops = routed(g) ? z.track.filter((n) => !n.met).length : N;
       const done = routed(g) ? z.track.slice(0, k).filter((n) => !n.met).length : k;
       const why = trip || dead || fallen || mourn ? null : routeCaption(g);
-      P.caption.innerHTML = `<b class="tn">${done}/${stops}</b> ${trip ? '· ' : ''}${esc(why ?? now)}<span class="tcm"></span>`;
+      const ordered = !!why && !!p.mapOrder && why.startsWith('Prochain : ');
+      P.caption.innerHTML = ordered
+        ? `<b class="tn">${done}/${stops}</b><span class="tcw">${esc(why)}</span><span class="tcm"></span><button class="btn red tcno" data-order-cancel>Annuler</button>`
+        : `<b class="tn">${done}/${stops}</b> ${trip ? '· ' : ''}${esc(why ?? now)}<span class="tcm"></span>`;
+      P.caption.classList.toggle('ordered', ordered);
       countEl = null;
       walkEl = P.caption.querySelector<HTMLElement>('.tcm');
+      const no = P.caption.querySelector<HTMLButtonElement>('[data-order-cancel]');
+      if (no) no.onclick = () => app.send({ type: 'mapOrder', order: null });
+      const lab = P.caption.querySelector<HTMLElement>('.tcw');
+      if (lab && why) {
+        lab.onpointerover = () => placeTip(esc(why), lab);
+        lab.onpointerout = () => hideTip();
+      }
     }
     shownSec = -1;
     shownWalk = '';
     P.caption.classList.toggle('timed', timed);
+    if (timed) P.caption.classList.remove('ordered');
     const rb = routeBar(g);
     routeEdge = rb ? rb.edge : null;
     P.goal.textContent = `${GOAL_NAME[p.outingGoal.kind]} ▾`;

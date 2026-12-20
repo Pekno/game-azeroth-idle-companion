@@ -18,11 +18,12 @@ import { heroKeyPinned, noMeal } from '../road.ts';
 import { SLOTS } from '../types.ts';
 import { cap, purse } from './quests.ts';
 import { hearthLeftMs, flightMarks, flightMarksOf, homeMs, landed, travelRoute } from './trip.ts';
-import { learnHere, learnNode, payFare } from './discover.ts';
+import { learnNode, payFare } from './discover.ts';
 import { noteDecision, noteGuard, noteTravel } from './walk.ts';
 import { suggestZone, newOuting } from './track.ts';
 import { dropShift } from './cast.ts';
 import { zoneLeave } from './invite.ts';
+import { applyOrder, endOrder } from './order.ts';
 import { stonesText, openShop, closeShop } from './inn.ts';
 import { TOWN_PAGES, type TownPage } from './types.ts';
 
@@ -83,6 +84,8 @@ export function travelTo(g: Game, zoneId: string): boolean {
   if (zoneId === g.player.zone) {
     if (!z.travel) return false;
     z.travel = null;
+    // The trip an order for another zone waited on is cancelled: the order goes with it.
+    if (g.player.mapOrder && g.player.mapOrder.zone !== g.player.zone) endOrder(g, 'cancel');
     g.say('Tu restes où tu es.', 'dim');
     g.touch('tracker', 'save');
     return true;
@@ -199,8 +202,7 @@ export function landing(g: Game): void {
   if (g.zone.decide) noteGuard(g, 'guardLanding');
   g.zone.decide = false;
   const zd = g.zoneDef();
-  // The masters of the zone are learned on arrival (a flight master stands in its Town), and those a walk passed on the way.
-  learnHere(g);
+  // Landing teaches nothing (#494/#500): the masters a walk passed on the way are learned, the zone's own when he walks past them.
   for (const id of g.zone.travel?.route?.legs.flatMap((l) => l.learn ?? []) ?? []) learnNode(g, id);
   const [done, all] = zoneProgress(g, zd);
   const wait = questsOpen(g, zd).length ? null : questsWaitFor(g, zd);
@@ -208,6 +210,7 @@ export function landing(g: Game): void {
   const quests = !questsLeft(g, zd).length ? 'Tu as déjà fait toutes ses quêtes.' : wait ? `Ses prochaines quêtes demandent le niveau ${wait}.` : rep ? `Ses prochaines quêtes demandent ${rep}.` : done ? `Quêtes faites ici : ${done}/${all}.` : `${all} quêtes t’attendent.`;
   g.say(`Tu arrives : ${zd.name}. ${quests}`, 'gold');
   g.emit({ type: 'arrivedZone', zone: to });
+  applyOrder(g, 'new');
   g.touch('zone', 'tracker', 'save', 'hud');
 }
 
@@ -265,6 +268,8 @@ export function autoTravel(g: Game): void {
   // Asked at a decision point only (`ZoneState.decide`), and never per tick: the planner ranks every zone (plan.ts).
   if (!z.decide) return;
   z.decide = false;
+  // An order pending in this zone holds the hero here (the planner's ban does not bind the player: the order is his).
+  if (g.player.mapOrder?.zone === g.player.zone) return;
   const to = heroKeyPinned(g, () => autoTravelTo(g));
   if (to) z.travel = { to, auto: true };
 }

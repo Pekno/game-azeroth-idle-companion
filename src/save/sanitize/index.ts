@@ -17,6 +17,7 @@ import { sanitizeHunterPet } from './hunter-pet.ts';
 import { sanitizeIdentity } from './identity.ts';
 import { sanitizeJournal } from './journal.ts';
 import { sanitizeLoot } from './loot.ts';
+import { sanitizeMapOrder } from './map-order.ts';
 import { sanitizeMarks } from './marks.ts';
 import { sanitizeOuting } from './outing.ts';
 import { sanitizeProfessions } from './professions.ts';
@@ -75,6 +76,7 @@ export function sanitizeV4(raw: unknown, d: SaveV4, content?: Content): SaveV4 {
     ...sanitizeHabit(c),
     ...sanitizeHonor(c),
     ...sanitizeHunterPet(c),
+    ...sanitizeMapOrder(c),
     ...sanitizeMarks(c),
     ...sanitizeStart(c),
     ...sanitizeTalents(c),

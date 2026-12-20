@@ -1,4 +1,6 @@
 import type { ZoneDef } from '../content/types.ts';
+import { metresText } from '../render/zone-marks.ts';
+import { CONFIG } from '../sim/config.ts';
 import { money } from '../sim/text.ts';
 import { travelLegOf } from '../sim/zone.ts';
 import { zoneFlights } from './map-marks.ts';
@@ -31,7 +33,7 @@ export function tripLine(g: Game, zd: ZoneDef): string {
   return t ? `Trajet : ${stageTime(t.ms)} · ${wayText(t)}${t.fare > 0 ? ` · ${glue(money(t.fare))}` : ''}${t.broke ? ' · faute d’or' : ''}` : 'Trajet : aucun chemin connu';
 }
 
-export const UNKNOWN_MASTER = 'Maître de vol pas encore découvert : le groupe l’apprend en arrivant dans sa zone ou en passant près de lui.';
+export const UNKNOWN_MASTER = `Maître de vol pas encore découvert : le groupe l’apprend en passant à moins de ${metresText(CONFIG.zone.flight.discoverYd)} de lui.`;
 
 /** What a click on a flight master of `zd` does: `go` is the zone it sends with `travel` (null: inert), `lines` the tooltip under the master's name. */
 export function flightAction(app: App, zd: ZoneDef, known: boolean): { go: string | null; lines: string[] } {
