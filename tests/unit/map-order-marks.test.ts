@@ -83,3 +83,45 @@ describe('the zone map’s marks and what a click orders (issue #500)', () => {
     expect(orderAction(app, zd, m).lines).toEqual(['Clic : annuler l’ordre']);
   });
 });
+
+describe('another zone’s map shows its quests (issue #500, step 7)', () => {
+  /** A zone other than the hero's whose map shows a « ! », and its mark. */
+  function elsewhere() {
+    const { g, app } = setup();
+    for (const z of g.content.zones) {
+      if (z.id === g.player.zone || !z.extent) continue;
+      const m = zoneMapMarks(g, 0, z.id).find((x) => x.kind === 'giver' && x.ic);
+      if (m) return { g, app, zd: z, m };
+    }
+    throw new Error('no other zone shows a « ! »');
+  }
+
+  it('shows its « ! » marks and keeps the hero’s own zone’s apart', () => {
+    const { g, zd, m } = elsewhere();
+    expect(m.quests?.length).toBeGreaterThan(0);
+    expect(zoneMapMarks(g, 0, zd.id).every((x) => ['giver', 'ender', 'objective', 'incomplete'].includes(x.kind))).toBe(true);
+    expect(zoneMapMarks(g, 0).some((x) => x.kind === 'inn')).toBe(true);
+  });
+
+  it('the click’s ask carries that zone’s id, with the trip in the tooltip', () => {
+    const { app, zd, m } = elsewhere();
+    const a = orderAction(app, zd, m);
+    expect(a.ask).toMatchObject({ kind: 'giver', zone: zd.id });
+    expect(a.lines.at(-1)).toBe('Clic : y aller, puis prendre');
+  });
+
+  it('a dock of another zone orders nothing', () => {
+    const { app, zd } = elsewhere();
+    const dock: MapMark = { kind: 'dock', ic: null, at: [0, 0], title: 'Quai', lines: [] };
+    expect(orderAction(app, zd, dock).ask).toBeNull();
+  });
+
+  it('giving it sets the trip and keeps the order', () => {
+    const { g, app, zd, m } = elsewhere();
+    const a = orderAction(app, zd, m);
+    expect(a.lines.join()).not.toContain('Aucun chemin');
+    giveOrder(g, a.ask);
+    expect(g.player.mapOrder).toMatchObject({ kind: 'giver', zone: zd.id });
+    expect(g.zone.travel?.to).toBe(zd.id);
+  });
+});

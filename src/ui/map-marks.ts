@@ -128,7 +128,9 @@ function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
   const met = own ? routeMetNodes(g).map((n): MapMark => ({ kind: 'met', ic: 'objPack', at: n.at, title: MARK_NAME.met, lines: ['Un monstre te voit passer ici.'], mob: n.mob, point: n.point })) : [];
   // The moments ahead (#482): the client's star where a rare or a node of the route could stop the walk (the tooltip adds how far it is).
   const moments = own ? momentsAhead(g).map((m): MapMark => ({ kind: 'moment', ic: 'raidStar', at: m.at, title: MARK_NAME.moment, lines: [m.name] })) : [];
-  return [...(own ? zoneMapMarks(g).filter((m) => m.ic && m.kind !== 'flight') : []), ...met, ...moments, ...zoneFlights(app, zd), ...zoneDocks(app, zd)];
+  // Another zone shows its quests too (the trip, then the order); its flight masters and docks are the nodes' and the transports'.
+  const quests = zoneMapMarks(g, undefined, zd.id).filter((m) => m.ic && m.kind !== 'flight' && (own || m.kind === 'giver' || m.kind === 'ender' || m.kind === 'objective'));
+  return [...quests, ...met, ...moments, ...zoneFlights(app, zd), ...zoneDocks(app, zd)];
 }
 
 /** Each kind's height on the picture (screen pixels). */
