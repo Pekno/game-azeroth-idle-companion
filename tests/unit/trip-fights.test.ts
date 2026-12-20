@@ -6,6 +6,8 @@ import { outingSave } from '../../src/sim/resume.ts';
 import { sanitizeV4 } from '../../src/save/migrate.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { Game } from '../../src/sim/game.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import { death } from '../../src/sim/zone/fight.ts';
 import { zoneReset } from '../../src/sim/zone/step.ts';
 import { meetsOf, tripMeets } from '../../src/sim/zone/travel.ts';
 import { tripTo } from '../../src/sim/zone.ts';
@@ -29,24 +31,24 @@ const setup = (level: number): { g: Game; route: TravelRoute } => {
 
 describe('tripMeets', () => {
   it('lists the packs a crossing walk meets, each in a zone of the walk with a mark inside the trip', () => {
-    const { g, route } = setup(1);
+    const { g, route } = setup(10);
     const meets = tripMeets(g, route);
     expect(meets.length).toBeGreaterThan(0);
     const zones = new Set(route.legs.flatMap((l) => l.pieces?.map((p) => p.zone) ?? []));
-    const end = meetsOf(g).length >= 0 ? route.legs.reduce((s, l) => s + l.ms, 0) : 0;
+    const end = route.legs.reduce((s, l) => s + l.ms, 0);
     for (const m of meets) {
       expect(zones.has(m.zone)).toBe(true);
       expect(m.points.length).toBeGreaterThan(0);
       const pts = zonePoints(zoneById(CONTENT, m.zone)!);
       for (const i of m.points) expect(pts.some((p) => p.i === i)).toBe(true);
       expect(m.at).toBeGreaterThanOrEqual(0);
-      expect(m.at).toBeLessThanOrEqual(g.zone.t + 3_600_000 + end);
+      expect(m.at).toBeLessThanOrEqual(g.zone.t + end);
     }
     expect(meets.map((m) => m.at)).toEqual([...meets.map((m) => m.at)].sort((a, b) => a - b));
   });
 
   it('a level-60 hero’s trip meets packs only in zones the low hero meets in (his aggro range is shorter and his path bends less, so not the same points)', () => {
-    const a = setup(1);
+    const a = setup(10);
     const b = setup(60);
     const zones = (ms: ReturnType<typeof tripMeets>): string[] => [...new Set(ms.map((m) => m.zone))].sort();
     const low = tripMeets(a.g, a.route);
@@ -57,7 +59,7 @@ describe('tripMeets', () => {
   });
 
   it('is kept on the trip and rebuilt when null', () => {
-    const { g, route } = setup(1);
+    const { g, route } = setup(10);
     g.zone.travel!.route = route;
     g.zone.phase = 'travel';
     const first = meetsOf(g);
@@ -108,8 +110,9 @@ describe('a trip that fights', () => {
     expect(g.zone.travel).toBeNull();
   });
 
-  it('the level-1 Troll’s trip fights what it crosses: longer than the bare walk, or ended by deaths', () => {
-    const g = walker(1);
+  // A level-1 or level-5 hero's trip meets nothing: the path goes round every camp (`route.avoid`), so the case is a level-10 hero's.
+  it('a low hero’s trip fights what it crosses: longer than the bare walk, or ended by deaths', () => {
+    const g = walker(10);
     const bare = tripTo(g, zoneById(CONTENT, BARRENS)!)!.ms;
     const r = play(g, 6 * 3_600_000);
     expect(r.fights).toBeGreaterThan(0);
@@ -146,22 +149,28 @@ describe('a trip that fights', () => {
 });
 
 describe('a death on a trip', () => {
-  it('resumes the trip, and at the outing’s death cap gives it up for the hearthstone home', () => {
-    const g = walker(1);
-    let gaveUp = false;
-    let wasHeld = false;
-    for (let t = 0; t < 6 * 3_600_000; t += 100) {
-      g.advance(100);
-      if (g.zone.travel?.paused !== undefined) wasHeld = true;
-      if (wasHeld && !g.zone.travel) {
-        gaveUp = true;
-        break;
-      }
-      if (g.player.zone === BARRENS && !g.zone.travel) break;
+  it('keeps the trip below the outing’s death cap, and at the cap gives it up for the hearthstone home', () => {
+    const g = walker(60);
+    for (let t = 0; t < 3 * 3_600_000 && g.zone.travel?.paused === undefined; t += 100) g.advance(100);
+    expect(g.zone.travel?.paused).toBeDefined();
+    const lines: string[] = [];
+    const say = g.say.bind(g);
+    g.say = ((text: unknown, ...rest: unknown[]) => {
+      if (typeof text === 'string') lines.push(text);
+      return (say as (...a: unknown[]) => unknown)(text, ...rest);
+    }) as typeof g.say;
+    const cap = CONFIG.zone.death.outingMax;
+    for (let i = 1; i < cap; i++) {
+      death(g);
+      // Below the cap the trip is kept (held at the pack, resumed after the ghost run), nobody hearths.
+      expect(g.zone.travel?.to).toBe(BARRENS);
+      expect(g.zone.hearth).toBeFalsy();
+      expect(lines).not.toContain('Tu abandonnes le voyage.');
     }
-    // Either he got through (the cap was not reached) or the trip was given up with the hearthstone asked (or already home).
-    if (gaveUp) expect(g.player.zone).not.toBe(BARRENS);
-    expect(wasHeld).toBe(true);
+    death(g);
+    expect(g.zone.travel).toBeNull();
+    expect(g.zone.hearth).toBe(true);
+    expect(lines).toContain('Tu abandonnes le voyage.');
   });
 });
 
@@ -191,6 +200,7 @@ describe('back from a dungeon', () => {
     const g = walker(60);
     g.advance(1000);
     const n = g.zone.track.length;
+    expect(n).toBeGreaterThan(0);
     zoneReset(g);
     expect(g.zone.track.length).toBe(n);
   });

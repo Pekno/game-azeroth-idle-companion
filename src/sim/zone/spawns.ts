@@ -15,7 +15,7 @@ import type { PackMember } from './types.ts';
  * The zone's spawn points as the route meets them (#481, step 2; #499's seam). Each point of `ZoneDef.spawns.mobs` is one monster standing in the
  * world; the route walks a path and meets the points whose aggro range (CMaNGOS's `Unit::GetAttackDistance`) reaches it. A killed point is down in
  * `Player.spawnBack` (sim/spawn-state.ts, saved as `spawnDown`) until a respawn rolled on `g.rng.spawn` between the dump's minimum and maximum.
- * Reading never draws and never writes; only `killPoint` does.
+ * Reading never rolls a respawn and never writes a point's state; only `killPoint` and `gatherPoint` do. (A pool's first read, `standing` in `pools.ts`, draws its standing members once on `g.rng.spawn`, so that stream's state depends on which zones were read, the planner's pricing included.)
  */
 
 const R = CONFIG.zone.route;
@@ -129,7 +129,7 @@ export function toSegment(p: Pt, a: Pt, b: Pt): { d: number; t: number } {
  * The spawn points the walked path `pts` (a polyline) passes within aggro range of, in path order: `along` is the yards walked to the nearest place,
  * `meet` that place. Left out: a point that is down, a rare that is away (`rareUp`), an elite (`pullPool` draws among the non-elite; a dungeon's are fought as the dungeon's), one
  * in `skip`. Skulls and monsters far under the hero are met: `pullPool` leaves them out for their level only, and « he fights what he cannot avoid » (#494).
- * The monster a set's point holds is the one `killPoint` rolled. Never draws, never writes.
+ * The monster a set's point holds is the one `killPoint` rolled. Never rolls a respawn, never writes a point's state (a pool's first read draws, see the header).
  */
 export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number>, zoneId: string = g.player.zone): Array<{ p: SpawnPoint; along: number; meet: Pt; pack: SpawnPoint[] }> {
   if (!pts.length) return [];
@@ -252,7 +252,7 @@ export function gatherPoint(g: Game, zoneId: string, i: number): void {
 
 /**
  * The node points the walked path `pts` passes within `trackYd` of, in path order, that the hero can gather (`gatherNodes`) and that stand (up, in their pool), none in `skip`:
- * the minimap shows them to a gatherer, so he walks to them. Never draws, never writes.
+ * the minimap shows them to a gatherer, so he walks to them. Never rolls a respawn, never writes a point's state.
  */
 export function nodesAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number>): NodePoint[] {
   if (!pts.length) return [];
@@ -283,7 +283,7 @@ export function nodesAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<numbe
 
 /**
  * The node points of the hero's zone that he can gather now and that stand (up, in their pool), each with its profession: what the minimap shows a gatherer, as
- * Classic's tracking does (Find Minerals, Find Herbs). A hero without the profession gets none. Never draws, never writes.
+ * Classic's tracking does (Find Minerals, Find Herbs). A hero without the profession gets none. Never rolls a respawn, never writes a point's state.
  */
 export function nearNodes(g: Game): Array<{ p: NodePoint; prof: NodeDef['prof'] }> {
   const zd = g.zoneDef();

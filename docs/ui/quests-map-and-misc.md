@@ -114,4 +114,11 @@ Part of the UI and rendering docs (docs/ui.md).
 
 - **The battleground proposal** (`ui/queue-indicator.ts` `showBgProposal`, #241): the same dialog as the dungeon's (`.prop.pready.lfgd`), with the battleground's zone map as its picture, no role row, « Entrer » and « Quitter la file ». The dungeon's proposal shows first when both are up. In a match the M key, the micro-button and the minimap's click toggle the battleground's map window instead of the world map (`docs/ui/battleground.md`).
 
-**The minimap's marks (#499, step 13).** Quest marks and `MARK_H` icons as before; the new `node` mark (the client's vein and herb glyphs, 10 px or less, under the quest marks) shows a gatherer the up node points of his zone within the minimap's own window that he can gather; none for a hero without the profession, none on the zone map. Its hover names the node in Classic's English.
+**The minimap's marks (#499, step 13).** Quest marks and `MARK_H` icons as before; the new `node` mark (the client's vein and herb glyphs, 10 px or less, under the quest marks) shows a gatherer the up node points of his zone within the minimap's own window that he can gather; none for a hero without the profession, none on the zone map. It has no hover yet (the minimap's canvas has no hit areas): the mark's name is not shown, ore and herb differ by their picture. Open, `notes.md`.
+
+| Minimap mark | Picture | Drawn |
+|---|---|---|
+| quest to take / hand in | `questAvailable` / `questComplete`, 16 px, over the arrow | held on the rim when past 0.92 of the radius |
+| quest held | `questIncomplete`, 16 px | never held on the rim |
+| inn, flight master, food vendor | `townInn`, `townFlight`, `roadMeal` | inside the round map |
+| node (a gatherer's) | `roadVein` ore, `roadHerb` herb, 10 px, under the quest marks | up points he can gather, inside 0.92 of the radius |

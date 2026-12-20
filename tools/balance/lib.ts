@@ -1823,7 +1823,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       }
       quests[bi].putOff += statOf(g, 'questsPutOff') - po0;
       quests[bi].deaths += statOf(g, 'deaths') - de0;
-      // The packs (#499): read off the fight on the zone at the second's two ends (a pack's fight is seen once, by its object).
+      // The packs (#499): read off the fight on the zone at the second's two ends (a pack's fight is seen once, by its object). The step is one simulated second: a pack fight that starts and ends inside one step is never counted, so the count is a floor (a pack's fight lasts several seconds).
       const f1 = g.zone.fight;
       const packOf = (f: typeof f1): boolean => (f?.pack?.length ?? 0) >= 2;
       if (f1 && f1 !== f0 && packOf(f1)) { quests[bi].packFights++; seenPack = f1; }

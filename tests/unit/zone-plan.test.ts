@@ -332,9 +332,10 @@ describe('a hero who earns nothing where he stands', () => {
 describe('a trip’s fights in the plan', () => {
   const BARRENS = 'zone:17';
   const SK = CONFIG.zone.plan as { skullLevels: number };
-  const orc = (): Game => {
+  const orc = (level = 10): Game => {
     const g = new Game({ seed: 3, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Voleur' }), gold: 0 } });
     g.settings.invitePolicy = 'none';
+    g.player.level = level; // (a level-1 hero's path goes round every camp and meets nothing, #499 step 6)
     return g;
   };
 

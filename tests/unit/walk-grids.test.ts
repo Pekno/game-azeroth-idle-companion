@@ -688,6 +688,9 @@ describe('the paths go around the camps that out-level the hero (#499, step 6)',
     const gray = routeBetween(lvl(mid + 10), found.a, found.b)!;
     const grayAgain = routeBetween(lvl(mid + 10), found.a, found.b)!;
     expect(grayAgain.pts).toEqual(gray.pts);
+    // No overlay for him: the way is the one of a hero far above (also none), and shorter than the way of a wary one.
+    expect(routeBetween(lvl(mid + 40), found.a, found.b)!.pts).toEqual(gray.pts);
+    expect(gray.yd).toBeLessThan(routeBetween(lvl(mid - 5), found.a, found.b)!.yd);
     const a = routeBetween(lvl(mid - 5), found.a, found.b)!;
     expect(routeBetween(lvl(mid - 5), found.a, found.b)!.pts).toEqual(a.pts);
   });

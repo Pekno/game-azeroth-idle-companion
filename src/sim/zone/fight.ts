@@ -1,4 +1,5 @@
 import { fill } from '../../content/index.ts';
+import { zoneById } from '../../content/index.ts';
 import { isEliteRank, type MobDef, type MobRank, type QuestGoal, type QuestGoalKind, type QuestSummon, type ZoneDef } from '../../content/types.ts';
 import type { ZoneFight, Pickup, PackLook, PackMember } from './types.ts';
 import { killsOf, mobOf } from './pack.ts';
@@ -244,7 +245,7 @@ export function fightStart(g: Game): void {
   if (rareNode) g.say(`Un monstre rare rôde : ${mob.name}${elite ? ' (élite)' : ''} !`, 'gold');
   else if (elite) g.say(`${mob.name} se dresse devant ${you} : un élite !`, 'gold');
   else if (isRareRank(rank)) g.say(`Un monstre rare rôde : ${mob.name} !`, 'gold');
-  else if (pack) g.say(`${cap(packNames(pack))} ${you === 'vous' ? 'vous' : 'te'} tombent dessus ensemble.`, 'dim');
+  else if (pack) g.say(`${cap(packNames(pack))} ${you === 'vous' ? 'vous' : 'te'} tombent dessus ensemble (${zoneById(g.content, pack[0].zone)?.name ?? pack[0].zone}).`, 'dim');
   else if (obj === 'escort') g.say(`Embuscade ! ${cap(task!.plan.names[line])} se met à l’abri.`, 'dim');
   else if (obj === 'gather') g.say(`Embuscade pendant la cueillette : ${mob.name} !`, 'dim');
   g.emit({ type: 'fight' });
