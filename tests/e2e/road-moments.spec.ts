@@ -38,9 +38,23 @@ async function raise(page: Page, kind: 'rare' | 'node' = 'rare'): Promise<void> 
     z.roads.raised = 0;
     ga.setSpeed(8);
   }, { id: rare.id, kind });
-  // A fight met on the way to it may come first (the walk's own aggro): the frame comes when the walk to the rare is planned.
-  await expect(page.locator('#roadMoment')).toBeVisible({ timeout: 90_000 });
-  await page.evaluate(() => (window as any).__ga.setSpeed(0));
+  // A fight met on the way to it may come first (the walk's own aggro), or the frame of a pack the hero would not pull (#499), which is given its cautious pick
+  // and its share of the outing's budget back: the frame waited for comes when the walk to the rare is planned. The game is frozen in the page as it comes up.
+  await page.waitForFunction((kind) => {
+    const ga = (window as any).__ga;
+    const z = ga.game.zone;
+    const m = z.moment;
+    if (!m) return false;
+    if (m.kind !== kind) {
+      ga.game.dispatch({ type: 'roadChoice', id: m.id, pick: m.defaultPick });
+      z.roads.lastAt = -Infinity;
+      z.roads.raised = 0;
+      return false;
+    }
+    ga.setSpeed(0);
+    return true;
+  }, kind, { timeout: 90_000, polling: 100 });
+  await expect(page.locator('#roadMoment')).toBeVisible();
 }
 
 const open = (page: Page) => page.evaluate(() => { const m = (window as any).__ga.game.zone.moment; return m ? { id: m.id, t: m.t, kind: m.kind } : null; });

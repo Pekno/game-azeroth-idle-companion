@@ -39,7 +39,8 @@ const seconds = (ms: number): string => `${Math.round(ms / 1000)} s`;
 
 function lineOf(m: RoadMoment, metres: number | null): string {
   if (m.kind === 'camp') return 'Des joueurs ennemis campent sur ta route.';
-  if (m.kind === 'pack') return `${m.name} barre le chemin.`;
+  // (A pack's name lists its monsters, « 2 × Bloodsail Raider, Bloodsail Mage »: several bar the way.)
+  if (m.kind === 'pack') return `${m.name} ${/ × |, /.test(m.name) ? 'barrent' : 'barre'} le chemin.`;
   const near = metres !== null ? `à ${metres} m de ta route` : 'près de ta route';
   return `${m.name} est ${near}.`;
 }

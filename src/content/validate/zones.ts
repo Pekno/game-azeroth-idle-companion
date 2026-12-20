@@ -114,6 +114,10 @@ export const zones: Validator = (ctx) => {
         if (m.respawn != null && !(Number.isInteger(m.respawn) && (m.respawn as number) > 0)) err(`${mt}.respawn`, 'expected a positive whole number of seconds');
         else if (m.respawn == null && (m.rank === 'rare' || m.rank === 'rareElite')) err(`${mt}.respawn`, 'a rare needs its respawn timer (seconds)');
         if (m.detect != null && !(Number.isInteger(m.detect) && (m.detect as number) > 0)) err(`${mt}.detect`, 'expected a positive whole number of yards');
+        if (m.faction != null && !(Number.isInteger(m.faction) && (m.faction as number) >= 0)) err(`${mt}.faction`, 'expected a faction template id (a whole number)');
+        if (m.aggro != null && !['alliance', 'horde', 'none'].includes(m.aggro as never)) err(`${mt}.aggro`, `expected "alliance", "horde" or "none", not "${String(m.aggro)}"`);
+        if (m.assist != null && m.assist !== false) err(`${mt}.assist`, 'expected false, or nothing');
+        if (m.call != null && !(Number.isInteger(m.call) && (m.call as number) >= 0)) err(`${mt}.call`, 'expected a whole number of yards');
         if (!range(m.gold, 0)) err(`${mt}.gold`, 'expected [min, max] copper');
         if (!range(m.hp, 1)) err(`${mt}.hp`, 'expected [life at min level, life at max level]');
         if (m.shape != null && !MOB_SHAPES.includes(m.shape as never)) err(`${mt}.shape`, `unknown shape "${String(m.shape)}"`);
@@ -123,6 +127,7 @@ export const zones: Validator = (ctx) => {
         // An imported monster (npc:<entry>@<zone>) has its creature's combat sheet.
         const entry = /^(npc:\d+)@/.exec(m.id);
         if (entry && !(entry[1] in creatures)) err(`${mt}.id`, `no creature "${entry[1]}" in the world's creatures`);
+        if (entry && m.faction == null) err(`${mt}.faction`, 'an imported monster has its faction template id');
       });
       if (!normal) err(`${at}.mobs`, 'expected at least one monster that is not an elite');
       // Quest objectives point at this zone's monsters, of the right rank.

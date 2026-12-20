@@ -185,7 +185,8 @@ describe('running an order on the track (issue #500)', () => {
       for (let t = 0; t < 40 * MIN; t += 1000) {
         last = { xp: g.player.xp, gold: g.player.gold, level: g.player.level };
         g.advance(1000);
-        if (g.player.questsDone.includes(entry)) return { xp: g.player.xp - last.xp, gold: g.player.gold - last.gold, level: g.player.level - last.level };
+        // (the XP is a share of the level: rounded, the two games reach the hand-in from different shares and the subtraction's last bit differs)
+        if (g.player.questsDone.includes(entry)) return { xp: Math.round((g.player.xp - last.xp) * 1e9) / 1e9, gold: g.player.gold - last.gold, level: g.player.level - last.level };
       }
       throw new Error('never handed in');
     };

@@ -31,13 +31,14 @@ import { fightStart, revealPvp, frontTarget, pvpFlee, fightEnd, groupFell } from
 import { startInn, closeShop, innStep, openShop } from './inn.ts';
 import { restOrWait, queueShift, queueArrival, dropShift, beginCast, finishCast, startNode, startMeal } from './cast.ts';
 import { lootDone } from './loot.ts';
+import { held, resumeTrip } from './tripfight.ts';
 import { releaseSpirit, startMourn } from './mourn.ts';
-import { momentStep, raiseMoment } from './moments.ts';
+import { momentStep, raiseMoment, shunPack } from './moments.ts';
 import { startEvent, eventEnd, meetAdventurer } from './events.ts';
 import { zoneLeave, partnerQuest, declineInvite } from './invite.ts';
 import { applyOrder, endOrder, orderDone, orderStarted, orderStartedAt, orderTask } from './order.ts';
 import { learnAlong } from './discover.ts';
-import { setOff, arrive, travelStep, autoTravel, poorLine, homeFull, homeWorn } from './travel.ts';
+import { setOff, travelStep, autoTravel, poorLine, homeFull, homeWorn } from './travel.ts';
 
 const Z = CONFIG.zone;
 
@@ -114,7 +115,14 @@ export function nextStep(g: Game): void {
   if (!node) return endOuting(g);
   // A quest given up after its deaths: move on.
   if (node.failed) return stepDone(g);
-  if (node.kind === 'fight') return startFight(g);
+  if (node.kind === 'fight') {
+    // A pack on the way that the group would not pull and no moment asked about is gone around (moments.ts shunPack).
+    if (shunPack(g, node)) {
+      z.leg = null;
+      return stepDone(g);
+    }
+    return startFight(g);
+  }
   if (node.kind === 'rare') {
     // « Traquer »: the rare is not up. The hero waits at its spot up to `route.trackWaitMs`, then the goal ends (the stop is passed).
     if (node.goal && node.mob && !rareUp(g.player, node.mob)) {
@@ -224,8 +232,8 @@ export function startFight(g: Game): void {
  * Back from a dungeon: hero and companion only, full health, on the road where the group left it: the step reached, the
  * quest in hand, the hearthstone asked; the step being played when the dungeon called starts over (its fight, its
  * visitor). Called in on the way to the Town, the night is over (its errands were done then: townErrands): a new
- * outing. A trip asked before the run, or a flight under way when it was called in, is done by now: no flight, the
- * group in the new zone (landed there if it hadn't, its Town's errands done on the way in if it had: townErrands).
+ * outing. A trip asked before the run, or a flight under way when it was called in, goes on at the same mark of its
+ * route (#499): no free ride through a deadly zone; a pack it held at is met again, and an order on the track stays.
  */
 export function zoneReset(g: Game): void {
   const z = g.zone;
@@ -242,9 +250,15 @@ export function zoneReset(g: Game): void {
   g.loot = null;
   g.craftCast = null;
   stopDummy(g);
+  // A trip under way is kept where it stood (a pack it held at included: that meet is not won yet, so it is met again).
+  const trip = z.travel ? { t: z.travel.paused ?? z.t, shopDone: z.shopDone } : null;
   Object.assign(z, { phase: 'wait', t: 0, walk: 0, trainMs: 0, fight: null, event: null, moment: null, aroundMs: 0, invite: null, offer: null, shop: null, town: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
   if (home) newOuting(g);
-  if (z.travel) arrive(g);
+  if (z.travel && trip) {
+    delete z.travel.paused;
+    delete z.travel.fight;
+    Object.assign(z, { phase: 'travel', t: trip.t, shopDone: trip.shopDone });
+  }
   // A pending order is kept across the dungeon: its nodes are still on the track, or a fresh outing put them back (never twice: applyOrder does nothing while one is ahead).
   applyOrder(g);
   g.touch('party', 'pops', 'tracker');
@@ -281,7 +295,9 @@ export function zoneStep(g: Game, dt: number): void {
   autoTravel(g);
   poorLine(g);
   revealPvp(g);
-  if (z.travel && (z.phase === 'wait' || z.phase === 'rest')) setOff(g);
+  // A trip held for a fight on the way goes on once the group is back on the road (after a death, the meal and the ghost run).
+  if (z.phase === 'wait' && held(g)) resumeTrip(g);
+  if (z.travel && !held(g) && (z.phase === 'wait' || z.phase === 'rest')) setOff(g);
   else if (z.phase === 'wait' || z.phase === 'rest') {
     if (z.hearth) startInn(g, 'hearth');
     else if (homeFull(g)) startInn(g, 'full');

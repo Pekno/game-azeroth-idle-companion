@@ -26,6 +26,7 @@ import { masteryKnown, masteryOf, pvpMasteryOf } from './mastery.ts';
 import { buildCount, buildPoints, canLearn, learnTalentsBlock, pointsAt } from './talents.ts';
 import { takeBlock } from './quest-items.ts';
 import { rareLeftAll } from './rares.ts';
+import { spawnLeftAll } from './spawn-state.ts';
 import type { ContactSave, GuildMember, Mate, Player, RollPolicy, Trait } from './types.ts';
 import { SLOTS } from './types.ts';
 
@@ -510,6 +511,8 @@ export function fingerprint(g: Game): string {
     factions: [p.reputations, p.tabards, p.tabard, p.potions, p.factionItems, p.mount, ...(p.attuned.length ? [p.attuned] : [])],
     // The rares killed, the time before each is back, and the zones' collections completed.
     rares: [p.rares, rareLeftAll(p), p.collections],
+    // The spawn points down (only a hero who has killed one: the others' fingerprint is what it was).
+    ...(Object.keys(p.spawnBack).length ? { spawns: spawnLeftAll(p) } : {}),
     // The gathering professions learned, and the crafts (only a hero who has one: the others' fingerprint is what it was).
     professions: p.professions,
     ...(Object.keys(p.crafts).length || p.recipes.length || p.craftQueue.length || Object.keys(p.craftCds).length ? { crafts: [p.crafts, p.recipes, p.craftCds, p.craftQueue, g.rng.craft.state, g.craftCast] } : {}),

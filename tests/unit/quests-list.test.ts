@@ -175,7 +175,7 @@ describe('where a hero is sent', () => {
   it('with « Voyager automatiquement vers la meilleure zone », a hero with no quest left in their zone sets off for one of their level that has some', () => {
     const barrens = zone(17);
     const make = () => {
-      const g = hero('orc', 'Guerrier', 'zone:17', 20);
+      const g = hero('orc', 'Guerrier', 'zone:17', 30); // (At 20 the trip's fights, priced since #499, keep him grinding in the Barrens, where he still earns: he sets off once the zone is grey)
       g.player.questsDone = questsFor(g, barrens).map(questEntry).sort((a, b) => a - b);
       return g;
     };

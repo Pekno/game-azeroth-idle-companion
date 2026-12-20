@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, cloneContent, trainedSave } from './helpers/content.ts';
 import { holdTask, taskOf } from './helpers/quests.ts';
+import { autoTravelTo } from '../../src/sim/zone/travel.ts';
+import { zoneById } from '../../src/content/index.ts';
 import type { QuestDef, ZoneDef } from '../../src/content/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { territory } from '../../src/sim/pvp.ts';
 import { questEntry } from '../../src/sim/quests.ts';
-import { bestWork, planWork, questWorkMs, offersAt } from '../../src/sim/zone.ts';
+import { travelTo, tripTo, bestWork, planWork, questWorkMs, offersAt } from '../../src/sim/zone.ts';
 import { enderZones } from '../../src/sim/zone/where.ts';
 import { fightable, noteOutingDeath, workable } from '../../src/sim/zone/danger.ts';
-import { basePace, inTown } from '../../src/sim/zone/plan.ts';
+import { basePace, inTown, tripFights } from '../../src/sim/zone/plan.ts';
 import { planQuest } from '../../src/sim/zone/quests.ts';
 import type { ZoneTask } from '../../src/sim/zone/types.ts';
 import { suggestZone } from '../../src/sim/zone/track.ts';
@@ -38,7 +40,8 @@ describe('planWork', () => {
         expect(bestWork(g).id).toBe(plan.zone.id);
       }
     }
-  });
+    // 16 cold plans: each one prices every candidate trip's fights (#499), about 3 s at level 60 and 24 s in all on a runner.
+  }, 90_000);
 
   it('a new hero stays in the zone he starts in: its offers are the work, and standing there costs no trip', () => {
     const g = hero(1, 'humain');
@@ -187,6 +190,8 @@ describe('the decisions', () => {
     expect(zones.length).toBe(2);
     const g = bareGame(22, []);
     const tasks = zones.map((z) => handIns(g0, z).slice(0, 4).map((d) => doneTask(g, d, z)));
+    // (The zones stand empty here: #499 prices a trip's fights and refuses a way through a skull, which this test, about the work, leaves out.)
+    for (const z of g.content.zones) z.spawns = undefined;
     const first = planWork(g);
     expect(zones.map((z) => z.id).sort()).toEqual(first.ranked.filter((c) => c.hands === 4).map((c) => c.zone.id).sort());
     // He goes to the first and hands in what stands there: it is no work any more, the other stays.
@@ -274,6 +279,8 @@ describe('a hero who has died out of every zone of his level', () => {
       for (let i = 0; i < CONFIG.zone.death.outingMax; i++) noteOutingDeath(g);
     }
     expect(band.every((z) => !fightable(g, z))).toBe(true);
+    // (He stands in the first of the band: the ways from the last one cross skulls, which the planner refuses, #499.)
+    g.player.zone = band[0].id;
     const plan = planWork(g);
     expect(band.filter((z) => fightable(g, z)).length).toBe(1);
     expect(plan.ranked.some((c) => band.some((z) => z.id === c.zone.id) && c.gain > 0)).toBe(true);
@@ -319,5 +326,55 @@ describe('a hero who earns nothing where he stands', () => {
     expect(earns(plan.zone.id)).toBeGreaterThanOrEqual(earns(g.zoneDef().id));
     const anyEarns = CONTENT.zones.some((z) => fightable(g, z) && territory(g, z) !== 'enemy' && basePace(g, z) > 0);
     if (anyEarns && earns(g.zoneDef().id) === 0) expect(basePace(g, plan.zone)).toBeGreaterThan(0);
+  });
+});
+
+/* Step 11 of #499: the planner prices a trip's fights and refuses a way through a skull; an order of the player's is not refused. */
+describe('a trip’s fights in the plan', () => {
+  const BARRENS = 'zone:17';
+  const SK = CONFIG.zone.plan as { skullLevels: number };
+  const orc = (level = 10): Game => {
+    const g = new Game({ seed: 3, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Voleur' }), gold: 0 } });
+    g.settings.invitePolicy = 'none';
+    g.player.level = level; // (a level-1 hero's path goes round every camp and meets nothing, #499 step 6)
+    return g;
+  };
+
+  it('a trip with packs prices more than its bare walk', () => {
+    const g = orc();
+    const trip = tripTo(g, zoneById(CONTENT, BARRENS)!)!;
+    const f = tripFights(g, trip);
+    expect(f.ms).toBeGreaterThan(0);
+    const c = planWork(g).ranked.find((x) => x.zone.id === BARRENS);
+    if (c) expect(c.tripMs).toBe(trip.ms + f.ms);
+  });
+
+  it('refuses a way through a pack skullLevels above the hero for the planner, and not for an order', () => {
+    const g = orc();
+    const trip = tripTo(g, zoneById(CONTENT, BARRENS)!)!;
+    const old = SK.skullLevels;
+    try {
+      // A level-17 human: zones of his band are ranked with their trips' fights priced.
+      const l17 = (): Game => hero(21, 'humain', 17);
+      const h17 = l17();
+      const far = planWork(h17).ranked.filter((c) => c.zone.id !== h17.zoneDef().id && tripFights(h17, tripTo(h17, c.zone)!).ms > 0).map((c) => c.zone.id);
+      expect(far.length).toBeGreaterThan(0);
+      SK.skullLevels = -99; // (every pack counts as a skull)
+      expect(tripFights(g, trip).skull).toBe(true);
+      const kept = planWork(l17()).ranked.map((c) => c.zone.id);
+      expect(far.filter((id) => kept.includes(id))).toEqual([]);
+      expect(autoTravelTo(g)).not.toBe(BARRENS);
+      expect(travelTo(g, BARRENS)).toBe(true);
+      expect(g.zone.travel?.to).toBe(BARRENS);
+      SK.skullLevels = old;
+      // (As configured, the planner keeps a zone only when its trip's walks meet no skull.)
+      const h = orc();
+      for (const c of planWork(h).ranked) {
+        const t = c.zone.id === h.zoneDef().id ? null : tripTo(h, c.zone);
+        if (t) expect(tripFights(h, t).skull, c.zone.id).toBe(false);
+      }
+    } finally {
+      SK.skullLevels = old;
+    }
   });
 });

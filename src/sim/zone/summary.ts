@@ -52,7 +52,8 @@ export function endSum(g: Game, how: InnWhy): void {
   const met = {
     handedIn: z.tally.handedIn - s.handedIn,
     inLog: z.log.filter((t) => !t.done).length,
-    fights: z.track.slice(0, z.outing).filter((n) => n.met).length,
+    // (the monsters met and fought: not the resource nodes the walk met, #499, nor what he went around)
+    fights: z.track.slice(0, z.outing).filter((n) => n.met && n.kind === 'fight' && !n.failed && !n.around).length,
     gathers: s.gathers,
     rares: raresKilled(g) - s.rares,
   };

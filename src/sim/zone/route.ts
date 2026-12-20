@@ -4,6 +4,7 @@ import { CONFIG } from '../config.ts';
 import { linesFrom, nodeById, zoneNodes } from '../flights.ts';
 import type { Game } from '../game.ts';
 import { homeWalkMs, roadK } from '../mount.ts';
+import { crossGround } from './cross.ts';
 import { routeBetween, routeMs } from './path.ts';
 import { mapOfZone, type PlaceAt } from './places.ts';
 import { boardWaitMs, boardingPoint, ridable, type Place } from './transport.ts';
@@ -26,8 +27,9 @@ const RUN = CONFIG.zone.pace.runYps;
  *   times and the fares add;
  * - **a transport's ride** from a dock to the other (the real wait for it at the clock the hero reaches the dock, `boardWaitMs`, and its `rideMs`), boarded from its pier, dry (`boardingPoint`);
  * - **the ground** between two places of one continent: inside one zone the walk grid's path when one end is the start, a goal or a dock (the paths of #286), else the straight line at the run speed
- *   (`pace.runYps`, divided by the hero's mount or road spell: `roadK`). **Between two zones the ground is the straight line**: the walk grids stop at their zone's border and no cross-border join of
- *   them exists (the flight-trips branch did the same). It is one function (`groundMs`), so a real way can replace it. An island zone (`flight.islands`: Teldrassil) has none out of itself: it is
+ *   (`pace.runYps`, divided by the hero's mount or road spell: `roadK`). **Between two zones** the walk grids stop at their border: the Dijkstra prices the straight line (a path over a grid for every pair of places across the continent would be a search each); the walk it chooses is then
+ *   cut where one zone's ground ends and the next's begins and each stretch is walked over its own grid (`cross.ts`, #499), when an end is exact (the start, a goal, a dock), the straight line when a stretch
+ *   has no way. The legs' time and the route's follow the real walk. An island zone (`flight.islands`: Teldrassil) has none out of itself: it is
  *   left by its transport.
  * A hero who knows no master at the destination reaches it on foot from the nearest known place (the first time in a zone: Classic's way, from a neighbour or by the boat) and learns its masters on
  * arrival. A flight needs the fare in the purse: short of it the hero walks (`walkedFor`), and the boats are free.
@@ -176,6 +178,7 @@ export function routeFrom(g: Game, from: Stop, goals: readonly Stop[], startMs: 
   const path: Edge[] = [];
   for (let v = end; prev[v]; v = prev[v]!.from) path.unshift(prev[v]!);
   const legs: RouteLeg[] = [];
+  let total = ms[end];
   for (const e of path) {
     const a = nodes[e.from];
     const b = nodes[e.to];
@@ -194,10 +197,13 @@ export function routeFrom(g: Game, from: Stop, goals: readonly Stop[], startMs: 
       legs.push({ kind: 'ride', ms: t.rideMs[de], from: a.name, to: b.name, by: t.kind, transport: t.id });
     } else if (e.ms > 0) {
       const learn = passed(g, a.place, b.place);
-      legs.push({ kind: 'walk', ms: e.ms, from: a.name, to: b.name, yd: Math.round(e.yd), fromAt: [a.place.at[0], a.place.at[1]], toAt: [b.place.at[0], b.place.at[1]], ...(learn.length ? { learn } : {}) });
+      // A walk from one zone into another is walked over the grids of the zones it crosses, when one end is exact (the line stays straight where a stretch has no way).
+      const cross = a.place.zone && b.place.zone && a.place.zone !== b.place.zone && (a.exact || b.exact) ? crossGround(g, a.place, b.place, k) : null;
+      if (cross) total += cross.ms - e.ms;
+      legs.push({ kind: 'walk', ms: cross?.ms ?? e.ms, from: a.name, to: b.name, yd: Math.round(cross?.yd ?? e.yd), fromAt: [a.place.at[0], a.place.at[1]], toAt: [b.place.at[0], b.place.at[1]], ...(learn.length ? { learn } : {}), ...(cross ? { pieces: cross.pieces } : {}) });
     }
   }
-  return { ms: ms[end], fare: fare[end], legs, goal: end - goalAt };
+  return { ms: total, fare: fare[end], legs, goal: end - goalAt };
 }
 
 /** A copy of a route (the saved one and the played one are never the same object). */

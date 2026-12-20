@@ -10,6 +10,7 @@ import { CW, fogMask, SCALE, type Fog } from './dungeon-map.ts';
 import { type Ctx2D } from './pixel.ts';
 import { heroWorld } from './scene-zone.ts';
 import { routeLine, routeMet } from '../sim/zone/stops.ts';
+import { nearNodes } from '../sim/zone/spawns.ts';
 import { destination, heroPlace, pictureStep, placeOn, zoneMapMarks, type HeroPlace, type Pt, type SegKind } from './zone-marks.ts';
 
 /** The minimap canvas's side: 3 canvas pixels per minimap pixel (56 × 3), smoothed and shown in its 112-px box. */
@@ -88,7 +89,7 @@ function drawArrow(c: Ctx2D, k: number, ghost: boolean, casting: boolean): void 
 }
 
 /** Each kind of mark's height in screen pixels on the minimap (the client's own icons, a little smaller than its tracking markers: the minimap here is 112 px). */
-const MARK_H: Record<string, number> = { inn: 12, flight: 12, vendor: 10, giver: 16, ender: 16, incomplete: 16, objective: 10, dest: 14 };
+const MARK_H: Record<string, number> = { inn: 12, flight: 12, vendor: 10, giver: 16, ender: 16, incomplete: 16, objective: 10, dest: 14, node: 10 };
 
 /** An icon of the client's, centred on a canvas point, `h` screen pixels tall (a minimap pixel is 2 screen pixels: `k` canvas pixels the picture's pixel, `k / 2` a screen pixel). */
 function icon(c: Ctx2D, id: string, x: number, y: number, h: number, k: number): void {
@@ -203,6 +204,18 @@ function drawQuestMarks(c: Ctx2D, game: Game, box: readonly number[], at: [numbe
   c.imageSmoothingEnabled = smooth;
 }
 
+/** The tracking pictures of a gatherer's nodes: the client's world-quest glyphs the outing bar's pins use (ui-spec.ts roadVein, roadHerb). */
+const NODE_ICON = { mining: 'roadVein', herbalism: 'roadHerb' } as const;
+
+/** The gatherer's nodes near him (`nearNodes`), inside the round map only, under the route and the other marks. A hero without the profession has none; the zone map draws none. */
+function drawNodes(c: Ctx2D, game: Game, to: (p: readonly number[]) => [number, number], mid: number, k: number): void {
+  for (const { p, prof } of nearNodes(game)) {
+    const [x, y] = to(p.at);
+    if (Math.hypot(x - mid, y - mid) > mid * 0.92) continue;
+    icon(c, NODE_ICON[prof], x, y, MARK_H.node, k);
+  }
+}
+
 /** The route of the outing (#481, step 12) under the marks: a thin pale line through the stops ahead, the swords where the fights on the way are met; clipped to the round map. */
 function drawRoute(c: Ctx2D, game: Game, to: (p: readonly number[]) => [number, number], mid: number, rim: number, k: number): void {
   const line = routeLine(game);
@@ -261,6 +274,7 @@ function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, nu
     c.restore();
     held = inside ? [dx, dy] : cut.pts[cut.pts.length - 1];
   }
+  drawNodes(c, game, to, mid, k);
   drawRoute(c, game, to, mid, rim, k);
   for (const m of zoneMapMarks(game)) {
     if (!m.ic || m.kind === 'graveyard' || m.kind === GREY_KIND || QUEST_KINDS.includes(m.kind)) continue;

@@ -3,6 +3,7 @@ import type { Content } from '../content/types.ts';
 import type { ContactSave, FormerSave, Item, MemberSave, Player, SlotKey } from '../sim/types.ts';
 import { defaultSave } from '../sim/player.ts';
 import { rareLeftAll } from '../sim/rares.ts';
+import { spawnLeftAll } from '../sim/spawn-state.ts';
 import { ROLES, SLOTS } from '../sim/types.ts';
 import type { ItemV2, MemberV2, OutingSave, RosterV5, SaveSource, SaveV1, SaveV2, SaveV3, SaveV4, SideSave } from './schema.ts';
 import { LEGACY_KEYS, SAVE_KEY } from './schema.ts';
@@ -362,6 +363,7 @@ export function toSave(p: Player, outing: OutingSave | null = null, savedAt = 0)
     formBars: Object.fromEntries(Object.entries(p.formBars).map(([form, bar]) => [form, [...bar]])),
     rares: { ...p.rares },
     rareDown: Object.fromEntries(Object.entries(rareLeftAll(p)).map(([id, ms]) => [id, Math.max(1, Math.round(ms))])),
+    spawnDown: spawnLeftAll(p),
     posture: p.posture,
     totems: { ...p.totems },
     poisons: { ...p.poisons },

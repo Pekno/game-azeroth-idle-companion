@@ -31,6 +31,12 @@ describe('road moment view', () => {
     expect(v.countdown).toBe('Contourner dans 10 s');
     expect(v.pct).toBe(100);
   });
+  it('says who bars the way: an elite alone, or a pack by its names', () => {
+    const pack = (name: string): RoadMoment => ({ id: 3, kind: 'pack', step: 1, name, defaultPick: 'around', t: 0, dur: 10_000, options: [opt('around', 'Contourner', 2000, 0), opt('fight', 'Combattre', 48_000, 3)] });
+    expect(roadMomentView(pack('Hogger'))!.line).toBe('Hogger barre le chemin.');
+    expect(roadMomentView(pack('Kobold Miner, Narg the Taskmaster'))!.line).toBe('Kobold Miner, Narg the Taskmaster barrent le chemin.');
+    expect(roadMomentView(pack('2 × Bloodsail Raider'))!.line).toBe('2 × Bloodsail Raider barrent le chemin.');
+  });
   it('counts down', () => {
     const v = roadMomentView(rare)!;
     expect(v.countdown).toBe('Continuer dans 6 s');

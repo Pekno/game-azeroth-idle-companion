@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { bootStory, townSave, endStory, STORY_TIMEOUT } from './playthrough/fixture.ts';
+import { bootStory, townSave, endStory, lowCamp, STORY_TIMEOUT } from './playthrough/fixture.ts';
 import { bagAndTown } from './playthrough/steps/07-bag-and-town.ts';
 import { trainersAndFood } from './playthrough/steps/08-trainers-and-food.ts';
 import { hearthstoneForgeAndDeath } from './playthrough/steps/09-hearthstone-forge-and-death.ts';
@@ -15,7 +15,9 @@ test('story: the Town', async ({ page }) => {
   test.setTimeout(STORY_TIMEOUT);
   const ctx = await bootStory(page, townSave());
   // On the road, in the first fight of the outing: the night step below puts the group on the last step of the track under way.
-  // (The first walk is the real one of #285, from the inn to a camp, a minute or two at ×1: hurried at ×8, then back to ×1.)
+  // (The road is the valley's, where a level-3 hero would be: `lowCamp`. Its first walk is a real one of #285, to a camp nearby, some twenty seconds at ×1: hurried at ×8,
+  // then back to ×1.)
+  await lowCamp(page);
   await page.evaluate(() => (window as any).__ga.setSpeed(8));
   await page.waitForFunction(() => (window as any).__ga.game.zone.phase === 'fight', undefined, { timeout: 60_000 });
   await page.evaluate(() => (window as any).__ga.setSpeed(1));

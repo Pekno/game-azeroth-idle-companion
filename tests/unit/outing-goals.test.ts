@@ -201,6 +201,7 @@ describe('the outing goals in the sim', () => {
     const g = hero(12, 5);
     g.takeEvents();
     let ends = 0;
+    let best = 0;
     for (let i = 0; i < (90 * 60_000) / CONFIG.tickMs && ends < 2; i++) {
       autopilot(g, {});
       const s = g.zone.sum && { t: g.zone.sum.t, xp: g.zone.sum.xp, gold: g.zone.sum.gold };
@@ -215,10 +216,12 @@ describe('the outing goals in the sim', () => {
         expect(e.ms).toBeLessThanOrEqual(g.time - s!.t);
         expect(e.xp).toBe(Math.round(xpTotal(g.player.level, g.player.xp) - s!.xp));
         expect(e.gold).toBe(Math.max(0, g.player.gold - s!.gold));
-        expect(e.xp).toBeGreaterThan(0);
+        best = Math.max(best, e.xp);
       }
     }
     expect(ends).toBeGreaterThan(0);
+    // (An outing can kill nothing since #499: the walk fights only the monsters that attack him, and this one's first, a level 5's stroll over Elwynn's mines, meets none.)
+    expect(best).toBeGreaterThan(0);
   }, 300_000);
 
   it('the reason: the route dropped is `stuck`, a log with nothing to work is `dry`, a hearth is as called; the report counts them', () => {

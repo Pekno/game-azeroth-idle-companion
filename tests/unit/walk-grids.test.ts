@@ -8,6 +8,7 @@ import { bit, encodeWalkGrids, packPlane, parseWalkGrids, STEP_DIRS, WALK_CELL }
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { legMs, rideOf, routeAt, routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
+import { aggroYd, zonePoints } from '../../src/sim/zone/spawns.ts';
 import { ensureLeg, finishLeg, heroAt, heroNow, legProgress } from '../../src/sim/zone/walk.ts';
 import { stepWaitMs } from '../../src/sim/mount.ts';
 import { zonePlaces } from '../../tools/walk-grids/places.ts';
@@ -653,5 +654,44 @@ describe('a leg of the outing', () => {
     expect(heroNow(g)).toEqual(routeAt(leg.route!, g.zone.t, 1));
     finishLeg(g);
     expect(heroAt(g)).toEqual(leg.to);
+  });
+});
+
+describe('the paths go around the camps that out-level the hero (#499, step 6)', () => {
+  const grid = GRIDS['zone:12'];
+  const zd = CONTENT.zones.find((z) => z.id === 'zone:12')!;
+  const standable = (p: Pt): boolean => {
+    const [r, c] = cellAt(grid, p);
+    return r >= 0 && c >= 0 && r < grid.rows && c < grid.cols && !!bit(grid.pass, r * grid.cols + c) && !bit(grid.water, r * grid.cols + c);
+  };
+  // A camp with open ground 150 yards each side of it along the x axis: the straight line between the two ends runs through it.
+  const found = zonePoints(zd).map((p) => ({ p, a: [p.at[0] - 150, p.at[1]] as Pt, b: [p.at[0] + 150, p.at[1]] as Pt })).find(({ p, a, b }) => {
+    if (!standable(a) || !standable(b) || !standable(p.at)) return false;
+    const mid = (p.mob.level[0] + p.mob.level[1]) / 2;
+    return mid >= 3 && mid <= 40;
+  })!;
+  const lvl = (mid: number): Game => ({ content: CONTENT, player: { zone: 'zone:12', level: mid } }) as unknown as Game;
+  const mid = Math.round((found.p.mob.level[0] + found.p.mob.level[1]) / 2);
+
+  it('bends around a camp 5 levels above him, longer than the way of a hero who out-levels it', () => {
+    const wary = routeBetween(lvl(mid - 5), found.a, found.b)!;
+    const bold = routeBetween(lvl(mid + 10), found.a, found.b)!;
+    expect(wary.yd).toBeGreaterThan(bold.yd);
+    // The danger is a cost on the path: the real yards are reported, and the way keeps clear of the camp's aggro range.
+    const range = aggroYd(found.p.mob, mid - 5);
+    const near = (r: ReturnType<typeof routeBetween>): number => Math.min(...r!.pts.map((q) => straight(q, found.p.at)));
+    expect(near(wary)).toBeGreaterThan(near(bold));
+    expect(near(wary)).toBeGreaterThan(Math.min(range, 150) * 0.5);
+  });
+
+  it('does not bend for a gray monster (10 levels under him) and comes back the same for the same inputs', () => {
+    const gray = routeBetween(lvl(mid + 10), found.a, found.b)!;
+    const grayAgain = routeBetween(lvl(mid + 10), found.a, found.b)!;
+    expect(grayAgain.pts).toEqual(gray.pts);
+    // No overlay for him: the way is the one of a hero far above (also none), and shorter than the way of a wary one.
+    expect(routeBetween(lvl(mid + 40), found.a, found.b)!.pts).toEqual(gray.pts);
+    expect(gray.yd).toBeLessThan(routeBetween(lvl(mid - 5), found.a, found.b)!.yd);
+    const a = routeBetween(lvl(mid - 5), found.a, found.b)!;
+    expect(routeBetween(lvl(mid - 5), found.a, found.b)!.pts).toEqual(a.pts);
   });
 });

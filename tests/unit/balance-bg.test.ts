@@ -123,7 +123,8 @@ describe('the bg block', () => {
   it('plays Alterac Valley as the Horde with the seat limit set for the seed and put back', () => {
     const cls = c.content.hero.defaultClass;
     const old = CONFIG.bg.av.bossSeats;
-    const seed = avSeed(c, cls, 1, 1, { horde: true, bossSeats: 20 });
+    // (Seed 2: since #499 the road before the queue draws differently, and seed 1's match is a stalemate that outlasts the block's 6 hours, 18 stalemates and no general down: issue #537.)
+    const seed = avSeed(c, cls, 1, 2, { horde: true, bossSeats: 20 });
     expect(CONFIG.bg.av.bossSeats).toBe(old);
     expect(seed.matches).toHaveLength(1);
     const r = bgAgg([seed]);

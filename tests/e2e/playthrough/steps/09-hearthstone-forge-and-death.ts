@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { SHOTS, closeOpen, onStage, setSpeed, type Ctx, need } from '../fixture.ts';
+import { SHOTS, closeOpen, lowCamp, onStage, setSpeed, type Ctx, need } from '../fixture.ts';
 
 export async function hearthstoneForgeAndDeath(ctx: Ctx): Promise<void> {
   const { page, trip, bag, stone, chat, shop, tab, tabPage } = need(ctx, 'trip', 'bag', 'stone', 'chat', 'shop', 'tab', 'tabPage');
@@ -11,12 +11,7 @@ export async function hearthstoneForgeAndDeath(ctx: Ctx): Promise<void> {
   // (With the real walks, #285, the pull is among the camps near the hero, and the night's inn is by level 6 boars: a level-3 staged hero would die to them, and this
   // step looks at the stone, not at a death. The group is walked to the camp of the zone's lowest monsters, as the road would have led a level-3 hero, and the fight
   // waited for is with a monster their level can meet.)
-  await page.evaluate(() => {
-    const g = (window as any).__ga.game;
-    const low = [...g.zoneDef().mobs].filter((m: { at?: number[][] }) => m.at?.length).sort((a: { level: number[] }, b: { level: number[] }) => a.level[0] - b.level[0])[0];
-    g.zone.at = [low.at[0][0], low.at[0][1]];
-    g.zone.leg = null;
-  });
+  await lowCamp(page);
   await setSpeed(page, 8);
   await expect.poll(() => page.evaluate(() => {
     const g = (window as any).__ga.game;

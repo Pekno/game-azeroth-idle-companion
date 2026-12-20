@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { game } from './helpers/content.ts';
+import { gatherPoint, nearNodes, nodePoints } from '../../src/sim/zone/spawns.ts';
 import { arrowWidth, heading, minimapArrowState, MINIMAP_PX, minimapDensity, zoneWindow } from '../../src/render/minimap.ts';
 
 describe('minimap density', () => {
@@ -99,5 +101,36 @@ describe('world map hero pin (issue #411)', () => {
     const p = heroPin(m, 'z', { w: 80, h: 80 }, { w: 4, h: 2 })!;
     expect(p).toEqual({ left: 40 - 40, top: 40 - 20, w: 80, h: 40 });
     expect(heroPin(m, 'nope', { w: 80, h: 80 }, { w: 4, h: 2 })).toBeNull();
+  });
+});
+
+describe('the minimap\'s nodes (#499)', () => {
+  function herbGame() {
+    for (const z of ['zone:12', 'zone:14', 'zone:17', 'zone:40', 'zone:44']) {
+      const g = game(5, { zone: z, level: 30 });
+      if (nodePoints(g.zoneDef()).some((p) => p.node.prof === 'herbalism' && p.pool < 0)) return g;
+    }
+    throw new Error('no zone with herb points');
+  }
+
+  it('gives a herbalist his herb points and a hero without the profession none', () => {
+    const g = herbGame();
+    expect(nearNodes(g)).toEqual([]);
+    g.player.professions.herbalism = { skill: 300, max: 300 };
+    const near = nearNodes(g);
+    expect(near.length).toBeGreaterThan(0);
+    expect(near.every((n) => n.prof === 'herbalism')).toBe(true);
+    // No ore for a herbalist.
+    expect(near.some((n) => n.p.node.prof === 'mining')).toBe(false);
+  });
+
+  it('leaves a down point out until its respawn', () => {
+    const g = herbGame();
+    g.player.professions.herbalism = { skill: 300, max: 300 };
+    const p = nearNodes(g).find((n) => n.p.pool < 0)!.p;
+    gatherPoint(g, g.player.zone, p.i);
+    expect(nearNodes(g).map((n) => n.p.i)).not.toContain(p.i);
+    g.time += (p.respawnMax + 1) * 1000;
+    expect(nearNodes(g).map((n) => n.p.i)).toContain(p.i);
   });
 });

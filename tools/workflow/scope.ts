@@ -189,6 +189,7 @@ export const SCOPE: readonly ScopeRule[] = [
   },
   { paths: ['src/sim/goals.ts'], e2e: ['story-town', 'offline', 'trade-window'], blocks: ['zone', 'offline'], why: 'the Town goals the summary and the tracker offer' },
   { paths: ['src/sim/rares.ts', 'src/sim/config/rare.ts'], e2e: ['story-windows'], blocks: ['rares', 'climb'], why: 'the rare spawns and their collection (fought on the climb’s roads, their purses)' },
+  { paths: ['src/sim/spawn-state.ts'], e2e: ['story-windows'], blocks: ['zone', 'climb'], why: 'the spawn points down per zone (the fights an outing meets, their respawns)' },
   { paths: ['src/sim/mount.ts', 'src/sim/config/mount.ts'], e2e: ['riders-and-partners', 'trade-window'], blocks: ['zone', 'rep', 'climb'], why: 'mounts and their prices (the climb’s mount arm buys one)' },
   { paths: ['src/sim/group-kick.ts'], e2e: ['story-zone', 'story-dungeon', 'raid'], blocks: ['rolls', 'dungeons', 'climb'], why: 'the kick votes (the climb’s dungeon arm): the finder’s (the ninja’s, the group’s on the hero), the zone group’s and the raid’s seat' },
   { paths: ['src/sim/loot.ts', 'src/sim/loot-conditions.ts', 'src/sim/commission.ts', 'src/sim/loot-table.ts', 'src/sim/loot-window.ts', 'src/sim/config/loot.ts', 'src/sim/wishlist.ts', 'src/sim/config/wishlist.ts'], e2e: ['story-zone', 'story-dungeon', 'gathering'], blocks: ['rolls', 'dungeons', 'set', 'climb'], why: 'loot tables, rolls and the wishlist: the climb’s gear and gold (the set farm is heavy)' },
