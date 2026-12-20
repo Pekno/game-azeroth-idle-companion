@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
 import { inPool } from '../../src/sim/zone/pools.ts';
+import { heroSide } from '../../src/sim/loot-conditions.ts';
 import { aggroYd, attacksOnSight, killPoint, meetAlong, pointUp, questCamps, zonePoints } from '../../src/sim/zone/spawns.ts';
 
 const ELWYNN = 'zone:12';
@@ -131,7 +132,7 @@ describe('spawn points and the aggro rule (#481 step 2)', () => {
   it("a creature with detect 10 pulls from 10 + the level difference", () => {
     const g = elwynn(5);
     const zd = g.zoneDef();
-    const p = zonePoints(zd).find((q) => q.set === undefined && q.mob.rank !== 'elite' && q.mob.rank !== 'rare' && q.mob.rank !== 'rareElite')!;
+    const p = zonePoints(zd).find((q) => q.set === undefined && q.mob.rank !== 'elite' && q.mob.rank !== 'rare' && q.mob.rank !== 'rareElite' && attacksOnSight(q.mob, heroSide(g)))!;
     const orig = p.mob.detect;
     p.mob.detect = 10;
     try {
@@ -181,10 +182,11 @@ describe('spawn points and the aggro rule (#481 step 2)', () => {
     expect(meetAlong(rg, rl).some((m) => m.pack.some((q) => q.i === rp.i))).toBe(false);
   });
 
-  it('monsters that stand together come as one pack, and a down member is not in it', () => {
+  it('monsters of one faction that stand together come as one pack (the call for help), and a down member is not in it', () => {
     const g = game(7, { zone: ELWYNN, level: 20 });
     const zd = g.zoneDef();
-    const ok = (q: ReturnType<typeof zonePoints>[number]) => q.set === undefined && !q.mob.rank && inPool(g, ELWYNN, 'm', q);
+    // Monsters that attack him on sight and answer a call at the usual 10 yards.
+    const ok = (q: ReturnType<typeof zonePoints>[number]) => q.set === undefined && !q.mob.rank && inPool(g, ELWYNN, 'm', q) && attacksOnSight(q.mob, heroSide(g)) && q.mob.assist !== false && q.mob.call === undefined;
     const pts = zonePoints(zd).filter(ok);
     const d = (a: { at: [number, number] }, b: { at: [number, number] }) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]);
     const near = (a: (typeof pts)[number], r: number) => zonePoints(zd).filter((q) => q.i !== a.i && d(a, q) <= r);
@@ -192,7 +194,7 @@ describe('spawn points and the aggro rule (#481 step 2)', () => {
     // Two points 8 yards apart, no third within 10 of either: one pack of 2.
     let pair: [(typeof pts)[number], (typeof pts)[number]] | undefined;
     for (const a of pts) {
-      const b = near(a, 8).find((q) => ok(q));
+      const b = near(a, 8).find((q) => ok(q) && q.mob.faction === a.mob.faction);
       if (b && near(a, 10).length === 1 && near(b, 10).length === 1) { pair = [a, b]; break; }
     }
     expect(pair).toBeTruthy();
@@ -217,5 +219,31 @@ describe('spawn points and the aggro rule (#481 step 2)', () => {
     const two = meetAlong(g2, [far![0].at, far![1].at]);
     expect(two.find((h) => h.pack.some((m) => m.i === far![0].i))!.pack).toHaveLength(1);
     expect(two.find((h) => h.pack.some((m) => m.i === far![1].i))!.pack).toHaveLength(1);
+  });
+
+  it('a neighbour of another faction, or one that never answers a call, is not in the pack (CMaNGOS: CanAssistTo)', () => {
+    type P = ReturnType<typeof zonePoints>[number];
+    const d = (a: P, b: P) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]);
+    const line = (q: [number, number]): [number, number][] => [[q[0] - 1, q[1]], [q[0] + 1, q[1]]];
+    // In any zone: a monster that attacks on sight with, 8 yards away, one that attacks too but would not come (`why`).
+    const lone = (why: (a: P, b: P) => boolean): void => {
+      for (const zd of CONTENT.zones) {
+        const g = game(7, { zone: zd.id, level: 60 });
+        const ok = (q: P) => q.set === undefined && !q.mob.rank && inPool(g, zd.id, 'm', q) && attacksOnSight(q.mob, heroSide(g));
+        const pts = zonePoints(zd).filter(ok);
+        for (const a of pts) {
+          if (a.mob.call !== undefined) continue;
+          const b = pts.find((q) => q.i !== a.i && d(a, q) <= 8 && why(a, q));
+          if (!b) continue;
+          const hit = meetAlong(g, line(a.at)).find((h) => h.p.i === a.i);
+          if (!hit) continue;
+          expect(hit.pack.map((m) => m.i)).not.toContain(b.i);
+          return;
+        }
+      }
+      throw new Error('no such pair in the world');
+    };
+    lone((a, b) => b.mob.faction !== a.mob.faction);
+    lone((a, b) => b.mob.faction === a.mob.faction && b.mob.assist === false);
   });
 });

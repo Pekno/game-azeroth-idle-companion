@@ -69,7 +69,8 @@ describe('where the hero stands', () => {
 
   it('keeps it through the outing and saves it with the outing: an old save without it starts at the inn', () => {
     const g = heroGame(2);
-    runUntil(g, () => g.zone.outing >= 3 && g.zone.phase === 'wait');
+    // (20 minutes of game: since #499 this hero's first objective, a dozen Defias, is his second step, and the third comes at 12.5 min)
+    runUntil(g, () => g.zone.outing >= 3 && g.zone.phase === 'wait', 20 * 60_000);
     const at = heroAt(g);
     const out = outingSave(g);
     expect(out.pos).toEqual([Math.round(at[0]), Math.round(at[1])]);

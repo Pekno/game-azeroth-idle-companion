@@ -209,6 +209,8 @@ export interface OutingNode {
   at?: [number, number];
   /** A stop made of fights at a camp, for a goal that grinds (or a log with nothing workable). */
   grind?: true;
+  /** A fight on the way that was gone around, not fought (a road moment's « Contourner », a pack the group would not pull): the outing's summary does not count it. Runtime. */
+  around?: true;
   /** The spawn point (an index into the zone's points, sim/zone/spawns.ts) a fight on the way was met at. */
   point?: number;
   /** The monsters that stand together and fight as one (a fight on the way): each is its own foe, and each of its points goes down on the win. Without it, the fight is one monster's. */
@@ -435,7 +437,7 @@ export interface ZoneState {
    * A trip asked on the world map (or taken by itself, `auto`: the zone was outgrown): it starts once the current fight
    * is over (phase 'travel', the flight). `to` is the hero's zone once landed, until the walk into the zone ends (landed).
    */
-  travel: { to: string; auto?: boolean; route?: TravelRoute; meets?: TripMeet[] | null; paused?: number; fight?: OutingNode } | null;
+  travel: { to: string; auto?: boolean; route?: TravelRoute; meets?: TripMeet[] | null; paused?: number; fight?: OutingNode; passed?: Set<number> } | null;
   /** A member was just resurrected (phase 'fallen' ended): the next move is a meal, whoever is low (runtime, not saved). */
   rezzed: boolean;
   /** The hero let go of their body during a 'fallen' wait with a rezzer: their ghost run is under way (saved with the outing while in 'fallen'). */

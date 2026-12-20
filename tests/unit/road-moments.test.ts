@@ -5,6 +5,7 @@ import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { OFFLINE_PILOT } from '../../src/sim/offline.ts';
 import { stepWaitMs } from '../../src/sim/mount.ts';
 import { foeSeconds } from '../../src/sim/road.ts';
+import { wouldPull } from '../../src/sim/zone/fight.ts';
 import { meetLevel } from '../../src/sim/zone/mobs.ts';
 import { answerWell, budgetLeft, momentsAhead, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
 import { beginSum, xpTotal } from '../../src/sim/zone/summary.ts';
@@ -247,6 +248,88 @@ describe('road moments: raising and resolving', () => {
     const without = stepWaitMs(g) - 12_000;
     leg.aroundMs = 0;
     expect(stepWaitMs(g)).toBe(without);
+  });
+});
+
+describe('a pack met on the way (#499)', () => {
+  /** A level 1 hero's game with, at the step under way, `n` of his zone's highest ordinary monsters standing together 30 yards off, met on the walk. */
+  function packGame(n: number, over: Partial<OutingNode> = {}) {
+    const g = game(4);
+    const z = g.zone;
+    const zd = g.zoneDef();
+    const mob = [...zd.mobs].filter((m) => !m.rank).sort((a, b) => b.level[1] - a.level[1])[0];
+    const pack = Array.from({ length: n }, (_, i) => ({ mob, point: i, zone: zd.id }));
+    const here = heroAt(g);
+    const node: OutingNode = { kind: 'fight', met: true, mob, point: 0, at: [here[0], here[1] + 30], pack, ...over };
+    z.track = z.routeTrack = [node, { kind: 'quest', at: [here[0] + 300, here[1]] }];
+    z.outing = 0;
+    z.phase = 'wait';
+    z.t = 0;
+    z.leg = null;
+    beginSum(g);
+    const lines: string[] = [];
+    const say = g.say.bind(g);
+    g.say = ((text: unknown, ...rest: unknown[]) => {
+      if (typeof text === 'string') lines.push(text);
+      return (say as (...a: unknown[]) => unknown)(text, ...rest);
+    }) as typeof g.say;
+    return { g, z, node, pack, mob, lines };
+  }
+  const play = (g: ReturnType<typeof game>, until: () => boolean, max = 10 * 60_000): void => {
+    for (let t = 0; t < max && !until(); t += CONFIG.tickMs) g.step();
+  };
+
+  it('wouldPull is the pull’s own cap: a monster alone is never asked, three at once on a level 1 are not pulled, two gray ones are', () => {
+    const { g, pack, mob } = packGame(3);
+    expect(wouldPull(g, pack.slice(0, 1))).toBe(true);
+    expect(wouldPull(g, pack)).toBe(false);
+    const vet = game(4, { level: 60 });
+    const low = [...vet.zoneDef().mobs].filter((m) => !m.rank).sort((a, b) => a.level[1] - b.level[1])[0];
+    expect(wouldPull(vet, [0, 1].map((point) => ({ mob: low, point, zone: vet.zoneDef().id })))).toBe(true);
+    expect(mob.level[1]).toBeGreaterThan(1);
+  });
+
+  it('a pack the group would not pull is gone around with no moment: no fight, the time of a « Contourner » on the next walk, and the summary counts no fight', () => {
+    const { g, z, node, lines } = packGame(3);
+    play(g, () => !!node.done);
+    expect(node.done).toBe(true);
+    expect(node.around).toBe(true);
+    expect(node.failed).toBeFalsy();
+    expect(lines.some((l) => l.startsWith('Tu contournes '))).toBe(true);
+    expect(lines.some((l) => l.includes('tombent dessus'))).toBe(false);
+    expect(g.player.stats.deaths ?? 0).toBe(0);
+    expect(z.aroundMs + (z.leg?.aroundMs ?? 0)).toBeGreaterThan(0);
+  });
+
+  it('raises the « pack » moment for it when the outing has a moment left: « Contourner » first, the whole pack priced', () => {
+    const { g, z, node } = packGame(3);
+    g.time = z.sum!.t + 61_000;
+    expect(roadKindOf(g, node)).toBe('pack');
+    // (Three of the zone's highest monsters are a fight the engine cannot finish at level 1: no frame, `shunPack` goes around them.)
+    expect(priceMoment(g, node, ensureLeg(g))).toBeNull();
+    // The zone's weakest monster, as many as it takes to pass the pull's cap: each one a fight he can win, the pack is not.
+    const low = [...g.zoneDef().mobs].filter((m) => !m.rank).sort((a, b) => foeSeconds(g, a.id, meetLevel(a, 1)) - foeSeconds(g, b.id, meetLevel(b, 1)))[0];
+    const of = (n: number) => Array.from({ length: n }, (_, i) => ({ mob: low, point: i, zone: g.zoneDef().id }));
+    const n = [2, 3, 4, 5, 6, 7, 8].find((k) => !wouldPull(g, of(k)))!;
+    expect(n).toBeDefined();
+    Object.assign(node, { mob: low, pack: of(n) });
+    expect(roadKindOf(g, node)).toBe('pack');
+    const m = priceMoment(g, node, ensureLeg(g))!;
+    expect(m.defaultPick).toBe('around');
+    expect(m.name).toBe(`${n} × ${low.name}`);
+    expect(m.options[1]).toMatchObject({ pick: 'fight', risk: 3 });
+    expect(m.options[1].reward).toContain(`${n} monstres`);
+    // One fewer is within his reach: no moment, it is fought.
+    expect(roadKindOf(g, { ...node, pack: of(n - 1) })).toBeNull();
+  });
+
+  it('a pack he chose to fight is fought, and the death makes him go around it: the step is lost and said', () => {
+    const { g, node, lines } = packGame(3, { asked: true });
+    play(g, () => !!node.failed || !!node.done);
+    expect(lines.some((l) => l.includes('tombent dessus ensemble'))).toBe(true);
+    expect(g.player.stats.deaths).toBe(1);
+    expect(node.failed).toBe(true);
+    expect(lines.some((l) => l.startsWith('Une fois relevé, tu contourneras '))).toBe(true);
   });
 });
 

@@ -160,8 +160,11 @@ describe('a death on a trip', () => {
       return (say as (...a: unknown[]) => unknown)(text, ...rest);
     }) as typeof g.say;
     const cap = CONFIG.zone.death.outingMax;
+    const point = g.zone.travel!.fight!.point!;
     for (let i = 1; i < cap; i++) {
       death(g);
+      // The pack that killed him is passed for this trip: once back on his feet he goes around it.
+      expect(g.zone.travel?.passed?.has(point)).toBe(true);
       // Below the cap the trip is kept (held at the pack, resumed after the ghost run), nobody hearths.
       expect(g.zone.travel?.to).toBe(BARRENS);
       expect(g.zone.hearth).toBeFalsy();

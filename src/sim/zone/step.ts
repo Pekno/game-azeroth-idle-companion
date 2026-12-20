@@ -33,7 +33,7 @@ import { restOrWait, queueShift, queueArrival, dropShift, beginCast, finishCast,
 import { lootDone } from './loot.ts';
 import { held, resumeTrip } from './tripfight.ts';
 import { releaseSpirit, startMourn } from './mourn.ts';
-import { momentStep, raiseMoment } from './moments.ts';
+import { momentStep, raiseMoment, shunPack } from './moments.ts';
 import { startEvent, eventEnd, meetAdventurer } from './events.ts';
 import { zoneLeave, partnerQuest, declineInvite } from './invite.ts';
 import { applyOrder, endOrder, orderDone, orderStarted, orderStartedAt, orderTask } from './order.ts';
@@ -115,7 +115,14 @@ export function nextStep(g: Game): void {
   if (!node) return endOuting(g);
   // A quest given up after its deaths: move on.
   if (node.failed) return stepDone(g);
-  if (node.kind === 'fight') return startFight(g);
+  if (node.kind === 'fight') {
+    // A pack on the way that the group would not pull and no moment asked about is gone around (moments.ts shunPack).
+    if (shunPack(g, node)) {
+      z.leg = null;
+      return stepDone(g);
+    }
+    return startFight(g);
+  }
   if (node.kind === 'rare') {
     // « Traquer »: the rare is not up. The hero waits at its spot up to `route.trackWaitMs`, then the goal ends (the stop is passed).
     if (node.goal && node.mob && !rareUp(g.player, node.mob)) {

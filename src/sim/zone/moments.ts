@@ -8,6 +8,7 @@ import { xpTotal } from './summary.ts';
 import { foeCost, foeSeconds } from '../road.ts';
 import { mobXp } from '../scale.ts';
 import { meetLevel, pullPool } from './mobs.ts';
+import { wouldPull } from './fight.ts';
 import { legMs } from './path.ts';
 import { aggroYd } from './spawns.ts';
 import { routeAhead, routed } from './stops.ts';
@@ -51,6 +52,29 @@ export function raiseMoment(g: Game): boolean {
   return true;
 }
 
+/** The time, in ms, a way around a monster's aggro range adds: half its circle walked in place of its diameter, at the hero's pace on the road. */
+const aroundMsOf = (g: Game, mob: MobDef): number => ((Math.PI - 2) * aggroYd(mob, g.player.level) / (CONFIG.zone.pace.runYps * roadK(g))) * 1000;
+
+/**
+ * A pack met on the way (#499) that the group would not pull (fight.ts `wouldPull`: the pull's own rule) is gone around when no moment asked about it, at the time
+ * a « Contourner » costs: he sees monsters that stand together before they see him. A pack he was asked about is his answer; one within his reach is fought.
+ * Asked by `nextStep` (step.ts) before the fight, which then passes the step: the time is added to the next walk (`aroundMs`).
+ */
+export function shunPack(g: Game, node: OutingNode): boolean {
+  if (node.kind !== 'fight' || !node.met || node.asked || !node.pack || !node.mob || wouldPull(g, node.pack)) return false;
+  g.zone.aroundMs = sec(aroundMsOf(g, node.mob));
+  node.around = true;
+  g.say(`Tu contournes ${packName(node)} (+${Math.round(g.zone.aroundMs / 1000)} s).`, 'faint');
+  return true;
+}
+
+/** A pack's names, each kind once with its count (« 2 × Bloodsail Raider, Bloodsail Mage »); a monster alone, its name. */
+function packName(node: OutingNode): string {
+  const n = new Map<string, number>();
+  for (const m of node.pack ?? []) n.set(m.mob.name, (n.get(m.mob.name) ?? 0) + 1);
+  return n.size ? [...n].map(([name, k]) => (k > 1 ? `${k} × ${name}` : name)).join(', ') : node.mob?.name ?? '';
+}
+
 /** An open moment's tick: the walk stands still. The timer runs to its default; « Attendre » runs to its end, then the players are gone or still there. */
 export function momentStep(g: Game, dt: number): void {
   const m = g.zone.moment;
@@ -89,6 +113,7 @@ function resolve(g: Game, pick: RoadPick, line?: string): void {
   // skip, around: the node is passed unplayed.
   if (pick === 'around') {
     z.aroundMs = opt?.addMs ?? 0;
+    if (node) node.around = true;
     g.say(`Tu contournes ${subject(m)} (+${Math.round(z.aroundMs / 1000)} s).`, 'faint');
   } else g.say(line ?? 'Tu continues ta route.', 'faint');
   markStep(g);
@@ -98,7 +123,7 @@ function resolve(g: Game, pick: RoadPick, line?: string): void {
 
 /**
  * What kind of moment a node of the route can raise, else null: the one predicate of the rule (#482). A rare or a node the player's goal did not make, a camp of
- * enemy players, an elite met on the path. Never a goal's stop, a failed or done one, one already asked, or a track that is not the route's (when #500's orders
+ * enemy players, an elite or a pack the group would not pull (fight.ts `wouldPull`) met on the path. Never a goal's stop, a failed or done one, one already asked, or a track that is not the route's (when #500's orders
  * land, the marker of a node an order placed is added here: an order is already a choice).
  */
 export function roadKindOf(g: Game, node: OutingNode): RoadKind | null {
@@ -107,7 +132,7 @@ export function roadKindOf(g: Game, node: OutingNode): RoadKind | null {
     case 'rare': return node.goal ? null : 'rare';
     case 'node': return node.goal ? null : 'node';
     case 'pvp': return node.pvp?.length ? 'camp' : null;
-    case 'fight': return node.met && node.mob && isEliteRank(node.mob.rank) ? 'pack' : null;
+    case 'fight': return node.met && node.mob && (isEliteRank(node.mob.rank) || (node.pack && !wouldPull(g, node.pack))) ? 'pack' : null;
     default: return null;
   }
 }
@@ -200,14 +225,15 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
     };
   }
   if (kind === 'pack' && node.mob) {
-    const f = foe(g, node.mob);
-    const aroundMs = ((Math.PI - 2) * aggroYd(node.mob, L) / (CONFIG.zone.pace.runYps * roadK(g))) * 1000;
-    const xp = Math.round(f.xp);
+    // An elite alone, or the monsters that come together (#499): each priced, the pack beyond the pull's cap by the rule that raised it.
+    const many = (node.pack?.length ?? 0) > 1;
+    const foes = many ? node.pack!.map((m) => foe(g, m.mob)) : [foe(g, node.mob)];
+    const xp = Math.round(foes.reduce((s, f) => s + f.xp, 0));
     return {
-      ...base, name: node.mob.name, defaultPick: 'around',
+      ...base, name: packName(node), defaultPick: 'around',
       options: [
-        { pick: 'around', label: 'Contourner', addMs: sec(aroundMs), risk: 0, xp: 0, reward: '' },
-        { pick: 'fight', label: 'Combattre', addMs: sec(f.ms), risk: f.risk, xp, reward: `élite, ${xp} XP` },
+        { pick: 'around', label: 'Contourner', addMs: sec(aroundMsOf(g, node.mob)), risk: 0, xp: 0, reward: '' },
+        { pick: 'fight', label: 'Combattre', addMs: sec(foes.reduce((s, f) => s + f.ms, 0)), risk: many ? 3 : foes[0].risk, xp, reward: many ? `${foes.length} monstres, ${xp} XP` : `élite, ${xp} XP` },
       ],
     };
   }

@@ -2,7 +2,7 @@ import { zoneById } from '../../content/index.ts';
 import { type ZoneDef } from '../../content/types.ts';
 import type { TravelRoute, TripMeet } from './types.ts';
 import { meetAlong, packOf } from './spawns.ts';
-import { fightStart } from './fight.ts';
+import { fightStart, wouldPull } from './fight.ts';
 import { held } from './tripfight.ts';
 import { CONFIG } from '../config.ts';
 import { stat } from '../stats.ts';
@@ -291,6 +291,7 @@ export function travelStep(g: Game, dt: number): void {
 /**
  * A trip's walks cross ground with monsters on it (`meetsOf`): when `z.t` reaches the mark of a pack still up, the trip holds (`travel.paused`) and the pack is fought where the group stands, by the zone's own
  * phases; `resumeTrip` (tripfight.ts) puts the trip back at the same `z.t` once the fight is over, a death included. The packs are read as they stand now: one killed since the route was priced is not fought.
+ * A pack the group would not pull (fight.ts `wouldPull`) and one that killed the hero on this trip (`travel.passed`, runtime) are gone around: the trip goes on.
  */
 function tripFight(g: Game): void {
   const z = g.zone;
@@ -299,7 +300,11 @@ function tripFight(g: Game): void {
   for (const m of meetsOf(g)) {
     if (m.at > z.t) break;
     const pack = packOf(g, m.zone, m.points);
-    if (!pack.length) continue;
+    if (!pack.length || t.passed?.has(pack[0].point)) continue;
+    if (!wouldPull(g, pack)) {
+      (t.passed ??= new Set()).add(pack[0].point);
+      continue;
+    }
     t.paused = z.t;
     t.fight = { kind: 'fight', met: true, point: pack[0].point, pack };
     dropShift(g);

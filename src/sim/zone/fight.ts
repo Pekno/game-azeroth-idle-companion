@@ -72,6 +72,18 @@ export interface PackRoll {
 }
 
 /**
+ * Whether the group would pull these monsters that come together: the pull's own rule (`objectives.maxCost`: « the most monsters whose fight the estimate prices at this
+ * share of the hero's life or less », the cut `packRoll` makes in a pull it chooses), read for a pack met on the way, which nothing cuts. One it would not pull is gone
+ * around (moments.ts `shunPack`, travel.ts `tripFight`): « nobody pulls three at once on a mage ». A monster alone is never asked: he fights what he cannot avoid.
+ */
+export function wouldPull(g: Game, pack: readonly PackMember[]): boolean {
+  if (pack.length < 2) return true;
+  const L = g.player.level;
+  const { party } = buildParty(g, null);
+  return fightCost(party, pack.map((m, i) => creatureUnitOf(g.content, m.mob.id, meetLevel(m.mob, L), { id: foeId(i) })), HERO_ID) <= O.maxCost;
+}
+
+/**
  * The pack the next pull is, drawn on `r`: fightStart's pick, its incidents' rolls, the monsters' level and the pull cut, with
  * no effect on the game besides `r`'s draws (no `know`, `learn`, `say`, the quest's ambush flag stays; the group's gear, made
  * once for a mate who has none, is its only write). Called on `g.rng.zone` by fightStart; `foreseePack` calls it on a copy.
@@ -521,6 +533,17 @@ export function death(g: Game): void {
     if (node) node.failed = true;
     g.say(`Les joueurs ${deSide(enemySide(g))} repartent.`, 'faint');
     g.touch('tracker', 'save');
+  }
+  // Killed by what stood on the way (never an objective's fight): once back on his feet he goes around it, as a player does. The step is lost, its points stay met for
+  // the outing (`metPts`); a trip's pack is passed for the trip (`travel.passed`).
+  if (z.fight && !z.fight.pvp && !z.fight.obj) {
+    const met = fightNode(g);
+    if (met?.met && met.kind === 'fight') {
+      if (held(g)) (z.travel!.passed ??= new Set()).add(met.point!);
+      else met.failed = true;
+      g.say(`Une fois relevé, tu contourneras ${z.fight.pack ? packNames(z.fight.pack) : z.fight.name}.`, 'faint');
+      g.touch('tracker');
+    }
   }
   // A death on a trip's walk counts for the zone the pack stood in; at the cap the trip is given up (the hearthstone home, noteOutingDeath), not resumed.
   const trip = held(g);
