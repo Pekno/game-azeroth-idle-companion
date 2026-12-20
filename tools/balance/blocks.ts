@@ -1565,7 +1565,7 @@ export const BLOCKS: BlockDef[] = [
     id: 'climb',
     title: 'Climbing from 1 to 60',
     flags: ['climb', 'only', 'level', 'zone', 'seeds', 'walkHome'],
-    needs: (c) => (tableZones(c).length ? [...tableZones(c).map((z) => `zoneAt:${z.id}`), ...(c.climbSeeds > 0 ? ['climb:plain', 'climb:mount', 'climb:dungeons', 'climb:moments'] : [])] : []),
+    needs: (c) => (tableZones(c).length ? [...tableZones(c).map((z) => `zoneAt:${z.id}`), ...(c.climbSeeds > 0 ? ['climb:plain', 'climb:mount', 'climb:dungeons'] : [])] : []),
     render(c, raws, whole) {
       const out = paceOnly(whole);
       const zones = tableZones(c).map((z) => aggregate<ZoneAtResult>(c, `zoneAt:${z.id}`, raws));
@@ -1573,7 +1573,6 @@ export const BLOCKS: BlockDef[] = [
       const sim = c.climbSeeds > 0 ? aggregate<ClimbResult>(c, 'climb:plain', raws) : null;
       const simMount = c.climbSeeds > 0 ? aggregate<ClimbResult>(c, 'climb:mount', raws) : null;
       const simDj = c.climbSeeds > 0 ? aggregate<ClimbResult>(c, 'climb:dungeons', raws) : null;
-      const simMoments = c.climbSeeds > 0 ? aggregate<ClimbResult>(c, 'climb:moments', raws) : null;
       const cl = climbRates(zones);
       const from = c.atLevel !== null ? ` (the zones measured at level ${c.atLevel})` : '';
       const MAXL = CONFIG.levels.max;
@@ -1621,15 +1620,6 @@ export const BLOCKS: BlockDef[] = [
           out.metric('climb.mount.hours', 'The simulated climb with the first mount: hours', simMount.hours, { unit: 'h', col: 'climb hours with it' });
           out.metric('climb.mount.gain', 'The climb with the first mount against without', avg(simMount.hours) / Math.max(1e-9, avg(sim.hours)) - 1, { unit: 'share', col: 'climb time against without' });
         });
-      }
-      if (sim && simMoments) {
-        // The same seeds, a race each: every seed reaches the same XP, so the hours' ratio is the XP per hour's (the plain arm over the arm that answers well).
-        const margin = sim.hours.map((h, i) => h / Math.max(1e-9, simMoments.hours[i] ?? NaN) - 1);
-        out.group('Road moments', () => {
-          out.metric('climb.moments.hours', 'The simulated climb whose pilot answers the road moments well: hours', simMoments.hours, { unit: 'h', col: 'climb hours, moments answered well' });
-          out.metric('climb.moments.margin', 'Road moments: XP per hour of the pilot who answers well over the plain climb, minus 1', margin, { unit: 'share', col: 'active margin' });
-        });
-        out.line(`The road moments, answered well: ${range(simMoments.hours, n)} h against ${range(sim.hours, n)} h by default, an active margin of ${pct(avg(margin))} (the spec's target: +5 to +10 %)`);
       }
       if (sim) {
         out.group('Guild prices', () => {
@@ -1720,6 +1710,27 @@ export const BLOCKS: BlockDef[] = [
       if (sim) out.series({ key: 'climb.perLevel.sim', label: 'Minutes per level, simulated climb', unit: 'min', xLabel: 'level', x: levelsAxis, y: levelsAxis.map(simPer) });
       if (simDj) out.series({ key: 'climb.perLevel.simDungeons', label: 'Minutes per level, simulated climb that queues for dungeons', unit: 'min', xLabel: 'level', x: levelsAxis, y: levelsAxis.map(djPer) });
       if (sim) climbQuests(out, sim, simDj);
+    },
+  },
+  {
+    // The road moments' active margin (#482), apart from `climb` so the gate's climb keeps its cost: ask for it by name (`--blocks climb-moments`).
+    id: 'climb-moments',
+    title: 'Climbing from 1 to 60, road moments answered well',
+    flags: ['climb', 'seeds'],
+    needs: (c) => (c.climbSeeds > 0 ? ['climb:plain', 'climb:moments'] : []),
+    render(c, raws, out) {
+      if (c.climbSeeds <= 0) return;
+      const sim = aggregate<ClimbResult>(c, 'climb:plain', raws);
+      const simMoments = aggregate<ClimbResult>(c, 'climb:moments', raws);
+      {
+        // The same seeds, a race each: every seed reaches the same XP, so the hours' ratio is the XP per hour's (the plain arm over the arm that answers well).
+        const margin = sim.hours.map((h, i) => h / Math.max(1e-9, simMoments.hours[i] ?? NaN) - 1);
+        out.group('Road moments', () => {
+          out.metric('climb.moments.hours', 'The simulated climb whose pilot answers the road moments well: hours', simMoments.hours, { unit: 'h', col: 'climb hours, moments answered well' });
+          out.metric('climb.moments.margin', 'Road moments: XP per hour of the pilot who answers well over the plain climb, minus 1', margin, { unit: 'share', col: 'active margin' });
+        });
+        out.line(`The road moments, answered well: ${range(simMoments.hours, n)} h against ${range(sim.hours, n)} h by default, an active margin of ${pct(avg(margin))} (the spec's target: +5 to +10 %)`);
+      }
     },
   },
   {
