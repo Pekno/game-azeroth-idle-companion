@@ -38,6 +38,15 @@ describe('giving an order (issue #500)', () => {
     expect(toSave(g.player).mapOrder).toEqual({ ...ask, deaths: 0 });
   });
 
+  it('refuses an order for the hero\u2019s own zone while he flies', () => {
+    const g = game(11);
+    const ask = giverAsk(g);
+    g.zone.phase = 'travel';
+    expect(orderBlock(g, ask)).toBe('Tu es en vol.');
+    expect(giveOrder(g, ask)).toBe(false);
+    expect(g.player.mapOrder).toBeNull();
+  });
+
   it('a second identical click cancels it, a null cancels it', () => {
     const g = game(11);
     const ask = giverAsk(g);
