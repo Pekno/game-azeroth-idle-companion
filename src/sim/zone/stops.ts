@@ -14,7 +14,7 @@ import { heroAt, heroNow, homeSpot, nearestSpot, realWalks, type Pt } from './wa
 import { routeCut } from './path.ts';
 import { roadK } from '../mount.ts';
 import { inPool } from './pools.ts';
-import { nodePoints, zonePoints } from './spawns.ts';
+import { nodePoints, nodeUp, zonePoints } from './spawns.ts';
 import { fightable } from './danger.ts';
 import type { OutingNode } from './types.ts';
 
@@ -153,7 +153,7 @@ function goalStops(g: Game, from: Pt): OutingNode[] | null {
     const all = nodePoints(zd).filter((p) => want.has(p.node.id) && inPool(g, zd.id, 'n', p));
     if (!all.length) return null;
     const left = (goal.count ?? R.gatherCount) - z.gathered;
-    const pts = all.filter((p) => !z.nodePts.has(p.i));
+    const pts = all.filter((p) => !z.nodePts.has(p.i) && nodeUp(g, zd.id, p.i));
     const out: OutingNode[] = [];
     let cur = from;
     while (out.length < left && pts.length) {
@@ -221,7 +221,9 @@ export function extrasFor(g: Game, yd: number, absYd = 0): OutingNode[] {
     for (let k = rolls(per * slots, (p) => r.chance(p)); k > 0; k--) out.push({ kind: 'rare', mob: r.weighted(rares, (m) => encounterWeight(m, L)) });
   }
   const share = nodeShare(zd);
-  if (share > 0) for (let k = rolls(share * slots, (p) => r.chance(p)); k > 0; k--) out.push({ kind: 'node', node: r.weighted(zd.nodes, (n) => n.weight) });
+  // A zone with node points has its nodes where they grow (walkLeg splices them): no node is rolled for the scenery or the gatherer.
+  const placed = nodePoints(zd).length > 0;
+  if (share > 0 && !placed) for (let k = rolls(share * slots, (p) => r.chance(p)); k > 0; k--) out.push({ kind: 'node', node: r.weighted(zd.nodes, (n) => n.weight) });
   const c = pvpChance(g, zd);
   if (c > 0) {
     const names: string[] = [];
@@ -234,6 +236,7 @@ export function extrasFor(g: Game, yd: number, absYd = 0): OutingNode[] {
   const G = T.gatherer;
   const gr = g.rng.gather;
   for (const prof of PROFESSIONS) {
+    if (placed) break;
     const { pool, standing } = gatherNodes(g, prof);
     if (!pool.length) continue;
     for (let k = rolls((Math.min(G.max, standing / G.perRoll) * slots) / T.per, (p) => gr.chance(p)); k > 0; k--) out.push({ kind: 'node', node: gr.weighted(pool, (n) => n.weight) });

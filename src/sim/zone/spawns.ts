@@ -3,6 +3,8 @@ import type { MobDef, NodeDef, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { rareUp } from '../rares.ts';
+import { PROFESSIONS } from '../../content/types.ts';
+import { gatherNodes } from '../professions.ts';
 import { zoneById } from '../../content/index.ts';
 import { spawnZone } from '../spawn-state.ts';
 import { inPool, leavePool } from './pools.ts';
@@ -115,7 +117,7 @@ function standing(g: Game, zd: ZoneDef, p: SpawnPoint): MobDef {
 }
 
 /** The distance from `p` to the segment `a`-`b`, and the fraction of the segment (0 to 1) of its nearest place. */
-function toSegment(p: Pt, a: Pt, b: Pt): { d: number; t: number } {
+export function toSegment(p: Pt, a: Pt, b: Pt): { d: number; t: number } {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const len2 = dx * dx + dy * dy;
@@ -232,4 +234,49 @@ export function questCamps(g: Game, mobIds: readonly string[]): Spot[] {
   const pts = zonePoints(g.zoneDef()).filter((p) => ids.has(p.mob.id) && pointUp(g, zoneId, p.i) && inPool(g, zoneId, 'm', p));
   const camps = campsOf(pts.map((p): Pt => p.at), CAMP_RADIUS, MAX_CAMPS).filter((c) => c.members.length >= 2);
   return camps.length ? camps.map((c) => c.spot) : pts.map((p): Spot => [p.at[0], p.at[1], 0, 1]);
+}
+
+/** Whether the zone's node point `i` stands: it was never gathered, or its respawn has run out. */
+export function nodeUp(g: Game, zoneId: string, i: number): boolean {
+  return (g.player.spawnBack[zoneId]?.n[i] ?? -Infinity) <= g.time;
+}
+
+/** A node point gathered is down for a respawn rolled whole seconds between the dump's minimum and maximum (`g.rng.spawn`), and leaves its pool as a killed monster does. */
+export function gatherPoint(g: Game, zoneId: string, i: number): void {
+  const zd = zoneId === g.player.zone ? g.zoneDef() : zoneById(g.content, zoneId);
+  const p = zd ? nodePoints(zd)[i] : undefined;
+  if (!p) return;
+  spawnZone(g.player, zoneId).n[i] = g.time + (p.respawnS + g.rng.spawn.int(p.respawnMax - p.respawnS + 1)) * 1000;
+  leavePool(g, zoneId, 'n', p);
+}
+
+/**
+ * The node points the walked path `pts` passes within `trackYd` of, in path order, that the hero can gather (`gatherNodes`) and that stand (up, in their pool), none in `skip`:
+ * the minimap shows them to a gatherer, so he walks to them. Never draws, never writes.
+ */
+export function nodesAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number>): NodePoint[] {
+  if (!pts.length) return [];
+  const zd = g.zoneDef();
+  const all = nodePoints(zd);
+  if (!all.length) return [];
+  const want = new Set<string>();
+  for (const prof of PROFESSIONS) for (const n of gatherNodes(g, prof).pool) want.add(n.id);
+  if (!want.size) return [];
+  const out: Array<{ p: NodePoint; along: number }> = [];
+  for (const p of all) {
+    if (!want.has(p.node.id) || skip?.has(p.i) || !nodeUp(g, zd.id, p.i) || !inPool(g, zd.id, 'n', p)) continue;
+    let best = Infinity;
+    let along = 0;
+    let walked = 0;
+    for (let s = 0; s < Math.max(1, pts.length - 1); s++) {
+      const a = pts[s];
+      const b = pts[s + 1] ?? a;
+      const seg = toSegment(p.at, a, b);
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (seg.d < best) [best, along] = [seg.d, walked + len * seg.t];
+      walked += len;
+    }
+    if (best <= R.trackYd) out.push({ p, along });
+  }
+  return out.sort((a, b) => a.along - b.along || a.p.i - b.p.i).map((o) => o.p);
 }

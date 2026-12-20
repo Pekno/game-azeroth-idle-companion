@@ -7,6 +7,7 @@ import { offersAt, listedZone } from '../../src/sim/zone/where.ts';
 import { planQuest, takeQuest } from '../../src/sim/zone/quests.ts';
 import { questEntry } from '../../src/sim/quests.ts';
 import { heroAt } from '../../src/sim/zone/walk.ts';
+import { gatherPoint, nodePoints, nodesAlong, nodeUp } from '../../src/sim/zone/spawns.ts';
 import { flatGame } from './helpers/no-positions.ts';
 import { game } from './helpers/content.ts';
 
@@ -87,7 +88,9 @@ describe('the extras of a walk', () => {
     expect(count('adventurer')).toBeGreaterThan((T.adventurer / T.per) * slots * 0.97);
     expect(count('adventurer')).toBeLessThan((T.adventurer / T.per) * slots * 1.03);
     const share = nodeShare(g.zoneDef());
-    if (share > 0) {
+    // A zone with node points has its nodes where they grow (walkLeg splices them): none is rolled (#499, step 12); one with none keeps today's share.
+    if (nodePoints(g.zoneDef()).length) expect(count('node')).toBe(0);
+    else if (share > 0) {
       expect(count('node')).toBeGreaterThan(share * slots * 0.97);
       expect(count('node')).toBeLessThan(share * slots * 1.03);
     }
@@ -98,5 +101,45 @@ describe('the extras of a walk', () => {
     const a = extrasFor(game(9), 5_000, 100);
     const b = extrasFor(game(9), 5_000, 100);
     expect(a.map((n) => n.kind)).toEqual(b.map((n) => n.kind));
+  });
+});
+
+describe('nodes met where they grow (#499, step 12)', () => {
+  /** A zone with herb points and a path along the first of them. */
+  function herbGame() {
+    for (let seed = 1; seed < 40; seed++) {
+      const g = game(seed);
+      const pts = nodePoints(g.zoneDef()).filter((p) => p.node.prof === 'herbalism' && p.pool < 0);
+      if (pts.length) return { g, p: pts[0] };
+    }
+    throw new Error('no zone with herb points');
+  }
+
+  it('a herbalist meets the herb point of his path, a non-herbalist does not', () => {
+    const { g, p } = herbGame();
+    const path: [number, number][] = [[p.at[0] - 20, p.at[1]], [p.at[0] + 20, p.at[1]]];
+    expect(nodesAlong(g, path)).toHaveLength(0);
+    g.player.professions.herbalism = { skill: 300, max: 300 };
+    expect(nodesAlong(g, path).map((q) => q.i)).toContain(p.i);
+    // Beyond the track range it is not met.
+    expect(nodesAlong(g, [[p.at[0] - 20 - R.trackYd * 2, p.at[1] - R.trackYd * 2], [p.at[0] - 10 - R.trackYd * 2, p.at[1] - R.trackYd * 2]]).map((q) => q.i)).not.toContain(p.i);
+  });
+
+  it('a gathered point is not met again before its respawn', () => {
+    const { g, p } = herbGame();
+    g.player.professions.herbalism = { skill: 300, max: 300 };
+    const path: [number, number][] = [[p.at[0] - 20, p.at[1]], [p.at[0] + 20, p.at[1]]];
+    gatherPoint(g, g.player.zone, p.i);
+    expect(nodeUp(g, g.player.zone, p.i)).toBe(false);
+    expect(nodesAlong(g, path).map((q) => q.i)).not.toContain(p.i);
+    g.time += (p.respawnMax + 1) * 1000;
+    expect(nodeUp(g, g.player.zone, p.i)).toBe(true);
+    expect(nodesAlong(g, path).map((q) => q.i)).toContain(p.i);
+  });
+
+  it('rolls no node for the scenery or the gatherer in a zone with node points', () => {
+    const { g } = herbGame();
+    g.player.professions.herbalism = { skill: 300, max: 300 };
+    expect(extrasFor(g, 20000).some((n) => n.kind === 'node')).toBe(false);
   });
 });

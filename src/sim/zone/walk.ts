@@ -16,7 +16,7 @@ import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
 import { ghostRunMs, hearthLeftMs, heroGhost, routeNow, walkHome } from './trip.ts';
 import type { OutingNode, TravelRoute, WalkKind, WalkLeg } from './types.ts';
-import { meetAlong } from './spawns.ts';
+import { meetAlong, nodesAlong } from './spawns.ts';
 import { checkStuck, extrasFor, routed } from './stops.ts';
 
 const W = CONFIG.zone.walk;
@@ -271,12 +271,18 @@ function planLeg(g: Game): WalkLeg {
   const found: OutingNode[] = hits.map((h) => ({ kind: 'fight', met: true, mob: h.p.mob, point: h.p.i, at: [Math.round(h.meet[0]), Math.round(h.meet[1])],
     ...(h.pack.length > 1 ? { pack: h.pack.map((m) => ({ mob: m.mob, point: m.i, zone: m.zone })) } : {}) }));
   for (const h of hits) for (const m of h.pack) z.metPts.add(m.i);
+  // The nodes a gatherer sees on the minimap, within `trackYd` of the path, are walked to once an outing (the stop the walk leads to is not met twice).
+  const seen = new Set(z.nodePts);
+  if (node.kind === 'node' && node.point !== undefined) seen.add(node.point);
+  const grow: OutingNode[] = nodesAlong(g, pts, seen).map((p) => ({ kind: 'node', met: true, node: p.node, point: p.i, at: [Math.round(p.at[0]), Math.round(p.at[1])] }));
+  for (const n of grow) z.nodePts.add(n.point!);
   // (The extras of a stop's walk are drawn once: the walk planned again after a fight on the way covers the same ground. Only a stop of the route draws them: an extra's own walk, to a rare's or a
   // node's spot, drew extras again, each with its own walk, and the track grew without end.)
   const routeStop = !!node.goal || node.kind === 'quest' || node.kind === 'objective' || (node.kind === 'fight' && !!node.grind);
   const extras = node.drawn || !routeStop ? [] : extrasFor(g, leg.yd, z.routeYd);
   if (!node.drawn) z.routeYd += leg.yd;
   node.drawn = true;
+  found.push(...grow);
   if (!found.length && !extras.length) return leg;
   z.track.splice(z.outing, 0, ...found, ...extras);
   return planStop(g);
