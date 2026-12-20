@@ -69,6 +69,26 @@ describe('tripTo', () => {
     expect(t.legs.some((l) => l.kind === 'wait')).toBe(true);
   });
 
+  it('the ground joins across a border: Durotar to the Barrens is walked over both zones’ grids, Teldrassil has none', () => {
+    const g = hero(3, 'orc', { gold: 0 });
+    const t = tripTo(g, zoneById(CONTENT, 'zone:17')!)!;
+    const walks = t.legs.filter((l) => l.kind === 'walk' && l.pieces);
+    expect(walks.length).toBeGreaterThan(0);
+    const zones = new Set(walks.flatMap((l) => l.pieces!.map((p) => p.zone)));
+    expect(zones.has('zone:14')).toBe(true);
+    expect(zones.has('zone:17')).toBe(true);
+    for (const l of walks) {
+      const straight = Math.hypot(l.toAt![0] - l.fromAt![0], l.toAt![1] - l.fromAt![1]);
+      expect(l.yd!).toBeLessThanOrEqual(straight * 1.5 + 1);
+      expect(l.yd!).toBeGreaterThanOrEqual(straight - 1);
+    }
+    // A hero of Teldrassil walks no ground off the island: no stretch of his trip leaves it on foot.
+    const n = hero(3, 'elfe de la nuit', { taxi: [], gold: 0 });
+    const out = tripTo(n, zoneById(CONTENT, 'zone:12')!);
+    expect(out).not.toBeNull();
+    expect(out!.legs.some((l) => l.pieces?.some((p) => p.zone === TELDRASSIL) && l.pieces.some((p) => p.zone !== TELDRASSIL))).toBe(false);
+  });
+
   it('every non-hostile pair of zones the hero knows is routable, with a positive time', () => {
     for (const race of ['humain', 'orc']) {
       const g = hero(1, race, { taxi: everyMaster(race === 'orc' ? 'horde' : 'alliance'), gold: 100_000 });

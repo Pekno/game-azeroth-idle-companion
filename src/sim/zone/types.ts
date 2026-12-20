@@ -504,6 +504,8 @@ export interface RouteLeg {
   transport?: string;
   dockAt?: number;
   learn?: string[];
+  /** A walk across a border: its stretches, each in its zone, the way the grids take it (`cross.ts`). Runtime: rebuilt with the route, never saved. */
+  pieces?: Array<{ zone: string; pts: Array<[number, number]> }>;
 }
 
 /** The way a trip to another zone takes, planned when the group sets off and saved with it (`ZoneState.travel.route`): the legs in order, their whole time and the fare. */
