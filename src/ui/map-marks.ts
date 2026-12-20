@@ -129,7 +129,7 @@ function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
   // The moments ahead (#482): the client's star where a rare or a node of the route could stop the walk (the tooltip adds how far it is).
   const moments = own ? momentsAhead(g).map((m): MapMark => ({ kind: 'moment', ic: 'raidStar', at: m.at, title: MARK_NAME.moment, lines: [m.name] })) : [];
   // Another zone shows its quests too (the trip, then the order); its flight masters and docks are the nodes' and the transports'.
-  const quests = zoneMapMarks(g, undefined, zd.id).filter((m) => m.ic && m.kind !== 'flight' && (own || m.kind === 'giver' || m.kind === 'ender' || m.kind === 'objective'));
+  const quests = zoneMapMarks(g, undefined, zd.id).filter((m) => m.ic && m.kind !== 'flight' && (own || (zd.id !== g.player.zone && (m.kind === 'giver' || m.kind === 'ender' || m.kind === 'objective'))));
   return [...quests, ...met, ...moments, ...zoneFlights(app, zd), ...zoneDocks(app, zd)];
 }
 

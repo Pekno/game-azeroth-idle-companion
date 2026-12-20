@@ -213,7 +213,7 @@ export function orderLine(r: OfflineReport): string | null {
   switch (o.ended) {
     case 'done': return `Ordre terminé : ${o.given}`;
     case 'cancel': return `Ordre annulé : ${o.given}`;
-    case 'deaths': return `Ordre abandonné : 3 morts (${o.given})`;
+    case 'deaths': return `Ordre abandonné : ${CONFIG.zone.death.outingMax} morts (${o.given})`;
     case 'stuck': return `Ordre abandonné : rien ne progresse (${o.given})`;
     case 'failed': return `Ordre abandonné : quête abandonnée (${o.given})`;
     default: return `Ordre en cours : ${o.given}`;

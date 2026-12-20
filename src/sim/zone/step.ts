@@ -289,6 +289,8 @@ export function zoneStep(g: Game, dt: number): void {
   }
   switch (z.phase) {
     case 'wait':
+      // A town order's window is open: the walk waits for it (neither the road nor the regeneration counts).
+      if (shopping) break;
       // The walk to the next step: where it leads and how long it is (walk.ts).
       ensureLeg(g);
       // A moment the walk just planned raises (moments.ts): the walk waits for the answer.
