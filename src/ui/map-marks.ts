@@ -4,6 +4,7 @@ import type { ZoneDef } from '../content/types.ts';
 import { sideNodes } from '../sim/flights.ts';
 import { sideOf } from '../sim/zone/walk.ts';
 import { routeLine, routeMet } from '../sim/zone/stops.ts';
+import { momentsAhead } from '../sim/zone/moments.ts';
 import { destination, heroPlace, metresText, pathNote, pictureStep, placeOn, walkLine, zoneMapMarks, MARK_NAME, type MapMark, type MarkKind, type SegKind } from '../render/zone-marks.ts';
 import type { App } from './types.ts';
 import { esc, imTall, imWhole, TONE } from './kit.ts';
@@ -122,11 +123,13 @@ function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
   const own = zd.id === g.player.zone && g.mode === 'zone';
   // The fights met on the route (#481, step 12): the sword where each is, never every spawn of the zone.
   const met = own ? routeMet(g).map((at): MapMark => ({ kind: 'met', ic: 'objPack', at, title: MARK_NAME.met, lines: ['Un monstre te voit passer ici.'] })) : [];
-  return [...(own ? zoneMapMarks(g).filter((m) => m.ic && m.kind !== 'flight') : []), ...met, ...zoneFlights(app, zd), ...zoneDocks(app, zd)];
+  // The moments ahead (#482): the client's star where a rare or a node of the route could stop the walk (the tooltip adds how far it is).
+  const moments = own ? momentsAhead(g).map((m): MapMark => ({ kind: 'moment', ic: 'raidStar', at: m.at, title: MARK_NAME.moment, lines: [m.name] })) : [];
+  return [...(own ? zoneMapMarks(g).filter((m) => m.ic && m.kind !== 'flight') : []), ...met, ...moments, ...zoneFlights(app, zd), ...zoneDocks(app, zd)];
 }
 
 /** Each kind's height on the picture (screen pixels). */
-const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 16, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14, dock: 16, met: 12 };
+const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 16, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14, dock: 16, met: 12, moment: 14 };
 /** The destination's icon, a little bigger than the marks it may sit on. */
 const DEST_PX = 18;
 
@@ -379,7 +382,7 @@ export function legendHTML(app: App): string {
   if (count('incomplete')) part('questIncomplete', `${count('incomplete')} en cours`);
   if (count('objective')) part('objPack', `${count('objective')} objectif${count('objective') > 1 ? 's' : ''}`);
   // The route of the outing: its line, the fights on the way, the objectives and the hand-ins it goes through.
-  if (routeLine(g).length > 1) lines.push(`<div class="mzl2 mzwrap mzroute"><span class="mzn2"><i class="mzrt"></i>itinéraire</span><span class="mzn2">${icon('objPack', 12)}combat sur le chemin</span><span class="mzn2">${icon('objPack', 12)}objectif</span><span class="mzn2">${icon('questComplete', 12)}à rendre</span></div>`);
+  if (routeLine(g).length > 1) lines.push(`<div class="mzl2 mzwrap mzroute"><span class="mzn2"><i class="mzrt"></i>itinéraire</span><span class="mzn2">${icon('objPack', 12)}combat sur le chemin</span><span class="mzn2">${icon('objPack', 12)}objectif</span><span class="mzn2">${icon('questComplete', 12)}à rendre</span>${momentsAhead(g).length ? `<span class="mzn2">${icon('raidStar', 12)}moment</span>` : ''}</div>`);
   lines.push(`<div class="mzl2">${quests.length ? quests.join('') : esc('Aucune quête à placer ici.')}</div>`);
   // The nearest of each, two to a line (the panel has room for four lines in all; the names are on the marks' tooltips).
   const near: [string | undefined, string][] = [];

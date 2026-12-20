@@ -6,7 +6,7 @@ import { OFFLINE_PILOT } from '../../src/sim/offline.ts';
 import { stepWaitMs } from '../../src/sim/mount.ts';
 import { foeSeconds } from '../../src/sim/road.ts';
 import { meetLevel } from '../../src/sim/zone/mobs.ts';
-import { answerWell, budgetLeft, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
+import { answerWell, budgetLeft, momentsAhead, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
 import { beginSum } from '../../src/sim/zone/summary.ts';
 import { ensureLeg, heroAt } from '../../src/sim/zone/walk.ts';
 import type { OutingNode, RoadMoment } from '../../src/sim/zone/types.ts';
@@ -345,5 +345,48 @@ describe('road moments: the pilots', () => {
       const r = replay({ seed: 4, content: CONTENT, save: saveWith() }, g.journal, g.tick);
       expect(fingerprint(r)).toBe(fingerprint(g));
     }
+  });
+});
+
+describe('road moments: the ★ on the zone map', () => {
+  function ahead() {
+    const g = game(4);
+    const z = g.zone;
+    const here = heroAt(g);
+    const mob = [...g.zoneDef().mobs][0];
+    z.track = z.routeTrack = [
+      { kind: 'rare', mob, at: [here[0] + 80, here[1]] },
+      { kind: 'quest', at: [here[0] + 300, here[1]] },
+    ];
+    z.outing = 0;
+    beginSum(g);
+    return { g, z, mob };
+  }
+
+  it('lists a rare extra ahead once the lead is past, and not before', () => {
+    const { g, z, mob } = ahead();
+    expect(momentsAhead(g)).toEqual([]);
+    g.time = z.sum!.t + 61_000;
+    const list = momentsAhead(g);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ kind: 'rare', name: mob.name });
+  });
+
+  it('is empty once the budget is spent, and skips a node already asked', () => {
+    const { g, z } = ahead();
+    g.time = z.sum!.t + 61_000;
+    z.roads.raised = CONFIG.zone.roadMoments.max;
+    expect(momentsAhead(g)).toEqual([]);
+    z.roads.raised = 0;
+    z.track[0].asked = true;
+    expect(momentsAhead(g)).toEqual([]);
+  });
+
+  it('still lists inside the gap between two moments (the budget is not yet spent)', () => {
+    const { g, z } = ahead();
+    g.time = z.sum!.t + 61_000;
+    z.roads.lastAt = g.time - 1000;
+    expect(budgetLeft(g)).toBe(0);
+    expect(momentsAhead(g)).toHaveLength(1);
   });
 });

@@ -10,9 +10,9 @@ import { mobXp } from '../scale.ts';
 import { meetLevel, pullPool } from './mobs.ts';
 import { legMs } from './path.ts';
 import { aggroYd } from './spawns.ts';
-import { routed } from './stops.ts';
+import { routeAhead, routed } from './stops.ts';
 import type { OutingNode, RoadKind, RoadMoment, RoadOption, RoadPick, WalkLeg } from './types.ts';
-import { homeSpot, type Pt } from './walk.ts';
+import { heroAt, homeSpot, nearestSpot, realWalks, type Pt } from './walk.ts';
 
 const M = CONFIG.zone.roadMoments;
 const O = CONFIG.zone.objectives;
@@ -244,4 +244,28 @@ export function answerWell(g: Game, m: RoadMoment): RoadPick {
     if (rate <= 0 || o.xp / Math.max(1, o.addMs / 1000) >= B.ratio * rate) return o.pick;
   }
   return m.defaultPick;
+}
+
+/**
+ * The moments the zone map marks with a ★ (read-only, no draw): the rares and the resource nodes of the route ahead (from `z.outing` up to the `route.ahead`-th
+ * stop) that could still raise one. Empty out of a zone, with no positions, or once this outing's budget is spent (the gap between two moments counts as
+ * passable: the budget still left). A pack's and a camp's place is not known ahead, they are not marked.
+ */
+export function momentsAhead(g: Game): Array<{ at: Pt; kind: RoadKind; name: string }> {
+  if (g.mode !== 'zone' || !realWalks(g)) return [];
+  const z = g.zone;
+  if (!z.sum) return [];
+  const elapsed = g.time - z.sum.t;
+  if (elapsed < M.leadMs || Math.min(M.max, 1 + Math.floor((elapsed - M.leadMs) / M.everyMs)) <= z.roads.raised) return [];
+  const here = heroAt(g);
+  const out: Array<{ at: Pt; kind: RoadKind; name: string }> = [];
+  for (const n of routeAhead(g).nodes) {
+    const kind = roadKindOf(g, n);
+    if (kind !== 'rare' && kind !== 'node') continue;
+    const spots = kind === 'rare' ? n.mob?.at : n.node?.at;
+    const at: Pt | null = n.at ?? (spots?.length ? nearestSpot(here, spots)?.at ?? null : null);
+    if (!at) continue;
+    out.push({ at: [at[0], at[1]], kind, name: kind === 'rare' ? n.mob?.name ?? '' : n.node?.name ?? '' });
+  }
+  return out;
 }
