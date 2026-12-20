@@ -71,6 +71,7 @@ import { bindPlates, syncNumbers, syncPlates } from './plates.ts';
 import { ranksAt } from '../sim/trainer.ts';
 import { legOf, mourning, townNameOf } from '../sim/zone.ts';
 import { syncReleasePop } from './release.ts';
+import { roadMomentDefault, syncRoadMoment } from './road-moment.ts';
 import { formOfSpell, postureSpell } from '../sim/posture.ts';
 import { endLife, lifeSignal } from './life.ts';
 import { initScreen, onScreenResize } from './screen.ts';
@@ -904,6 +905,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       syncNightPop(app);
       syncDropdown();
       syncReleasePop(app);
+      syncRoadMoment(app);
       if (game.queue || game.bgQueue) renderQueueIndicator(app);
       if (ui.win === 'wLfg' && game.player.deserterMs > 0) renderWin(app, 'wLfg');
       if (ui.win === 'wLfg' && ui.cat === 'bg' && game.player.bg.deserterMs > 0) renderWin(app, 'wLfg');
@@ -987,6 +989,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     }
     // The client's question goes first (« Non »), then an item's card, over whatever it was opened from.
     if (e.key === 'Escape' && (closeDropdown() || closeConfirm() || closeUnitMenu() || closeItemCard())) return;
+    if (e.key === 'Escape' && roadMomentDefault(app)) return;
     if (e.key === 'Escape' && closeOutingSummary()) return;
     if (e.key === 'Escape') {
       // As in the client, Escape closes whatever is open, and with nothing open it opens the Game Menu. A prompt on the

@@ -122,6 +122,8 @@ export interface WalkLeg {
   /** The vendor's name (a `vendor` leg). */
   vendor?: string;
   done?: true;
+  /** A « Contourner » pick's time (ms) added to this leg's walk. Runtime. */
+  aroundMs?: number;
 }
 
 
@@ -135,6 +137,33 @@ export interface OutingGoal {
   count?: number;
   /** « Chasser »: the camp of the target the hero hunts at (a row of the goal window); missing: its biggest. */
   at?: [number, number];
+}
+
+/** A road moment's kind (sim/zone/moments.ts, issue #482) and the picks its options carry. */
+export type RoadKind = 'rare' | 'camp' | 'pack' | 'node';
+export type RoadPick = 'skip' | 'go' | 'around' | 'fight' | 'wait';
+
+/** One option of the « Sur la route » frame: its time added, risk (pips), XP and reward line, as the frame shows them. */
+export interface RoadOption {
+  pick: RoadPick;
+  label: string;
+  addMs: number;
+  risk: 0 | 1 | 2 | 3;
+  xp: number;
+  reward: string;
+}
+
+/** The open moment: `step` the outing index it was raised for, `t` the time waited, `dur` the timer, `waitUntil` the game clock « Attendre » waits to. Runtime, never saved. */
+export interface RoadMoment {
+  id: number;
+  kind: RoadKind;
+  step: number;
+  name: string;
+  options: RoadOption[];
+  defaultPick: RoadPick;
+  t: number;
+  dur: number;
+  waitUntil?: number;
 }
 
 export interface OutingNode {
@@ -172,6 +201,10 @@ export interface OutingNode {
   failed?: boolean;
   /** A giver's step: the quests already offered at it, so one put off or refused is not offered twice in a visit. Runtime. */
   offered?: QuestDef[];
+  /** A road moment was raised for this node (once). Runtime. */
+  asked?: true;
+  /** The non-default pick of a road moment: the XP and gatherings at the pick, so the summary counts what it paid. Runtime. */
+  roadPick?: { xp0: number; gathers0: number };
 }
 
 /**
@@ -287,6 +320,12 @@ export interface ZoneState {
   metPts: Set<number>;
   /** The yards of the legs planned this outing (the extras' `absYd`). Runtime. */
   routeYd: number;
+  /** The open road moment (the walk, the timers and the regen stand still), else null. Runtime. */
+  moment: RoadMoment | null;
+  /** The time (ms) a « Contourner » pick adds to the next leg planned; ensureLeg moves it onto the leg. Runtime. */
+  aroundMs: number;
+  /** This outing's moments: raised, the game clock of the last, the next id. Runtime. */
+  roads: { raised: number; lastAt: number; seq: number };
   /** The game clock of the last XP gained and of the last stop reached: the stuck rule's two clocks (stops.ts `checkStuck`). Runtime. */
   lastGainAt: number;
   lastStopAt: number;
@@ -467,6 +506,8 @@ export interface OutingSum {
   loot: string[];
   /** The log had nothing to work at the start: the outing is a grind (Quêtes fell back). */
   dry: boolean;
+  /** The road moments answered with a non-default pick: how many, how many paid, the XP they paid. */
+  roads: { n: number; good: number; xp: number };
 }
 
 /**

@@ -54,6 +54,8 @@ export type SimEvent =
   | { type: 'questOffer' }
   /** The objective is met: the reward frame opens (it waits for « Terminer la quête », or its time: zone.ts completeQuest). */
   | { type: 'questTurnIn' }
+  /** A « Sur la route » moment is raised: the frame opens (sim/zone/moments.ts, issue #482). */
+  | { type: 'roadMoment' }
   /** The outing is over: the hearthstone cast to the inn starts (`hearth`), or, with the stone on its cooldown, the walk home along the road (`walk`), the night (`stay`), the walk back out (`back`). */
   | { type: 'inn'; leg: InnLeg }
   /**
@@ -61,7 +63,7 @@ export type SimEvent =
    * nothing to work; `stuck`: the route was dropped), what it met (quests handed in and still in the log, the fights on the way, gatherings, rares killed),
    * its game time, the XP points and the copper it gave, and the ids of the items got.
    */
-  | { type: 'outingEnd'; goal: OutingGoal; why: OutingEnd; fell: 'dry' | 'stuck' | null; met: { handedIn: number; inLog: number; fights: number; gathers: number; rares: number }; ms: number; xp: number; gold: number; loot: string[] }
+  | { type: 'outingEnd'; goal: OutingGoal; why: OutingEnd; fell: 'dry' | 'stuck' | null; met: { handedIn: number; inLog: number; fights: number; gathers: number; rares: number }; ms: number; xp: number; gold: number; loot: string[]; roads: { n: number; good: number; xp: number } }
   /** In at the inn: the innkeeper's window opens (it waits for the player, or its timer). */
   | { type: 'shop' }
   /**

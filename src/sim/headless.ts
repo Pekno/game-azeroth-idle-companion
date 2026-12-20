@@ -10,6 +10,7 @@ import { mountBlock, mountPrice } from './mount.ts';
 import { emissaryFood, emissaryFoodBlock } from './goods.ts';
 import { itemCount } from './player.ts';
 import { mourning } from './zone.ts';
+import { answerWell } from './zone/moments.ts';
 import { factionOfZone } from './reputation.ts';
 import { markBlock, markHeld, rankBlock, rankOffers, turnInOffers } from './quartermaster.ts';
 import { turnInBlock, turnInHeld, turnInsOf } from './turnin.ts';
@@ -104,6 +105,11 @@ export interface PilotOptions {
    * script's pace); `now` sends « Accepter » or « Terminer la quête » the tick the frame is there.
    */
   quests?: 'wait' | 'now';
+  /**
+   * The road moments (sim/zone/moments.ts, #482): by default the pilot takes each frame's cautious default the tick it opens (the idle player and the absence);
+   * `well` answers by the frame's own numbers (`answerWell`), the balance's second bot, to measure what an answering player gains.
+   */
+  moments?: 'well';
   /**
    * At the Town's profession trainer, whenever its window is open: learn each of these (then its next ranks, as the skill and
    * the gold allow), one a tick.
@@ -404,6 +410,8 @@ export function autopilot(g: Game, o: PilotOptions = {}): void {
     const offered = ev === 'offer' ? g.zone.event?.plan : undefined;
     if (o.quests === 'now' && offered && !takeBlock(g, offered.def)) send({ type: 'acceptQuest' });
     if (o.quests === 'now' && ev === 'turnin') send({ type: 'completeQuest' });
+    const moment = g.zone.moment;
+    if (moment && moment.waitUntil === undefined) send({ type: 'roadChoice', id: moment.id, pick: o.moments === 'well' ? answerWell(g, moment) : moment.defaultPick });
     if (g.zone.invite) send({ type: o.acceptInvites ? 'acceptInvite' : 'declineInvite' });
     if (g.zone.offer) send({ type: o.acceptInvites && !recruitBlock(g) ? 'recruitOffer' : 'dismissOffer' });
     if (o.guild) registrar(g, send);

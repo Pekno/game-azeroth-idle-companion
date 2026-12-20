@@ -112,3 +112,5 @@ Part of the UI and rendering docs (docs/ui.md).
   One weight each and no italics: `font-synthesis:none` on the body, so a `font-weight` or `font-style` left in a rule changes nothing in them.
 
 - **The battleground proposal** (`ui/queue-indicator.ts` `showBgProposal`, #241): the same dialog as the dungeon's (`.prop.pready.lfgd`), with the battleground's zone map as its picture, no role row, « Entrer » and « Quitter la file ». The dungeon's proposal shows first when both are up. In a match the M key, the micro-button and the minimap's click toggle the battleground's map window instead of the world map (`docs/ui/battleground.md`).
+
+- **The ★ of the road moments** (#482, `ui/map-marks.ts`): on the zone map, a rare or a resource node of the route ahead that could still raise a moment wears the client's `raidStar` (`MarkKind` `moment`, 14 px, its name in the tooltip); the route's legend adds « moment » while one is marked. None once the outing's budget is spent. A pack's and a camp's place is not known ahead: not marked.

@@ -82,7 +82,7 @@ for (const w of [1152, 1512]) {
     // The outing ends: the summary comes up beside the chat, takes no focus and covers neither the bar nor the scene's middle.
     await page.evaluate(() => {
       const g = (window as any).__ga.game;
-      g.emit({ type: 'outingEnd', goal: { kind: 'quests' }, why: 'full', fell: null, met: { handedIn: 3, inLog: 1, fights: 8, gathers: 0, rares: 0 }, ms: 21 * 60_000, xp: 4320, gold: 11200, loot: [] });
+      g.emit({ type: 'outingEnd', goal: { kind: 'quests' }, why: 'full', fell: null, met: { handedIn: 3, inLog: 1, fights: 8, gathers: 0, rares: 0 }, ms: 21 * 60_000, xp: 4320, gold: 11200, loot: [], roads: { n: 0, good: 0, xp: 0 } });
       (window as any).__ga.setSpeed(1);
     });
     const s = page.locator('#osummary');

@@ -30,6 +30,7 @@ export function beginSum(g: Game): void {
     handedIn: z.tally.handedIn,
     rares: raresKilled(g),
     gathers: 0,
+    roads: { n: 0, good: 0, xp: 0 },
     loot: [],
     dry: p.outingGoal.kind === 'quests' && z.track.length > 0 && z.track.every((n) => n.grind),
   };
@@ -63,10 +64,11 @@ export function endSum(g: Game, how: InnWhy): void {
     met.fights ? `${met.fights} combat${met.fights > 1 ? 's' : ''} en chemin` : '',
     met.gathers ? `${met.gathers} récolte${met.gathers > 1 ? 's' : ''}` : '',
     met.rares ? `${met.rares} rare${met.rares > 1 ? 's' : ''}` : '',
+    s.roads.n ? `${s.roads.n} choix sur la route` : '',
     `${Math.round(ms / 60_000)} min`,
     `${xp} XP`,
     money(gold),
   ].filter(Boolean);
   g.say(`Sortie « ${GOAL_NAME[s.goal.kind]} » finie (${REASON[why]}) : ${bits.join(' · ')}.`, 'faint');
-  g.emit({ type: 'outingEnd', goal: s.goal, why, fell, met, ms, xp, gold, loot: s.loot });
+  g.emit({ type: 'outingEnd', goal: s.goal, why, fell, met, ms, xp, gold, loot: s.loot, roads: { ...s.roads } });
 }

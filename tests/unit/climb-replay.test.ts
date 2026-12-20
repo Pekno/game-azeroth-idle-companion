@@ -38,6 +38,7 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
+    // Re-recorded on 2026-12-19 on the road moments (issue #482 step 4: the pilot takes each frame's default the tick it opens, a rare, a node, an elite met or a camp being passed unplayed), the old record being: 9f4df6be19bf2ced7b63ddfdeaac28a8f39b5e27.
     // Re-recorded on 2026-12-19 on the trip to a class trainer (issue #502: with ranks to buy and no class trainer at home, the outing ends at the nearest town that has one), the old record being: 27d1d8e5900c2c0fa3727a9943d934b917579c71.
     // Re-recorded on 2026-12-18 on the towns (issue #502: the night is spent in a town of the world, and its errands follow the town's pages), the old record being: 5fcb2c23ad5fb61cc8250f33ac8d3797371a661a.
     // Re-recorded on 2026-12-18 on the spawn grid (issue #497: the monsters' and nodes' camps are the clusters of their spawn points rounded to the yard, so a cluster of a few of them moved a little, 1,492 of 2,586 monsters'; clustering the unrounded points reproduces the old camps for all 2,961), the old record being: 3ec97776a14840391b4d1c513895300ae9c68097.
@@ -64,8 +65,9 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-19 on #481's stuck-climb fixes (no extras on an extra's walk, a stop with no path given up, no distance damage on a route, the death cap's window, the planner's pardon) and the horizon of 8 hours, the old record being: 4f2eb89ff7994371039d4da26e509f623b93a2e1.
     // Re-recorded on 2026-12-19, step 9 part B of #481: the fingerprint loses `outingSteps` (the length is gone), the old record being: 22eb187a3d7e7b559d4e3204469f6e69b9e201fe.
     // Re-recorded on 2026-12-19 on #481's plan choice 2 (« Sacs pleins » on by default, which the fingerprint reads and which sends the hero home with a full bag) and the horizon of 6 hours, the old record being: 50a52edac4232968db693754b2dd3e9c00597ea3.
+    // Re-recorded on 2026-12-19, step 3 of #482: a road moment raises on a rare, a node, an elite met or a camp, and the pilot lets it time out to its default (a skip), the old record being: a5d7fa2f2f8f2a12cde0a861c9767c89a24b6a71.
     // Re-recorded on 2026-12-19 on #481 caught up with the towns of #502 (the night's town, the trips to a class trainer) and the hero three levels over the band, the old record being: 0053e32785f3b7faefe5074a7540d7030c4bdc9d.
-    expect(hash(g)).toBe('a5d7fa2f2f8f2a12cde0a861c9767c89a24b6a71');
+    expect(hash(g)).toBe('ff7a53ce82c7cd9c2df2372c897ba5b4bd089a22');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

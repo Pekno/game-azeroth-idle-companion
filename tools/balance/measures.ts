@@ -283,8 +283,8 @@ function build(c: Ctx, id: string): Resolved {
     case 'guildGear':
       return perSeed(c, (s) => guildGearSeed(c, s), (raws) => guildGearAgg(raws as GuildGearSeed[]));
     case 'climb':
-      // `dungeons`: the plain climb that also queues for random dungeons; `gather`: Mining + Herbalism, ranking up at the Town; `shop`: its control, the same hero with no profession and the Town open.
-      return perSeed(c, (s) => climbSeed(c, s, CLIMB_CAP_H, a[0] === 'mount', { gather: a[0] === 'gather' ? GATHER_CLIMB : [], innShop: a[0] === 'gather' || a[0] === 'shop', dungeons: a[0] === 'dungeons' }), (raws) => climbAgg(raws as ClimbSeed[]), c.climbSeeds);
+      // `dungeons`: the plain climb that also queues for random dungeons; `moments`: the plain climb whose pilot answers the road moments well (#482); `gather`: Mining + Herbalism, ranking up at the Town; `shop`: its control, the same hero with no profession and the Town open.
+      return perSeed(c, (s) => climbSeed(c, s, CLIMB_CAP_H, a[0] === 'mount', { gather: a[0] === 'gather' ? GATHER_CLIMB : [], innShop: a[0] === 'gather' || a[0] === 'shop', dungeons: a[0] === 'dungeons', ...(a[0] === 'moments' ? { moments: 'well' as const } : {}) }), (raws) => climbAgg(raws as ClimbSeed[]), c.climbSeeds);
     case 'raid': {
       const def = a[0] === 'all' ? c.content.raids.find((r) => r.id === a.slice(1).join(':')) : c.raid;
       if (!def) throw new Error(`unknown raid for ${id}`);

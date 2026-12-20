@@ -1,0 +1,76 @@
+import type { RoadMoment, RoadOption, RoadPick } from '../sim/zone/types.ts';
+
+/*
+ * The « Sur la route » frame's content as plain data (ui/road-moment.ts draws it): the title, the line, each option's label,
+ * time added, risk and reward, the bar's fill and the countdown. Pure, so a unit test reads it (issue #482).
+ */
+
+export const RISK_WORDS = ['aucun', 'faible', 'moyen', 'élevé'] as const;
+
+export interface RoadOptionView {
+  pick: RoadPick;
+  label: string;
+  /** « +45 s » (« 0 s » for nothing added). */
+  time: string;
+  /** The pips, ▮ filled and ▯ empty, out of three. */
+  pips: string;
+  /** « aucun », « faible », « moyen » or « élevé ». */
+  risk: string;
+  reward: string;
+  isDefault: boolean;
+}
+
+export interface RoadMomentView {
+  title: string;
+  line: string;
+  options: RoadOptionView[];
+  /** The bar's fill, 0 to 100 (the time left). */
+  pct: number;
+  /** « Continuer dans 6 s », or « Les joueurs attendent… » while waiting. */
+  countdown: string;
+  /** The label of the default option (what ✕ and Escape take). */
+  defaultLabel: string;
+  /** A change of this key means the frame must be built again. */
+  key: string;
+}
+
+const pips = (r: number): string => '▮'.repeat(r) + '▯'.repeat(3 - r);
+const seconds = (ms: number): string => `${Math.round(ms / 1000)} s`;
+
+function lineOf(m: RoadMoment, metres: number | null): string {
+  if (m.kind === 'camp') return 'Des joueurs ennemis campent sur ta route.';
+  if (m.kind === 'pack') return `${m.name} barre le chemin.`;
+  const near = metres !== null ? `à ${metres} m de ta route` : 'près de ta route';
+  return `${m.name} est ${near}.`;
+}
+
+function optionView(o: RoadOption, defaultPick: RoadPick): RoadOptionView {
+  return {
+    pick: o.pick,
+    label: o.label,
+    time: o.addMs > 0 ? `+${seconds(o.addMs)}` : '0 s',
+    pips: pips(o.risk),
+    risk: RISK_WORDS[o.risk],
+    reward: o.reward,
+    isDefault: o.pick === defaultPick,
+  };
+}
+
+/** The view of the open moment (`metres`: how far the walk's next stop lies, when known), null for none. */
+export function roadMomentView(m: RoadMoment | null, metres: number | null = null): RoadMomentView | null {
+  if (!m) return null;
+  const def = m.options.find((o) => o.pick === m.defaultPick) ?? m.options[0];
+  // The default sits last, on the right: the other picks come first.
+  const ordered = [...m.options.filter((o) => o !== def), def];
+  const waiting = m.waitUntil !== undefined;
+  const left = Math.max(0, m.dur - m.t);
+  return {
+    title: 'Sur la route',
+    line: lineOf(m, metres),
+    options: ordered.map((o) => optionView(o, m.defaultPick)),
+    pct: waiting ? 0 : Math.min(100, Math.max(0, (left / m.dur) * 100)),
+    countdown: waiting ? 'Les joueurs attendent…' : `${def.label} dans ${Math.ceil(left / 1000)} s`,
+    defaultLabel: def.label,
+    key: `${m.id}|${m.options.map((o) => o.pick).join(',')}|${waiting}`,
+  };
+}
