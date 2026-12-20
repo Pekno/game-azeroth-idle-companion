@@ -366,7 +366,7 @@ export interface ZoneState {
    * A trip asked on the world map (or taken by itself, `auto`: the zone was outgrown): it starts once the current fight
    * is over (phase 'travel', the flight). `to` is the hero's zone once landed, until the walk into the zone ends (landed).
    */
-  travel: { to: string; auto?: boolean; route?: TravelRoute } | null;
+  travel: { to: string; auto?: boolean; route?: TravelRoute; meets?: TripMeet[] | null } | null;
   /** A member was just resurrected (phase 'fallen' ended): the next move is a meal, whoever is low (runtime, not saved). */
   rezzed: boolean;
   /** The hero let go of their body during a 'fallen' wait with a rezzer: their ghost run is under way (saved with the outing while in 'fallen'). */
@@ -506,6 +506,16 @@ export interface RouteLeg {
   learn?: string[];
   /** A walk across a border: its stretches, each in its zone, the way the grids take it (`cross.ts`). Runtime: rebuilt with the route, never saved. */
   pieces?: Array<{ zone: string; pts: Array<[number, number]> }>;
+}
+
+/**
+ * A pack a trip's walk will meet (`tripMeets`): the zone it stands in, its points (indexes in the zone's spawn points) and `at`, the trip's mark in ms from its start (`ZoneState.t`) where the walk comes within its aggro range.
+ * Runtime, never saved: rebuilt from the route after a load.
+ */
+export interface TripMeet {
+  zone: string;
+  points: number[];
+  at: number;
 }
 
 /** The way a trip to another zone takes, planned when the group sets off and saved with it (`ZoneState.travel.route`): the legs in order, their whole time and the fare. */

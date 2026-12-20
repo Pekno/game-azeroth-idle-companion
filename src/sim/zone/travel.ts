@@ -1,6 +1,7 @@
 import { zoneById } from '../../content/index.ts';
 import { type ZoneDef } from '../../content/types.ts';
-import type { TravelRoute } from './types.ts';
+import type { TravelRoute, TripMeet } from './types.ts';
+import { meetAlong } from './spawns.ts';
 import { CONFIG } from '../config.ts';
 import { stat } from '../stats.ts';
 import type { Game } from '../game.ts';
@@ -123,6 +124,8 @@ export function setOff(g: Game, fromTown = false): void {
   delete z.travel!.route;
   const route = travelRoute(g);
   if (route) noteTravel(g, route);
+  // What the walks will meet (nothing is played yet): runtime, rebuilt lazily by `meetsOf` after a load.
+  z.travel!.meets = route ? tripMeets(g, route) : null;
   z.hearth = false;
   z.rezzed = false;
   // The quests of the log stay in it (they come back next time here); none is being worked.
@@ -209,6 +212,40 @@ export function landing(g: Game): void {
   g.say(`Tu arrives : ${zd.name}. ${quests}`, 'gold');
   g.emit({ type: 'arrivedZone', zone: to });
   g.touch('zone', 'tracker', 'save', 'hud');
+}
+
+/**
+ * What a trip's walks will meet: for each walk leg of the route that carries `pieces` (a walk across a border, `cross.ts`), the packs `meetAlong` finds along each piece in that piece's zone, each with the
+ * trip's mark (ms from its start, `ZoneState.t`) where it is met: the leg's start (the flight's mark plus the legs before it) plus the share of the leg's time walked up to the place nearest the pack.
+ * Read with the hero's level and the zones' state of now. Never draws, never writes (a trip's fights are not played yet).
+ */
+export function tripMeets(g: Game, route: TravelRoute): TripMeet[] {
+  const out: TripMeet[] = [];
+  let start = flightMarksOf(g).fly;
+  for (const leg of route.legs) {
+    if (leg.kind === 'walk' && leg.pieces?.length && leg.ms > 0) {
+      const lens = leg.pieces.map((pc) => pc.pts.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - pc.pts[i - 1][0], q[1] - pc.pts[i - 1][1]) : 0), 0));
+      const total = lens.reduce((s, v) => s + v, 0);
+      let before = 0;
+      leg.pieces.forEach((pc, k) => {
+        for (const m of meetAlong(g, pc.pts, undefined, pc.zone)) {
+          const walked = before + m.along;
+          out.push({ zone: pc.zone, points: m.pack.map((q) => q.i), at: Math.round(start + (total > 0 ? (walked / total) * leg.ms : 0)) });
+        }
+        before += lens[k];
+      });
+    }
+    start += leg.ms;
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/** The trip's meets, built at its start and rebuilt when null (after a load: `z.travel.meets` is runtime). Empty with no trip or no route. */
+export function meetsOf(g: Game): TripMeet[] {
+  const t = g.zone.travel;
+  const route = travelRoute(g);
+  if (!t || !route) return [];
+  return (t.meets ??= tripMeets(g, route));
 }
 
 /** The walk into the zone is over: on the road, the trip done (the hearthstone usable again). */
