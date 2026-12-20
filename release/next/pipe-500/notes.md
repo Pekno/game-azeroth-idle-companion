@@ -15,4 +15,7 @@
 - A bot that orders well, to measure the margin of orders against the route (Classic & balance).
 
 ## Measured
-- Not measured in this run: the `climb` and `routes` blocks, before and after, are left to the gate. The autopilot sends no order, so the climb measures only the 60-yard change and the end of learning on landing (masters learned later, so trips change).
+Measured by the pipeline on its runners (the `climb` and `routes` blocks, this branch against its base `696fd93`, same seeds), as information:
+- climb: 1087 metrics compared, 0 moved beyond the seeds' noise (12 new, 3 gone). CONFIG differs in one value: `zone.flight.discoverYd` (120 → 60).
+- routes: 397 metrics compared, 0 moved beyond the noise.
+- The autopilot sends no order, so these numbers measure only the 60-yard rule and the end of learning on landing. The orders' own pay against the route was not measured (no bot that orders; see `## Open`).
