@@ -3,7 +3,7 @@ import { zoneById } from '../content/index.ts';
 import type { ZoneDef } from '../content/types.ts';
 import { sideNodes } from '../sim/flights.ts';
 import { sideOf } from '../sim/zone/walk.ts';
-import { routeLine, routeMet } from '../sim/zone/stops.ts';
+import { routeLine, routeMetNodes } from '../sim/zone/stops.ts';
 import { momentsAhead } from '../sim/zone/moments.ts';
 import { CONFIG } from '../sim/config.ts';
 import { destination, heroPlace, metresText, pathNote, pictureStep, placeOn, walkLine, zoneMapMarks, MARK_NAME, type MapMark, type MarkKind, type SegKind } from '../render/zone-marks.ts';
@@ -12,6 +12,8 @@ import { esc, imTall, imWhole, TONE } from './kit.ts';
 import { hideTip, placeTip } from './tooltip.ts';
 import { onLifeEnd } from './life.ts';
 import { flightAction } from './map-travel.ts';
+import { orderAction } from './map-order.ts';
+import { sameOrder } from '../sim/zone/order.ts';
 import { dockIcon, type DockKind } from './dock-icon.ts';
 
 /*
@@ -123,7 +125,7 @@ function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
   const g = app.game;
   const own = zd.id === g.player.zone && g.mode === 'zone';
   // The fights met on the route (#481, step 12): the sword where each is, never every spawn of the zone.
-  const met = own ? routeMet(g).map((at): MapMark => ({ kind: 'met', ic: 'objPack', at, title: MARK_NAME.met, lines: ['Un monstre te voit passer ici.'] })) : [];
+  const met = own ? routeMetNodes(g).map((n): MapMark => ({ kind: 'met', ic: 'objPack', at: n.at, title: MARK_NAME.met, lines: ['Un monstre te voit passer ici.'], mob: n.mob, point: n.point })) : [];
   // The moments ahead (#482): the client's star where a rare or a node of the route could stop the walk (the tooltip adds how far it is).
   const moments = own ? momentsAhead(g).map((m): MapMark => ({ kind: 'moment', ic: 'raidStar', at: m.at, title: MARK_NAME.moment, lines: [m.name] })) : [];
   return [...(own ? zoneMapMarks(g).filter((m) => m.ic && m.kind !== 'flight') : []), ...met, ...moments, ...zoneFlights(app, zd), ...zoneDocks(app, zd)];
@@ -156,6 +158,24 @@ function markTip(app: App, m: MapMark, lines: readonly string[] = m.lines): stri
   );
 }
 
+/** What a click on a layer mark does: an order of the map (the hero's zone), else a learned master's taxi, else nothing. `lines` go under the mark's own in the tooltip. */
+function markAction(app: App, zd: ZoneDef, m: LayerMark): { go: string | null; order: ReturnType<typeof orderAction>['ask']; lines: string[]; ordered: boolean } {
+  const g = app.game;
+  const asked = !!g.zone.travel && g.zone.travel.to !== g.player.zone;
+  // The trip asked from this zone is cancelled by a click on a master (the sim's own toggle), as before.
+  if (m.kind === 'flight' && (zd.id !== g.player.zone || asked)) {
+    const a = flightAction(app, zd, !!m.known);
+    return { go: a.go, order: null, lines: a.lines, ordered: false };
+  }
+  const o = orderAction(app, zd, m);
+  if (o.ask) return { go: null, order: o.ask, lines: [...m.lines, ...o.lines], ordered: !!g.player.mapOrder && sameOrder(g.player.mapOrder, o.ask) };
+  if (m.kind === 'flight') {
+    const a = flightAction(app, zd, !!m.known);
+    return { go: a.go, order: null, lines: a.lines, ordered: false };
+  }
+  return { go: null, order: null, lines: m.lines, ordered: false };
+}
+
 /** The overlay's marks, as HTML (placed by fractions of the picture, centred on their point), and a signature of what they say. */
 function marksHTML(app: App): { html: string; sig: string; marks: LayerMark[] } {
   const zd = shownZone(app);
@@ -166,9 +186,10 @@ function marksHTML(app: App): { html: string; sig: string; marks: LayerMark[] } 
     .map((m, i) => {
       const [u, v] = placeOn(box, m.at);
       const outside = u < 0 || u > 1 || v < 0 || v > 1;
-      const go = m.kind === 'flight' ? flightAction(app, zd, !!m.known).go : null;
-      goOf[i] = go ?? '';
-      return outside ? '' : `<i class="wmk ${m.kind}${m.kind === 'flight' ? (m.known ? ' known' : ' unknown') : ''}${go ? ' go' : ''}"${go ? ` data-travel="${esc(go)}"` : ''} data-mk="${i}" style="left:${(u * 100).toFixed(2)}%;top:${(v * 100).toFixed(2)}%">${icon(m.ic!, MARK_PX[m.kind])}</i>`;
+      const a = markAction(app, zd, m);
+      const go = a.go;
+      goOf[i] = (go ?? '') + (a.order ? `>${a.ordered ? '*' : ''}` : '');
+      return outside ? '' : `<i class="wmk ${m.kind}${m.kind === 'flight' ? (m.known ? ' known' : ' unknown') : ''}${go || a.order ? ' go' : ''}${a.ordered ? ' ordered' : ''}"${go ? ` data-travel="${esc(go)}"` : ''}${a.order ? ` data-order="${i}"` : ''} data-mk="${i}" style="left:${(u * 100).toFixed(2)}%;top:${(v * 100).toFixed(2)}%">${icon(m.ic!, MARK_PX[m.kind])}</i>`;
     })
     .join('');
   return { html, sig: `${zd.id}|` + marks.map((m, i) => `${m.kind}${m.at}${m.known ?? ''}${goOf[i]}${m.lines.join('|')}`).join(';'), marks };
@@ -193,7 +214,16 @@ function build(app: App, layer: HTMLElement): void {
     const m = layerMarks(app, shownZone(app))[Number(el.dataset.mk)];
     if (!m) return;
     const zd = shownZone(app);
-    placeTip(markTip(app, m, m.kind === 'flight' ? flightAction(app, zd, !!(m as LayerMark).known).lines : m.lines), el);
+    placeTip(markTip(app, m, markAction(app, zd, m as LayerMark).lines), el);
+  };
+  // A click on a mark that orders something sends the order (the sim cancels on a second click on the same mark).
+  layer.onclick = (e) => {
+    const el = e.target instanceof Element ? e.target.closest<HTMLElement>('.wmk[data-order]') : null;
+    if (!el) return;
+    const zd = shownZone(app);
+    const m = layerMarks(app, zd)[Number(el.dataset.order)];
+    const ask = m ? markAction(app, zd, m).order : null;
+    if (ask) app.send({ type: 'mapOrder', order: ask });
   };
   layer.onpointerout = (e) => {
     if (e.target instanceof Element && e.target.closest('.wmk')) hideTip();
