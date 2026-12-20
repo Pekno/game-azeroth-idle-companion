@@ -34,7 +34,7 @@ import { held, resumeTrip } from './tripfight.ts';
 import { releaseSpirit, startMourn } from './mourn.ts';
 import { startEvent, eventEnd, meetAdventurer } from './events.ts';
 import { zoneLeave, partnerQuest, declineInvite } from './invite.ts';
-import { setOff, arrive, travelStep, autoTravel, poorLine, homeFull, homeWorn } from './travel.ts';
+import { setOff, travelStep, autoTravel, poorLine, homeFull, homeWorn } from './travel.ts';
 
 const Z = CONFIG.zone;
 
@@ -197,8 +197,8 @@ export function startFight(g: Game): void {
  * Back from a dungeon: hero and companion only, full health, on the road where the group left it: the step reached, the
  * quest in hand, the hearthstone asked; the step being played when the dungeon called starts over (its fight, its
  * visitor). Called in on the way to the Town, the night is over (its errands were done then: townErrands): a new
- * outing. A trip asked before the run, or a flight under way when it was called in, is done by now: no flight, the
- * group in the new zone (landed there if it hadn't, its Town's errands done on the way in if it had: townErrands).
+ * outing. A trip asked before the run, or a flight under way when it was called in, goes on at the same mark of its
+ * route (#499): no free ride through a deadly zone; a pack it held at is met again, and an order on the track stays.
  */
 export function zoneReset(g: Game): void {
   const z = g.zone;
@@ -215,9 +215,15 @@ export function zoneReset(g: Game): void {
   g.loot = null;
   g.craftCast = null;
   stopDummy(g);
+  // A trip under way is kept where it stood (a pack it held at included: that meet is not won yet, so it is met again).
+  const trip = z.travel ? { t: z.travel.paused ?? z.t, shopDone: z.shopDone } : null;
   Object.assign(z, { phase: 'wait', t: 0, walk: 0, trainMs: 0, fight: null, event: null, invite: null, offer: null, shop: null, town: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
   if (home) newOuting(g);
-  if (z.travel) arrive(g);
+  if (z.travel && trip) {
+    delete z.travel.paused;
+    delete z.travel.fight;
+    Object.assign(z, { phase: 'travel', t: trip.t, shopDone: trip.shopDone });
+  }
   g.touch('party', 'pops', 'tracker');
 }
 

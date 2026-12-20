@@ -6,6 +6,7 @@ import { outingSave } from '../../src/sim/resume.ts';
 import { sanitizeV4 } from '../../src/save/migrate.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { Game } from '../../src/sim/game.ts';
+import { zoneReset } from '../../src/sim/zone/step.ts';
 import { meetsOf, tripMeets } from '../../src/sim/zone/travel.ts';
 import { tripTo } from '../../src/sim/zone.ts';
 import { zonePoints } from '../../src/sim/zone/spawns.ts';
@@ -161,5 +162,36 @@ describe('a death on a trip', () => {
     // Either he got through (the cap was not reached) or the trip was given up with the hearthstone asked (or already home).
     if (gaveUp) expect(g.player.zone).not.toBe(BARRENS);
     expect(wasHeld).toBe(true);
+  });
+});
+
+describe('back from a dungeon', () => {
+  it('a trip half done is still under way at the same mark after zoneReset, in the same zone, and a held meet is met again', () => {
+    const g = walker(60);
+    const from = g.player.zone;
+    g.advance(60_000);
+    expect(g.zone.travel).not.toBeNull();
+    const at = g.zone.t;
+    expect(at).toBeGreaterThan(0);
+    zoneReset(g);
+    expect(g.zone.travel?.to).toBe(BARRENS);
+    expect(g.zone.phase).toBe('travel');
+    expect(g.zone.t).toBe(at);
+    expect(g.player.zone).toBe(from);
+    // Held at a pack: the hold is kept as the mark, and cleared so the pack is met again.
+    for (let t = 0; t < 3 * 3_600_000 && g.zone.travel?.paused === undefined; t += 100) g.advance(100);
+    const held = g.zone.travel!.paused!;
+    zoneReset(g);
+    expect(g.zone.travel!.paused).toBeUndefined();
+    expect(g.zone.phase).toBe('travel');
+    expect(g.zone.t).toBe(held);
+  });
+
+  it('an order on the track survives zoneReset', () => {
+    const g = walker(60);
+    g.advance(1000);
+    const n = g.zone.track.length;
+    zoneReset(g);
+    expect(g.zone.track.length).toBe(n);
   });
 });

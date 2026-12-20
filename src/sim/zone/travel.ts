@@ -262,12 +262,6 @@ export function travelEnd(g: Game): void {
   g.touch('tracker', 'save', 'inventory');
 }
 
-/** The trip done at once (back from a dungeon: zoneReset): landed there if the flight hadn't, and on the road. */
-export function arrive(g: Game): void {
-  if (!landed(g)) landing(g);
-  travelEnd(g);
-}
-
 /** A tick of the flight (phase 'travel', the Town window shut): its legs' marks crossed. */
 export function travelStep(g: Game, dt: number): void {
   const z = g.zone;
