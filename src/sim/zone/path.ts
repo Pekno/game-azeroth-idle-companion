@@ -5,6 +5,8 @@ import type { Game } from '../game.ts';
 import type { WalkLeg } from './types.ts';
 import { roadK } from '../mount.ts';
 import { boardingPoint, boardWaitMs, dockState, ferriesIn } from './transport.ts';
+import { zoneById } from '../../content/index.ts';
+import { aggroYd, zonePoints } from './spawns.ts';
 
 /*
  * The paths of the walks (issue #286, docs/content/walk-grids.md). A zone's walk grid (content.walkGrids) says which 4.17-yard cells can be stood on and which are
@@ -224,7 +226,7 @@ function pop(): number {
 }
 
 /** The cells of the cheapest way from cell `s` to cell `t`, or null when there is none (a path that does not exist cannot happen on a grid made by the tool: its passable cells are one land). */
-function search(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean): number[] | null {
+function search(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean, danger: Int32Array | null): number[] | null {
   const g = p.grid;
   const W = g.cols;
   const H = g.rows;
@@ -278,7 +280,7 @@ function search(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean)
         if (diag && (!bit(plane, r * W + cc) || !bit(plane, rr * W + c))) continue;
         // A ghost walks on the water as on the land (Classic's Ghost aura): no dearer step there.
         const wet = ghost ? 0 : (lay ? 0 : bit(g.water, np)) | wk;
-        const ng = gk + (diag ? (wet ? WD : LD) : wet ? WO : LO);
+        const ng = gk + (diag ? (wet ? WD : LD) : wet ? WO : LO) + (danger ? danger[np] : 0);
         if (ws.stamp[nk] !== cur || ng < ws.gs[nk]) {
           ws.stamp[nk] = cur;
           ws.gs[nk] = ng;
@@ -292,7 +294,7 @@ function search(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean)
     if (rides) {
       for (const l of rides) {
         if (ws.closed[l.to] === cur) continue;
-        const ng = gk + l.cost;
+        const ng = gk + l.cost + (danger ? danger[l.to % N] : 0);
         if (ws.stamp[l.to] !== cur || ng < ws.gs[l.to]) {
           ws.stamp[l.to] = cur;
           ws.gs[l.to] = ng;
@@ -439,6 +441,49 @@ function snap(p: Prepared, r: number, c: number): number | null {
   return node(best);
 }
 
+
+/* ---------- the camps to go around (#499, step 6) ---------- */
+
+const dangers = new WeakMap<Game, Map<string, Int32Array | null>>();
+
+/**
+ * The extra cost of each cell of a zone's ground for a hero of his level (the owner, 2026-12-18: « the grid is a cost on the path, heavier where the monsters out-level him »),
+ * or null when no monster out-levels him. A spawn point whose middle level is above `heroLevel - avoid.from` adds `avoid.perCell + avoid.perLevel * (levels above the hero)` to
+ * every cell within its `aggroYd`; where several reach a cell the dearest counts (a sum would make a crowded camp a wall). It ignores what is down, on purpose: a path
+ * stays a function of the cells and the level, so it can be cached, and a camp emptied for a while is still a place to go round. Cached per game, zone and level.
+ */
+function dangerCost(g: Game, zone: string, grid: WalkGrid): Int32Array | null {
+  const L = g.player.level;
+  if (typeof L !== 'number') return null;
+  const key = `${zone}|${L}`;
+  let by = dangers.get(g);
+  if (!by) dangers.set(g, (by = new Map()));
+  if (by.has(key)) return by.get(key)!;
+  const A = Z.route.avoid;
+  const zd = zoneById(g.content, zone);
+  let over: Int32Array | null = null;
+  for (const pt of zd ? zonePoints(zd) : []) {
+    const lvl = Math.round((pt.mob.level[0] + pt.mob.level[1]) / 2);
+    if (lvl <= L - A.from) continue;
+    const cost = A.perCell + A.perLevel * Math.max(0, lvl - L);
+    const rad = aggroYd(pt.mob, L);
+    const r0 = Math.floor((grid.x0 - pt.at[0]) / WALK_CELL);
+    const c0 = Math.floor((grid.y0 - pt.at[1]) / WALK_CELL);
+    const reach = Math.ceil(rad / WALK_CELL);
+    for (let r = Math.max(0, r0 - reach); r <= Math.min(grid.rows - 1, r0 + reach); r++) {
+      for (let c = Math.max(0, c0 - reach); c <= Math.min(grid.cols - 1, c0 + reach); c++) {
+        const dx = (r + 0.5) * WALK_CELL - (grid.x0 - pt.at[0]);
+        const dy = (c + 0.5) * WALK_CELL - (grid.y0 - pt.at[1]);
+        if (dx * dx + dy * dy > rad * rad) continue;
+        over ??= new Int32Array(grid.rows * grid.cols);
+        if (over[r * grid.cols + c] < cost) over[r * grid.cols + c] = cost;
+      }
+    }
+  }
+  by.set(key, over);
+  return over;
+}
+
 /* ---------- the routes ---------- */
 
 /** The routes between two cells already made in this game (a pure function of the cells: emptied when full, nothing is saved). */
@@ -447,9 +492,9 @@ const caches = new WeakMap<Game, Map<string, { cells: Pt[]; segs: RouteSeg[] } |
 const dist = (a: Pt, b: Pt): number => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
 
 /** The core between two cells: the smoothed polyline from the centre of the first to the centre of the second, with what each stretch is. */
-function core(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean): { cells: Pt[]; segs: RouteSeg[] } | null {
+function core(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean, danger: Int32Array | null): { cells: Pt[]; segs: RouteSeg[] } | null {
   const g = p.grid;
-  const path = search(p, s, t, ghost, dry);
+  const path = search(p, s, t, ghost, dry, danger);
   if (!path) return null;
   const keep = smooth(p, path, ghost);
   const pts = keep.map((k) => centre(g, k));
@@ -491,11 +536,13 @@ function routeBase(g: Game, from: Pt, to: Pt, zone: string, ghost: boolean, dry:
   if (sa === null || sb === null) return null;
   let cache = caches.get(g);
   if (!cache) caches.set(g, (cache = new Map()));
-  const key = `${zone}|${sa}|${sb}${ghost ? '|g' : ''}${dry ? '|d' : ''}`;
+  // A ghost runs straight to its body and a dry walk is the way to a pier (its length is the world's, not the hero's): they avoid nothing. The others go around the camps that out-level the hero, so the hero's level is part of the key.
+  const danger = ghost || dry ? null : dangerCost(g, zone, grid);
+  const key = `${zone}|${sa}|${sb}${ghost ? '|g' : ''}${dry ? '|d' : ''}${danger ? `|L${g.player.level}` : ''}`;
   let mid = cache.get(key);
   if (mid === undefined) {
     // A pair with no way is kept too (null): the search of an unreachable cell walks the whole grid (≈ 100 ms), and the route asks for the same one at each replan (#481).
-    const made = sa === sb ? { cells: [centre(grid, sa)], segs: [] } : core(p, sa, sb, ghost, dry);
+    const made = sa === sb ? { cells: [centre(grid, sa)], segs: [] } : core(p, sa, sb, ghost, dry, danger);
     if (cache.size >= Z.walk.path.cacheMax) cache.clear();
     cache.set(key, (mid = made));
   }
