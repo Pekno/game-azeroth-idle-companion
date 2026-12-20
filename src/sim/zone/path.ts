@@ -314,7 +314,7 @@ function search(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean,
 }
 
 /** Whether the straight line between two cells crosses only passable cells of one medium (all land, or all water), with no corner cut: Bresenham's, integers. */
-function clear(g: WalkGrid, a0: number, b0: number, ghost: boolean): boolean {
+function clear(g: WalkGrid, a0: number, b0: number, ghost: boolean, danger: Int32Array | null = null): boolean {
   const W = g.cols;
   const N = W * g.rows;
   // Two nodes of different layers are never in sight of each other; the floors' layer has no water.
@@ -349,6 +349,7 @@ function clear(g: WalkGrid, a0: number, b0: number, ghost: boolean): boolean {
       err += dc;
       nr += sr;
     }
+    if (danger && danger[nr * W + nc] > 0) return false;
     if (nr !== r && nc !== c && (!bit(plane, r * W + nc) || !bit(plane, nr * W + c) || (!ghost && (bitw(r * W + nc) !== wet || bitw(nr * W + c) !== wet)))) return false;
     r = nr;
     c = nc;
@@ -364,8 +365,8 @@ const centre = (g: WalkGrid, node: number): Pt => {
   return [Math.round(g.x0 - (r + 0.5) * WALK_CELL), Math.round(g.y0 - (k - r * g.cols + 0.5) * WALK_CELL)];
 };
 
-/** The cells of a search, smoothed: the line-of-sight shortcuts inside a medium, the lifts and each step between land and water kept as they are. */
-function smooth(p: Prepared, cells: number[], ghost: boolean): number[] {
+/** The cells of a search, smoothed (a shortcut never crosses a cell the camps' cost marks: the path that went round a camp is not straightened through it, #499): the line-of-sight shortcuts inside a medium, the lifts and each step between land and water kept as they are. */
+function smooth(p: Prepared, cells: number[], ghost: boolean, danger: Int32Array | null = null): number[] {
   const g = p.grid;
   const N = g.rows * g.cols;
   const out = [cells[0]];
@@ -375,7 +376,7 @@ function smooth(p: Prepared, cells: number[], ghost: boolean): number[] {
     // A hop (a lift) is never skipped over: the next cell after it is a step of its own.
     const hop = (i: number): boolean => !!p.at.get(cells[i])?.some((l) => l.to === cells[i + 1]) && (!adjacent(g, cells[i], cells[i + 1]) || ((cells[i] / N) | 0) !== ((cells[i + 1] / N) | 0));
     while (b > a + 1) {
-      let ok = clear(g, cells[a], cells[b], ghost);
+      let ok = clear(g, cells[a], cells[b], ghost, danger);
       for (let i = a; ok && i < b; i++) if (hop(i)) ok = false;
       if (ok) break;
       b--;
@@ -466,7 +467,8 @@ function dangerCost(g: Game, zone: string, grid: WalkGrid): Int32Array | null {
     const lvl = Math.round((pt.mob.level[0] + pt.mob.level[1]) / 2);
     if (lvl <= L - A.from) continue;
     const cost = A.perCell + A.perLevel * Math.max(0, lvl - L);
-    const rad = aggroYd(pt.mob, L);
+    // (a cell's width more than the range: the smoothed line between two cells can graze the edge of a cell it is not counted in)
+    const rad = aggroYd(pt.mob, L) + WALK_CELL;
     const r0 = Math.floor((grid.x0 - pt.at[0]) / WALK_CELL);
     const c0 = Math.floor((grid.y0 - pt.at[1]) / WALK_CELL);
     const reach = Math.ceil(rad / WALK_CELL);
@@ -496,7 +498,7 @@ function core(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean, d
   const g = p.grid;
   const path = search(p, s, t, ghost, dry, danger);
   if (!path) return null;
-  const keep = smooth(p, path, ghost);
+  const keep = smooth(p, path, ghost, danger);
   const pts = keep.map((k) => centre(g, k));
   const segs: RouteSeg[] = [];
   for (let i = 0; i + 1 < keep.length; i++) {

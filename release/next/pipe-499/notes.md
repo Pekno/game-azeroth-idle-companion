@@ -13,4 +13,5 @@
 - Import the creatures' faction and `creature_linking` so packs match Classic's (follow-up issue to be filed by the pipeline).
 
 ## Measured
-Pending: the comparison with `balance:main` of the merge-base (`zone`, `zone-grouped`, `outing-length`, `zones`, `climb`) is requested in `.pipeline/measure.json`.
+First measure (before the path fix below): a level-1 hero died 14 times per 10 min and gained 1.5 XP/min (base 71). Cause found: the path's smoothing (`smooth` in `src/sim/zone/path.ts`) straightened the route back through the camps the search had gone around, so the danger cost had no effect, and the hero walked into level 5-6 owls at level 1 and died on the same camp again and again. Fixed: a shortcut never crosses a cell the danger cost marks, and the danger radius is the aggro range plus one cell (the smoothed line can graze a cell's edge). A level-1 druid (seeds 1 to 3) now gets through 10 min without meeting them.
+A second measure of `zone`, `zone-grouped`, `outing-length` and `climb` was asked after the fix; its numbers are to be written here.
