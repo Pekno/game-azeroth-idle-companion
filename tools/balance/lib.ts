@@ -1715,7 +1715,7 @@ function questsLeftIn(g: Game, from: number, to: number): { zones: number; quest
  * next race (so every start zone and road is walked), with the base's default class when it can play it, else the
  * class every race plays. Minutes spent at each level. One seed. `opts.dungeons`: the climb that also queues for random dungeons.
  */
-export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false, opts: { gather?: readonly ProfessionId[]; innShop?: boolean; dungeons?: boolean; watch?: (g: Game) => void } = {}): ClimbSeed {
+export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false, opts: { gather?: readonly ProfessionId[]; innShop?: boolean; dungeons?: boolean; moments?: 'well'; watch?: (g: Game) => void } = {}): ClimbSeed {
   const content = c.content;
   const gather = opts.gather ?? [];
   const skills: ClimbSeed['skills'] = Object.fromEntries(gather.map((p) => [p, {}]));
@@ -1741,7 +1741,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   // level (`owed`, paid by any run finished), and whenever their gear score is under what their level recommends (levels.ts underRecommended,
   // the character window's red); else they quest.
   let lastObj = 'unknown';
-  const pilot: PilotOptions = { travel: true, ...(opts.dungeons ? { rolls: 'fair' as const } : {}), ...(mounts ? { mounts: { reserve: CONFIG.guild.charter.price + CONFIG.guild.places[0] } } : {}), ...(gather.length ? { professions: [...gather] } : {}) };
+  const pilot: PilotOptions = { travel: true, ...(opts.dungeons ? { rolls: 'fair' as const } : {}), ...(mounts ? { mounts: { reserve: CONFIG.guild.charter.price + CONFIG.guild.places[0] } } : {}), ...(gather.length ? { professions: [...gather] } : {}), ...(opts.moments ? { moments: opts.moments } : {}) };
   const bracket = (l: number) => Math.max(0, BRACKETS.findIndex(([a, b]) => l >= a && l <= b));
   const goal = MAX;
   const race = content.races[(s - 1) % content.races.length].id;
