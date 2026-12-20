@@ -1,3 +1,16 @@
+## Summary
+
+- Road moments: a rare, a resource node, an elite pack on the path or a camp of enemy players can stop the walk on a timed « Sur la route » frame; the cautious default is taken when nobody answers.
+- The zone map marks the moments ahead with a ★; the summary back home counts the choices; the climb gets a `climb:moments` arm.
+
+Closes #482
+
+## Decisions
+
+- The default is the cautious pick (skip, or go around); the other pick plays the node as before. No multiplier anywhere.
+- The time shown includes the fight's estimate (`foeSeconds`): the spec's table wrote « Combattre : 0 s », which a fight is not and the bot's ratio needs.
+- Budget: none in the first minute, then one per 6 min, at most 3, 90 s apart.
+
 ## Measured
 
 Step 8, climb, outing-length and zone blocks, this branch (`a9bf3b3`) against its base (`696fd93`), same seeds:
@@ -6,3 +19,8 @@ Step 8, climb, outing-length and zone blocks, this branch (`a9bf3b3`) against it
 - `climb.moments.margin` (the pilot that answers moments well, against the plain climb, minus 1): mean -0.063, sd 0.178, n 8 (min -0.50). Answering well does not beat the plain climb at this mean: the margin is within the seeds' noise.
 - Outings no longer: `length.invite.20.sinks` 0.19 → 0.26 (+36 %), `invite.15` +7.8 %, `invite.10` -5.2 %: the sinks share moved, the lengths did not.
 - `zone`: 0 metrics moved.
+
+## Open
+
+- Wave 2 (a stranger, a giver passed by, the hurt moment) is not built: to open as a new issue.
+- The margin of the pilot that answers well is -6 % ± 18 % (n 8): not the +5 to +10 % target. The band is the owner's call; the levers are the budget and the bot's ratio, never a multiplier.
