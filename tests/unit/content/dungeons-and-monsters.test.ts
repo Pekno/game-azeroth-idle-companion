@@ -78,6 +78,39 @@ describe('the content', () => {
     expect(validateContent(p).join('\n')).toContain(`zones[${at}].mobs[0].detect: expected a positive whole number of yards`);
   });
 
+  it("a monster carries its faction, and who it attacks on sight, whether it answers a call and how far its own carries only when not Classic's usual", () => {
+    const all = CONTENT.zones.flatMap((z) => z.mobs);
+    const by = (name: string) => all.find((m) => m.name === name)!;
+    expect(all.every((m) => Number.isInteger(m.faction))).toBe(true);
+    // Neutral (yellow in the client): Dun Morogh's boars, Northshire's kobolds and wolves; they never answer a call either.
+    expect(all.filter((m) => m.aggro === 'none')).toHaveLength(207);
+    expect(by('Crag Boar')).toMatchObject({ faction: 189, aggro: 'none', assist: false });
+    expect(by('Kobold Vermin')).toMatchObject({ aggro: 'none', assist: false, call: 5 });
+    // One side only: Ashenvale's Forsaken attack the Alliance, Silverpine's Dalaran mages the Horde.
+    expect(all.filter((m) => m.aggro === 'alliance')).toHaveLength(12);
+    expect(all.filter((m) => m.aggro === 'horde')).toHaveLength(58);
+    expect(by('Forsaken Seeker').aggro).toBe('alliance');
+    expect(by('Dalaran Apprentice').aggro).toBe('horde');
+    // The usual: both sides, it answers, 10 yards. A faction with a reputation reads the standing a race starts with (the Syndicate: Hated).
+    expect(by('Defias Pillager')).toMatchObject({ faction: 17 });
+    for (const k of ['aggro', 'assist', 'call'] as const) expect(by('Defias Pillager')[k]).toBeUndefined();
+    expect(by('Syndicate Rogue').aggro).toBeUndefined();
+    // A hostile beast answers no call: Durotar's tigers.
+    expect(by('Durotar Tiger')).toMatchObject({ faction: 14, assist: false });
+    expect(by('Durotar Tiger').aggro).toBeUndefined();
+    expect(all.filter((m) => m.assist === false)).toHaveLength(550);
+    expect([...new Set(all.map((m) => m.call))].sort()).toEqual([20, 5, undefined]);
+    const p = loose();
+    const at = zoneIndex(p, 'zone:12');
+    Object.assign(p.zones[at].mobs[0], { aggro: 'both', assist: true, call: -1 });
+    delete p.zones[at].mobs[1].faction;
+    const errors = validateContent(p).join('\n');
+    expect(errors).toContain(`zones[${at}].mobs[0].aggro: expected "alliance", "horde" or "none", not "both"`);
+    expect(errors).toContain(`zones[${at}].mobs[0].assist: expected false, or nothing`);
+    expect(errors).toContain(`zones[${at}].mobs[0].call: expected a whole number of yards`);
+    expect(errors).toContain(`zones[${at}].mobs[1].faction: an imported monster has its faction template id`);
+  });
+
   it('every dungeon and raid has its map, its packs, its bosses, each with its loot table and its level', () => {
     const p = loose();
     delete p.dungeons[0].layout;

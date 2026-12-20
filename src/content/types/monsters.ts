@@ -42,6 +42,24 @@ export interface MobDef {
    * creatures); missing: 18.
    */
   detect?: number;
+  /**
+   * Its FactionTemplate id (CMaNGOS creature_template.Faction, the client's FactionTemplate table): a call for help is answered only by a neighbour of the
+   * same faction (`Creature::CanAssistTo`). Every imported zone monster has one.
+   */
+  faction?: number;
+  /**
+   * The side it attacks on sight when it is not both: `'alliance'` or `'horde'` the one side, `'none'` a neutral creature (a boar, a stag: yellow in the
+   * client), which fights only once attacked. From the client's faction tables with CMaNGOS's rules (the importer's people.ts `stanceLookup`), and `'none'`
+   * with the creature's NO_AGGRO_ON_SIGHT flag. A faction with a reputation is read at the standing a race starts with. Missing: both sides.
+   */
+  aggro?: 'alliance' | 'horde' | 'none';
+  /** False when its faction never answers a neighbour's call for help (FactionTemplate.Flags without « respond to call for help », or with « flee from » it). Missing: it answers. */
+  assist?: false;
+  /**
+   * How far its own call for help carries, in yards, when it is not Classic's usual 10 (creature_template.CallForHelp; 0: it never calls, the creature's
+   * NO_CALL_ASSIST flag). Missing: 10.
+   */
+  call?: number;
   /** Copper per kill, min and max. */
   gold: [number, number];
   /** Life at its lowest and highest level (scale.ts mobLife). */

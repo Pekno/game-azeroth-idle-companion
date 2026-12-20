@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
-import { aggroYd, killPoint, meetAlong, questCamps, zonePoints } from '../../src/sim/zone/spawns.ts';
+import { aggroYd, attacksOnSight, killPoint, meetAlong, questCamps, zonePoints } from '../../src/sim/zone/spawns.ts';
 
 const ELWYNN = 'zone:12';
 const elwynn = (level = 5) => {
@@ -51,6 +51,22 @@ describe('spawn points and the aggro rule (#481 step 2)', () => {
     expect(meetAlong(g, line).some((m) => m.p.i === i)).toBe(false);
     g.time += 1;
     expect(meetAlong(g, line).some((m) => m.p.i === i)).toBe(true);
+  });
+
+  it('a walk is not attacked by a monster that is neutral to the hero: a boar, the other side\'s enemy', () => {
+    // Dun Morogh: a dwarf walks over a Crag Boar's point (yellow in the client) and is left alone, over a Wendigo's and is not.
+    const g = game(7, { zone: 'zone:1', level: 6 });
+    const over = (q: { at: [number, number] }): [number, number][] => [[q.at[0] - 3, q.at[1]], [q.at[0] + 3, q.at[1]]];
+    const pts = zonePoints(g.zoneDef());
+    const boar = pts.find((q) => q.mob.aggro === 'none' && Math.abs(q.mob.level[0] - 6) <= 1)!;
+    const wendigo = pts.find((q) => q.mob.aggro === undefined && Math.abs(q.mob.level[0] - 6) <= 1)!;
+    expect(boar.mob.name).toMatch(/Boar/);
+    expect(meetAlong(g, over(boar)).some((m) => m.p.i === boar.i)).toBe(false);
+    expect(meetAlong(g, over(wendigo)).some((m) => m.p.i === wendigo.i)).toBe(true);
+    // Each side's own enemies: Ashenvale's Forsaken attack the Alliance and leave the Horde alone.
+    const forsaken = CONTENT.zones.find((z) => z.id === 'zone:331')!.mobs.find((m) => m.aggro === 'alliance')!;
+    expect(attacksOnSight(forsaken, 'alliance')).toBe(true);
+    expect(attacksOnSight(forsaken, 'horde')).toBe(false);
   });
 
   it('questCamps gives camps only when the target has one, and draws nothing', () => {

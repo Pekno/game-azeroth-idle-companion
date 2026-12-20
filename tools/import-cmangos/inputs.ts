@@ -94,6 +94,7 @@ export async function prepareImport(o: ImportPaths, onRead?: (seconds: number) =
     enchantments,
     taxi: csv('TaxiNodes.csv'),
     factions: csv('FactionTemplate.csv'),
+    reputations: csv('Faction.csv'),
     displays: csv('CreatureDisplayInfo.csv'),
     displayExtras: csv('CreatureDisplayInfoExtra.csv'),
     locks: csv('Lock.csv'),

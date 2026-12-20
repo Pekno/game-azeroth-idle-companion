@@ -17,6 +17,7 @@ import type { MapsFile } from '../../tools/dungeon-maps/floors.ts';
 import { checkDungeon, doorName, placeLayout, wingFloorBy } from '../../tools/import-cmangos/dungeons.ts';
 import committed from '../../tools/import-cmangos/config.json' with { type: 'json' };
 import { fitBounds, landMask, toCell, toWorld, type Bounds, type Pt } from '../../tools/import-cmangos/map-art.ts';
+import { stanceLookup } from '../../tools/import-cmangos/people.ts';
 import { lockBook } from '../../tools/import-cmangos/professions.ts';
 import { formatReport, zoneDrops } from '../../tools/import-cmangos/report.ts';
 import { setName } from '../../tools/import-cmangos/sets.ts';
@@ -272,6 +273,54 @@ describe('import build', () => {
     // Without a name in the config, « Faction <id> ».
     const bare = buildWorld(dump.tables, { ...CONFIG, factions: {} }, 'test').world;
     expect(bare.reputations['faction:700']?.name).toBe('Faction 700');
+  });
+
+  it("reads who a faction attacks on sight and whether it answers a call for help, by CMaNGOS's rules", () => {
+    const columns = ['ID', 'Faction', 'Flags', 'FactionGroup', 'FriendGroup', 'EnemyGroup', 'Enemies', 'Friend'];
+    const row = (ID: number, Faction: number, Flags: number, EnemyGroup: number, FriendGroup = 0, Enemies = '0,0,0,0') => ({ ID: String(ID), Faction: String(Faction), Flags: String(Flags), FactionGroup: '8', FriendGroup: String(FriendGroup), EnemyGroup: String(EnemyGroup), Enemies, Friend: '0,0,0,0' });
+    const reps = {
+      columns: ['ID', 'ReputationIndex', 'ReputationBase', 'ReputationRaceMasks0', 'ReputationRaceMasks1', 'ReputationRaceMasks2', 'ReputationRaceMasks3'],
+      rows: [
+        // Timbermaw-like: every race starts Hostile. Gelkis-like: Neutral. Stormwind-like: the Horde Hated, the Alliance not. No reputation: index -1.
+        { ID: '576', ReputationIndex: '35', ReputationBase: '-3500,0,0,0', ReputationRaceMasks0: '255,0', ReputationRaceMasks1: '0,0', ReputationRaceMasks2: '0,0', ReputationRaceMasks3: '0,0' },
+        { ID: '92', ReputationIndex: '2', ReputationBase: '2000,0,0,0', ReputationRaceMasks0: '255,0', ReputationRaceMasks1: '0,0', ReputationRaceMasks2: '0,0', ReputationRaceMasks3: '0,0' },
+        { ID: '72', ReputationIndex: '19', ReputationBase: '3100,-42000,4000,0', ReputationRaceMasks0: '76,0', ReputationRaceMasks1: '178,0', ReputationRaceMasks2: '1,0', ReputationRaceMasks3: '0,0' },
+        { ID: '14', ReputationIndex: '-1', ReputationBase: '0,0,0,0', ReputationRaceMasks0: '0,0', ReputationRaceMasks1: '0,0', ReputationRaceMasks2: '0,0', ReputationRaceMasks3: '0,0' },
+      ],
+    };
+    const rows = [
+      row(14, 14, 0, 1), // a monster: any player, answers no call
+      row(17, 15, 1, 1), // the Defias: any player, answers
+      row(118, 71, 1, 2), // the Forsaken of Ashenvale: the Alliance
+      row(76, 61, 1, 4), // Dalaran: the Horde
+      row(189, 7, 0x400, 0), // a boar: nobody, flees a call
+      row(36, 32, 0x401, 0), // a trogg of the starting valley: nobody, and its flee flag wins
+      row(700, 576, 1, 0, 8), // a reputation faction, Hostile at the start
+      row(701, 92, 1, 0, 8), // one Neutral at the start
+      row(702, 72, 1, 0, 2), // Stormwind: the Horde
+      row(703, 0, 1, 1), // no faction: neutral to all
+    ];
+    const of = stanceLookup({ columns, rows }, reps);
+    expect(of(14)).toEqual({ aggro: 'both', assist: false });
+    expect(of(17)).toEqual({ aggro: 'both', assist: true });
+    expect(of(118)).toEqual({ aggro: 'alliance', assist: true });
+    expect(of(76)).toEqual({ aggro: 'horde', assist: true });
+    expect(of(189)).toEqual({ aggro: 'none', assist: false });
+    expect(of(36)).toEqual({ aggro: 'none', assist: false });
+    expect(of(700)).toEqual({ aggro: 'both', assist: true });
+    expect(of(701)).toEqual({ aggro: 'none', assist: true });
+    expect(of(702)).toEqual({ aggro: 'horde', assist: true });
+    expect(of(703)!.aggro).toBe('none');
+    expect(of(999)).toBeNull();
+    // Without Faction.csv no faction has a reputation: 700 has no enemy group, so it attacks nobody.
+    expect(stanceLookup({ columns, rows })(700)!.aggro).toBe('none');
+    // An enemy list naming one race of a side: the import stops rather than pick.
+    expect(() => stanceLookup({ columns, rows: [row(704, 99, 0, 0, 0, '1,0,0,0')] })).toThrow(/FactionTemplate 704: the alliance's races are not all met the same way/);
+    // The mini world's monsters: faction 14 of the mini client (hostile to both sides, Flags 0: it answers no call).
+    const wolf = world.zones[0].mobs.find((m) => m.id.startsWith('npc:101@'))!;
+    expect(wolf).toMatchObject({ faction: 14, assist: false });
+    expect(wolf.aggro).toBeUndefined();
+    expect(wolf.call).toBeUndefined();
   });
 
   it('gives each creature a body: its family, else its type, else what its name says', () => {

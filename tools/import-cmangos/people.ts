@@ -45,6 +45,69 @@ function need(t: Table, name: string, columns: string[]): void {
   for (const c of columns) if (!t.columns.includes(c)) throw new Error(`${name}.csv has no ${c} column`);
 }
 
+/** How a monster meets a hero walking by, and whether it joins a neighbour's fight (the world's `MobDef.aggro` and `MobDef.assist`). */
+export interface Stance {
+  /** The sides it attacks on sight. */
+  aggro: 'both' | Side | 'none';
+  /** Whether it answers a neighbour's call for help. */
+  assist: boolean;
+}
+
+const GROUP_PLAYER = 1;
+/** The players' Faction ids by side (FactionTemplate rows 1, 3, 4, 115 and 2, 5, 6, 116: human, dwarf, night elf, gnome; orc, undead, tauren, troll), with their ChrRaces bit. */
+const PLAYERS: Record<Side, { group: number; races: ReadonlyArray<readonly [faction: number, bit: number]> }> = {
+  alliance: { group: GROUP_ALLIANCE, races: [[1, 1], [3, 4], [4, 8], [8, 64]] },
+  horde: { group: GROUP_HORDE, races: [[2, 2], [5, 16], [6, 32], [9, 128]] },
+};
+/** A standing under this is Hostile or Hated (ReputationMgr's ranks): what `Unit::IsEnemy` asks of a creature's reaction. */
+const UNFRIENDLY = -3000;
+const FLAG_RESPOND_TO_CALL = 0x1;
+const FLAG_FLEE_FROM_CALL = 0x400;
+const ids = (s: string | undefined): number[] => String(s ?? '').split(',').map(Number).filter((n) => n > 0);
+
+/**
+ * A FactionTemplate id's stance, by CMaNGOS's rules (Relations.cpp `GetFactionReaction`, `Unit::IsNeutralToAll`, UnitAI::MoveInLineOfSight,
+ * CreatureAI::OnCallForHelp), from two client tables:
+ *  - It attacks a hero on sight when its reaction to them is under Unfriendly. A faction with a reputation (Faction's `ReputationIndex` 0 or more: the
+ *    Syndicate, Timbermaw Hold) reads the hero's standing, here the one their race starts with (`ReputationBase` of the first `ReputationRaceMasks`
+ *    holding the race); any other reads the templates: hostile when its `EnemyGroup` holds a group of the player's (1 any player, 2 the Alliance,
+ *    4 the Horde) or its `Enemies` the player's faction. A template of no faction, or with no enemy and no friend group at all (a boar, a stag), is
+ *    neutral to all.
+ *  - It answers a call for help when its `Flags` hold 0x1 (respond to a call for help) and not 0x400 (flee from it).
+ * `reputations`: Faction.csv (absent: no faction has a reputation). A template the table lacks is null; the races of a side that disagree throw.
+ */
+export function stanceLookup(templates: Table, reputations?: Table): (template: number) => Stance | null {
+  need(templates, 'FactionTemplate', ['ID', 'Faction', 'Flags', 'EnemyGroup', 'FriendGroup', 'Enemies']);
+  if (reputations) need(reputations, 'Faction', ['ID', 'ReputationIndex', 'ReputationBase', 'ReputationRaceMasks0', 'ReputationRaceMasks1', 'ReputationRaceMasks2', 'ReputationRaceMasks3']);
+  // A faction with a reputation: each race's starting standing (the masks are 64-bit, written « low,high »).
+  const bases = new Map<number, (bit: number) => number>();
+  for (const r of reputations?.rows ?? []) {
+    if (Number(r.ReputationIndex) < 0) continue;
+    const base = String(r.ReputationBase).split(',').map(Number);
+    const masks = [0, 1, 2, 3].map((i) => Number(String(r[`ReputationRaceMasks${i}`]).split(',')[0]));
+    bases.set(Number(r.ID), (bit) => base[masks.findIndex((m) => m & bit)] ?? 0);
+  }
+  const out = new Map<number, Stance>();
+  for (const r of templates.rows) {
+    const faction = Number(r.Faction);
+    const enemyGroup = Number(r.EnemyGroup);
+    const enemies = ids(r.Enemies);
+    const standing = bases.get(faction);
+    const neutralToAll = !faction || (!standing && !enemies.length && enemyGroup === 0 && Number(r.FriendGroup) === 0);
+    const attacks = (side: Side): boolean => {
+      if (neutralToAll) return false;
+      const p = PLAYERS[side];
+      const each = p.races.map(([id, bit]) => (standing ? standing(bit) < UNFRIENDLY : (enemyGroup & (GROUP_PLAYER | p.group)) !== 0 || enemies.includes(id)));
+      if (each.some((h) => h !== each[0])) throw new Error(`FactionTemplate ${r.ID}: the ${side}'s races are not all met the same way`);
+      return each[0];
+    };
+    const [a, h] = [attacks('alliance'), attacks('horde')];
+    const flags = Number(r.Flags);
+    out.set(Number(r.ID), { aggro: a && h ? 'both' : a ? 'alliance' : h ? 'horde' : 'none', assist: (flags & FLAG_RESPOND_TO_CALL) !== 0 && (flags & FLAG_FLEE_FROM_CALL) === 0 });
+  }
+  return (id) => out.get(id) ?? null;
+}
+
 export interface PeopleLookups {
   /** A FactionTemplate id's side(s); null: hostile or not in the table. */
   sideOfFaction: (id: number) => Side | 'both' | null;

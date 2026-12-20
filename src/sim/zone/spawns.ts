@@ -2,6 +2,7 @@ import { CAMP_RADIUS, MAX_CAMPS, campsOf } from '../../content/camps.ts';
 import type { MobDef, NodeDef, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
+import { heroSide } from '../loot-conditions.ts';
 import { isRareRank } from '../rares.ts';
 import { pullPool } from './mobs.ts';
 import type { Pt } from './walk.ts';
@@ -90,9 +91,15 @@ function toSegment(p: Pt, a: Pt, b: Pt): { d: number; t: number } {
 }
 
 /**
+ * Whether a monster attacks a hero of this side on sight (`MobDef.aggro`: Classic's faction rules, read by the importer). A neutral one (a boar, a stag)
+ * fights only once attacked: a walk passes it by.
+ */
+export const attacksOnSight = (mob: MobDef, side: 'alliance' | 'horde'): boolean => mob.aggro === undefined || mob.aggro === side;
+
+/**
  * The spawn points the walked path `pts` (a polyline) passes within aggro range of, in path order: `along` is the yards walked to the nearest place,
- * `meet` that place. Left out: a point that is down, one whose monster is not in `pullPool` (skulls, the unfightable), a rare (rolled until #499), one
- * in `skip`. Never draws, never writes.
+ * `meet` that place. Left out: a point that is down, one whose monster is not in `pullPool` (skulls, the unfightable) or does not attack the hero on
+ * sight (`attacksOnSight`), a rare (rolled until #499), one in `skip`. Never draws, never writes.
  */
 export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number>): Array<{ p: SpawnPoint; along: number; meet: Pt }> {
   if (!pts.length) return [];
@@ -104,12 +111,13 @@ export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const q of pts) [x0, x1, y0, y1] = [Math.min(x0, q[0]), Math.max(x1, q[0]), Math.min(y0, q[1]), Math.max(y1, q[1])];
   const pool = new Set(pullPool(g).map((m) => m.id));
+  const side = heroSide(g);
   const out: Array<{ p: SpawnPoint; along: number; meet: Pt }> = [];
   for (const p of all) {
     const [x, y] = p.at;
     if (x < x0 - reach || x > x1 + reach || y < y0 - reach || y > y1 + reach) continue;
     if (skip?.has(p.i) || (g.zone.down.get(p.i) ?? -Infinity) > g.time) continue;
-    if (isRareRank(p.mob.rank) || !pool.has(p.mob.id)) continue;
+    if (isRareRank(p.mob.rank) || !pool.has(p.mob.id) || !attacksOnSight(p.mob, side)) continue;
     const range = aggroYd((p.mob.level[0] + p.mob.level[1]) / 2, L);
     let best: { d: number; along: number; meet: Pt } | null = null;
     let walked = 0;

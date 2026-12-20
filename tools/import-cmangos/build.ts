@@ -30,7 +30,7 @@ import { CondFolder, commissionItems, emptyConditions, readConditions, rowItems,
 import type { Table, Value } from './sql.ts';
 import { planFlights } from './flights.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
-import { peopleLookups, tallyPeople, type Side as PeopleSide } from './people.ts';
+import { peopleLookups, stanceLookup, tallyPeople, type Side as PeopleSide } from './people.ts';
 import { buildProfessions, lockBook, type ProfessionsReport } from './professions.ts';
 import { areaChainOf, innkeeperRule, planPlaces, type PlacesReport } from './places.ts';
 import { dockZone, planTransports, type DockZone } from './transports.ts';
@@ -361,6 +361,8 @@ export interface ImportClient {
   enchantments: ClientTable;
   taxi: ClientTable;
   factions: ClientTable;
+  /** Faction.csv: which factions have a reputation and the standing each race starts with (people.ts `stanceLookup`); absent: none has one. */
+  reputations?: ClientTable;
   displays: ClientTable;
   displayExtras: ClientTable;
   /** DungeonEncounter.csv: the raids' bosses' Classic order (OrderIndex). */
@@ -505,6 +507,8 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   for (const r of ct.rows) templates.set(ct.num(r, 'Entry'), r);
   // The client's faction and display tables: a creature's race and sex (null without them).
   const lookups = client ? peopleLookups(client.factions, client.displays, client.displayExtras) : null;
+  // Who a faction's creatures attack on sight and whether they answer a call for help (null without the client's tables).
+  const stanceOf = client ? stanceLookup(client.factions, client.reputations) : null;
   // The dump can't tell friend from foe (that is in the client's faction tables), so: a faction is friendly when
   // service NPCs (vendors, quest givers, trainers… anything but plain gossip) are a real share of it. Monster
   // factions also have a few scripted quest NPCs, hence the thresholds.
@@ -1139,6 +1143,11 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   /** The creature ranks a quest may name (a world boss is an elite). */
   /** The detection range nearly every creature has, in yards (creature_template.Detection's default): a monster's `detect` is written only when it differs. */
   const DETECT_USUAL = 18;
+  /** How far a creature's call for help carries unless its template says (CMaNGOS's CreatureFamilyAssistanceRadius): a monster's `call` is written only when it differs. */
+  const CALL_USUAL = 10;
+  /** creature_template.ExtraFlags: it never attacks on sight; it never calls for help. */
+  const EXTRA_NO_AGGRO_ON_SIGHT = 0x2;
+  const EXTRA_NO_CALL_ASSIST = 0x800;
   const QUEST_RANKS: Record<number, MobRank> ={ 0: 'normal', 1: 'elite', 2: 'rareElite', 3: 'elite', 4: 'rare' };
   /**
    * One creature as a monster of a zone: its template read once (every monster of the zone and every quest monster of it share this).
@@ -1179,6 +1188,14 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     // How far it notices a hero (creature_template.Detection): written only when it is not Classic's usual, DETECT_USUAL (a dump without the column: the tests' own).
     const detect = ct.has('Detection') ? ct.num(r, 'Detection') : DETECT_USUAL;
     if (!(Number.isInteger(detect) && detect > 0)) throw new Error(`creature ${entry}: Detection ${detect} is not a positive whole number of yards`);
+    // Its faction, who it attacks on sight and whether it answers a neighbour's call for help (people.ts `stanceLookup`), and how far its own call carries
+    // (creature_template.CallForHelp; 0 with ExtraFlags' NO_CALL_ASSIST): all but the faction written only when not Classic's usual.
+    const faction = ct.num(r, 'Faction');
+    const extra = ct.num(r, 'ExtraFlags');
+    const stance = stanceOf?.(faction);
+    if (stanceOf && !stance) throw new Error(`creature ${entry}: its faction template ${faction} is not in FactionTemplate.csv`);
+    const aggro = extra & EXTRA_NO_AGGRO_ON_SIGHT ? 'none' : (stance?.aggro ?? 'both');
+    const call = extra & EXTRA_NO_CALL_ASSIST ? 0 : ct.num(r, 'CallForHelp') || CALL_USUAL;
     const mob: MobDef = {
       id: `npc:${entry}@${zoneId}`,
       name,
@@ -1192,6 +1209,10 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       ...(rank !== 'normal' ? { rank } : {}),
       ...(respawn > 0 ? { respawn } : {}),
       ...(detect !== DETECT_USUAL ? { detect } : {}),
+      faction,
+      ...(aggro !== 'both' ? { aggro } : {}),
+      ...(stance && !stance.assist ? { assist: false as const } : {}),
+      ...(call !== CALL_USUAL ? { call } : {}),
       shape: shapeOf(ct.num(r, 'Family'), type, ct.str(r, 'Name')),
       // Its loot table; one with coins only (no LootId) shares the empty table.
       loot: lootId ? `creature:${lootId}` : 'empty',
