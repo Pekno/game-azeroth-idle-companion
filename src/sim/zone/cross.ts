@@ -1,6 +1,7 @@
 import { bit, WALK_CELL } from '../../content/walk-grids.ts';
 import type { WalkGrid } from '../../content/types.ts';
 import type { Game } from '../game.ts';
+import { zoneById } from '../../content/index.ts';
 import { CONFIG } from '../config.ts';
 import { routeBetween, routeMs, type Pt, type Route } from './path.ts';
 import type { Place } from './transport.ts';
@@ -53,7 +54,8 @@ const RUN = CONFIG.zone.pace.runYps;
 function lay(g: Game, grids: Record<string, WalkGrid>, from: Place, to: Place): Laid | null {
   const len = dist(from.at, to.at);
   const n = Math.max(1, Math.ceil(len / WALK_CELL));
-  const ids = Object.keys(grids).sort();
+  // (Only the zones of the walk's own continent: the two continents' grids share one range of coordinates.)
+  const ids = Object.keys(grids).filter((id) => zoneById(g.content, id)?.extent?.map === from.map).sort();
   // Each sample goes to the zone it is in already while that zone still has ground there, else to the first zone (by id) that has, else it stays where it was.
   const runs: Array<{ zone: string; a: Pt; b: Pt }> = [];
   let cur = from.zone!;

@@ -82,7 +82,8 @@ function placeName(g: Game, p: Pt): string {
   return best?.name ?? zd.name;
 }
 
-const secs = (g: Game, m: MobDef, L: number): number => foeSeconds(g, m.id, meetLevel(m, L)) + (P.waitMs + P.dieMs) / 1000;
+/** Seconds a fight against `m` costs at hero level `L`, its wait and death included: the goal window's, and the planner's price of a trip's fights. */
+export const secs = (g: Game, m: MobDef, L: number): number => foeSeconds(g, m.id, meetLevel(m, L)) + (P.waitMs + P.dieMs) / 1000;
 
 /** Read-only: what each goal would do from here, for the goal window. */
 export function goalLines(g: Game): GoalLines {

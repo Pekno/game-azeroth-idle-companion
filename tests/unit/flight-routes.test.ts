@@ -89,6 +89,14 @@ describe('tripTo', () => {
     expect(out!.legs.some((l) => l.pieces?.some((p) => p.zone === TELDRASSIL) && l.pieces.some((p) => p.zone !== TELDRASSIL))).toBe(false);
   });
 
+  it('a walk crosses only the grids of its own continent (the two continents share one range of coordinates)', () => {
+    const g = hero(3, 'orc', { gold: 0, zone: 'zone:17' });
+    for (const id of ['zone:12', 'zone:14', 'zone:215']) {
+      const t = tripTo(g, zoneById(CONTENT, id)!)!;
+      for (const l of t.legs) expect(new Set((l.pieces ?? []).map((p) => zoneById(CONTENT, p.zone)!.extent?.map)).size, `${id}: ${l.from} to ${l.to}`).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('every non-hostile pair of zones the hero knows is routable, with a positive time', () => {
     for (const race of ['humain', 'orc']) {
       const g = hero(1, race, { taxi: everyMaster(race === 'orc' ? 'horde' : 'alliance'), gold: 100_000 });

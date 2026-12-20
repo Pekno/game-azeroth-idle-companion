@@ -11,7 +11,11 @@ import { goalGot, goalNeed, questXp, questXpOf } from './quests.ts';
 import { fightable, pardonOldest, workable } from './danger.ts';
 import { questPlaces } from './places.ts';
 import { suggestZone } from './track.ts';
-import { townStop, tripTo } from './route.ts';
+import { townStop, tripTo, type Trip } from './route.ts';
+import { tripMeets } from './travel.ts';
+import { packOf } from './spawns.ts';
+import { meetLevel } from './mobs.ts';
+import { secs } from './goal.ts';
 import { enderZones, listedZone, offersAt } from './where.ts';
 import { heroAt, realWalks } from './walk.ts';
 import { roadK } from '../mount.ts';
@@ -260,11 +264,38 @@ function candidate(g: Game, z: ZoneDef, town: boolean, worth: number, workMs: nu
     const trip = real ? tripTo(g, z) : null;
     if (real && !trip) reach = false;
     tripMs = trip ? trip.ms : Z.travelMs;
+    if (trip) {
+      // The trip's fights: the packs its walks cross are time at nothing too, and a way through a skull is no way (only the planner refuses it: an order of the player's goes through `travelTo`).
+      const f = tripFights(g, trip);
+      if (f.skull) reach = false;
+      tripMs += f.ms;
+    }
     fare = trip?.fare ?? 0;
   }
   // (A zone he cannot fight in earns no grind: he dies there.)
   const base = town || !fightable(g, z) ? 0 : basePace(g, z);
   return { zone: z, worth, workMs, tripMs, fare, gain: 0, score: 0, hands, held, offers, reach, base };
+}
+
+/**
+ * What a trip's walks will fight (`tripMeets`): the time of each pack member's kill, priced with the helper the goal window uses (`secs`), and whether any
+ * member is `plan.skullLevels` or more levels above the hero (`skull`). Read only: nothing is drawn.
+ */
+export function tripFights(g: Game, trip: Pick<Trip, 'ms' | 'fare' | 'legs'>): { ms: number; skull: boolean } {
+  const L = g.player.level;
+  let ms = 0;
+  let skull = false;
+  for (const m of tripMeets(g, trip)) {
+    for (const q of packOf(g, m.zone, m.points)) {
+      const lv = meetLevel(q.mob, L);
+      if (lv - L >= P.skullLevels) skull = true;
+      const t = secs(g, q.mob, L);
+      // (A monster he cannot kill at all, a kill time with no end, is a skull whatever its level.)
+      if (Number.isFinite(t)) ms += t * 1000;
+      else skull = true;
+    }
+  }
+  return { ms: Math.round(ms), skull };
 }
 
 /** The candidate priced over the span `H`: the trip is time at nothing, the work earns its worth at its own pace until it runs out or `H` does, and the base pace runs all the time he is not travelling (a quest's kills are kills, and pay their own XP besides the quest's). */
