@@ -280,3 +280,22 @@ export function nodesAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<numbe
   }
   return out.sort((a, b) => a.along - b.along || a.p.i - b.p.i).map((o) => o.p);
 }
+
+/**
+ * The node points of the hero's zone that he can gather now and that stand (up, in their pool), each with its profession: what the minimap shows a gatherer, as
+ * Classic's tracking does (Find Minerals, Find Herbs). A hero without the profession gets none. Never draws, never writes.
+ */
+export function nearNodes(g: Game): Array<{ p: NodePoint; prof: NodeDef['prof'] }> {
+  const zd = g.zoneDef();
+  const all = nodePoints(zd);
+  if (!all.length) return [];
+  const want = new Map<string, NodeDef['prof']>();
+  for (const prof of PROFESSIONS) for (const n of gatherNodes(g, prof).pool) want.set(n.id, n.prof);
+  if (!want.size) return [];
+  const out: Array<{ p: NodePoint; prof: NodeDef['prof'] }> = [];
+  for (const p of all) {
+    const prof = want.get(p.node.id);
+    if (prof && nodeUp(g, zd.id, p.i) && inPool(g, zd.id, 'n', p)) out.push({ p, prof });
+  }
+  return out;
+}
