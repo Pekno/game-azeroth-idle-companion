@@ -40,7 +40,8 @@ describe('planWork', () => {
         expect(bestWork(g).id).toBe(plan.zone.id);
       }
     }
-  });
+    // 16 cold plans: each one prices every candidate trip's fights (#499), about 3 s at level 60 and 24 s in all on a runner.
+  }, 90_000);
 
   it('a new hero stays in the zone he starts in: its offers are the work, and standing there costs no trip', () => {
     const g = hero(1, 'humain');

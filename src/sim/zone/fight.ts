@@ -1,5 +1,4 @@
-import { fill } from '../../content/index.ts';
-import { zoneById } from '../../content/index.ts';
+import { fill, zoneById } from '../../content/index.ts';
 import { isEliteRank, type MobDef, type MobRank, type QuestGoal, type QuestGoalKind, type QuestSummon, type ZoneDef } from '../../content/types.ts';
 import type { ZoneFight, Pickup, PackLook, PackMember } from './types.ts';
 import { killsOf, mobOf } from './pack.ts';

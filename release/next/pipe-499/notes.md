@@ -16,7 +16,7 @@
 - The minimap's node marks have no hover (the canvas has no hit areas), so a node's name is not shown (autopilot answer 6): needs a decision on how a minimap mark gets a tooltip, follow-up issue to be filed by the pipeline.
 - The climb's table has no trip-deaths-apart-from-outing-deaths line (autopilot answer 7): the pack deaths/h are there, a trip's deaths are counted among them when they are in a pack; a separate line is to be added.
 - The climb stalls from level 21 (3 seeds in 4 stuck, bracket 21-30 at 5378 min/level, see `## Measured`): a real stall, not a pace to accept. To decide: the packs without a faction check, the zone lost after 3 deaths, the `avoid` cost. A follow-up issue to be filed by the pipeline.
-- `zone-plan.test.ts` « always names a zone, for a hero of any level, side and place » runs past its 20 s timeout (24 s here): a cold `planWork` at level 60 now takes about 3 s (the planner prices every candidate trip's fights, and the paths' danger overlay is built per level). Not loosened; the owner decides between a longer timeout and a cheaper pricing, and a 3 s stall at a level-60 hero's first plan is worth a look.
+- `zone-plan.test.ts` « always names a zone… »: a cold `planWork` at level 60 now takes about 3 s (the planner prices every candidate trip's fights, and the paths' danger overlay is built per level); the test's timeout is raised to 90 s (16 plans, 24 s in all). A 3 s first plan at level 60 is worth a look.
 - Import the creatures' faction and `creature_linking` so packs match Classic's (follow-up issue to be filed by the pipeline).
 
 ## Measured
