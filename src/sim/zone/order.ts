@@ -74,6 +74,8 @@ export function orderBlock(g: Game, ask: MapOrderAsk): string | null {
   const zd = zoneById(g.content, ask.zone);
   if (!zd) return 'Zone inconnue.';
   const own = zd.id === g.player.zone;
+  // In flight the hero is still of the origin zone until he lands: an order for it would sit on no track.
+  if (own && g.zone.phase === 'travel') return 'Tu es en vol.';
   if (!own && !tripTo(g, zd)) return `Aucun chemin connu jusqu’à ${zd.name}.`;
   const L = g.player.level;
   if (ask.kind === 'giver') {
