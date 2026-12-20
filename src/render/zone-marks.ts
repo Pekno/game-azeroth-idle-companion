@@ -158,6 +158,11 @@ export interface MapMark {
   /** The mark's tooltip: a title, then its lines (French, plain text). */
   title: string;
   lines: string[];
+  /** What a click on it orders (issue #500): the dump entries of the quests it holds, the town it stands for, the monster and spawn point of a fight on the route. */
+  quests?: number[];
+  town?: string;
+  mob?: string;
+  point?: number;
 }
 
 /** The word for each kind, in the legend and the tooltips. */
@@ -200,24 +205,29 @@ interface Raw {
   at: Pt;
   title: string;
   line: string;
+  quest?: number;
+  town?: string;
 }
 
 /** Marks of one kind and one picture within `MERGE_YD` of each other become one, its lines in order (the first title names it, « et n autres » past the cap). */
 function merge(raws: readonly Raw[]): MapMark[] {
-  const out: { raw: Raw; lines: string[]; titles: string[] }[] = [];
+  const out: { raw: Raw; lines: string[]; titles: string[]; quests: number[] }[] = [];
   for (const r of raws) {
     const into = out.find((m) => m.raw.kind === r.kind && m.raw.ic === r.ic && Math.hypot(m.raw.at[0] - r.at[0], m.raw.at[1] - r.at[1]) <= MERGE_YD);
     if (into) {
       if (!into.lines.includes(r.line)) into.lines.push(r.line);
       if (!into.titles.includes(r.title)) into.titles.push(r.title);
-    } else out.push({ raw: r, lines: [r.line], titles: [r.title] });
+      if (r.quest !== undefined && !into.quests.includes(r.quest)) into.quests.push(r.quest);
+    } else out.push({ raw: r, lines: [r.line], titles: [r.title], quests: r.quest === undefined ? [] : [r.quest] });
   }
-  return out.map(({ raw, lines, titles }) => ({
+  return out.map(({ raw, lines, titles, quests }) => ({
     kind: raw.kind,
     ic: raw.ic,
     at: raw.at,
     title: lines.length > 1 && raw.kind !== 'inn' && raw.kind !== 'flight' && raw.kind !== 'vendor' && raw.kind !== 'graveyard' ? `${MARK_NAME[raw.kind]} (${lines.length})` : raw.kind === 'inn' || raw.kind === 'flight' ? titles.join(' · ') : raw.title,
     lines: lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES), `… et ${lines.length - MAX_LINES} autres`] : lines,
+    ...(quests.length ? { quests } : {}),
+    ...(raw.town ? { town: raw.town } : {}),
   }));
 }
 
@@ -235,7 +245,7 @@ function build(g: Game): MapMark[] {
     const pages = townPages(g, t).map((p) => PAGE_NAME[p]);
     const kind: MarkKind = t.kind === 'flight' ? 'flight' : 'inn';
     const lines = [...(t.kind === 'city' ? ['Capitale'] : []), pages.length ? pages.join(' · ') : 'Rien ici'];
-    for (const line of lines) raws.push({ kind, ic: KIND_IC[kind], at: [t.at[0], t.at[1]], title: t.name, line });
+    for (const line of lines) raws.push({ kind, ic: KIND_IC[kind], at: [t.at[0], t.at[1]], title: t.name, line, town: t.id });
   }
   // A flight master's own mark stays, unless a flight town's mark already stands on it.
   const campAt = raws.filter((r) => r.kind === 'flight');
@@ -244,9 +254,9 @@ function build(g: Game): MapMark[] {
   landmark('graveyard', zd.places?.graveyards);
   for (const q of questMarks(g)) {
     if (q.kind === 'objective') {
-      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: `« ${q.name} » : ${q.text}` });
+      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: `« ${q.name} » : ${q.text}`, quest: q.quest });
     } else {
-      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: `« ${q.name} » : ${q.text}` });
+      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: `« ${q.name} » : ${q.text}`, quest: q.quest });
     }
   }
   // The grey « ? » first: drawn first, it stays under a yellow « ! » or « ? » at the same NPC (the world map layers its marks in this order).

@@ -11,7 +11,7 @@ import { roadK } from '../mount.ts';
 import { encounterWeight, pullPool } from './mobs.ts';
 import { enderSpots, giverSpots, hubSpots, lineSpots, logWork, taskSpots } from './log.ts';
 import { legMs, rideOf, routeAt, routeBetween, routeCut, routeMs, segMs, type Route, type RouteSeg } from './path.ts';
-import { questsReady } from '../quests.ts';
+import { questEntry, questsReady } from '../quests.ts';
 import { deliverOnly, giveUp, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
@@ -496,6 +496,8 @@ export interface QuestMark {
   text: string;
   /** The kind of the line (an `objective` mark's). */
   goal?: QuestGoal['kind'];
+  /** The quest's dump entry (what an order from the map names). */
+  quest?: number;
   spots: Spot[];
 }
 
@@ -512,28 +514,28 @@ export function questMarks(g: Game): QuestMark[] {
     if (t.zone !== zone) {
       // A done quest of another zone whose ender stands here is handed in here.
       const spots = t.done ? enderSpots(g, t.plan.def, t.zone) : [];
-      if (spots.length) out.push({ kind: 'ender', name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
       continue;
     }
     if (t.done || deliverOnly(t.plan)) {
       const spots = enderSpots(g, t.plan.def);
-      if (spots.length) out.push({ kind: 'ender', name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
       continue;
     }
     t.plan.goals.forEach((goal, i) => {
       if (lineMet(g, t, i)) return;
       const spots = lineSpots(g, goal);
-      if (spots.length) out.push({ kind: 'objective', name: t.plan.name, text: goalLine(g, t, i), goal: goal.kind, spots });
+      if (spots.length) out.push({ kind: 'objective', quest: questEntry(t.plan.def), name: t.plan.name, text: goalLine(g, t, i), goal: goal.kind, spots });
     });
     // The client's grey « ? » at the ender of a quest held and not finished.
     const enders = enderSpots(g, t.plan.def);
-    if (enders.length) out.push({ kind: 'incomplete', name: t.plan.name, text: `À rendre à ${t.plan.ender}, quand elle sera faite`, spots: enders });
+    if (enders.length) out.push({ kind: 'incomplete', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}, quand elle sera faite`, spots: enders });
   }
   const held = new Set(g.zone.log.map((t) => t.plan.def));
   for (const def of questsReady(g, g.zoneDef())) {
     if (held.has(def)) continue;
     const spots = giverSpots(g, def);
-    if (spots.length) out.push({ kind: 'giver', name: def.name, text: def.giver ? `Donnée par ${def.giver}` : 'À prendre ici', spots });
+    if (spots.length) out.push({ kind: 'giver', quest: questEntry(def), name: def.name, text: def.giver ? `Donnée par ${def.giver}` : 'À prendre ici', spots });
   }
   return out;
 }

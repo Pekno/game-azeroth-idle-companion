@@ -390,3 +390,9 @@ export function routeMet(g: Game): Pt[] {
   if (g.mode !== 'zone' || !realWalks(g)) return [];
   return routeAhead(g).nodes.filter((n) => n.met).map((n): Pt => [n.at![0], n.at![1]]);
 }
+
+/** The fights met on the route ahead with what an order from the map needs: the monster and its spawn point (read-only, beside `routeMet`). */
+export function routeMetNodes(g: Game): { at: Pt; mob: string; point: number }[] {
+  if (g.mode !== 'zone' || !realWalks(g)) return [];
+  return routeAhead(g).nodes.filter((n) => n.met && n.mob && n.point !== undefined).map((n) => ({ at: [n.at![0], n.at![1]] as Pt, mob: n.mob!.id, point: n.point! }));
+}
