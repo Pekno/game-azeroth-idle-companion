@@ -126,6 +126,7 @@ pc-outfits.ts) is Captain Dirgehammer's breastplate, belt, sword and shield and 
   A hunter is in melee once a melee member of the party is after him.
   (This replaces the v1 limitation: casters walking into melee.)
   - **The outing bar's node pin** (`ui/kit.ts NODE_PIN`, `ui/outing.ts`): `roadVein` / `roadHerb` at 12 px, `gone` (a dot) once passed like a chest;
+  - **The map order on the bar (issue #500; `ui/outing-route.ts`, `ui/outing.ts`)**: the order's node is the next stop, « Prochain : <icon> <label> », with a red « Annuler » (`mapOrder: null`) while an order is pending; the label shrinks with « … » and a tooltip, the button never. The away summary (`ui/offline.ts`) says how the order ended (« Ordre terminé / annulé / abandonné : … ») or « Ordre en cours : … ».
     `nodeTitle` « Un filon : Copper Vein » / « Une plante : Peacebloom »;
     `stepTip` (`nodeTip`): the profession and the skill asked, the table's sure item, then who gathers it (« Tu peux l’extraire. », « Il te faudrait Minage (65). » in red, « Bouclidur peut l’extraire. », « Personne ne sait l’extraire : le groupe passe. » dim).
   - **The PvP step on the UI** (2026-11-03; the sim in `docs/sim.md`): the outing bar's pin is the faction's client emblem of the enemies (`pvpHorde` square, `pvpAlliance` 16×24: both 12 px tall, `pvpIcon` in `ui/kit.ts`, `uiIconHeight` in `assets/index.ts`) with the classes `tk pvp horde|alliance`;
