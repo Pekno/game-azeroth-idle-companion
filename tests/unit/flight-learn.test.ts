@@ -18,6 +18,8 @@ const hero = (): Game => {
 };
 const masterOf = (g: Game) => sideNodes(CONTENT, 'alliance', g.zoneDef().extent!.map).find((n) => n.zone === g.player.zone)!;
 
+const chat = (g: Game): string[] => g.takeEvents().flatMap((e) => (e.type === 'chat' ? [e.segs.map((s) => (typeof s === 'string' ? s : 'text' in s ? String(s.text) : '')).join('')] : []));
+
 describe('flight masters are learned on a walk', () => {
   it('is 60 yards, and the map says it in metres', () => {
     expect(CONFIG.zone.flight.discoverYd).toBe(60);
@@ -31,7 +33,7 @@ describe('flight masters are learned on a walk', () => {
     expect(g.player.taxi).toEqual([]);
   });
 
-  const walkPast = (offset: number): string[] => {
+  const walkPast = (offset: number, said?: string[]): string[] => {
     const g = hero();
     const m = masterOf(g);
     const leg = ensureLeg(g);
@@ -40,11 +42,14 @@ describe('flight masters are learned on a walk', () => {
     leg.from = [m.at[0] - 300, m.at[1] + offset];
     leg.to = [m.at[0] + 300, m.at[1] + offset];
     finishLeg(g);
+    if (said) said.push(...chat(g));
     return g.player.taxi.includes(m.id) ? [m.id] : [];
   };
 
   it('a leg passing 50 yards from a master teaches him, with the chat line', () => {
-    expect(walkPast(50)).toHaveLength(1);
+    const said: string[] = [];
+    expect(walkPast(50, said)).toHaveLength(1);
+    expect(said.some((l) => l.includes('Nouveau trajet aérien découvert !'))).toBe(true);
   });
 
   it('a leg passing 70 yards from him does not', () => {

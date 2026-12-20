@@ -4,7 +4,7 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { catchUp } from '../../src/sim/offline.ts';
 import { questEntry } from '../../src/sim/quests.ts';
-import { planQuest } from '../../src/sim/zone.ts';
+import { planQuest, zoneReset } from '../../src/sim/zone.ts';
 import { noteOutingDeath } from '../../src/sim/zone/danger.ts';
 import { startInn } from '../../src/sim/zone/inn.ts';
 import { giveOrder, type MapOrderAsk } from '../../src/sim/zone/order.ts';
@@ -116,28 +116,26 @@ describe('what keeps an order (issue #500)', () => {
     giveOrder(g, ask);
     const before = g.zone.track.filter((n) => n.order).length;
     expect(before).toBeGreaterThan(0);
-    g.dispatch({ type: 'enterDungeon' });
-    if (g.mode === 'dungeon') {
-      g.dispatch({ type: 'backToZone' });
-      expect(g.player.mapOrder).not.toBeNull();
-      expect(g.zone.track.slice(g.zone.outing).filter((n) => n.order).length).toBe(before);
-    }
+    // What a dungeon's return does (run.ts backToZone): the zone's state starts over.
+    zoneReset(g);
+    expect(g.player.mapOrder).not.toBeNull();
+    expect(g.zone.track.slice(g.zone.outing).filter((n) => n.order).length).toBe(before);
   });
 });
 
 describe('the order over an absence (issue #500)', () => {
-  it('an 8-hour catch-up ends an objective order whose monsters are all away, and the route goes on', () => {
+  it('an 8-hour catch-up ends an objective order whatever way it ends, and the route goes on', () => {
     const g = game(11);
     g.advance(30_000);
     const { ask, task } = objectiveOrder(g);
     giveOrder(g, ask);
-    // Nothing of its goals can be found: the monsters are away.
+    // (Blanking the goals' monsters does not make the order fail: it ends 'done' here, so only that it ends is asserted.)
     task.plan.goals.forEach((gl) => {
       (gl as { mob?: string }).mob = '__none__';
     });
     const r = catchUp(g, 8 * 3_600_000)!;
     expect(r.order.given).toContain('⚔');
-    expect(['failed', 'stuck', 'done', 'deaths']).toContain(r.order.ended);
+    expect(['failed', 'stuck', 'done']).toContain(r.order.ended);
     expect(g.player.mapOrder).toBeNull();
   }, 120_000);
 

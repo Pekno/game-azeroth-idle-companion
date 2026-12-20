@@ -199,6 +199,23 @@ describe('running an order on the track (issue #500)', () => {
     })).toBe(true);
     expect(opened).toBe(true);
     expect(g.zone.town).toBe(town);
+    // While the window is open the walk's tally does not move.
+    expect(g.zone.shop).not.toBeNull();
+    const walked = g.zone.walked;
+    g.advance(3000);
+    if (g.zone.shop) expect(g.zone.walked).toBe(walked);
+  });
+
+  it('an order of this zone given while a trip waits to set off cancels the trip', () => {
+    const g = game(11);
+    g.advance(30_000);
+    const other = CONTENT.zones.find((z) => z.id !== g.player.zone)!.id;
+    g.zone.travel = { to: other };
+    g.zone.phase = 'rest';
+    const t = townById(CONTENT, ownTown(g))!;
+    expect(giveOrder(g, { kind: 'town', zone: g.player.zone, at: [t.at[0], t.at[1]], town: t.id })).toBe(true);
+    expect(g.zone.travel).toBeNull();
+    expect(g.zone.track.slice(g.zone.outing).some((n) => n.order)).toBe(true);
   });
 
   it('a gray master’s town order learns him', () => {

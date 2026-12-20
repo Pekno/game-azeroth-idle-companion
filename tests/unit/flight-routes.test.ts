@@ -100,9 +100,10 @@ describe('the zone change as a played route', () => {
     }
   };
 
-  it('plans the route at take-off, pays the fare once, and learns the destination master on landing', () => {
+  it('plans the route at take-off, pays the fare once, and a landing teaches no master', () => {
     const g = hero(6, 'humain', { taxi: everyMaster('alliance').slice(0, 30), gold: 100_000 });
     const gold0 = g.player.gold;
+    const taxi0 = [...g.player.taxi];
     expect(g.dispatch({ type: 'travel', zoneId: WESTFALL })).toBe(true);
     step(g, () => g.zone.phase === 'travel' && travelLegOf(g).leg === 'fly');
     const route = g.zone.travel!.route!;
@@ -112,7 +113,7 @@ describe('the zone change as a played route', () => {
     step(g, () => landed(g));
     expect(g.player.zone).toBe(WESTFALL);
     expect(g.player.gold).toBe(gold0 - route.fare);
-    expect(g.player.taxi.length).toBeGreaterThan(0);
+    expect(g.player.taxi).toEqual(taxi0);
   });
 
   it('a reload in mid-flight goes on with the same route and does not pay the fare twice', () => {

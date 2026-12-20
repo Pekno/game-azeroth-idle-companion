@@ -9,7 +9,6 @@ import { ORDER_KINDS, type MapOrder, type OutingNode, type ZoneTask } from './ty
 import { tripTo } from './route.ts';
 import { grindStops, refreshRoute } from './stops.ts';
 import { sideNodes } from '../flights.ts';
-import { pullPool } from './mobs.ts';
 import { zoneMob } from './quests.ts';
 import { listedZone, offersAt, enderZones } from './where.ts';
 import { placeSpots, sideOf, heroAt, heroNow, realWalks, type Pt } from './walk.ts';
@@ -99,7 +98,8 @@ export function orderBlock(g: Game, ask: MapOrderAsk): string | null {
   if (ask.kind === 'camp' || ask.kind === 'rare') {
     if (!ask.mob) return 'Aucun monstre à cet endroit.';
     if (own) {
-      const ok = ask.kind === 'rare' ? !!zoneMob(zd, ask.mob) : pullPool(g).some((m) => m.id === ask.mob) || !!zoneMob(zd, ask.mob);
+      // The planner's ban (the pull pool) does not bind the player: any monster of the zone can be ordered.
+      const ok = !!zoneMob(zd, ask.mob);
       if (!ok) return 'Aucun monstre à cet endroit.';
     }
     return null;
@@ -151,6 +151,11 @@ export function giveOrder(g: Game, ask: MapOrderAsk | null): boolean {
   }
   // The order it replaces leaves the track first (no say: the new line follows).
   if (pending) dropOrderNodes(g);
+  // A trip asked and not yet begun (a fight under way) gives way to an order of this zone: else the hero would fly off with the order never put on the track.
+  if (ask.zone === p.zone && g.zone.travel && g.zone.phase !== 'travel') {
+    g.zone.travel = null;
+    g.say('Tu restes où tu es.', 'dim');
+  }
   p.mapOrder = { ...ask, at: [ask.at[0], ask.at[1]], deaths: 0 };
   g.say(`Ordre : ${orderLabel(g, p.mapOrder)}`, 'gold');
   g.emit({ type: 'order', state: 'given' });
@@ -263,7 +268,7 @@ export function orderDone(g: Game): boolean {
 const WHY_LINE = {
   done: 'Ordre terminé',
   cancel: 'Ordre annulé',
-  deaths: 'Ordre abandonné : 3 morts',
+  deaths: `Ordre abandonné : ${CONFIG.zone.death.outingMax} morts`,
   stuck: 'Ordre abandonné : rien ne progresse',
   failed: 'Ordre abandonné : quête abandonnée',
 } as const;

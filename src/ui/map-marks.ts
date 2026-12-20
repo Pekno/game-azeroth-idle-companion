@@ -126,7 +126,7 @@ function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
   // The fights met on the route (#481, step 12): the sword where each is, never every spawn of the zone.
   const met = own ? routeMetNodes(g).map((n): MapMark => ({ kind: 'met', ic: 'objPack', at: n.at, title: MARK_NAME.met, lines: ['Un monstre te voit passer ici.'], mob: n.mob, point: n.point })) : [];
   // Another zone shows its quests too (the trip, then the order); its flight masters and docks are the nodes' and the transports'.
-  const quests = zoneMapMarks(g, undefined, zd.id).filter((m) => m.ic && m.kind !== 'flight' && (own || m.kind === 'giver' || m.kind === 'ender' || m.kind === 'objective'));
+  const quests = zoneMapMarks(g, undefined, zd.id).filter((m) => m.ic && m.kind !== 'flight' && (own || (zd.id !== g.player.zone && (m.kind === 'giver' || m.kind === 'ender' || m.kind === 'objective'))));
   return [...quests, ...met, ...zoneFlights(app, zd), ...zoneDocks(app, zd)];
 }
 

@@ -7,6 +7,7 @@
 ## Decisions
 - (Game Designer, autopilot, #500) The plan's choices: an unreachable mark goes through `tripTo` and is refused only when no way exists; a job already done or one the hero cannot do gives no order, with the reason in the tooltip and the chat; full bags, supplies out and worn gear send him home and the order is kept; the stuck rule and a quest given up end an order, so an 8 h catch-up cannot hold it; the death count is carried by the order (saved), the limit is `death.outingMax`. No new number.
 - The owner, #494/#500: « only passing in the town »: masters learned within 60 yards on a walk. 60 yd is already looser than Classic, which teaches a master on talking to him.
+- An order of the hero's own zone given while a trip waits to set off cancels the trip (« Tu restes où tu es. »): the order's nodes go on the track at once and the hero does not fly off with the order undone. The plan did not settle it; the owner may prefer otherwise.
 - The changelog says 55 m: 60 yards in the game's metres.
 
 ## Open

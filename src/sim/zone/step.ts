@@ -276,6 +276,8 @@ export function zoneStep(g: Game, dt: number): void {
   }
   switch (z.phase) {
     case 'wait':
+      // A town order's window is open: the walk waits for it (neither the road nor the regeneration counts).
+      if (shopping) break;
       // The walk to the next step: where it leads and how long it is (walk.ts).
       ensureLeg(g);
       // A cast waiting (a posture picked, a partner's posture on joining, a demon to summon again, a utility) begins before the walk goes on (beginCast);
