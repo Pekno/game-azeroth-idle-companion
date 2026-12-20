@@ -338,7 +338,7 @@ export function stopYards(g: Game, i: number): number {
  * The nodes of the route the maps show (read-only): from the one at `z.outing` (the leg under way leads to it) up to the `route.ahead`-th stop, the fights met
  * on the way (`met`) between them included; `walking` is whether the leg under way has a path to draw.
  */
-function routeAhead(g: Game): { nodes: OutingNode[]; walking: boolean } {
+export function routeAhead(g: Game): { nodes: OutingNode[]; walking: boolean } {
   const z = g.zone;
   const leg = z.leg;
   const walking = !!leg && !leg.done && !leg.flat && z.phase === 'wait' && leg.step === z.outing && !!leg.route;
