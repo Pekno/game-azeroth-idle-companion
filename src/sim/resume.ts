@@ -28,7 +28,7 @@ import { planQuest, rezzer, type OutingNode, type QuestPlan, type ZoneState, typ
  * dropped, the posture in effect is the wanted one at load, free) starts its step over. At a
  * corpse, the loot window's pile is saved with it (a dungeon's isn't: the run isn't saved).
  */
-const stateOf = (z: ZoneState): OutingState => (z.phase === 'rest' || z.phase === 'dead' || z.phase === 'inn' || z.phase === 'travel' || z.phase === 'loot' || z.phase === 'fallen' || z.phase === 'mourn' ? z.phase : 'road');
+const stateOf = (z: ZoneState): OutingState => (z.travel?.paused !== undefined ? 'travel' : z.phase === 'rest' || z.phase === 'dead' || z.phase === 'inn' || z.phase === 'travel' || z.phase === 'loot' || z.phase === 'fallen' || z.phase === 'mourn' ? z.phase : 'road');
 
 /** The road's loot window open, if any (not a dungeon's). */
 const roadPile = (g: Game): LootPile | null => (g.mode === 'zone' && g.loot && g.loot.src !== 'run' ? g.loot : null);
@@ -83,7 +83,7 @@ export function outingSave(g: Game): OutingSave {
     ...(active >= 0 ? { active } : {}),
     state,
     // At a corpse, the time its loot window has been open (and the group stood there); fallen: the time waited (the held pile doesn't tick).
-    t: state === 'road' ? 0 : state === 'loot' && pile ? pile.t : z.t,
+    t: state === 'road' ? 0 : state === 'loot' && pile ? pile.t : z.travel?.paused ?? z.t,
     // What the meal under way still has to give back (none unless at a meal).
     meal: {
       food: state === 'rest' ? { left: round2(z.meal.food.left), rate: round2(z.meal.food.rate) } : { left: 0, rate: 0 },
@@ -104,7 +104,7 @@ export function outingSave(g: Game): OutingSave {
     // The Town window open: its errands run again on load (nothing left to sell or buy), and it opens again.
     ...(z.town && state === 'inn' ? { town: z.town } : {}),
     shopDone: z.shopDone && !z.shop,
-    travel: z.travel ? { ...z.travel, ...(z.travel.route ? { route: cloneRoute(z.travel.route) } : {}) } : null,
+    travel: z.travel ? { to: z.travel.to, ...(z.travel.auto ? { auto: true as const } : {}), ...(z.travel.route ? { route: cloneRoute(z.travel.route) } : {}) } : null,
     // The non-temporary members and their pets (a stranger's pet, like the stranger, doesn't stay).
     life: lifeRoster(g).map((m) => ({ name: m.name, hp: round2(m.hp), mana: round2(m.mana) })),
     loot: pile ? lootSave(pile) : null,

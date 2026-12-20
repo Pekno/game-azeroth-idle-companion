@@ -18,14 +18,18 @@ export const zone = {
    * The route of an outing (#481): built from the quest log and a goal, fights met along the path.
    * `aggro`: how far from the walked path a monster pulls, CMaNGOS's `Unit::GetAttackDistance` (mangos-classic, `src/game/Entities/Unit.cpp`),
    * the owner's rule of #494: `max(min, detect + min(levels, mobLevel - heroLevel))` yards. `detect` is the dump's `creature_template.Detection`
-   * (18 for 10,253 of its 10,384 creatures); `levels` caps the level difference counted, not the yards: there is no cap in yards (43 at most).
-   * Each creature's own range comes with a later import, for #499. `ahead`: stops the bar shows before the fog. `grindPulls`: fights of a grind stop.
+   * (18 for 10,253 of its 10,384 creatures), and only the fallback: each creature's own (`MobDef.detect`) is read first; `levels` caps the level difference counted, not the yards: there is no cap in yards (43 at most).
+   * `assistYd`: how far a monster's call for help carries unless its template says (`MobDef.call`), 10: CMaNGOS's `CreatureFamilyAssistanceRadius` (the default of `mangosd.conf`); the up points within it of its own faction that answer calls join the fight (`meetAlong`).
+   * `avoid` (#499, step 6): the cost a path pays to cross the aggro range of a monster that out-levels the hero, in the search's units (a land step is 100): `perCell` for each cell in range of a monster whose level is above the hero's minus `from`, `perLevel` more for each level above him. 200 each (twice a land cell): a project lever, not Classic's (« Classic players keep to roads the game has no data for »); tuned only by the deaths measured.
+   * `ahead`: stops the bar shows before the fog. `grindPulls`: fights of a grind stop.
    * `trackWaitMs`: how long « Traquer » waits at a rare's spot before the goal ends. `gatherCount`: the default count of « Récolter ». `gatherMs`: the game time one gathering takes, for the goal window's estimate (6 s).
    * `stuckMs`: game time without progress after which the route is dropped for a grind. `slotYd`: yards of walk worth one of the old rolled slots,
    * which scales the chests, rares and strangers' chances: 72, the mean yards of a step's walk (the fight, giver, objective and hand-in legs of the walk tally) over
    * 3 seeds × 5 h of `simulate` + `autopilot` from a level 5, 25 and 45 warrior (104, 56 and 56 yd: the first climbs to 11-12 within its hours), measured once for #481 step 4. `wornOptions`: the choices of « équipement < »; `wornBelow`: its default.
    */
-  route: { aggro: { detect: 18, levels: 25, min: 5 }, ahead: 3, grindPulls: 8, trackWaitMs: 300_000, gatherCount: 10, gatherMs: 6000, stuckMs: 1_200_000,
+  route: { aggro: { detect: 18, levels: 25, min: 5 }, avoid: { from: 0, perCell: 200, perLevel: 200 }, assistYd: 10,
+    /** How far from his walked path a gatherer meets the nodes he can gather: the minimap's own window, 28 picture pixels of the zone map's 300 round the hero, in yards across the 39 zones' extents a median of 392 (from 203 to 946; #499, the owner's Q1 (a)). */
+    trackYd: 392, ahead: 3, grindPulls: 8, trackWaitMs: 300_000, gatherCount: 10, gatherMs: 6000, stuckMs: 1_200_000,
     slotYd: 72, wornOptions: [0, 0.1, 0.25, 0.4] as readonly number[], wornBelow: 0.25 },
   /**
    * How far from the inn: from the first step past `damageFrom` the damage monsters deal grows by `damage` per step (step 10 ≈ +15 %,
@@ -215,9 +219,10 @@ export const zone = {
    * for a zone that earns 10 % more over the horizon, the least that keeps two equal zones from trading him (the trip is already time at nothing). `minWorth` (share of a level's XP, 0.5 %): a zone whose whole work is
    * under this is no work. Only the zones he can fight in count (`fightable`, danger.ts: his level has reached the band and he has not died out of it, `death.outingMax`); a zone he cannot fight in counts for the
    * hand-ins that stand in its Town, within `walk.trip.capitalYd` of the flight master he lands at.
+   * `skullLevels` (10, the owner's number, #499): a trip whose walk meets a monster this many levels above the hero or more is not a candidate (the planner refuses a way through a skull; an order of the player's is not refused); the packs a trip meets add their kill time to its price.
    * `followAhead` (2, issue #469): the levels past his own within which the zone's own list counts what it holds ahead (the chain its offers open): a starting valley's chain is worth its length, as Classic keeps a new hero there; further would price the next band's quests.
    */
-  plan: { killMs: 60_000, gatherMs: 45_000, useMs: 30_000, exploreMs: 60_000, escortMs: 240_000, questMs: 60_000, turnMs: 20_000, margin: 0.1, followAhead: 2, minWorth: 0.005, horizonMs: 30 * 60_000, grindMs: 100_000,
+  plan: { killMs: 60_000, gatherMs: 45_000, useMs: 30_000, exploreMs: 60_000, escortMs: 240_000, questMs: 60_000, turnMs: 20_000, margin: 0.1, followAhead: 2, minWorth: 0.005, horizonMs: 30 * 60_000, grindMs: 100_000, skullLevels: 10,
     workK: [[1, 1.4], [11, 2.5], [21, 2.1]] as ReadonlyArray<readonly [from: number, k: number]> },
   /** A road fight's incident, per fight, when the group has the tag: a leeroy pulls one more, an afk healer is away, an under-geared tank (gear) is short of armor and life (the dungeon weighs gear and afk the same). One at most. */
   incidents: { leeroy: 0.25, afk: 0.3, gear: 0.3 },

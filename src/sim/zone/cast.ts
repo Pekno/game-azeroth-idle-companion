@@ -27,6 +27,7 @@ import { objectiveEvent } from './quests.ts';
 import { heroDrop, lootDone } from './loot.ts';
 import { stepDone, markStep, afterStep } from './step.ts';
 import { ensureLeg, provisionsOut } from './walk.ts';
+import { gatherPoint } from './spawns.ts';
 
 const Z = CONFIG.zone;
 
@@ -338,6 +339,9 @@ export function gatherUse(g: Game, c: ZoneCast, gt: ZoneGather): void {
   z.t = 0;
   g.touch('party', 'hud');
   g.emit({ type: 'gather', prof: gt.prof, who: gt.who.me ? 'me' : 'mate', uses: gt.uses });
+  // A node of the zone's own points is down for its respawn (spawns.ts).
+  const at = gt.src === 'node' ? z.track[z.outing] : undefined;
+  if (at?.kind === 'node' && at.point !== undefined) gatherPoint(g, g.player.zone, at.point);
   if (gt.who.me) {
     if (gt.src === 'node') stat(g, 'nodesGathered');
     else stat(g, 'skinned', gt.uses);

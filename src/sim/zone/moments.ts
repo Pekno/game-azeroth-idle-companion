@@ -201,8 +201,7 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
   }
   if (kind === 'pack' && node.mob) {
     const f = foe(g, node.mob);
-    const mid = Math.round((node.mob.level[0] + node.mob.level[1]) / 2);
-    const aroundMs = ((Math.PI - 2) * aggroYd(mid, L) / (CONFIG.zone.pace.runYps * roadK(g))) * 1000;
+    const aroundMs = ((Math.PI - 2) * aggroYd(node.mob, L) / (CONFIG.zone.pace.runYps * roadK(g))) * 1000;
     const xp = Math.round(f.xp);
     return {
       ...base, name: node.mob.name, defaultPick: 'around',

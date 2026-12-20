@@ -549,7 +549,7 @@ describe('travel', () => {
     expect(g.player.zone).toBe(WESTFALL);
   });
 
-  it('called into a dungeon mid-flight: there at once; landed before the window, its errands done on the way in', () => {
+  it('called into a dungeon mid-flight: the trip goes on at the same mark; landed before the window, its errands done on the way in and not again', () => {
     const flying = (leg: string) => {
       const { g } = elwynn(6, 'humain', { level: 10 });
       g.dispatch({ type: 'setInvitePolicy', policy: 'none' });
@@ -564,17 +564,23 @@ describe('travel', () => {
     const g = flying('fly');
     townErrands(g);
     expect(g.zone.shopDone).toBe(false);
+    const at = g.zone.t;
     zoneReset(g);
+    expect(g.zone).toMatchObject({ phase: 'travel', t: at });
+    expect(g.zone.travel).not.toBeNull();
+    for (let t = 0; g.zone.travel && t < MIN; t += CONFIG.tickMs) g.step();
     expect(g.player.zone).toBe(WESTFALL);
-    expect(g.zone).toMatchObject({ phase: 'wait', travel: null, outing: 0, t: 0 });
+    expect(g.zone.travel).toBeNull();
     expect(firstQuest(g)).toBe(CONTENT.zones.find((z) => z.id === WESTFALL)!.quests[0].name);
     const h = flying('land');
     expect(h.zone.shop).toBeNull();
     townErrands(h);
     expect(h.zone.shopDone).toBe(true);
     zoneReset(h);
+    expect(h.zone).toMatchObject({ phase: 'travel', shop: null, shopDone: true });
+    for (let t = 0; h.zone.travel && t < MIN; t += CONFIG.tickMs) h.step();
     expect(h.player.zone).toBe(WESTFALL);
-    expect(h.zone).toMatchObject({ phase: 'wait', travel: null, shop: null });
+    expect(h.zone).toMatchObject({ travel: null, shop: null });
   });
 
   it('zone partners stay behind, the companion comes along', () => {

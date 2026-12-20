@@ -10,6 +10,7 @@ import { mobXp } from '../scale.ts';
 import { logReady, logWorkable } from './log.ts';
 import { meetLevel, pullPool } from './mobs.ts';
 import { legMs } from './path.ts';
+import { inPool } from './pools.ts';
 import { meetAlong, nodePoints, zonePoints } from './spawns.ts';
 import { refreshRoute, routeStops } from './stops.ts';
 import { OUTING_GOALS, type OutingGoal } from './types.ts';
@@ -81,7 +82,8 @@ function placeName(g: Game, p: Pt): string {
   return best?.name ?? zd.name;
 }
 
-const secs = (g: Game, m: MobDef, L: number): number => foeSeconds(g, m.id, meetLevel(m, L)) + (P.waitMs + P.dieMs) / 1000;
+/** Seconds a fight against `m` costs at hero level `L`, its wait and death included: the goal window's, and the planner's price of a trip's fights. */
+export const secs = (g: Game, m: MobDef, L: number): number => foeSeconds(g, m.id, meetLevel(m, L)) + (P.waitMs + P.dieMs) / 1000;
 
 /** Read-only: what each goal would do from here, for the goal window. */
 export function goalLines(g: Game): GoalLines {
@@ -98,7 +100,7 @@ export function goalLines(g: Game): GoalLines {
       if (!n.at) continue;
       const yd = Math.hypot(n.at[0] - cur[0], n.at[1] - cur[1]);
       ms += legMs({ kind: 'objective', from: cur, to: n.at, yd, step: 0 }, roadK(g));
-      for (const h of meetAlong(g, [cur, n.at])) ms += secs(g, h.p.mob, L) * 1000;
+      for (const h of meetAlong(g, [cur, n.at])) for (const m of h.pack) ms += secs(g, m.mob, L) * 1000;
       cur = n.at;
     }
   }
@@ -126,7 +128,7 @@ export function goalLines(g: Game): GoalLines {
   const hunt: HuntRow[] = rows.length ? [{ ...rows[0], target: null, at: null, label: 'le meilleur' }, ...rows.slice(0, 40)] : [];
   // Récolter: each material the hero can gather, and the time of the default count (its nearest points, one by one).
   const gather: GoalLines['gather'] = [];
-  const nodePts = nodePoints(zd);
+  const nodePts = nodePoints(zd).filter((p) => inPool(g, zd.id, 'n', p));
   for (const prof of PROFESSIONS) {
     for (const n of gatherNodes(g, prof).pool) {
       const mine = nodePts.filter((p) => p.node.id === n.id);

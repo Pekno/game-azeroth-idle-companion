@@ -46,8 +46,8 @@ export const fightable = (g: Game, z: ZoneDef, level: number = g.player.level): 
 /** The zone's recommended gear is within his reach (levels.ts `underGeared`): what `suggestZone` prefers among the zones he can fight in. */
 export const geared = (g: Game, z: ZoneDef): boolean => !underGeared(g.gearScore(), z);
 
-/** The hero died in a fight of the outing: after `death.outingMax` of them the outing is over (the hearthstone's trip home) and the zone is lost to the planner. */
-export function noteOutingDeath(g: Game): void {
+/** The hero died in a fight of the outing (of a trip's walk through `zone`): after `death.outingMax` of them the outing is over (the hearthstone's trip home) and the zone is lost to the planner (true when the cap was reached). */
+export function noteOutingDeath(g: Game, zone: string = g.player.zone): boolean {
   const s = scarOf(g);
   // An order pending here counts its own deaths (saved with it: a reload keeps the count) and ends at the outing's third (issue #500).
   const o = g.player.mapOrder;
@@ -59,14 +59,15 @@ export function noteOutingDeath(g: Game): void {
     s.at = s.at.filter((t) => g.time - t < Z.death.outingWindowMs);
     s.at.push(g.time);
     s.outing = s.at.length;
-    if (s.outing < Z.death.outingMax) return;
-  } else if (++s.outing < Z.death.outingMax) return;
-  s.lost.set(g.player.zone, g.player.level);
+    if (s.outing < Z.death.outingMax) return false;
+  } else if (++s.outing < Z.death.outingMax) return false;
+  s.lost.set(zone, g.player.level);
   if (s.outing === Z.death.outingMax) noteGuard(g, 'guardDeaths');
-  if (g.zone.hearth) return;
+  if (g.zone.hearth) return true;
   g.zone.hearth = true;
   g.say('Tu es mort trop souvent ici : tu rentres, et tu iras ailleurs.', 'orange');
   g.touch('tracker');
+  return true;
 }
 
 /**

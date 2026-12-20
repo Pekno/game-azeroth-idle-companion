@@ -192,6 +192,13 @@ export interface MapOrder {
   deaths: number;
 }
 
+/** One monster of a pack: who stands at the spawn point `point` of zone `zone` (sim/zone/spawns.ts). */
+export interface PackMember {
+  mob: MobDef;
+  point: number;
+  zone: string;
+}
+
 export interface OutingNode {
   kind: NodeKind;
   /** The node an order put on the track (`MapOrder`). Runtime, never saved: the next outing and a load put it back (sim/zone/order.ts). */
@@ -204,6 +211,8 @@ export interface OutingNode {
   grind?: true;
   /** The spawn point (an index into the zone's points, sim/zone/spawns.ts) a fight on the way was met at. */
   point?: number;
+  /** The monsters that stand together and fight as one (a fight on the way): each is its own foe, and each of its points goes down on the win. Without it, the fight is one monster's. */
+  pack?: PackMember[];
   /** A stop the player's goal made (a node to gather, the rare tracked): the route keeps it while it is the one under way. */
   goal?: true;
   /** A fight on the way, not a stop of the route. */
@@ -313,6 +322,11 @@ export interface ZoneFight {
   seq: number;
   /** The monster fought; null in a PvP fight (`pvp`: the enemy players, healer first, in the order of `foeIds`). */
   mob: MobDef | null;
+  /** A pack's monsters (`OutingNode.pack`), one per foe at the pull; the fight's `mob` is the first. Unset: every foe is `mob`. */
+  pack?: PackMember[];
+  /** A pack's foe id → its monster and its level (reinforcements included): read with `mobOf` (sim/zone/pack.ts), never directly. */
+  foeMob?: Map<string, MobDef>;
+  foeLevel?: Map<string, number>;
   pvp: PvpEnemy[] | null;
   /** The enemy players' pets, in the order of `foeIds` after the players (combat-party.ts enemyPets). */
   pvpPets?: ReturnType<typeof enemyPets>;
@@ -340,8 +354,6 @@ export interface ZoneInvite {
 export interface ZoneState {
   /** The outing under way's start (sim/zone/summary.ts), until its end is said; null between two. Runtime. */
   sum: OutingSum | null;
-  /** The spawn points killed, by index: the game clock when each is up again. Runtime, not saved (#499 saves it). */
-  down: Map<number, number>;
   /** Why the route was dropped (the bar says it), else null. */
   stuck: string | null;
   /** The track the route made (`routeStops`): the route's rules (refresh, the fights on the way, the stuck rule) apply only while `track` is this very array, so a track set by hand is left as it is. Runtime. */
@@ -423,7 +435,7 @@ export interface ZoneState {
    * A trip asked on the world map (or taken by itself, `auto`: the zone was outgrown): it starts once the current fight
    * is over (phase 'travel', the flight). `to` is the hero's zone once landed, until the walk into the zone ends (landed).
    */
-  travel: { to: string; auto?: boolean; route?: TravelRoute } | null;
+  travel: { to: string; auto?: boolean; route?: TravelRoute; meets?: TripMeet[] | null; paused?: number; fight?: OutingNode } | null;
   /** A member was just resurrected (phase 'fallen' ended): the next move is a meal, whoever is low (runtime, not saved). */
   rezzed: boolean;
   /** The hero let go of their body during a 'fallen' wait with a rezzer: their ghost run is under way (saved with the outing while in 'fallen'). */
@@ -563,6 +575,18 @@ export interface RouteLeg {
   transport?: string;
   dockAt?: number;
   learn?: string[];
+  /** A walk across a border: its stretches, each in its zone, the way the grids take it (`cross.ts`). Runtime: rebuilt with the route, never saved. */
+  pieces?: Array<{ zone: string; pts: Array<[number, number]> }>;
+}
+
+/**
+ * A pack a trip's walk will meet (`tripMeets`): the zone it stands in, its points (indexes in the zone's spawn points) and `at`, the trip's mark in ms from its start (`ZoneState.t`) where the walk comes within its aggro range.
+ * Runtime, never saved: rebuilt from the route after a load.
+ */
+export interface TripMeet {
+  zone: string;
+  points: number[];
+  at: number;
 }
 
 /** The way a trip to another zone takes, planned when the group sets off and saved with it (`ZoneState.travel.route`): the legs in order, their whole time and the fare. */

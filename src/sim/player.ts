@@ -1,5 +1,6 @@
 import { initCrafts } from './artisans.ts';
 import { DISENCHANT_ID, plainEnchant, recipeUsable } from '../content/enchants.ts';
+import { spawnBackOf } from './spawn-state.ts';
 import { startAtFor, startZoneFor, zoneById } from '../content/index.ts';
 import { learned, nodeById } from './flights.ts';
 import { PROFESSIONS, STAT_KEYS, TOTEM_ELEMENTS, type Content, type CraftSkillId } from '../content/types.ts';
@@ -158,6 +159,7 @@ export function defaultSave(content: Content): SaveV4 {
     formBars: {},
     rares: {},
     rareDown: {},
+    spawnDown: {},
     collections: [],
     posture: null,
     totems: {},
@@ -633,6 +635,7 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     keepFor: [...new Set((s.keepFor ?? []).filter((f) => !!content.reputations[f]))],
     // The rares and their collections (a hand-made save may lack them; sanitizeV4 checks a loaded one's): the world's own.
     ...ownRares(content, s),
+    spawnBack: spawnBackOf(content, s.spawnDown),
     // The habit of random dungeons while online (a hand-made save may lack it; sanitizeV4 checks a loaded one's).
     awayHabit: { playMs: s.awayHabit?.playMs ?? 0, dungeonMs: s.awayHabit?.dungeonMs ?? 0 },
     honor: s.honor ? { ...s.honor, last: s.honor.last ? { ...s.honor.last } : null } : { week: '', kills: 0, points: 0, rp: 0, best: 0, last: null },
