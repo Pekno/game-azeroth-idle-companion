@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { dollOf } from './helpers/gear.ts';
 import { describe, expect, it } from 'vitest';
 import { encodeRuns, initZoneAreas, parseZoneAreas, zoneAt, zoneIn, type ZoneAreasFile } from '../../src/assets/zone-areas.ts';
 import { BAND_PX, FADE_MS, HOLD_MS, heroWorld, JUMP_YD, newSceneZone, SNAP_MS, stepSceneZone, underHero, type WorldPlace } from '../../src/render/scene-zone.ts';
@@ -122,6 +123,9 @@ describe('the hero’s place in the world (heroWorld)', () => {
   it('crosses from Desolace into Mulgore along a zone change’s walk', () => {
     const g = new Game({ seed: 3, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Voleur' }), zone: 'zone:405', taxi: ['taxi:38'], gold: 100_000 } as never });
     g.settings.invitePolicy = 'none';
+    // A level-60 hero in full gear: the trip's fights (the packs along the walk) must not end it before Mulgore; the test is about where the walk goes.
+    g.player.level = 60;
+    g.player.equipment = dollOf(CONTENT, 'Voleur', 60, 'purple');
     expect(g.dispatch({ type: 'travel', zoneId: 'zone:215' })).toBe(true);
     const zones: string[] = [];
     for (let i = 0; i < 200_000 && !landed(g); i++) {
