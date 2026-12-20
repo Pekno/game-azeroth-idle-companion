@@ -10,8 +10,23 @@
 - (Game Designer, autopilot, #499) The pack counts in the balance block are read off the zone's fight, not a saved stat.
 
 ## Open
+- The climb stalls from level 21 (3 seeds in 4 stuck, bracket 21-30 at 5378 min/level, see `## Measured`): a real stall, not a pace to accept. To decide: the packs without a faction check, the zone lost after 3 deaths, the `avoid` cost. A follow-up issue to be filed by the pipeline.
 - Import the creatures' faction and `creature_linking` so packs match Classic's (follow-up issue to be filed by the pipeline).
 
 ## Measured
 First measure (before the path fix below): a level-1 hero died 14 times per 10 min and gained 1.5 XP/min (base 71). Cause found: the path's smoothing (`smooth` in `src/sim/zone/path.ts`) straightened the route back through the camps the search had gone around, so the danger cost had no effect, and the hero walked into level 5-6 owls at level 1 and died on the same camp again and again. Fixed: a shortcut never crosses a cell the danger cost marks, and the danger radius is the aggro range plus one cell (the smoothed line can graze a cell's edge). A level-1 druid (seeds 1 to 3) now gets through 10 min without meeting them.
-A second measure of `zone`, `zone-grouped`, `outing-length` and `climb` was asked after the fix; its numbers are to be written here.
+Second measure (after the fix), `zone`, `zone-grouped`, `outing-length`, `climb`, against base `696fd93`, noise = beyond the seeds' spread:
+
+| Metric | Base | Branch |
+|---|---|---|
+| zone.solo.out10 (deaths/10 min, level 1) | 1.25 | 1.08 (-13 %) |
+| zone.solo.sinks / grouped.sinks (share) | 0.14 / 0.20 | 0.16 / 0.22 |
+| zone.grouped.levelPerMin | 0.11 | 0.12 |
+| outing-length sinks (invite 15/20 min, default 20) | 0.18 / 0.19 / 0.13 | 0.28 / 0.29 / 0.21 |
+| climb.stuck (share of seeds) | 0.00 | 0.75 |
+| climb.simReached (level reached in the sim's hours) | 52.8 | 39.1 |
+| climb.halfwayLevel.sim | 39.7 | 28.1 |
+| climb.zonesH (h) | 364 | 1342 |
+| climb bracket 21-30 / 31-40 / 41-50 / 51-60 zones (min/level) | 426 / 666 / 485 / 487 | 5378 / 941 / 872 / 755 |
+
+Reading: the first levels no longer die on the same camp (level-1 deaths down 13 %), but from level 21 on the climb stalls: 3 seeds in 4 get stuck, the 21-30 bracket takes 12x longer, and the sim's seeds reach about level 39 instead of 53 in the hours given. Likely cause: packs (every up point within 10 yd joins, with no faction check, so packs are larger than Classic's), skulls no longer skipped on the route, and the death caps (1 an objective, 3 an outing, the zone lost for 2 levels) binding far more often. Nothing was softened (the owner's word) and no lever was retuned in this run; the pack fights/h and pack deaths/h lines of the climb's bracket table are in place to tell the packs' share. Not measured: `zones`, the `offline` block (heavy, at the cut).
