@@ -11,6 +11,8 @@ Closes #482
 - The time shown includes the fight's estimate (`foeSeconds`): the spec's table wrote « Combattre : 0 s », which a fight is not and the bot's ratio needs.
 - Budget: none in the first minute, then one per 6 min, at most 3, 90 s apart.
 
+- Gate timing (fix round 1): The first integrate stopped on its timeout: the `climb` block took 4,737 s on the branch against 2,205 s on main, the fourth arm (`climb:moments`) being in it. The arm is now its own block `climb-moments` (`needs`: `climb:plain` and `climb:moments`), so the gate's `climb` has the arms it had before; the margin is measured when asked for by name (`--blocks climb-moments`).
+
 ## Measured
 
 Step 8, climb, outing-length and zone blocks, this branch (`a9bf3b3`) against its base (`696fd93`), same seeds:
