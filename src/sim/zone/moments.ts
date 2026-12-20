@@ -21,8 +21,21 @@ const O = CONFIG.zone.objectives;
 /** The player's answer to the open « Sur la route » frame (issue #482): ignored unless it names the open moment and one of its options; « Attendre » closes the frame. */
 export function roadChoice(g: Game, id: number, pick: RoadPick): void {
   const m = g.zone.moment;
-  if (!m || m.id !== id || m.waitUntil !== undefined || !m.options.some((o) => o.pick === pick)) return;
+  if (!m || m.id !== id || m.waitUntil !== undefined || !m.options.some((o) => o.pick === pick) || gone(g)) return;
   resolve(g, pick);
+}
+
+/**
+ * The open moment is void once its node is no longer the step under way of a walk: an order went ahead of it (#500), the hero was sent elsewhere. The frame
+ * closes and nothing is skipped: the node, already asked, plays as it does without moments when its turn comes. True when it was void.
+ */
+function gone(g: Game): boolean {
+  const z = g.zone;
+  const node = z.track[z.outing];
+  if (z.phase === 'wait' && node?.asked && !node.done) return false;
+  z.moment = null;
+  g.touch('pops', 'tracker');
+  return true;
 }
 
 /** The words the chat says the moment's subject with. */
@@ -78,7 +91,7 @@ function packName(node: OutingNode): string {
 /** An open moment's tick: the walk stands still. The timer runs to its default; « Attendre » runs to its end, then the players are gone or still there. */
 export function momentStep(g: Game, dt: number): void {
   const m = g.zone.moment;
-  if (!m) return;
+  if (!m || gone(g)) return;
   if (m.waitUntil !== undefined) {
     if (g.time < m.waitUntil) return;
     if (g.rng.pvp.chance(M.pvpLeave)) {
@@ -123,11 +136,11 @@ function resolve(g: Game, pick: RoadPick, line?: string): void {
 
 /**
  * What kind of moment a node of the route can raise, else null: the one predicate of the rule (#482). A rare or a node the player's goal did not make, a camp of
- * enemy players, an elite or a pack the group would not pull (fight.ts `wouldPull`) met on the path. Never a goal's stop, a failed or done one, one already asked, or a track that is not the route's (when #500's orders
- * land, the marker of a node an order placed is added here: an order is already a choice).
+ * enemy players, an elite or a pack the group would not pull (fight.ts `wouldPull`) met on the path. Never a goal's stop, a node an order placed (#500: an order is already a choice, and the default would skip what
+ * the player asked for), a failed or done one, one already asked, or a track that is not the route's.
  */
 export function roadKindOf(g: Game, node: OutingNode): RoadKind | null {
-  if (node.failed || node.done || node.asked || !routed(g)) return null;
+  if (node.failed || node.done || node.asked || node.order || !routed(g)) return null;
   switch (node.kind) {
     case 'rare': return node.goal ? null : 'rare';
     case 'node': return node.goal ? null : 'node';

@@ -121,12 +121,13 @@ describe('road moments: finding and pricing', () => {
     expect(camp.options.find((o) => o.pick === 'wait')).toMatchObject({ addMs: R.pvpWaitMs, risk: 1 });
   });
 
-  it('roadKindOf rejects a goal, a failed, a done, an asked and an unrouted track', () => {
+  it('roadKindOf rejects a goal, an order, a failed, a done, an asked and an unrouted track', () => {
     const p = placed({ kind: 'rare' }, 4);
     const node = p.z.track[0];
     node.mob = rareOf(p.g);
     expect(roadKindOf(p.g, node)).toBe('rare');
     expect(roadKindOf(p.g, { ...node, goal: true })).toBeNull();
+    expect(roadKindOf(p.g, { ...node, order: true })).toBeNull();
     expect(roadKindOf(p.g, { ...node, failed: true })).toBeNull();
     expect(roadKindOf(p.g, { ...node, done: true })).toBeNull();
     expect(roadKindOf(p.g, { ...node, asked: true })).toBeNull();
@@ -200,6 +201,20 @@ describe('road moments: raising and resolving', () => {
     expect(z.track[0].done).toBe(true);
     expect(z.fight).toBeNull();
     expect(z.sum!.roads.n).toBe(0);
+  });
+
+  it('an order given while the frame is open closes the moment: its default never skips the order (#500)', () => {
+    const { g, z } = rareGame(61_000);
+    g.advance(100);
+    expect(z.moment).not.toBeNull();
+    const here = heroAt(g);
+    expect(g.dispatch({ type: 'mapOrder', order: { kind: 'rare', zone: g.player.zone, at: [here[0] + 300, here[1]], mob: z.track[0].mob!.id } })).toBe(true);
+    expect(z.track[z.outing].order).toBe(true);
+    g.advance(100);
+    expect(z.moment).toBeNull();
+    g.advance(R.timerMs.rare + 1000);
+    expect(g.player.mapOrder).not.toBeNull();
+    expect(z.track.find((n) => n.order)?.done).toBeFalsy();
   });
 
   it('« Y aller » plays the fight', () => {
