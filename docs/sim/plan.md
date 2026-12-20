@@ -76,3 +76,5 @@ Why the log holds quests he never hands in at 41-60 (15-17 quests): about 9 are 
 See `release/next/zone-loop/notes.md` (`## Measured`) for the climb against main's: the hours, the levels, the quests and deaths an hour, the zone changes and the time by phase.
 
 - **The route (#481):** the planner's quest counts feed `routeStops` (`docs/sim/outing.md`): the zone stays while the log holds work, and the hero's goal is played through the route, not a rolled length.
+
+**A trip's price and the skull refusal (#499).** The planner adds the kill time of the packs a trip's walks meet (`tripMeets`) to its price, and refuses a way whose walk meets a monster `plan.skullLevels` (10) levels above the hero or more; an order of the player's is not refused.

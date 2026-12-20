@@ -86,3 +86,7 @@ Part of the simulation's docs (docs/sim.md).
   The pilot's `quartermaster` option (off by default, so every fingerprint is unchanged) hands in the Marks' quests and buys each affordable rank upgrade when the Town is open.
 
 - **Leaving the Town (#481):** « Repartir » carries the outing's goal (`Player.outingGoal`, « Quêtes » by default); `outingSteps` is gone. The outing's ends are in `docs/sim/outing.md`.
+
+## Trips that fight (#499)
+
+A trip on foot crosses zones over each zone's walk grid (`crossGround`, its pieces kept on the leg) and fights the packs on its way as the zone's own fight does, then goes on at the same mark. Back from a dungeon a trip resumes at its mark instead of arriving at once. `docs/sim/outing.md`, « Packs, trips and the resume ».

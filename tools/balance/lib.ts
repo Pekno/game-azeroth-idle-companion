@@ -1639,7 +1639,7 @@ export interface ClimbSeed {
   /** By bracket: the XP points that came from a quest's turn-in, from the zone's kills and other sources, and from a dungeon run. */
   xp: Array<{ quest: number; kill: number; dungeon: number }>;
   /** By bracket: quests completed, quests given up, the given-up ones by objective kind, the quests put off (no room in the bag, no gold for the cost, a skull) and the hero's deaths (stat `deaths`, every fight). */
-  quests: Array<{ done: number; gaveUp: number; gaveUpBy: Record<string, number>; putOff: number; deaths: number }>;
+  quests: Array<{ done: number; gaveUp: number; gaveUpBy: Record<string, number>; putOff: number; deaths: number; packFights: number; packDeaths: number }>;
   /**
    * By bracket (the quest log, 2026-12-06): the seconds played in the zone, the sum of the log's size each of them (the average is sum / sec), its peak, the giver steps that did something, the quests handed in,
    * the kills that paid a quest and the kills that paid two or more.
@@ -1724,7 +1724,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   let brokeNights = 0;
   const pvp: PvpBracket[] = BRACKETS.map(() => ({ min: 0, fights: 0, wins: 0, deaths: 0, hk: 0, honor: 0, fightS: 0, ghostS: 0 }));
   const xp: ClimbSeed['xp'] = BRACKETS.map(() => ({ quest: 0, kill: 0, dungeon: 0 }));
-  const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0, deaths: 0 }));
+  const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0, deaths: 0, packFights: 0, packDeaths: 0 }));
   const logs: ClimbSeed['log'] = BRACKETS.map(() => ({ sec: 0, sum: 0, peak: 0, hubs: 0, handedIn: 0, credited: 0, shared: 0 }));
   let tally = { hubs: 0, handedIn: 0, credited: 0, shared: 0 };
   const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0, hearths: 0 }));
@@ -1750,6 +1750,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   g.settings.invitePolicy = 'none';
   const queue = opts.dungeons ? { roles: [g.hero.role], random: true, dungeons: [] } : null;
   let owed = 0;
+  let seenPack: unknown = null;
   const inRange = new Set<string>();
   // The profession trainer is at the Town: a gatherer's pilot needs the shop open to rank up.
   if (opts.innShop) g.settings.innShop = true;
@@ -1802,6 +1803,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
     for (let k = 0; k < 5; k++) {
       const [q0, u0, r0, x0, inRun0] = [statOf(g, 'questsDone'), statOf(g, 'questsGivenUp'), statOf(g, 'dungeonsDone'), totalXp(g.player.level, g.player.xp), g.mode !== 'zone'];
       const [po0, h0, wh0, de0] = [statOf(g, 'questsPutOff'), statOf(g, 'hearths'), statOf(g, 'walksHome'), statOf(g, 'deaths')];
+      const f0 = g.zone.fight;
       simulate(g, 1000, pilot);
       opts.watch?.(g);
       if (totalXp(g.player.level, g.player.xp) > x0) xpAt = g.time;
@@ -1821,6 +1823,12 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       }
       quests[bi].putOff += statOf(g, 'questsPutOff') - po0;
       quests[bi].deaths += statOf(g, 'deaths') - de0;
+      // The packs (#499): read off the fight on the zone at the second's two ends (a pack's fight is seen once, by its object).
+      const f1 = g.zone.fight;
+      const packOf = (f: typeof f1): boolean => (f?.pack?.length ?? 0) >= 2;
+      if (f1 && f1 !== f0 && packOf(f1)) { quests[bi].packFights++; seenPack = f1; }
+      else if (f0 && f0 !== f1 && packOf(f0) && seenPack !== f0) quests[bi].packFights++;
+      if (statOf(g, 'deaths') > de0 && (packOf(f0) || packOf(f1))) quests[bi].packDeaths += statOf(g, 'deaths') - de0;
       // The way home of an outing: the stone cast (stat `hearths`) or the walk, the stone being on its cooldown (stat `walksHome`).
       const walked = statOf(g, 'walksHome') - wh0;
       homes[bi].walks += walked;
