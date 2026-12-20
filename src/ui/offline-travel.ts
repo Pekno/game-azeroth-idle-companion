@@ -10,7 +10,7 @@ import { money, durationText } from '../sim/text.ts';
 export type TravelMade = OfflineReport['travel'];
 /** The travel of an absence, in lines for the summary (plain text, French): the zone changes with their flights, crossings and time, the fares, the masters learned. Empty when he did not travel. */
 export function travelLines(t: TravelMade | null | undefined): string[] {
-  if (!t || (t.n <= 0 && !t.learned.length)) return [];
+  if (!t || (t.n <= 0 && !t.learned.length && !t.fights)) return [];
   const out: string[] = [];
   if (t.n > 0) {
     const parts = [`${t.n} changement${t.n > 1 ? 's' : ''} de zone`];
@@ -19,6 +19,12 @@ export function travelLines(t: TravelMade | null | undefined): string[] {
     parts.push(`${durationText(t.ms)} de route`);
     out.push(`Voyages : ${parts.join(' · ')}`);
     out.push(t.fare > 0 ? `Tarifs payés aux maîtres de vol : ${money(t.fare)}${t.broke ? ` · ${t.broke} voyage${t.broke > 1 ? 's' : ''} fait${t.broke > 1 ? 's' : ''} à pied faute d’or` : ''}` : t.broke ? `${t.broke} voyage${t.broke > 1 ? 's' : ''} fait${t.broke > 1 ? 's' : ''} à pied faute d’or` : 'Aucun tarif à payer.');
+  }
+  if (t.fights > 0) {
+    const parts = [`${t.fights} combat${t.fights > 1 ? 's' : ''}`];
+    if (t.fightDeaths) parts.push(`${t.fightDeaths} mort${t.fightDeaths > 1 ? 's' : ''}`);
+    if (t.gaveUp) parts.push(`${t.gaveUp} voyage${t.gaveUp > 1 ? 's' : ''} abandonné${t.gaveUp > 1 ? 's' : ''}`);
+    out.push(`Sur la route : ${parts.join(' · ')}`);
   }
   if (t.learned.length) out.push(`Nouveaux trajets aériens : ${t.learned.join(', ')}`);
   return out;

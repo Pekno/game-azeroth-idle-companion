@@ -176,7 +176,11 @@ export function lootDone(g: Game): void {
     }
   }
   // A fight on a trip's way: the trip goes on from where it held, the outing's step is not touched.
-  if (held(g)) return resumeTrip(g);
+  // (Won: said here and not in `resumeTrip`, which also puts the trip back after a death, already said by `death`.)
+  if (held(g)) {
+    g.emit({ type: 'tripFight', died: false, gaveUp: false });
+    return resumeTrip(g);
+  }
   const stood = z.phase === 'loot' ? z.t : 0;
   // The group stood out of combat at the corpse and regenerated as in Classic, counted here once: the walk then skips that much of itself (walkSkipped) and regenerates only what it still walks.
   if (stood > 0) walkRegen(g, stood);

@@ -88,6 +88,8 @@ export type SimEvent =
   | { type: 'poach'; name: string; guild: string; outcome: 'left' | 'stayed' | 'kept' }
   /** The flight to another zone (world map) sets off: the hearthstone home, the Town, the flight (zone.ts travelLeg). */
   | { type: 'travel'; to: string; route?: { ms: number; flights: number; boats: number; walkedFor: boolean } }
+  /** A fight on a trip's way is over, one event a fight (zone/loot.ts lootDone: won; zone/fight.ts death: the hero died there, `gaveUp` when it was the outing's last death and the trip is dropped). */
+  | { type: 'tripFight'; died: boolean; gaveUp: boolean }
   /** The order of the zone map (sim/zone/order.ts): given, or ended (cancelled, done, the third death, nothing progressing, its quest given up). */
   | { type: 'order'; state: 'given' | 'cancel' | 'done' | 'deaths' | 'stuck' | 'failed' }
   /** A flight master's fare was paid as the flyer took off (copper actually taken from the purse; travel.ts takeOff, discover.ts payFare). */
