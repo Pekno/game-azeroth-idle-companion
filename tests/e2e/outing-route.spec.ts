@@ -45,6 +45,28 @@ for (const w of [1152, 1512]) {
     });
   }
 
+  test(`an order from the zone map: the strip, the ringed mark and the bar, at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': save() });
+    await onRoute(page);
+    await page.keyboard.press('m');
+    await expect(page.locator('#wmmk .wmk[data-order]').first()).toBeVisible();
+    await page.locator('#wmmk .wmk.giver[data-order]').first().click();
+    await expect(page.locator('.mzord')).toContainText('Ordre :');
+    await expect(page.locator('#wmmk .wmk.ordered')).toHaveCount(1);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/map-order-${w}.png` });
+    await page.keyboard.press('m');
+    await expect(page.locator('#trip .tcap')).toContainText('Prochain :');
+    await expect(page.locator('#trip .tcno')).toBeVisible();
+    await page.locator('#trip .tcno').click();
+    await expect(page.locator('#trip .tcno')).toHaveCount(0);
+    await page.keyboard.press('m');
+    await expect(page.locator('.mzord')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test(`the goal window, Traquer greyed, and a goal changed mid-outing, at ${w} wide`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: w, height: 648 });

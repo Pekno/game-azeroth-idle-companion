@@ -206,6 +206,20 @@ export function offlineChat(r: OfflineReport, content?: Content): Seg[] {
   return lines;
 }
 
+/** The map order of the absence (issue #500): how it ended, or that it is still pending; null when none was pending. */
+export function orderLine(r: OfflineReport): string | null {
+  const o = r.order;
+  if (!o.given) return null;
+  switch (o.ended) {
+    case 'done': return `Ordre terminé : ${o.given}`;
+    case 'cancel': return `Ordre annulé : ${o.given}`;
+    case 'deaths': return `Ordre abandonné : 3 morts (${o.given})`;
+    case 'stuck': return `Ordre abandonné : rien ne progresse (${o.given})`;
+    case 'failed': return `Ordre abandonné : quête abandonnée (${o.given})`;
+    default: return `Ordre en cours : ${o.given}`;
+  }
+}
+
 /** The outings of the absence by cause (#481): « 4 sorties finies : 2 sacs pleins, 1 objectif atteint », the routes that fell back to a grind, the quests handed in. */
 export function outingLines(r: OfflineReport): string[] {
   const WORDS: Array<[keyof OfflineReport['ends'], string]> = [['goal', 'objectif atteint'], ['full', 'sacs pleins'], ['out', 'provisions épuisées'], ['worn', 'équipement usé'], ['hearth', 'pierre de foyer'], ['stuck', 'itinéraire bloqué'], ['dry', 'rien à faire au journal']];
@@ -235,6 +249,8 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   const items = itemsText(r);
   lines.push(items ? `<div>Objets gardés : ${items}${r.best ? ` · le meilleur : <span class="obest" tabindex="0">${link(r.best)}</span>` : ''}</div>` : '<div class="omut">Aucun objet à garder.</div>');
   for (const l of outingLines(r)) lines.push(`<div>${esc(l)}</div>`);
+  const ord = orderLine(r);
+  if (ord) lines.push(`<div>${esc(ord)}</div>`);
   if (r.dungeons.runs > 0) {
     const t = dungeonsText(r);
     lines.push(`<div>Donjons : ${t.head}<br><span class="omut">${t.names}</span></div>`);

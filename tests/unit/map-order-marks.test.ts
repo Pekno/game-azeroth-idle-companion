@@ -141,3 +141,25 @@ describe('the map strip’s order line (issue #500, step 8)', () => {
     expect(html).toContain('Annuler');
   });
 });
+
+describe('the outing bar and the away summary (issue #500, step 9)', () => {
+  it('routeCaption names the pending order as the next stop, and nothing without', async () => {
+    const { routeCaption } = await import('../../src/ui/outing-route.ts');
+    const { g, app, zd } = setup();
+    expect(routeCaption(g)).toBeNull();
+    giveOrder(g, orderAction(app, zd, first(g, 'giver')).ask!);
+    expect(routeCaption(g)).toMatch(/^Prochain : Prendre les quêtes/);
+  });
+
+  it('the summary says how the order ended, or that it is pending', async () => {
+    const { orderLine } = await import('../../src/ui/offline.ts');
+    const at = (given: string | null, ended: string | null) => orderLine({ order: { given, ended } } as never);
+    expect(at(null, null)).toBeNull();
+    expect(at('Prendre les quêtes', 'done')).toBe('Ordre terminé : Prendre les quêtes');
+    expect(at('X', 'cancel')).toBe('Ordre annulé : X');
+    expect(at('X', 'deaths')).toContain('Ordre abandonné : 3 morts');
+    expect(at('X', 'stuck')).toContain('rien ne progresse');
+    expect(at('X', 'failed')).toContain('quête abandonnée');
+    expect(at('X', null)).toBe('Ordre en cours : X');
+  });
+});
