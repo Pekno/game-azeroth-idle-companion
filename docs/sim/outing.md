@@ -259,3 +259,23 @@ The rolled track of the first bullets is gone (`rollNodes`, `rollTrack`, `stretc
 - **The stuck rule** (`checkStuck`): no XP and no stop reached for `route.stuckMs` (20 min of game time) drops the route for a grind (`ZoneState.stuck` says why); a stop no path leads to gives its quest up and is not routed again.
 - **Not on a route:** no distance damage (`farSteps`), and the death cap counts the deaths of the last 15 minutes (`death.outingWindowMs`).
 - **Left to #499:** saving the points' state, the rolled respawn, each creature's `Detection`, pools and sets, the monsters that stand together pulled as one group, the path around camps, the same rule on the other walks.
+
+## Road moments (issue #482)
+
+A route (`routed(g)`) can stop the walk with a **road moment**: a timed choice raised when the walk to a node is planned (`raiseMoment`, called from the zone step's `wait` phase; `sim/zone/moments.ts`). One at a time, never while an invite, an offer, a loot window, the night's shop, a trip, the release popup or a finder proposal is open. The state is runtime (`ZoneState.moment`, `roads`, `aroundMs`), never saved: an open moment is lost on reload and its node plays as it did before; an outing resumed from a save has no summary (`z.sum` null) and raises none until the next.
+
+| The node | The moment | Options (the default first) | Read from |
+|---|---|---|---|
+| a rare the goal did not make | `rare` | Continuer (skip) / Y aller (`go`: the node plays as before) | the leg's detour (`legMs`), `foeSeconds`, `foeCost`, `mobXp` |
+| a resource node the goal did not make | `node` | Continuer / Détour | the detour + `route.gatherMs`; no risk, one gather |
+| an elite met on the path | `pack` | Contourner (`around`: `+(π−2)·aggro/run pace`) / Combattre (`fight`) | `aggroYd`, the fight's estimate |
+| enemy players (`pvp` node) | `camp` | Contourner (`pvpAroundMs`) / Combattre / Attendre | the players' count and top level; one typical monster of the zone per enemy for the time |
+
+- **The default is the cautious pick** (skip, or go around), taken when `timerMs` of game time runs out or on ✕ / Escape. The non-default pick plays the node exactly as before: **no multiplier**, the choice only decides whether the hero plays what he would have met anyway. « Attendre » waits `pvpWaitMs`; then the players have left with `pvpLeave` (the node is passed) or the fight starts (a draw on `rng.pvp`, only when picked).
+- **A goal's stop, or a node that is failed, done or already asked, raises nothing** (`roadKindOf`, the one predicate; `momentsAhead` reads it for the map).
+- **The budget** (`budgetLeft`): none in the first `leadMs` of an outing, then one more every `everyMs`, `max` at most, `gapMs` apart. Read-only, no draw.
+- **The time shown includes the fight's estimate** (`foeSeconds`): « Combattre » is not 0 s, and the balance bot's ratio needs it. The detour is the leg's own time plus the way on to the next stop, less the straight way.
+- **The risk** is 1 to 3 pips, from the fight's `foeCost` as a share of `objectives.maxCost` (`risk.low`, `risk.mid`); a camp's from the enemies' number and level.
+- **The pilots** (`headless.ts`) answer a moment at once: the plain pilot takes the default, `PilotOptions.moments: 'well'` takes `answerWell` (the first non-default pick at `bot.maxRisk` pips or less whose XP per second added is `bot.ratio` times the hero's own rate; a node within `nodeMaxMs`). The offline catch-up answers by the default.
+- **Replay:** the hold in the UI gives the sim no time and sends no command, so a journal replays the same: `roadChoice` is a command with the moment's id.
+- **The summary** counts the choices (`z.roads`, `outingEnd.roads`: `n`, `good`, `xp`).
