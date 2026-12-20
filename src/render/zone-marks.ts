@@ -1,4 +1,4 @@
-import type { Landmark, QuestGoalKind } from '../content/types.ts';
+import type { Landmark, QuestGoalKind, ZoneDef } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
 import { sideNodes } from '../sim/flights.ts';
 import { roadK } from '../sim/mount.ts';
@@ -232,8 +232,10 @@ function merge(raws: readonly Raw[]): MapMark[] {
 }
 
 /** The zone's marks, computed from the sim: its landmarks (the hero's side's), the log's quests where they happen, the quests a giver would offer. */
-function build(g: Game): MapMark[] {
-  const zd = g.zoneDef();
+function build(g: Game, zoneId: string = g.player.zone): MapMark[] {
+  const own = zoneId === g.player.zone;
+  const zd = own ? g.zoneDef() : g.content.zones.find((z) => z.id === zoneId)!;
+  if (!own) return buildOther(g, zd);
   const ok = usableMark(g);
   const raws: Raw[] = [];
   const landmark = (kind: MarkKind, list: readonly Landmark[] | undefined): void => {
@@ -263,19 +265,34 @@ function build(g: Game): MapMark[] {
   return merge(raws).sort((a, b) => Number(b.kind === 'incomplete') - Number(a.kind === 'incomplete'));
 }
 
-const cache = new WeakMap<Game, { at: number; key: string; marks: MapMark[] }>();
+/** Another zone's marks: its quests alone (the givers' « ! », the enders' « ? », the objectives), the towns and landmarks being the layer's flight masters and docks. */
+function buildOther(g: Game, zd: ZoneDef): MapMark[] {
+  const raws: Raw[] = [];
+  for (const q of questMarks(g, zd.id)) {
+    if (q.kind === 'objective') {
+      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: `« ${q.name} » : ${q.text}`, quest: q.quest });
+    } else {
+      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: `« ${q.name} » : ${q.text}`, quest: q.quest });
+    }
+  }
+  return merge(raws);
+}
+
+const cache = new WeakMap<Game, Map<string, { at: number; key: string; marks: MapMark[] }>>();
 
 /**
  * The marks of the hero's zone, kept for a second (the quest lists are not free and change by events): rebuilt at once when the zone, the log or a quest's
  * state differs from the last build.
  */
-export function zoneMapMarks(g: Game, now: number = typeof performance === 'undefined' ? 0 : performance.now()): MapMark[] {
+export function zoneMapMarks(g: Game, now: number = typeof performance === 'undefined' ? 0 : performance.now(), zoneId: string = g.player.zone): MapMark[] {
   const z = g.zone;
   const key = `${g.player.zone}|${g.player.level}|${z.log.map((t) => (t.done ? 'd' : t.got.join('.'))).join(',')}`;
-  const c = cache.get(g);
+  let by = cache.get(g);
+  if (!by) cache.set(g, (by = new Map()));
+  const c = by.get(zoneId);
   if (c && c.key === key && now - c.at < 1000) return c.marks;
-  const marks = build(g);
-  cache.set(g, { at: now, key, marks });
+  const marks = build(g, zoneId);
+  by.set(zoneId, { at: now, key, marks });
   return marks;
 }
 

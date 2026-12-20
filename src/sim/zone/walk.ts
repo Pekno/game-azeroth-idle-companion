@@ -2,7 +2,7 @@ import type { Landmark, MobDef, Place, QuestGoal, Spot, ZoneDef } from '../../co
 import { CONFIG } from '../config.ts';
 import { learnAlong } from './discover.ts';
 import type { Game } from '../game.ts';
-import { innOf, startZoneFor } from '../../content/index.ts';
+import { innOf, startZoneFor, zoneById } from '../../content/index.ts';
 import { nearestTown, townById, usableTown, zoneTowns, type Town } from '../towns.ts';
 import { factionOf } from '../hero.ts';
 import { mealKinds, restock } from '../road.ts';
@@ -20,6 +20,7 @@ import type { OutingNode, TravelRoute, WalkKind, WalkLeg } from './types.ts';
 import { meetAlong } from './spawns.ts';
 import { checkStuck, extrasFor, routed } from './stops.ts';
 import { orderTask } from './order.ts';
+import { listedZone, offersAt } from './where.ts';
 
 const W = CONFIG.zone.walk;
 const P = CONFIG.zone.pace;
@@ -506,9 +507,10 @@ export interface QuestMark {
  * the log lacks and a giver would offer (`questsReady`) at their givers. A quest the dump gives no spot for, or whose spot is in another zone or a capital
  * (`placeSpots`), has no mark: it is played where the hero stands. Empty when the walks are not real.
  */
-export function questMarks(g: Game): QuestMark[] {
+export function questMarks(g: Game, zoneId: string = g.player.zone): QuestMark[] {
   const out: QuestMark[] = [];
   if (!realWalks(g)) return out;
+  if (zoneId !== g.player.zone) return otherZoneMarks(g, zoneId);
   const zone = g.player.zone;
   for (const t of g.zone.log) {
     if (t.zone !== zone) {
@@ -535,6 +537,36 @@ export function questMarks(g: Game): QuestMark[] {
   for (const def of questsReady(g, g.zoneDef())) {
     if (held.has(def)) continue;
     const spots = giverSpots(g, def);
+    if (spots.length) out.push({ kind: 'giver', quest: questEntry(def), name: def.name, text: def.giver ? `Donnée par ${def.giver}` : 'À prendre ici', spots });
+  }
+  return out;
+}
+
+/**
+ * The quests of another zone the hero could do there (the map of a zone he is not in, issue #500): the quests a giver there would offer, the ready ones of the log whose ender stands there, and the spots of the
+ * lines of the log's quests of that zone. A kill line's camps are the grid's of the hero's own zone: another zone's marks use the dump's places alone.
+ */
+function otherZoneMarks(g: Game, zoneId: string): QuestMark[] {
+  const out: QuestMark[] = [];
+  const zd = zoneById(g.content, zoneId);
+  if (!zd) return out;
+  for (const t of g.zone.log) {
+    if (t.done || deliverOnly(t.plan)) {
+      const spots = placeSpots(g, t.plan.def.at?.ender, t.zone, zoneId);
+      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      continue;
+    }
+    if (t.zone !== zoneId) continue;
+    t.plan.goals.forEach((goal, i) => {
+      if (lineMet(g, t, i)) return;
+      const spots = placeSpots(g, (goal as { at?: Place[] }).at, t.zone, zoneId);
+      if (spots.length) out.push({ kind: 'objective', quest: questEntry(t.plan.def), name: t.plan.name, text: goalLine(g, t, i), goal: goal.kind, spots });
+    });
+  }
+  const held = new Set(g.zone.log.map((t) => t.plan.def));
+  for (const def of offersAt(g, zd)) {
+    if (held.has(def)) continue;
+    const spots = placeSpots(g, def.at?.giver, listedZone(g, def)?.id ?? zoneId, zoneId);
     if (spots.length) out.push({ kind: 'giver', quest: questEntry(def), name: def.name, text: def.giver ? `Donnée par ${def.giver}` : 'À prendre ici', spots });
   }
   return out;

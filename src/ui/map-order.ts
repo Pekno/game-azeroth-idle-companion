@@ -4,6 +4,7 @@ import { CONFIG } from '../sim/config.ts';
 import { orderBlock, sameOrder, type MapOrderAsk } from '../sim/zone/order.ts';
 import { zoneTowns, type Town } from '../sim/towns.ts';
 import { sideOf } from '../sim/zone/walk.ts';
+import { tripLine } from './map-travel.ts';
 import type { App } from './types.ts';
 
 /*
@@ -66,7 +67,19 @@ const DOES: Partial<Record<OrderMark['kind'], string>> = {
  */
 export function orderAction(app: App, zd: ZoneDef, mark: OrderMark): { ask: MapOrderAsk | null; lines: string[] } {
   const g = app.game;
-  if (g.mode !== 'zone' || zd.id !== g.player.zone) return { ask: null, lines: [] };
+  if (g.mode !== 'zone') return { ask: null, lines: [] };
+  // Another zone's map: its quest marks order the trip, then the job (a learned master is the taxi, a dock is read-only).
+  if (zd.id !== g.player.zone) {
+    if (mark.kind !== 'giver' && mark.kind !== 'ender' && mark.kind !== 'objective') return { ask: null, lines: [] };
+    const far = askOf(app, zd, mark);
+    if (!far) return { ask: null, lines: [] };
+    const held = g.player.mapOrder;
+    if (held && sameOrder(held, far)) return { ask: far, lines: ['Clic : annuler l’ordre'] };
+    const no = orderBlock(g, far);
+    if (no) return { ask: far, lines: [no] };
+    const then = mark.kind === 'giver' ? 'prendre' : mark.kind === 'ender' ? 'rendre' : 'remplir';
+    return { ask: far, lines: [tripLine(g, zd), `Clic : y aller, puis ${then}`] };
+  }
   const ask = askOf(app, zd, mark);
   if (!ask) return { ask: null, lines: [] };
   const pending = g.player.mapOrder;
