@@ -366,7 +366,7 @@ export interface ZoneState {
    * A trip asked on the world map (or taken by itself, `auto`: the zone was outgrown): it starts once the current fight
    * is over (phase 'travel', the flight). `to` is the hero's zone once landed, until the walk into the zone ends (landed).
    */
-  travel: { to: string; auto?: boolean; route?: TravelRoute; meets?: TripMeet[] | null } | null;
+  travel: { to: string; auto?: boolean; route?: TravelRoute; meets?: TripMeet[] | null; paused?: number; fight?: OutingNode } | null;
   /** A member was just resurrected (phase 'fallen' ended): the next move is a meal, whoever is low (runtime, not saved). */
   rezzed: boolean;
   /** The hero let go of their body during a 'fallen' wait with a rezzer: their ghost run is under way (saved with the outing while in 'fallen'). */

@@ -30,6 +30,7 @@ import { fightStart, revealPvp, frontTarget, pvpFlee, fightEnd, groupFell } from
 import { startInn, closeShop, innStep } from './inn.ts';
 import { restOrWait, queueShift, queueArrival, dropShift, beginCast, finishCast, startNode, startMeal } from './cast.ts';
 import { lootDone } from './loot.ts';
+import { held, resumeTrip } from './tripfight.ts';
 import { releaseSpirit, startMourn } from './mourn.ts';
 import { startEvent, eventEnd, meetAdventurer } from './events.ts';
 import { zoneLeave, partnerQuest, declineInvite } from './invite.ts';
@@ -249,7 +250,9 @@ export function zoneStep(g: Game, dt: number): void {
   autoTravel(g);
   poorLine(g);
   revealPvp(g);
-  if (z.travel && (z.phase === 'wait' || z.phase === 'rest')) setOff(g);
+  // A trip held for a fight on the way goes on once the group is back on the road (after a death, the meal and the ghost run).
+  if (z.phase === 'wait' && held(g)) resumeTrip(g);
+  if (z.travel && !held(g) && (z.phase === 'wait' || z.phase === 'rest')) setOff(g);
   else if (z.phase === 'wait' || z.phase === 'rest') {
     if (z.hearth) startInn(g, 'hearth');
     else if (homeFull(g)) startInn(g, 'full');

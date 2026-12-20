@@ -39,6 +39,7 @@ import { stepSeen, farDamage, rezzer } from './trip.ts';
 import { killPoint } from './spawns.ts';
 import { meetLevel, rollLevel, encounterWeight, questTargets, pullPool, skullFoe } from './mobs.ts';
 import { noteOutingDeath } from './danger.ts';
+import { fightNode, held } from './tripfight.ts';
 import { zoneMate } from './track.ts';
 import { learn, lootDone, mobDrops, corpseLoot, coinShare } from './loot.ts';
 import { zoneLeave } from './invite.ts';
@@ -82,7 +83,7 @@ export function packRoll(g: Game, r: Rng): PackRoll {
   const me = g.group[0];
   const tankLike = tank ?? (g.hero.style === 'tank' ? me : null);
   const z = g.zone;
-  const node = z.track[z.outing];
+  const node = fightNode(g);
   // The quest an objective step works (logWork: the same one nextStep picks, so the forecast draws what the pull will).
   const task = node?.kind === 'objective' ? logWork(g) : null;
   const ambush = !!task?.ambush;
@@ -95,11 +96,11 @@ export function packRoll(g: Game, r: Rng): PackRoll {
   const rareNode = node?.kind === 'rare' && !!node.mob && rareUp(g.player, node.mob) && foeCost(g, node.mob.id, meetLevel(node.mob, L)) <= O.maxCost * O.skull;
   // An ordinary pull: the monster the walk to it led to (walk.ts planLeg: drawn on a copy of this stream among the monsters near the hero, the same draw), else the zone's by weight.
   const leg = z.leg;
-  const walked = !hunted.length && !rareNode && leg && leg.mob && leg.step === z.outing && node?.kind === 'fight' ? leg.mob : null;
+  const walked = !hunted.length && !rareNode && !held(g) && leg && leg.mob && leg.step === z.outing && node?.kind === 'fight' ? leg.mob : null;
   // (The draw is made either way, one number of the stream, so the pulls after it are the same with or without a walk to read.)
   const pick = hunted.length ? r.weighted(hunted, (m) => m.weight ?? 1) : rareNode ? node.mob! : r.weighted(pullPool(g), (m) => encounterWeight(m, L));
   // A pack the walk met (monsters that stand together): each of them is a foe, whole and at its own level; it is never cut by the pull's cost nor joined by a leeroy.
-  const pack = !hunted.length && !rareNode && node?.kind === 'fight' && node.pack && node.pack.length > 1 ? node.pack : null;
+  const pack = !hunted.length && !rareNode && node?.kind === 'fight' && node.pack && node.pack.length > (held(g) ? 0 : 1) ? node.pack : null;
   const pickMob = pack ? pack[0].mob : walked ?? pick;
   const elite = pack ? pack.some((m) => isEliteRank(m.mob.rank)) : isEliteRank(pickMob.rank);
   let mobs = pack ? pack.length : elite ? 1 : obj === 'escort' || obj === 'gather' ? 1 : tankLike ? zonePull(g) : 1;
@@ -148,12 +149,12 @@ export function packRoll(g: Game, r: Rng): PackRoll {
  * objective's: its pack, elite, rare, wave, ambush or collecting target. The elite needs no tank.
  */
 export function fightStart(g: Game): void {
-  const pvp = g.zone.track[g.zone.outing];
+  const pvp = fightNode(g);
   if (pvp?.kind === 'pvp' && pvp.pvp) return pvpFightStart(g, pvp.pvp);
   const r = g.rng.zone;
   const z = g.zone;
   const b = g.content.barks;
-  const node = z.track[z.outing];
+  const node = fightNode(g);
   const task = node?.kind === 'objective' ? logWork(g) : null;
   const roll = packRoll(g, r);
   // The quest's ambush is spent once the pack is rolled (packRoll reads it, and leaves it).
@@ -521,7 +522,14 @@ export function death(g: Game): void {
     g.say(`Les joueurs ${deSide(enemySide(g))} repartent.`, 'faint');
     g.touch('tracker', 'save');
   }
-  noteOutingDeath(g);
+  // A death on a trip's walk counts for the zone the pack stood in; at the cap the trip is given up (the hearthstone home, noteOutingDeath), not resumed.
+  const trip = held(g);
+  const capped = noteOutingDeath(g, trip ? z.travel!.fight?.pack?.[0]?.zone : undefined);
+  if (trip && capped) {
+    z.travel = null;
+    g.say('Tu abandonnes le voyage.', 'orange');
+    g.touch('tracker', 'save');
+  }
   // Dying on a quest objective: start it over after the resurrection, or give it up.
   const t = z.fight?.obj ? z.task : null;
   if (!t) return;
@@ -664,14 +672,14 @@ export function fightEnd(g: Game): void {
   // waits for its turn-in (the reward frame, after the loot window), which counts the step.
   const t = f.obj ? z.task : null;
   // A fight on the way (met at a spawn point of the grid) puts that point down for its respawn.
-  const met = z.track[z.outing];
+  const met = fightNode(g);
   if (f.pack) for (const m of f.pack) killPoint(g, m.zone, m.point);
   else if (met?.kind === 'fight' && met.point !== undefined) killPoint(g, g.player.zone, met.point);
   if (t) {
     t.turns++;
     if (f.obj === 'escort' && f.line >= 0) t.got[f.line] = (t.got[f.line] ?? 0) + 1;
     // (The kills and ambushes may have met the objective already: its items, if any, are read once the loot window is closed, and the quest is made ready there: lootDone.)
-  } else markStep(g);
+  } else if (!held(g)) markStep(g);
   // The group stands at the bodies while the loot window is open (nothing to loot: on at once).
   const opened = openLoot(g, shown, 'kill', coins, pickup);
   // Someone lies dead: the loot waits on the corpse until the resurrection or the ghost run is over (zoneStep 'fallen').

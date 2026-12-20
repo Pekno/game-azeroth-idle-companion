@@ -7,6 +7,7 @@ import { zoneById } from '../../content/index.ts';
 import { spawnZone } from '../spawn-state.ts';
 import { inPool, leavePool } from './pools.ts';
 import type { Pt } from './walk.ts';
+import type { PackMember } from './types.ts';
 
 /*
  * The zone's spawn points as the route meets them (#481, step 2; #499's seam). Each point of `ZoneDef.spawns.mobs` is one monster standing in the
@@ -139,11 +140,7 @@ export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const q of pts) [x0, x1, y0, y1] = [Math.min(x0, q[0]), Math.max(x1, q[0]), Math.min(y0, q[1]), Math.max(y1, q[1])];
   const out: Array<{ p: SpawnPoint; along: number; meet: Pt; pack: SpawnPoint[] }> = [];
-  const eligible = (p: SpawnPoint): MobDef | null => {
-    if (skip?.has(p.i) || !pointUp(g, zoneId, p.i) || !inPool(g, zoneId, 'm', p)) return null;
-    const mob = standing(g, zd, p);
-    return mob.rank === 'elite' || !rareUp(g.player, mob) ? null : mob;
-  };
+  const eligible = (p: SpawnPoint): MobDef | null => (skip?.has(p.i) ? null : liveMob(g, zd, p));
   for (const p of all) {
     const [x, y] = p.at;
     if (x < x0 - reach || x > x1 + reach || y < y0 - reach || y > y1 + reach) continue;
@@ -183,6 +180,27 @@ export function meetAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number
     packs.push(h);
   }
   return packs;
+}
+
+/** The monster a point holds now, or null when it is not to be met: down, out of its pool's standing members, an elite, a rare that is away. */
+export function liveMob(g: Game, zd: ZoneDef, p: SpawnPoint): MobDef | null {
+  if (!pointUp(g, zd.id, p.i) || !inPool(g, zd.id, 'm', p)) return null;
+  const mob = standing(g, zd, p);
+  return mob.rank === 'elite' || !rareUp(g.player, mob) ? null : mob;
+}
+
+/** A pack as a trip meets it (`TripMeet.points` of zone `zoneId`): the members still to be met, as they stand now (a point killed meanwhile is left out). */
+export function packOf(g: Game, zoneId: string, points: readonly number[]): PackMember[] {
+  const zd = zoneById(g.content, zoneId);
+  if (!zd) return [];
+  const all = zonePoints(zd);
+  const out: PackMember[] = [];
+  for (const i of points) {
+    const p = all.find((q) => q.i === i);
+    const mob = p && liveMob(g, zd, p);
+    if (mob) out.push({ mob, point: i, zone: zoneId });
+  }
+  return out;
 }
 
 /** Whether the zone's monster point `i` stands: it was never killed, or its respawn has run out. */

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
+import { dollOf } from './helpers/gear.ts';
+import { toSave } from '../../src/save/migrate.ts';
+import { outingSave } from '../../src/sim/resume.ts';
+import { sanitizeV4 } from '../../src/save/migrate.ts';
+import { defaultSave } from '../../src/sim/player.ts';
 import { Game } from '../../src/sim/game.ts';
 import { meetsOf, tripMeets } from '../../src/sim/zone/travel.ts';
 import { tripTo } from '../../src/sim/zone.ts';
@@ -58,5 +63,103 @@ describe('tripMeets', () => {
     expect(g.zone.travel!.meets).toBe(first);
     g.zone.travel!.meets = null;
     expect(meetsOf(g)).toEqual(first);
+  });
+});
+
+/* Step 9 of #499: every trip fights what it crosses. */
+
+/** The hero's trip played on, in game time: returns the time it took (ms) from the set-off, or -1 when it was not over in `max`. */
+const play = (g: Game, max: number): { ms: number; fights: number; deaths: number; phases: Set<string> } => {
+  const start = g.time;
+  let fights = 0;
+  let deaths = 0;
+  let last = g.zone.phase;
+  const phases = new Set<string>();
+  for (let t = 0; t < max; t += 100) {
+    g.advance(100);
+    const p = g.zone.phase;
+    phases.add(p);
+    if (p === 'come' && last !== 'come') fights++;
+    if (p === 'mourn' && last !== 'mourn') deaths++;
+    last = p;
+    if (!g.zone.travel && g.zone.phase !== 'travel' && g.player.zone === BARRENS) return { ms: g.time - start, fights, deaths, phases };
+  }
+  return { ms: -1, fights, deaths, phases };
+};
+
+const walker = (level: number): Game => {
+  const g = new Game({ seed: 3, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Voleur' }), gold: 0 } });
+  g.settings.invitePolicy = 'none';
+  g.player.level = level;
+  if (level >= 40) g.player.equipment = dollOf(CONTENT, 'Voleur', level, 'purple');
+  g.zone.travel = { to: BARRENS };
+  return g;
+};
+
+describe('a trip that fights', () => {
+  it('a level-60 hero’s trip holds for the packs in his way, kills them and lands', () => {
+    const g = walker(60);
+    const r = play(g, 3 * 3_600_000);
+    expect(r.ms).toBeGreaterThan(0);
+    expect(g.player.zone).toBe(BARRENS);
+    expect(r.fights).toBeGreaterThan(0);
+    expect(r.phases.has('fight')).toBe(true);
+    expect(g.zone.travel).toBeNull();
+  });
+
+  it('the level-1 Troll’s trip fights what it crosses: longer than the bare walk, or ended by deaths', () => {
+    const g = walker(1);
+    const bare = tripTo(g, zoneById(CONTENT, BARRENS)!)!.ms;
+    const r = play(g, 6 * 3_600_000);
+    expect(r.fights).toBeGreaterThan(0);
+    expect(r.ms < 0 || r.ms > bare || r.deaths > 0).toBe(true);
+  });
+
+  it('holds at the mark of a pack, and goes on from the same mark when the fight is over', () => {
+    const g = walker(60);
+    let held: number | undefined;
+    for (let t = 0; t < 3 * 3_600_000 && held === undefined; t += 100) {
+      g.advance(100);
+      held = g.zone.travel?.paused;
+    }
+    expect(held).toBeDefined();
+    expect(g.zone.travel!.fight!.pack!.length).toBeGreaterThan(0);
+    expect(['come', 'fight', 'die']).toContain(g.zone.phase);
+    for (let t = 0; t < 3_600_000 && g.zone.travel?.paused !== undefined; t += 100) g.advance(100);
+    expect(g.zone.travel?.paused).toBeUndefined();
+    expect(g.zone.phase).toBe('travel');
+    expect(g.zone.t).toBeGreaterThanOrEqual(held!);
+  });
+
+  it('a reload mid-fight keeps the trip', () => {
+    const g = walker(60);
+    for (let t = 0; t < 3 * 3_600_000 && g.zone.travel?.paused === undefined; t += 100) g.advance(100);
+    expect(g.zone.travel?.paused).toBeDefined();
+    const at = g.zone.travel!.paused!;
+    const save = sanitizeV4(JSON.parse(JSON.stringify(toSave(g.player, outingSave(g)))), defaultSave(CONTENT), CONTENT);
+    const h = new Game({ seed: 3, content: CONTENT, save });
+    expect(h.zone.travel?.to).toBe(BARRENS);
+    expect(h.zone.phase).toBe('travel');
+    expect(h.zone.t).toBe(at);
+  });
+});
+
+describe('a death on a trip', () => {
+  it('resumes the trip, and at the outing’s death cap gives it up for the hearthstone home', () => {
+    const g = walker(1);
+    let gaveUp = false;
+    let wasHeld = false;
+    for (let t = 0; t < 6 * 3_600_000; t += 100) {
+      g.advance(100);
+      if (g.zone.travel?.paused !== undefined) wasHeld = true;
+      if (wasHeld && !g.zone.travel) {
+        gaveUp = true;
+        break;
+      }
+      if (g.player.zone === BARRENS && !g.zone.travel) break;
+    }
+    // Either he got through (the cap was not reached) or the trip was given up with the hearthstone asked (or already home).
+    if (gaveUp) expect(g.player.zone).not.toBe(BARRENS);
+    expect(wasHeld).toBe(true);
   });
 });

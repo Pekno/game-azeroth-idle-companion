@@ -1,7 +1,9 @@
 import { zoneById } from '../../content/index.ts';
 import { type ZoneDef } from '../../content/types.ts';
 import type { TravelRoute, TripMeet } from './types.ts';
-import { meetAlong } from './spawns.ts';
+import { meetAlong, packOf } from './spawns.ts';
+import { fightStart } from './fight.ts';
+import { held } from './tripfight.ts';
 import { CONFIG } from '../config.ts';
 import { stat } from '../stats.ts';
 import type { Game } from '../game.ts';
@@ -50,6 +52,8 @@ export function travelTo(g: Game, zoneId: string): boolean {
   const z = g.zone;
   const zd = zoneById(g.content, zoneId);
   if (!zd || g.mode !== 'zone' || g.queue?.phase === 'go') return false;
+  // Held for a fight on the way: the trip is not changed until it goes on.
+  if (held(g)) return false;
   if (z.phase === 'travel') {
     if (landed(g)) {
       // Already here; else the Town window shuts and the group goes back to the flight master's perch.
@@ -283,7 +287,32 @@ export function travelStep(g: Game, dt: number): void {
     openShop(g, true);
     return;
   }
-  if (z.t >= M.end) travelEnd(g);
+  if (z.t >= M.end) return travelEnd(g);
+  tripFight(g);
+}
+
+/**
+ * A trip's walks cross ground with monsters on it (`meetsOf`): when `z.t` reaches the mark of a pack still up, the trip holds (`travel.paused`) and the pack is fought where the group stands, by the zone's own
+ * phases; `resumeTrip` (tripfight.ts) puts the trip back at the same `z.t` once the fight is over, a death included. The packs are read as they stand now: one killed since the route was priced is not fought.
+ */
+function tripFight(g: Game): void {
+  const z = g.zone;
+  const t = z.travel;
+  if (!t || t.paused !== undefined) return;
+  for (const m of meetsOf(g)) {
+    if (m.at > z.t) break;
+    const pack = packOf(g, m.zone, m.points);
+    if (!pack.length) continue;
+    t.paused = z.t;
+    t.fight = { kind: 'fight', met: true, point: pack[0].point, pack };
+    dropShift(g);
+    z.phase = 'come';
+    z.t = 0;
+    z.mobX = Z.pace.mobStartX;
+    fightStart(g);
+    g.touch('tracker');
+    return;
+  }
 }
 
 /** « Voyager automatiquement vers la meilleure zone » (the world map). */
