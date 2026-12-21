@@ -27,7 +27,7 @@ import { stats } from './report.ts';
 import {
   CLASS_LENGTHS, DJ_LEVEL, HAND_CLASS, CLIMB_CAP_H, FEAR_MS, NEW_TAGS, RAID_NOOB, RAID_SKILLED, SKILLED_GUILD, DOLLS, FARM_HOURS, GUILD_GEAR_EVERY, GUILD_GEAR_HOURS, PROF_ROWS, PVP_EVEN_LEVELS, PVP_GANKER_LEVELS, profHero, GEAR_LENGTHS, LENGTHS, MILESTONES, OFFSPEC_ARMS, OFFLINE_LEVEL, BRACKETS, CLASSIC_REF,
   avg, sum, halfwayLevel, classGearHero, classGearZone, climbRates, dungeonLines, gearClasses, guildPriceRows, gearHero, gearProbe, heroGame, raidGame, guildPrices, itemsAll, itemsText, lifeText, lowRaresZone, makeDoll, mealHero, milestoneText, minPerLevel, n, pct, perHour, raceFor, range, reachText, repText, rosterText, sinksText, tableZones,
-  type BossesResult, type CalendarNight, type ClimbResult, type CombatCell, type PvpBracket, type PvpEvenResult, type PvpGankerResult, type HonorResult, HONOR_ARMS, HONOR_RANK_WEEKS, HONOR_SEEDS, HONOR_HOURS, HONOR_WEEK_HOURS, honorZone, type Ctx, type DungeonResult, type GaveUpTally, type GuildFarmResult, type GuildGearResult, type OfflineResult, type OfflineSide, type OffSpecResult, type ProfResult, type RaidWeek, type RaresResult, type RepResult, type SetResult, type TraitRank, type ZoneAtResult, type ZoneResult,
+  momentsMargin, MAX, BG_CAP_H, type BossesResult, type CalendarNight, type ClimbResult, type CombatCell, type PvpBracket, type PvpEvenResult, type PvpGankerResult, type HonorResult, HONOR_ARMS, HONOR_RANK_WEEKS, HONOR_SEEDS, HONOR_HOURS, HONOR_WEEK_HOURS, honorZone, type Ctx, type DungeonResult, type GaveUpTally, type GuildFarmResult, type GuildGearResult, type OfflineResult, type OfflineSide, type OffSpecResult, type ProfResult, type RaidWeek, type RaresResult, type RepResult, type SetResult, type TraitRank, type ZoneAtResult, type ZoneResult,
   OFFRUN_LEVELS, OFFSERIES_ABSENCES, OFFSERIES_LEVEL, type OfflineRunSeed, type OfflineSeriesSeed,
   DOLL_LEVELS, CRAFT_SOLO_CLASSES, GATHER_CLIMB, questRepOf, KIT_MIN_LEVEL, KIT_TYPES, RAID_CRAFT_ARMS, RAID_SCHOOL, REP_FARM_ARMS, REP_RANKS, craftRaids, kitOf,
   type CraftSoloSeed, type RaidCraftArm, type RepFarmResult,
@@ -1732,13 +1732,22 @@ export const BLOCKS: BlockDef[] = [
       const sim = aggregate<ClimbResult>(c, 'climb:plain', raws);
       const simMoments = aggregate<ClimbResult>(c, 'climb:moments', raws);
       {
-        // The same seeds, a race each: every seed reaches the same XP, so the hours' ratio is the XP per hour's (the plain arm over the arm that answers well).
-        const margin = sim.hours.map((h, i) => h / Math.max(1e-9, simMoments.hours[i] ?? NaN) - 1);
+        // The same seeds, a race each: the XP an hour of one arm over the other's (#530).
+        const margin = sim.hours.map((_, i) => momentsMargin({ hours: sim.hours[i]!, reached: sim.reached[i]!, xpEnd: sim.xpEnd[i]! }, { hours: simMoments.hours[i]!, reached: simMoments.reached[i]!, xpEnd: simMoments.xpEnd[i]! }));
+        const short = sim.reached.filter((r, i) => r < MAX || simMoments.reached[i]! < MAX).length;
+        // The moments raised an hour and the share of them answered with the non-default pick, per arm.
+        const arm = (r: ClimbResult) => ({ raisedH: r.roads.map((x, i) => x.raised / Math.max(1e-9, r.hours[i]!)), picked: r.roads.map((x) => (x.raised > 0 ? x.picked / x.raised : 0)) });
+        const [ap, aw] = [arm(sim), arm(simMoments)];
         out.group('Road moments', () => {
           out.metric('climb.moments.hours', 'The simulated climb whose pilot answers the road moments well: hours', simMoments.hours, { unit: 'h', col: 'climb hours, moments answered well' });
-          out.metric('climb.moments.margin', 'Road moments: XP per hour of the pilot who answers well over the plain climb, minus 1', margin, { unit: 'share', col: 'active margin' });
+          out.metric('climb.moments.margin', 'Road moments: XP per hour of the pilot who answers well over the plain climb, minus 1 (an arm short of 60 is counted over the cap\'s hours)', margin, { unit: 'share', col: 'active margin' });
+          out.metric('climb.moments.plain.raisedH', 'Road moments raised an hour, the plain climb', ap.raisedH, { unit: 'moments/h', col: 'raised/h, plain' });
+          out.metric('climb.moments.well.raisedH', 'Road moments raised an hour, the pilot who answers well', aw.raisedH, { unit: 'moments/h', col: 'raised/h, well' });
+          out.metric('climb.moments.plain.picked', 'Share of the road moments answered with the non-default pick, the plain climb', ap.picked, { unit: 'share', col: 'picked, plain' });
+          out.metric('climb.moments.well.picked', 'Share of the road moments answered with the non-default pick, the pilot who answers well', aw.picked, { unit: 'share', col: 'picked, well' });
         });
-        out.line(`The road moments, answered well: ${range(simMoments.hours, n)} h against ${range(sim.hours, n)} h by default, an active margin of ${pct(avg(margin))} (the spec's target: +5 to +10 %)`);
+        out.line(`The road moments, answered well: ${range(simMoments.hours, n)} h against ${range(sim.hours, n)} h by default, an active margin of ${pct(avg(margin))} (the spec's target: +5 to +10 % XP an hour); an arm stopped short of 60 on ${short}/${margin.length} seeds`);
+        out.line(`  raised an hour: ${n(avg(ap.raisedH))} plain, ${n(avg(aw.raisedH))} well; non-default pick: ${pct(avg(ap.picked))} plain, ${pct(avg(aw.picked))} well`);
       }
     },
   },
@@ -2324,11 +2333,12 @@ function renderAvGuilds(c: Ctx, raws: Raws, out: Out): void {
       for (const side of ['alliance', 'horde'] as const) {
         const r = aggregate<BgResult>(c, `av:${cls}:1:${side}:${kind}`, raws);
         both.push(...r.renownH);
-        const flags = (r.matches === 0 ? ' · no match' : '') + (r.win === 0 ? ' · no win' : '');
+        const flags = (r.matches === 0 ? ' · no match' : '') + (r.win === 0 ? ' · no win' : '') + (r.cut ? ` · ${r.cut} cut at the cap` : '');
         const p = `bg.av.guild.${kind}.${side}`;
         out.line(`    ${kind} ${side}: won ${pct(r.win)} of ${r.matches} · median ${n(r.lengthMin)} min, longest ${n(r.lengthMax)} · ${n(avg(r.renownH))} renown/h · paid in ${pct(r.renownPaid)} · ${n(avg(r.guildIn))} guild members seated · ${n(avg(r.repH))} rep/h · ${n(avg(r.marksH))} marks/h${flags}`);
         out.row(otherRef(p, `Alterac Valley guild, ${kind}, ${side}`), () => {
           out.metric(`${p}.win`, `Alterac Valley matches won with a ${kind} guild (60, ${side} hero)`, r.win, { unit: '%', col: 'won' });
+          out.metric(`${p}.cut`, `Alterac Valley matches still going at the seed's cap, with a ${kind} guild (${side} hero)`, r.cut, { unit: 'matches', col: 'cut at the cap' });
           out.metric(`${p}.lengthMin`, `Length of an Alterac Valley match, median, with a ${kind} guild (${side} hero)`, r.lengthMin, { unit: 'min', col: 'min' });
           out.metric(`${p}.renownH`, `Guild Renommée an hour at Alterac Valley, queue and road included, with a ${kind} guild (60, ${side} hero)`, r.renownH, { unit: 'points/h', col: 'renown/h' });
           out.metric(`${p}.renownPaid`, `Share of Alterac Valley matches that paid the guild Renommée, with a ${kind} guild (${side} hero)`, r.renownPaid, { unit: '%', col: 'paid in' });
@@ -2353,7 +2363,7 @@ function renderAvGuilds(c: Ctx, raws: Raws, out: Out): void {
 function renderAv(c: Ctx, raws: Raws, out: Out, full: boolean): void {
   const cls = c.content.hero.defaultClass;
   const arms = full ? AV_BOSS_SEATS.map((k) => ({ key: `seats${k}`, tag: `.seats${k}`, label: `, boss seats ${k}` })) : [{ key: '', tag: '', label: '' }];
-  out.line(`\nAlterac Valley: the ${cls} at ${AV_LEVEL} on each side, one match a seed, ${full ? AV_FULL_SEEDS : AV_LIGHT_SEEDS} seeds a row (no cap: a general's death ends it). A calendar night is ${CONFIG.calendar.windowMs / 3_600_000} h; its CPU is the match's per game second over that window, against the ${CONFIG.calendar.awayBarMs / 1000} s bar.`);
+  out.line(`\nAlterac Valley: the ${cls} at ${AV_LEVEL} on each side, one match a seed, ${full ? AV_FULL_SEEDS : AV_LIGHT_SEEDS} seeds a row (no cap: a general's death ends it; a match still going at the seed's ${BG_CAP_H} h is counted as cut, apart from the wins and the lengths). A calendar night is ${CONFIG.calendar.windowMs / 3_600_000} h; its CPU is the match's per game second over that window, against the ${CONFIG.calendar.awayBarMs / 1000} s bar.`);
   const arathi = full || !(BG_LIGHT_CLASSES as readonly string[]).includes(cls) ? null : aggregate<BgResult>(c, `bg:60:${cls}:1`, raws);
   for (const arm of arms) {
     out.group(`Alterac Valley${arm.label}`, () => {
@@ -2362,9 +2372,10 @@ function renderAv(c: Ctx, raws: Raws, out: Out, full: boolean): void {
         const cpuSec = avg(r.cpuPerSec);
         const night = (cpuSec * CONFIG.calendar.windowMs) / 1000;
         const p = `bg.av.${side}${arm.tag}`;
-        out.line(`  ${cls} ${side}${arm.label}: won ${pct(r.win)} (the Horde ${pct(r.hordeWin)}) of ${r.matches} · ${n(r.lengthMin)} min, longest ${n(r.lengthMax)} · ${n(avg(r.honorH))} honor/h, ${n(avg(r.repH))} rep/h, ${n(avg(r.marksH))} marks/h${arathi ? ` (Arathi Basin: ${n(avg(arathi.honorH))}, ${n(avg(arathi.repH))}, ${n(avg(arathi.marksH))})` : ''} · marshals at the general's death ${n(avg(r.marshals))} · wipes at a general ${n(avg(r.wipes))} · ${n(cpuSec)} ms of CPU a game second, a ${CONFIG.calendar.windowMs / 3_600_000} h night ${n(night / 1000)} s (the bar: ${CONFIG.calendar.awayBarMs / 1000} s)`);
+        out.line(`  ${cls} ${side}${arm.label}: won ${pct(r.win)} (the Horde ${pct(r.hordeWin)}) of ${r.matches}${r.cut ? ` (+${r.cut} cut at the cap)` : ''} · ${n(r.lengthMin)} min, longest ${n(r.lengthMax)} · ${n(avg(r.honorH))} honor/h, ${n(avg(r.repH))} rep/h, ${n(avg(r.marksH))} marks/h${arathi ? ` (Arathi Basin: ${n(avg(arathi.honorH))}, ${n(avg(arathi.repH))}, ${n(avg(arathi.marksH))})` : ''} · marshals at the general's death ${n(avg(r.marshals))} · wipes at a general ${n(avg(r.wipes))} · ${n(cpuSec)} ms of CPU a game second, a ${CONFIG.calendar.windowMs / 3_600_000} h night ${n(night / 1000)} s (the bar: ${CONFIG.calendar.awayBarMs / 1000} s)`);
         out.row(otherRef(p, `Alterac Valley, ${side}${arm.label}`), () => {
           out.metric(`${p}.win`, `Alterac Valley matches won (${side} hero${arm.label})`, r.win, { unit: '%', col: 'won' });
+          out.metric(`${p}.cut`, `Alterac Valley matches still going at the seed's cap (${side} hero${arm.label})`, r.cut, { unit: 'matches', col: 'cut at the cap' });
           out.metric(`${p}.hordeWin`, `Alterac Valley matches the Horde won (${side} hero${arm.label})`, r.hordeWin, { unit: '%', col: 'Horde won' });
           out.metric(`${p}.lengthMin`, `Length of an Alterac Valley match, median (${side} hero${arm.label})`, r.lengthMin, { unit: 'min', col: 'min' });
           out.metric(`${p}.lengthMax`, `Length of an Alterac Valley match, longest (${side} hero${arm.label})`, r.lengthMax, { unit: 'min', col: 'longest' });
