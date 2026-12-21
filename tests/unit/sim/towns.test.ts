@@ -56,9 +56,9 @@ describe('town pages and lookups', () => {
 
   it("has no trainer page for a warrior at the Crossroads and has one at Razor Hill's inn", () => {
     const g = horde('Guerrier', 'zone:17');
-    expect(pagesAt(g, 'Crossroads')).not.toContain('trainer');
-    expect(pagesAt(horde('Guerrier', 'zone:14'), 'Innkeeper Grosk')).toContain('trainer');
-    expect(pagesAt(horde('Mage', 'zone:14'), 'Innkeeper Grosk')).not.toContain('trainer');
+    expect(pagesAt(g, 'The Crossroads')).not.toContain('trainer');
+    expect(pagesAt(horde('Guerrier', 'zone:14'), 'Razor Hill')).toContain('trainer');
+    expect(pagesAt(horde('Mage', 'zone:14'), 'Razor Hill')).not.toContain('trainer');
   });
 
   it('gives the Horde a repair town in Westfall and in Western Plaguelands', () => {

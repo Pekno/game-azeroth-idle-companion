@@ -18,7 +18,7 @@ const classes = (list: Person[]): string[] => list.flatMap((q) => (q.trains && t
 describe('the people of the zones', () => {
   it('lists, in each of the 39 zones, whoever the dump flags as a service, in whole yards inside its zone (the streets of a capital reach beyond it), once each in the order of the roles', () => {
     expect(zones.every((z) => z.people)).toBe(true);
-    expect(people).toHaveLength(1499);
+    expect(people).toHaveLength(1528);
     for (const z of zones) {
       const [x0, y0, x1, y1] = z.extent!.box;
       for (const p of z.people!) {
@@ -35,7 +35,7 @@ describe('the people of the zones', () => {
 
   it('counts the people by role', () => {
     const count = (r: string) => people.filter((p) => p.roles.includes(r as never)).length;
-    expect(Object.fromEntries(PERSON_ROLES.map((r) => [r, count(r)]))).toEqual({ vendor: 847, flight: 59, trainer: 478, innkeeper: 45, banker: 26, guild: 6, tabard: 13, battlemaster: 18, auctioneer: 29, stable: 44, repair: 280 });
+    expect(Object.fromEntries(PERSON_ROLES.map((r) => [r, count(r)]))).toEqual({ vendor: 847, flight: 59, trainer: 478, innkeeper: 45, banker: 26, guild: 6, tabard: 13, battlemaster: 18, auctioneer: 29, stable: 44, repair: 280, quartermaster: 42 });
   });
 
   it('puts Razor Hill\'s innkeeper beside a stable master and the Warrior, Hunter and Rogue trainers; the Crossroads\' innkeeper has no class trainer near', () => {
@@ -74,7 +74,7 @@ describe('the people of the zones', () => {
   it('lists each capital\'s people in one zone, the one it is entered from, and Moonglade\'s (no zone of the world) nowhere', () => {
     const home: Record<string, string> = { orgrimmar: 'zone:14', undercity: 'zone:85', thunderbluff: 'zone:215', stormwind: 'zone:12', ironforge: 'zone:1', darnassus: 'zone:141' };
     for (const c of CITIES) expect([...new Set(people.filter((p) => p.city === c).map((p) => p.zone))], c).toEqual([home[c]]);
-    expect(people.filter((p) => p.city === 'orgrimmar')).toHaveLength(84);
+    expect(people.filter((p) => p.city === 'orgrimmar')).toHaveLength(86);
     // The wolf seller of Orgrimmar's Valley of Honor, whom only Azshara's box holds, is Orgrimmar's.
     expect(named('Ogunaro Wolfrunner')).toMatchObject({ zone: 'zone:14', city: 'orgrimmar' });
     for (const name of ['Sindrayl', 'Faustron', 'Loganaar', 'Geenia Sunshadow']) expect(people.some((p) => p.name === name), name).toBe(false);

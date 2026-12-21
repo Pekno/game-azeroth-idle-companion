@@ -1,4 +1,5 @@
 import type { MobShape } from './monsters.ts';
+import type { Person } from './people.ts';
 
 /** A dungeon boss: its loot table, its body and its level. */
 export interface BossDef {
@@ -132,6 +133,8 @@ export interface DungeonDef {
   wing?: string;
   /** Players the instance is made for (5 when missing). A run is played with that many: the finder fills the seats of CONFIG.dungeon.seats and the hero's five fight beside the others (sim/run.ts `others`). */
   size?: number;
+  /** The people who stand inside it and serve (#516: a faction's quartermaster in a dungeon, Lokhtos Darkbargainer in Blackrock Depths), at the dump's own position on the instance's map in whole yards (`at`, x north, y west). Missing: none. */
+  people?: Person[];
   /** The map, from the real spawn positions. */
   layout: DungeonLayout;
 }
@@ -169,6 +172,8 @@ export interface RaidDef {
   packs: PackDef[];
   /** Its real patrols (absent when the import found none). */
   patrols?: PatrolDef[];
+  /** The people who stand inside it and serve (#516: a faction's quartermaster in a dungeon, Lokhtos Darkbargainer in Blackrock Depths), at the dump's own position on the instance's map in whole yards (`at`, x north, y west). Missing: none. */
+  people?: Person[];
   /** The map, from the real spawn positions. */
   layout: DungeonLayout;
   theme: string;

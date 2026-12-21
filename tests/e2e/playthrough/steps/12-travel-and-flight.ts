@@ -194,7 +194,7 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   await expect(chat).toContainText('Tu arrives : The Barrens.');
   await opened;
   await expect(shop).toBeVisible({ timeout: 10_000 });
-  await expect(shop.locator('.ftitle')).toHaveText('Crossroads'); // the town's name (issue #502), no longer « L’auberge »
+  await expect(shop.locator('.ftitle')).toHaveText('The Crossroads'); // the town's name: the subzone the innkeeper stands in (issues #502, #515), no longer « L’auberge »
   expect(await page.evaluate(() => (window as any).__ga.game.zone.phase)).toBe('travel');
   await onStage(page);
   await page.screenshot({ path: `${SHOTS}/02-flight-arrival.png` });

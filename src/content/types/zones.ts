@@ -1,4 +1,4 @@
-import type { NodeDef } from './gathering.ts';
+import type { ChestDef, NodeDef } from './gathering.ts';
 import type { MobDef } from './monsters.ts';
 import type { Person } from './people.ts';
 import type { ZoneExtent, ZonePlaces } from './places.ts';
@@ -62,6 +62,8 @@ export interface ZoneDef {
   questMobs?: MobDef[];
   /** The zone's mining veins and herb bushes, heaviest first (may be empty). */
   nodes: NodeDef[];
+  /** The zone's treasure chests (#545), most placed first; where they stand is `spawns.chests`. Optional until the import has run, and missing in a zone with none. */
+  chests?: ChestDef[];
   /** Done in order; once all are done they start over. */
   quests: QuestDef[];
 }

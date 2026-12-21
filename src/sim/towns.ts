@@ -63,7 +63,9 @@ function nearest(towns: Town[], p: Person, maxYd: number): Town | null {
   return best;
 }
 
+/** A town's name: the place its anchor stands in (the client's subzone, `Person.place`), else the name of the flight node of its zone within `towns.joinYd`, else the anchor's own (#515). */
 function nameFor(content: Content, zone: string, anchor: Person): string {
+  if (anchor.place) return anchor.place;
   let best: string | null = null;
   let bestD: number = CONFIG.towns.joinYd;
   for (const n of content.flights?.nodes ?? []) {

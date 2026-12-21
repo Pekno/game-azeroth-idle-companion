@@ -3,7 +3,7 @@ import type { Validator } from './context.ts';
 import { PLACE_TOLERANCE } from './places.ts';
 
 /*
- * The zones' spawn grid (`ZoneDef.spawns`, issue #497, types/spawns.ts; optional until the import has run): the exact points of the monsters and nodes, in rows that
+ * The zones' spawn grid (`ZoneDef.spawns`, issue #497, types/spawns.ts; optional until the import has run): the exact points of the monsters, nodes and chests (#545), in rows that
  * share who spawns there, a pool, its chance and a respawn time. Every coordinate is whole; every point lies inside its zone's picture (the places' tolerance); a row's `who`, a set's
  * alternatives and a pool's mother resolve; the sets' chances are in (0, 1]; a point's chance in its pool and a pool's in its mother are percents in [0, 100] (as the dump stores them), non-zero only for a point in a pool and a pool with a mother; the respawn's minimum is not above its maximum; the pools have no cycle.
  * The monsters' and nodes' camps (`at`) are derived from these points when the content is built, and checked by `places`.
@@ -20,6 +20,7 @@ export const spawns: Validator = (ctx) => {
     }
     const mobs = Array.isArray(z.mobs) ? z.mobs.length : 0;
     const nodes = Array.isArray(z.nodes) ? z.nodes.length : 0;
+    const chests = Array.isArray(z.chests) ? z.chests.length : 0;
     const e = z.extent;
     const box = isObj(e) && Array.isArray(e.box) && e.box.length === 4 && e.box.every(isNum) ? (e.box as number[]) : null;
 
@@ -61,9 +62,22 @@ export const spawns: Validator = (ctx) => {
       });
     }
     const setCount = Array.isArray(sets) ? sets.length : 0;
+    const chestSets = s.chestSets === undefined ? [] : s.chestSets;
+    if (!Array.isArray(chestSets)) err(`${at}.chestSets`, 'expected a list of alternatives');
+    else {
+      chestSets.forEach((alts, k) => {
+        if (!Array.isArray(alts) || !alts.length) return err(`${at}.chestSets[${k}]`, 'expected a non-empty list of [who, chance]');
+        alts.forEach((a, j) => {
+          if (!Array.isArray(a) || a.length !== 2 || !whole(a[0]) || a[0] < 0 || a[0] >= chests || !isNum(a[1]) || !(a[1] > 0) || a[1] > 1) {
+            err(`${at}.chestSets[${k}][${j}]`, `expected [index of a chest of the zone, chance in (0, 1]] (got ${JSON.stringify(a)})`);
+          }
+        });
+      });
+    }
+    const chestSetCount = Array.isArray(chestSets) ? chestSets.length : 0;
 
     /* --- the rows --- */
-    const rows = (name: 'mobs' | 'nodes', list: unknown[], who: (w: number) => boolean, what: string): void => {
+    const rows = (name: 'mobs' | 'nodes' | 'chests', list: unknown[], who: (w: number) => boolean, what: string): void => {
       list.forEach((r, k) => {
         const a = `${at}.${name}[${k}]`;
         if (!Array.isArray(r) || r.length < 7 || r.length % 2 !== 1 || !r.every((n, i) => (i === 2 ? isNum(n) : whole(n)))) return err(a, 'expected [who, pool, chance, respawnMin, respawnMax, x, y, ...] of whole numbers (the chance is a number), at least one point');
@@ -80,5 +94,9 @@ export const spawns: Validator = (ctx) => {
     };
     rows('mobs', s.mobs, (w) => (w >= 0 ? w < mobs : -w - 1 < setCount), `neither a monster of the zone (${mobs}) nor a set (${setCount})`);
     rows('nodes', s.nodes, (w) => w >= 0 && w < nodes, `not a node of the zone (${nodes})`);
+    if (s.chests !== undefined) {
+      if (Array.isArray(s.chests)) rows('chests', s.chests, (w) => (w >= 0 ? w < chests : -w - 1 < chestSetCount), `neither a chest of the zone (${chests}) nor a set (${chestSetCount})`);
+      else err(`${at}.chests`, 'expected a list of rows');
+    }
   }
 };
