@@ -54,3 +54,24 @@ export interface NodeDef {
   /** Where it grows in its zone: the clusters of its spawn points (every template merged into it; `types/places.ts`). Derived when the content is built from `ZoneDef.spawns` (content/camps.ts), never in world.json. Missing: it has no spawn point inside the zone's extent. */
   at?: Spot[];
 }
+
+/** What a locked chest asks (#545): a Rogue's Pick Lock at `pick` skill, or the key item `key` (an item entry of the dump: the world holds no item for a key). Missing from a chest: nobody's lock stops it (the Open every hero casts). */
+export interface ChestLock {
+  pick?: number;
+  key?: number;
+}
+
+/** A treasure chest of a zone (#545): a `type 3` game object of the dump that holds loot for everyone (no quest container, no event, no trap, no skill lock of a profession). Where it stands is `ZoneDef.spawns.chests`. */
+export interface ChestDef {
+  /** « chest:<lowest entry>@<zone number> », unique in the world. */
+  id: string;
+  name: string;
+  /** The client's GameObjectDisplayInfo id: the model it wears. */
+  display: number;
+  /** The dump's size (the model's scale). */
+  size: number;
+  /** Its loot table (`gobject:<loot entry>`). */
+  loot: string;
+  /** What opening it asks; missing: nothing. */
+  lock?: ChestLock;
+}

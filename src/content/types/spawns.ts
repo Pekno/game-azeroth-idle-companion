@@ -30,8 +30,12 @@ export type SpawnPool = [limit: number, parent: number, chance: number];
 export interface ZoneSpawns {
   mobs: SpawnRow[];
   nodes: SpawnRow[];
+  /** The treasure chests' points (#545): `who` is an index into `ZoneDef.chests`, or `-(k + 1)` for `chestSets[k]` (a point where one of several chests stands). Missing: the zone has none. */
+  chests?: SpawnRow[];
   /** Missing: no point has several possible monsters. */
   sets?: SpawnSet[];
+  /** The alternatives of a chest's point, as `sets` are the monsters': `[index into chests, chance]`. Missing: no chest point has several possible chests. */
+  chestSets?: SpawnSet[];
   /** Missing: no point is pooled. */
   pools?: SpawnPool[];
 }

@@ -36,9 +36,13 @@ export function poolsOf(points: readonly GridPoint[], book: PoolBook, what: stri
   return [...keys].sort(poolOrder);
 }
 
-/** A zone's `spawns`: the monsters' points and the nodes' points, the sets of alternatives and the pools they name (with their mother pools). */
-export function writeGrid(mobs: readonly GridPoint[], nodes: readonly GridPoint[], book: PoolBook, what: string): ZoneSpawns {
-  const order = poolsOf([...mobs, ...nodes], book, what);
+/**
+ * A zone's `spawns`: the monsters' points and the nodes' points, the sets of alternatives and the pools they name (with their mother pools). The chests' points (#545)
+ * come last, and the pools only they name come after the others, so the pool indexes of the monsters and nodes are the ones they had before the chests.
+ */
+export function writeGrid(mobs: readonly GridPoint[], nodes: readonly GridPoint[], book: PoolBook, what: string, chests: readonly GridPoint[] = []): ZoneSpawns {
+  const first = poolsOf([...mobs, ...nodes], book, what);
+  const order = [...first, ...poolsOf(chests, book, what).filter((k) => !first.includes(k))];
   const index = new Map(order.map((k, i) => [k, i] as const));
   const pools: SpawnPool[] = order.map((k) => {
     const parent = book.parent(k);
@@ -49,13 +53,18 @@ export function writeGrid(mobs: readonly GridPoint[], nodes: readonly GridPoint[
   for (const p of mobs) if (p.who.length > 1 || p.who[0][1] !== 1) setKeys.set(JSON.stringify(p.who), p.who);
   const sets = [...setKeys.keys()].sort().map((k) => setKeys.get(k)!);
   const setIndex = new Map(sets.map((s, i) => [JSON.stringify(s), i] as const));
+  // A chest's point may be one of several chests (the dump's spawn entries: a Weapon Crate or an Armor Crate): its own table of alternatives, indexes into the chests.
+  const chestSetKeys = new Map<string, SpawnSet>();
+  for (const p of chests) if (p.who.length > 1 || p.who[0][1] !== 1) chestSetKeys.set(JSON.stringify(p.who), p.who);
+  const chestSets = [...chestSetKeys.keys()].sort().map((k) => chestSetKeys.get(k)!);
+  const chestSetIndex = new Map(chestSets.map((s, i) => [JSON.stringify(s), i] as const));
 
-  const rowsOf = (points: readonly GridPoint[], withSets: boolean): SpawnRow[] => {
+  const rowsOf = (points: readonly GridPoint[], setIndex: ReadonlyMap<string, number> | null): SpawnRow[] => {
     const rows = new Map<string, SpawnRow>();
     for (const p of points) {
       const alone = p.who.length === 1 && p.who[0][1] === 1;
-      if (!alone && !withSets) throw new Error(`${what}: a node point at (${p.x}, ${p.y}) has several possible nodes (${JSON.stringify(p.who)})`);
-      const who = alone ? p.who[0][0] : -(setIndex.get(JSON.stringify(p.who))! + 1);
+      if (!alone && !setIndex) throw new Error(`${what}: a node point at (${p.x}, ${p.y}) has several possible nodes (${JSON.stringify(p.who)})`);
+      const who = alone ? p.who[0][0] : -(setIndex!.get(JSON.stringify(p.who))! + 1);
       const pool = p.pool === null ? -1 : index.get(p.pool)!;
       const key = `${who}|${pool}|${p.chance}|${p.respawn[0]}|${p.respawn[1]}`;
       const row = rows.get(key) ?? rows.set(key, [who, pool, p.chance, p.respawn[0], p.respawn[1]]).get(key)!;
@@ -72,5 +81,5 @@ export function writeGrid(mobs: readonly GridPoint[], nodes: readonly GridPoint[
       .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]);
   };
 
-  return { mobs: rowsOf(mobs, true), nodes: rowsOf(nodes, false), ...(sets.length ? { sets } : {}), ...(pools.length ? { pools } : {}) };
+  return { mobs: rowsOf(mobs, setIndex), nodes: rowsOf(nodes, null), ...(chests.length ? { chests: rowsOf(chests, chestSetIndex) } : {}), ...(sets.length ? { sets } : {}), ...(chestSets.length ? { chestSets } : {}), ...(pools.length ? { pools } : {}) };
 }

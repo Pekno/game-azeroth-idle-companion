@@ -26,6 +26,7 @@ import type { Rgba } from '../lib/pixelize.ts';
 import type { ImportConfig } from './config.ts';
 import { prepareImport } from './inputs.ts';
 import { checkImage } from './map-art.ts';
+import { formatChests, formatQuartermasters } from './places.ts';
 import { formatReport } from './report.ts';
 import { formatTalentReport, type HandTable } from './talents.ts';
 import { readDump } from './sql.ts';
@@ -162,7 +163,9 @@ if (cmd === 'inspect') {
   if (report.places) {
     writeFileSync(posix.join(diag, 'quest-places.txt'), `${report.places.summary.join('\n')}\n`);
     writeFileSync(posix.join(diag, 'quest-places-missing.txt'), `${report.places.missing.join('\n')}\n`);
-    written.push(posix.join(diag, 'quest-places.txt'), posix.join(diag, 'quest-places-missing.txt'));
+    writeFileSync(posix.join(diag, 'chests.txt'), `${formatChests(report.places).join('\n')}\n`);
+    writeFileSync(posix.join(diag, 'quartermasters.txt'), `${formatQuartermasters(report.places).join('\n')}\n`);
+    written.push(posix.join(diag, 'quest-places.txt'), posix.join(diag, 'quest-places-missing.txt'), posix.join(diag, 'chests.txt'), posix.join(diag, 'quartermasters.txt'));
     console.log(report.places.summary.join('\n'));
   }
   // The flight network: the nodes and lines kept, what was left out, the components of each side.

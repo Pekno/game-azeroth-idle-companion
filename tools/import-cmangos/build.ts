@@ -32,7 +32,9 @@ import { planFlights } from './flights.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
 import { peopleLookups, stanceLookup, tallyPeople, type Side as PeopleSide } from './people.ts';
 import { buildProfessions, lockBook, type ProfessionsReport } from './professions.ts';
+import { chestTemplates, type ChestTemplate } from './chests.ts';
 import { areaChainOf, innkeeperRule, planPlaces, type PlacesReport } from './places.ts';
+import { quartermasters } from './quartermasters.ts';
 import { dockZone, planTransports, type DockZone } from './transports.ts';
 import { planStarts } from './starts.ts';
 import { buildPvp, type PvpClient, type PvpReport } from './pvp.ts';
@@ -989,6 +991,15 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   /** The nodes' loot entries (gameobject_loot_template) and the skinnable monsters' (skinning_loot_template) the zones keep. */
   const usedNodeLoot = new Set<number>();
   const usedSkin = new Set<number>();
+  // The treasure chests (chests.ts, #545): their loot tables come with the nodes' (`gobject:`), the ones of the templates with a spawn point on the kept maps.
+  const allItems = T('item_template');
+  const ofQuest = new Set(allItems.rows.filter((r) => allItems.num(r, 'class') === 12 || allItems.num(r, 'startquest') > 0).map((r) => allItems.num(r, 'entry')));
+  const chestTpl = client ? chestTemplates(got, gobLoot, client.locks, (e) => objectNames.get(e) ?? '', (e) => ofQuest.has(e), skip) : new Map<number, ChestTemplate>();
+  {
+    const chestSpawns: Spawn[] = [];
+    readSpawns(go, 'object', goSpawnEntries, goEventOnly, objectPools, chestSpawns, (entries) => entries.some(([e]) => chestTpl.has(e)));
+    for (const s of chestSpawns) for (const [e] of s.entries) if (chestTpl.has(e)) usedNodeLoot.add(chestTpl.get(e)!.loot);
+  }
   const zoneName = (z: ZoneConfig) => (z.name?.trim() ? z.name.trim() : `Zone ${z.id}`);
   const zones: ZoneDef[] = [];
   /** Each node of the world → every template entry merged into it (places.ts writes where it grows). */
@@ -2269,6 +2280,10 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
         return out;
       },
       nodeEntries,
+      chests: chestTpl,
+      quartermasters: { of: quartermasters({ goods: craft?.factionGoods ?? {}, turnIns: craft?.turnIns ?? [], T }), factions: Object.keys(reputations), nameOf: (f) => reputations[f]?.name ?? f },
+      instanceCreatures: instSpawns,
+      instanceNames: new Map((cfg.dungeons ?? []).map((d) => [d.map, d.name ?? `map ${d.map}`] as const)),
       seasonal: new Set([...seasonal, ...neverMet]),
       nameOf: (e) => (creatureNames.get(e) ?? (templates.has(e) ? ct.str(templates.get(e)!, 'Name') : '')).trim(),
       sellsSupplies: (e) => {
@@ -2278,6 +2293,10 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
         return [...(goods.get(e) ?? []), ...(tpl ? (goods.get(-tpl) ?? []) : [])].some(supplyItem);
       },
     });
+    // The people who stand inside an instance (a quartermaster in Blackrock Depths): on each dungeon or raid of the map.
+    for (const [map, people] of report.places.instancePeople) {
+      for (const d of [...dj.dungeons, ...dj.raids]) if (dj.wings.some((w) => w.id === d.id && w.map === map)) d.people = people;
+    }
   }
   // The boats and zeppelins (transports.ts, #306): the docks, their sides and the crossing times, from the dump's transports and the client's taxi paths.
   let transports: World['transports'];

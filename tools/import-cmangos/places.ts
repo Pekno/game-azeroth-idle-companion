@@ -1,8 +1,10 @@
 import { campsOf, CAMP_RADIUS, clusterSpots, MAX_CAMPS } from '../../src/content/camps.ts';
 import { CITIES, PERSON_ROLES } from '../../src/content/types.ts';
-import type { CityId, Landmark, Person, PersonRole, Place, QuestAt, QuestDef, QuestGoal, Spot, ZoneDef, ZoneExtent } from '../../src/content/types.ts';
+import type { ChestDef, CityId, Landmark, Person, PersonRole, Place, QuestAt, QuestDef, QuestGoal, Spot, ZoneDef, ZoneExtent } from '../../src/content/types.ts';
 import type { Table as ClientTable } from '../lib/item-icons.ts';
 import { areaAt } from '../walk-grids/areas.ts';
+import type { ChestTemplate } from './chests.ts';
+import type { Quartermaster } from './quartermasters.ts';
 import type { Cols } from './cols.ts';
 import { poolsOf, writeGrid, type GridPoint } from './spawn-grid.ts';
 import { LootChances } from './quests.ts';
@@ -88,6 +90,13 @@ export interface PlacesInput {
   objectSpawnsOf: (entries: ReadonlySet<number>) => PlaceSpawn[];
   /** Each node of the world (`node:<entry>@<zone>`) → every template entry that was merged into it. */
   nodeEntries: ReadonlyMap<string, readonly number[]>;
+  /** The treasure chests of the dump by template entry (chests.ts, #545): placed in the zone they stand in, merged by what a player sees. Missing: the world has none. */
+  chests?: ReadonlyMap<number, ChestTemplate>;
+  /** The faction quartermasters (quartermasters.ts, #516): creature entry → the factions (keys of the reputations) it sells the goods of or takes the turn-ins of; and the factions to report on, with a name for each. */
+  quartermasters?: { of: ReadonlyMap<number, Quartermaster>; factions: readonly string[]; nameOf: (faction: string) => string };
+  /** The creatures on the instances' maps (their spawn points, `x` and `y` in yards), and each instance's name by map: the people who stand inside a dungeon (#516). */
+  instanceCreatures?: ReadonlyArray<{ map: number; x: number; y: number; entry: number }>;
+  instanceNames?: ReadonlyMap<number, string>;
   /** Loot rows that never drop whatever the world keeps (holiday rows, conditions never met). */
   seasonal: ReadonlySet<number>;
   nameOf: (creatureEntry: number) => string;
@@ -109,8 +118,13 @@ export interface PlacesReport {
   nodes: { total: number; placed: number; spots: number };
   /** The zones' ordinary monsters (`ZoneDef.mobs`): how many have spots, how many have none (no spawn point inside the zone's box), and the spots they became. */
   mobs: { total: number; placed: number; spots: number; unplaced: string[] };
-  /** The people written into the zones (`ZoneDef.people`): how many, by role and by capital; how many the ground lists in another zone than the boxes and labels would, and who stands on ground the world has no zone for (listed nowhere). */
-  people: { total: number; roles: Record<string, number>; cities: Record<string, number>; moved: number; nowhere: string[] };
+  /** The people written into the zones (`ZoneDef.people`): how many, by role and by capital; how many the ground lists in another zone than the boxes and labels would, and who stands on ground the world has no zone for (listed nowhere). `named`: the town anchors (an innkeeper, a flight master or a repairer outside a capital) that carry the name of their place (#515); `unnamed`: the ones that do not, listed. */
+  people: { total: number; roles: Record<string, number>; cities: Record<string, number>; moved: number; nowhere: string[]; named: number; unnamed: string[] };
+  /** The treasure chests (#545): the kinds written into the zones, their points, and by name what they are (points, zones, lock). */
+  chests: { kinds: number; points: number; scripted: number; byName: Array<{ name: string; kinds: number; points: number; zones: string[]; lock: string }> };
+  /** The faction quartermasters (#516): one line per faction and person with where he stands, and the factions that have none. Their people inside an instance, by map (the build puts them on the dungeons' and raids'). */
+  quartermasters: string[];
+  instancePeople: Map<number, Person[]>;
   /** The spawn grid written into the zones (`ZoneDef.spawns`): points, the sets of alternatives, the pools of the zones' tables, and how many pools of the dump stand in more than one zone's table. */
   grid: { mobPoints: number; nodePoints: number; sets: number; pools: number; sharedPools: number };
   quests: Record<'alliance' | 'horde', SideTally>;
@@ -357,7 +371,10 @@ export function planPlaces(input: PlacesInput): PlacesReport {
     graveyardsOffMap: 0,
     nodes: { total: 0, placed: 0, spots: 0 },
     mobs: { total: 0, placed: 0, spots: 0, unplaced: [] },
-    people: { total: 0, roles: {}, cities: {}, moved: 0, nowhere: [] },
+    people: { total: 0, roles: {}, cities: {}, moved: 0, nowhere: [], named: 0, unnamed: [] },
+    chests: { kinds: 0, points: 0, scripted: 0, byName: [] },
+    quartermasters: [],
+    instancePeople: new Map(),
     grid: { mobPoints: 0, nodePoints: 0, sets: 0, pools: 0, sharedPools: 0 },
     quests: { alliance: tally(), horde: tally() },
     summary: [],
@@ -427,6 +444,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
   for (const l of [...giverO.values(), ...enderO.values()]) for (const e of l) wantedObjects.add(e);
   for (const d of droppers.values()) for (const e of d.objects) wantedObjects.add(e);
   for (const l of input.nodeEntries.values()) for (const e of l) wantedObjects.add(e);
+  for (const e of input.chests?.keys() ?? []) wantedObjects.add(e);
   for (const z of zones) {
     for (const q of z.quests) {
       for (const g of q.goals ?? []) {
@@ -606,7 +624,39 @@ export function planPlaces(input: PlacesInput): PlacesReport {
         throw new Error(`creature ${entry}: TrainerType ${ct.num(r, 'TrainerType')} is unknown`);
     }
   };
-  const ROLE_BITS: Record<PersonRole, number> = { vendor: 0x4, flight: 0x8, trainer: 0x10, innkeeper: 0x80, banker: 0x100, guild: 0x200, tabard: 0x400, battlemaster: 0x800, auctioneer: 0x1000, stable: 0x2000, repair: 0x4000 };
+  // (The quartermaster has no flag: quartermasters.ts reads it from the vendors' lists and the quests' relations.)
+  const ROLE_BITS: Record<PersonRole, number> = { vendor: 0x4, flight: 0x8, trainer: 0x10, innkeeper: 0x80, banker: 0x100, guild: 0x200, tabard: 0x400, battlemaster: 0x800, auctioneer: 0x1000, stable: 0x2000, repair: 0x4000, quartermaster: 0 };
+  const quartermasterOf = input.quartermasters?.of ?? new Map<number, Quartermaster>();
+  const rolesOf = (r: Value[], entry: number): PersonRole[] => PERSON_ROLES.filter((role) => (role === 'innkeeper' ? binds(r) : role === 'quartermaster' ? quartermasterOf.has(entry) : flag(r, ROLE_BITS[role])));
+  // The name of the place a town's anchor stands in (#515): the first area of the terrain's chain that is a subzone (it has a parent), as the client names it; none on a zone's own ground.
+  const areaParent = new Map(input.areas.rows.map((a) => [Number(a.ID), Number(a.ParentAreaID)] as const));
+  const areaName = new Map(input.areas.rows.map((a) => [Number(a.ID), String(a.AreaName_lang ?? '').trim()] as const));
+  const placeOf = (map: number, x: number, y: number): string | undefined => {
+    const sub = (input.areaChain?.(map, x, y) ?? []).find((a) => areaParent.get(a));
+    return sub === undefined ? undefined : areaName.get(sub) || undefined;
+  };
+  const ANCHORS: readonly PersonRole[] = ['innkeeper', 'flight', 'repair'];
+  const qmRows: string[] = [];
+  /** The table's lines of a quartermaster: faction | sells or takes | person | where. */
+  const qmLines = (p: Person, where: string): string[] => [...(p.sells ?? []).map((f) => [f, 'sells']), ...(p.takes ?? []).map((f) => [f, 'turn-ins'])].map(([f, what]) => `${input.quartermasters!.nameOf(f)} (${f}) | ${what} | ${p.name} (${p.entry}) | ${where}${p.side ? ` | ${p.side} only` : ''}`);
+  /** A person of the dump at a spawn point, with the roles he has (none: not a person); `where` the place of a capital's, the instance's... */
+  const personOf = (r: Value[], entry: number, at: [number, number], roles: PersonRole[]): Person => {
+    const person: Person = { entry, name: input.nameOf(entry), at, roles };
+    const title = ct.str(r, 'SubName').trim();
+    if (title) person.title = title;
+    const sides = sidesOf(entry);
+    if (sides.length === 1) person.side = sides[0];
+    if (roles.includes('trainer')) {
+      const trains = trainsOf(r, entry);
+      if (trains) person.trains = trains;
+    }
+    if (roles.includes('quartermaster')) {
+      const q = quartermasterOf.get(entry)!;
+      if (q.sells.length) person.sells = q.sells;
+      if (q.takes.length) person.takes = q.takes;
+    }
+    return person;
+  };
   // Where a person is listed (#507): the zone of the ground they stand on, read from the client's terrain as a capital's people are told apart, not the
   // zone of the boxes and labels (a town at a border lies in two boxes: Darkshire's gryphon master was filed under Deadwind Pass). A capital's people are
   // listed in the capital's zone; ground the world has no zone for (Moonglade) lists nobody; where the client has no tile, the boxes' zone stands.
@@ -630,7 +680,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
       if (binds(r)) kinds.push('inns');
       if (flag(r, NPC_FLIGHT)) kinds.push('flights');
       if (flag(r, NPC_VENDOR) && input.sellsSupplies(entry)) kinds.push('vendors');
-      const roles = PERSON_ROLES.filter((role) => (role === 'innkeeper' ? binds(r) : flag(r, ROLE_BITS[role])));
+      const roles = rolesOf(r, entry);
       if (!kinds.length && !roles.length) continue;
       where ??= listedIn(s, l);
       const { zone, city } = where;
@@ -647,16 +697,16 @@ export function planPlaces(input: PlacesInput): PlacesReport {
         report.landmarks[k]++;
       }
       if (roles.length) {
-        const person: Person = { entry, name: input.nameOf(entry), at: [Math.round(l.x), Math.round(l.y)], roles };
-        const title = ct.str(r, 'SubName').trim();
-        if (title) person.title = title;
-        const sides = sidesOf(entry);
-        if (sides.length === 1) person.side = sides[0];
-        if (roles.includes('trainer')) {
-          const trains = trainsOf(r, entry);
-          if (trains) person.trains = trains;
-        }
+        const person = personOf(r, entry, [Math.round(l.x), Math.round(l.y)], roles);
         if (city) person.city = city;
+        if (!city && roles.some((x) => ANCHORS.includes(x))) {
+          const place = placeOf(s.map, l.x, l.y);
+          if (place) {
+            person.place = place;
+            report.people.named++;
+          } else report.people.unnamed.push(`${zone.name} | ${person.name} (${entry}) at ${person.at.join(', ')}`);
+        }
+        qmRows.push(...qmLines(person, `${zone.name}${city ? `, ${city}` : ''}${person.place ? `, ${person.place}` : ''} (${person.at.join(', ')})`));
         zone.people!.push(person);
         report.people.total++;
         for (const role of roles) report.people.roles[role] = (report.people.roles[role] ?? 0) + 1;
@@ -664,6 +714,15 @@ export function planPlaces(input: PlacesInput): PlacesReport {
       }
     }
   }
+  // The people inside an instance (#516): only a faction's quartermaster stands there (Lokhtos Darkbargainer, in Blackrock Depths), at the dump's position on the instance's map.
+  for (const s of input.instanceCreatures ?? []) {
+    const r = ctRows.get(s.entry);
+    if (!r || !quartermasterOf.has(s.entry)) continue;
+    const person = personOf(r, s.entry, [Math.round(s.x), Math.round(s.y)], rolesOf(r, s.entry));
+    (report.instancePeople.get(s.map) ?? report.instancePeople.set(s.map, []).get(s.map)!).push(person);
+    qmRows.push(...qmLines(person, `INSIDE ${input.instanceNames?.get(s.map) ?? `map ${s.map}`} (map ${s.map}) at (${person.at.join(', ')})`));
+  }
+  for (const list of report.instancePeople.values()) list.sort((a, b) => a.entry - b.entry || a.at[0] - b.at[0] || a.at[1] - b.at[1]);
   // The graveyards: game_graveyard_zone says which safe locations (world_safe_locs) serve a zone (`ghost_loc` is the zone's area id; `faction` 469
   // Alliance, 67 Horde, 0 both); one on another continent than the zone's picture is left out. A graveyard may stand outside the zone's box (it is
   // where the ghost wakes, not part of the zone), so its position is not checked against the box.
@@ -751,17 +810,59 @@ export function planPlaces(input: PlacesInput): PlacesReport {
       report.mobs.placed++;
       report.mobs.spots += camps.length;
     }
+    /* the zones' treasure chests (#545): one def for each (name, model, size, loot, lock) the zone holds, the points of every template merged into it */
+    const chestAt = new Map<PlaceSpawn, Standing>();
+    const allHere = input.chests?.size ? grouped([...input.chests.keys()], 'object').get(`z${zid}`) : undefined;
+    // A negative respawn (spawntimesecs) is an object the dump's scripts spawn (CMaNGOS: not spawned by default): not a chest of the road.
+    const upHere = allHere?.spawns.map((_, k) => k).filter((k) => (allHere.spawns[k].respawnRange?.[0] ?? 0) >= 0);
+    report.chests.scripted += (allHere?.spawns.length ?? 0) - (upHere?.length ?? 0);
+    const chestsHere = allHere && upHere?.length ? { ...allHere, spawns: upHere.map((k) => allHere.spawns[k]), pts: upHere.map((k) => allHere.pts[k]) } : undefined;
+    if (chestsHere) {
+      const keyOf = (t: ChestTemplate): string => [t.name, t.display, t.size, t.loot, t.lock?.pick ?? '', t.lock?.key ?? ''].join('|');
+      const defs = new Map<string, { tpl: ChestTemplate; entries: number[]; points: number }>();
+      for (const s of chestsHere.spawns) {
+        for (const [e, chance] of s.entries) {
+          const t = input.chests!.get(e);
+          if (!t) continue;
+          const d = defs.get(keyOf(t)) ?? defs.set(keyOf(t), { tpl: t, entries: [], points: 0 }).get(keyOf(t))!;
+          if (!d.entries.includes(e)) d.entries.push(e);
+          if (e < d.tpl.entry) d.tpl = t;
+          d.points += chance;
+        }
+      }
+      const sorted = [...defs.values()].sort((a, b) => b.points - a.points || a.tpl.entry - b.tpl.entry);
+      z.chests = sorted.map((d): ChestDef => ({ id: `chest:${d.tpl.entry}@${zid}`, name: d.tpl.name, display: d.tpl.display, size: d.tpl.size, loot: `gobject:${d.tpl.loot}`, ...(d.tpl.lock ? { lock: d.tpl.lock } : {}) }));
+      const pts = roundedOf(chestsHere);
+      chestsHere.spawns.forEach((s, k) => {
+        for (const [j, d] of sorted.entries()) if (s.entries.some(([e]) => d.entries.includes(e))) stand(chestAt, s, pts[k], j, new Set(d.entries));
+      });
+      for (const d of sorted) {
+        const lock = d.tpl.lock ? [d.tpl.lock.pick !== undefined ? `Pick Lock ${d.tpl.lock.pick}` : '', d.tpl.lock.key !== undefined ? `key item ${d.tpl.lock.key}` : ''].filter(Boolean).join(' + ') : '';
+        const line = report.chests.byName.find((x) => x.name === d.tpl.name && x.lock === lock) ?? report.chests.byName[report.chests.byName.push({ name: d.tpl.name, kinds: 0, points: 0, zones: [], lock }) - 1];
+        line.kinds++;
+        line.points += d.points;
+        line.zones.push(z.name);
+      }
+      report.chests.kinds += sorted.length;
+    }
     const mobPoints = [...mobAt.values()].map(toPoint);
     const nodePoints = [...nodeAt.values()].map(toPoint);
-    z.spawns = writeGrid(mobPoints, nodePoints, input.pools, z.id);
+    const chestPoints = [...chestAt.values()].map(toPoint);
+    report.chests.points += chestPoints.length;
+    z.spawns = writeGrid(mobPoints, nodePoints, input.pools, z.id, chestPoints);
     report.grid.mobPoints += mobPoints.length;
     report.grid.nodePoints += nodePoints.length;
     report.grid.sets += z.spawns.sets?.length ?? 0;
-    for (const k of poolsOf([...mobPoints, ...nodePoints], input.pools, z.id)) (poolZones.get(k) ?? poolZones.set(k, new Set()).get(k)!).add(zid);
+    for (const k of poolsOf([...mobPoints, ...nodePoints, ...chestPoints], input.pools, z.id)) (poolZones.get(k) ?? poolZones.set(k, new Set()).get(k)!).add(zid);
   }
   report.grid.pools = [...poolZones.values()].reduce((s, z) => s + z.size, 0);
   report.grid.sharedPools = [...poolZones.values()].filter((z) => z.size > 1).length;
   assertNoWayUsed(cfg.noWay, dropped);
+  report.chests.byName.sort((a, b) => b.points - a.points || (a.name < b.name ? -1 : 1));
+  {
+    const have = new Set(qmRows.flatMap((l) => [...l.matchAll(/\((faction:\d+)\)/g)].map((m) => m[1])));
+    report.quartermasters = [...[...qmRows].sort(), ...(input.quartermasters?.factions ?? []).filter((f) => !have.has(f)).map((f) => `${input.quartermasters!.nameOf(f)} (${f}) | NOBODY in the dump sells its goods or takes its turn-ins on the kept maps`)];
+  }
 
   const sideFilter = (entries: number[], side: 'alliance' | 'horde' | undefined): number[] => {
     if (!side) return entries;
@@ -913,6 +1014,9 @@ export function formatPlaces(r: PlacesReport): string[] {
   const sort = (m: Record<string, number>) => Object.entries(m).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k} ${v}`).join(', ');
   L.push(`Quest places: ${r.zones} zones; ${r.points} spawn points became ${r.spots} spots.`);
   L.push(`People: ${r.people.total} who serve (${Object.entries(r.people.roles).map(([k, v]) => `${k} ${v}`).join(', ')}); in a capital: ${Object.entries(r.people.cities).map(([k, v]) => `${k} ${v}`).join(', ')}.`);
+  L.push(`Town names (#515): ${r.people.named} of ${r.people.named + r.people.unnamed.length} innkeepers, flight masters and repairers outside a capital carry the name of the subzone they stand in; the ${r.people.unnamed.length} others fall back to their flight node's place, then to their own name${r.people.unnamed.length ? `: ${r.people.unnamed.join('; ')}` : ''}.`);
+  L.push(`Chests (#545): ${r.chests.kinds} kinds in the zones, ${r.chests.points} points (${r.chests.scripted} more left out: a negative respawn, the dump's scripts spawn them); ${r.chests.byName.length} names, ${r.chests.byName.filter((c) => c.lock).length} locked.`);
+  L.push(`Quartermasters (#516): ${r.quartermasters.filter((l) => !l.includes('NOBODY')).length} lines, ${r.quartermasters.filter((l) => l.includes('NOBODY')).length} factions with nobody, ${r.quartermasters.filter((l) => l.includes('INSIDE')).length} inside an instance (quartermasters.txt).`);
   L.push(`People by the ground: ${r.people.moved} listed in another zone than the boxes and labels give them; ${r.people.nowhere.length} on ground the world has no zone for, listed nowhere${r.people.nowhere.length ? `: ${r.people.nowhere.join(', ')}` : ''}.`);
   L.push(`Spawn grid: ${r.grid.mobPoints} monster points and ${r.grid.nodePoints} node points, ${r.grid.sets} sets of alternatives, ${r.grid.pools} pools in the zones' tables (${r.grid.sharedPools} pools of the dump stand in more than one zone's table).`);
   L.push(`Creature spawn points: ${r.spawns.total}; ${r.spawns.kept} in the zone the build labelled them, ${r.spawns.moved} in another zone's box than their label, ${r.spawns.outside} in no zone's box (capitals' streets and the like: their spots name a map).`);
@@ -925,4 +1029,14 @@ export function formatPlaces(r: PlacesReport): string[] {
     L.push(`  objectives: ${sort(t.goals)}`);
   }
   return L;
+}
+
+/** `chests.txt`: every kind of chest by name, with its points, its zones and its lock. */
+export function formatChests(r: PlacesReport): string[] {
+  return [`Chests: ${r.chests.kinds} kinds in the zones, ${r.chests.points} points.`, ...r.chests.byName.map((c) => `${c.name} | ${c.kinds} kinds, ${c.points.toFixed(0)} points | ${c.lock || 'not locked'} | ${c.zones.join(', ')}`)];
+}
+
+/** `quartermasters.txt`: faction | person | where, then the factions nobody serves. */
+export function formatQuartermasters(r: PlacesReport): string[] {
+  return r.quartermasters;
 }

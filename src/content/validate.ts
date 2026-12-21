@@ -1,6 +1,7 @@
 import type { Content } from './types.ts';
 import { achievements } from './validate/achievements.ts';
 import { barks, claims, drawn, identity, names, tags } from './validate/base.ts';
+import { chests } from './validate/chests.ts';
 import { classDefs, poisons, postures, restAbility, roleClasses, rotations, totems } from './validate/classes.ts';
 import { createContext, isObj } from './validate/context.ts';
 import type { Validator } from './validate/context.ts';
@@ -101,6 +102,7 @@ const VALIDATORS: readonly Validator[] = [
   flights,
   people,
   spawns,
+  chests,
 ];
 
 export function validateContent(raw: unknown): string[] {
