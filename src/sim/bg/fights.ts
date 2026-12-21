@@ -169,8 +169,9 @@ function die(g: Game, match: Match, p: BgPlayer): void {
 function end(match: Match, bf: BgFight): void {
   for (const u of bf.combat.units.values()) {
     const p = u.kind === 'pet' ? undefined : bf.seats.get(u.id);
-    if (!p || p.state !== 'fight') continue;
-    p.hp = u.alive ? Math.max(1, (100 * u.hp) / u.stats.hpMax) : 0;
+    // (One who fell here may be raised and seated in another fight, or here again: his fall already said what he is.)
+    if (!p || !u.alive || p.state !== 'fight') continue;
+    p.hp = Math.max(1, (100 * u.hp) / u.stats.hpMax);
     p.mana = u.manaMax > 0 ? (100 * u.mana) / u.manaMax : 100;
     p.state = 'idle';
     p.target = null;

@@ -213,6 +213,26 @@ describe('the hero\'s fight as the screen reads it', () => {
     if (g.match) expect(h).not.toBeNull();
   }, 300_000);
 
+  it('keeps a raised player in the fight he joined when the one he fell in ends', () => {
+    const g = inMatch(false);
+    const bad: string[] = [];
+    let raised = 0;
+    for (let i = 0; i < 6000 && g.match; i++) {
+      g.advance(100);
+      const living = new Set<object>();
+      const fallen = new Set<object>();
+      for (const f of g.match?.fights ?? []) for (const [id, p] of f.seats) {
+        if (!f.combat.units.get(id)!.alive) { fallen.add(p); continue; }
+        if (p.state !== 'fight') bad.push(`${p.name} ${p.state}`);
+        if (living.has(p)) bad.push(`${p.name} twice`);
+        living.add(p);
+      }
+      for (const p of living) if (fallen.has(p)) raised++;
+    }
+    expect(raised).toBeGreaterThan(0);
+    expect(bad).toEqual([]);
+  }, 300_000);
+
   it('is null out of a match and for a fight the hero is not in', () => {
     const g = game(3);
     expect(bgHero(g)).toBeNull();
