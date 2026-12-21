@@ -67,11 +67,29 @@ test('a click on the foe\'s cast interrupts it, and a click on a glowing cooldow
   await page.setViewportSize({ width: 1512, height: 700 });
   await page.screenshot({ path: `${SHOTS}/hand-cast-row-1512.png` });
 
-  await row.click();
-  await expect.poll(() => page.evaluate((id) => {
+  // Kick is a melee yellow cast and can miss, dodge or be parried, as in Classic (a seed's first roll may): a click that was answered by a miss is tried again, the hero's
+  // cooldowns cleared and the foe casting once more; the click itself, and the cut it makes when it hits, are what is checked.
+  const answered = (kick: number) => page.evaluate((k) => {
     const f = (window as any).__ga.game.zone.fight.combat;
-    return f.units.get(id).casting === null;
-  }, cast.foe)).toBe(true);
+    const mine = f.log.filter((r: any) => r.by === 'hero' && (r.kind === 'interrupt' || (r.spell === k && r.kind !== 'cast')));
+    return mine.some((r: any) => r.kind === 'interrupt') ? 'interrupt' : mine[0]?.kind ?? null; // (the cut's own record names the spell it cut)
+  }, kick);
+  for (let tries = 0; tries < 8; tries++) {
+    await row.click();
+    await expect.poll(() => answered(cast.kick!)).not.toBeNull();
+    if ((await answered(cast.kick!)) === 'interrupt') break;
+    await page.evaluate((id) => {
+      const f = (window as any).__ga.game.zone.fight.combat;
+      const hero = f.units.get('hero');
+      f.log.length = 0;
+      for (const c of hero.cds.keys()) hero.cds.delete(c);
+      hero.catCds?.clear();
+      hero.gcdUntil = 0;
+      const foe = f.units.get(id);
+      foe.casting = { spell: Object.values((window as any).__ga.game.content.spells as Record<string, any>).find((s: any) => s.line === 'Frostbolt'), target: 'hero', start: f.now, until: f.now + 3000 };
+    }, cast.foe);
+  }
+  await expect.poll(() => page.evaluate((id) => (window as any).__ga.game.zone.fight.combat.units.get(id).casting === null, cast.foe)).toBe(true);
   const kicked = await page.evaluate(({ id, kick }) => {
     const f = (window as any).__ga.game.zone.fight.combat;
     return { cut: f.units.get(id).casting === null, cd: [...f.units.get('hero').cds.values(), ...f.units.get('hero').catCds.values()].some((t: number) => t > f.now), kick };

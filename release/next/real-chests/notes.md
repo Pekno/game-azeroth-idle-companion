@@ -18,12 +18,7 @@
 
 - A flat copper for a chest or a multiplier on its loot: the owner's « nothing is added flat on the route/step ».
 - A clickable or tracked chest mark on the maps: not asked.
-- Key items and a lockpicking skill: locked chests stay closed until the owner decides who opens them.
-
-## Open
-
-- Who opens the locked chests (footlockers, `lock.pick` 70 to 250, 328 of the 1,553 points; every footlocker's lock also holds the Open slot at skill 0)? Until then none is walked to.
-- Chest loot is now worth much more than the rolled chest (table below, up to ×20 in item value at 50): a Solid Chest's table gives about 1.5 random greens there (a blue in 6 % of them at most), as Classic's. Whether that moves the 50s' economy is for the climb and the owner to judge.
+- Key items and a lockpicking skill: locked chests stay closed for everyone (the owner, #545, 2026-12-21, « Ok » to keeping it so), 328 of the 1,553 points.
 
 ## Measured
 
@@ -35,5 +30,18 @@
 | 20 | zone:11 | 7.6 -> 2.8 | 1,252 -> 216 | 388 -> 2,487 | 1.9 -> 18.9 |
 | 35 | zone:45 | 5.4 -> 1.1 | 2,446 -> 266 | 1,158 -> 8,978 | 2.6 -> 15.7 |
 | 50 | zone:46 | 3.5 -> 1.6 | 2,867 -> 1,706 | 1,199 -> 22,183 | 0.9 -> 12.8 |
+
+A chest's items are worth up to about 20 times the rolled one's (a Solid Chest's table gives about 1.5 random greens at 45 to 60, a blue in 6 % of them at most, as Classic's), and there are fewer chests. Over the whole climb (8 seeds, against the camp-skirting branch) that evens out:
+
+| Levels | Gold an hour (copper) | Deaths an hour |
+|---|---|---|
+| 1-10 | 1,728 to 1,525 | 1.97 to 1.64 |
+| 11-20 | 3,432 to 4,743 | 3.59 to 2.05 |
+| 21-30 | 11,220 to 11,600 | 1.72 to 1.76 |
+| 31-40 | 28,380 to 30,220 | 1.44 to 1.50 |
+| 41-50 | 30,140 to 35,200 | 1.06 to 0.99 |
+| 51-60 | 47,270 to 46,650 | 0.93 to 1.04 |
+
+The solo climb reads 269 to 299 h and the one with dungeons 240 to 239 h; the report stops a seed at 300 h, so the solo figure says little.
 
 The climb replay's fingerprint moved (re-recorded, #545).

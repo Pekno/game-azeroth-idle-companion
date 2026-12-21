@@ -66,8 +66,8 @@
 .wmk.moment{filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000)}
 .wmk.go{cursor:pointer}
 .wmk.go:hover{filter:drop-shadow(0 0 3px #ffd36b)}
-/* A quartermaster is a vendor and a quest giver too: his own mark stands over theirs, or no click would reach it. */
-.wmk.emissary{z-index:1}
+/* A quartermaster is often a vendor and a quest giver too: his mark stands beside theirs (to the right: a mark near the map's top or bottom edge would slip under the window's bands) and over the others there, so that each takes its own click. */
+.wmk.emissary{z-index:1;transform:translate(-50%,-50%) translate(14px,0)}
 .wmk.ordered{outline:2px solid #ffd36b;outline-offset:2px;border-radius:50%}
 /* The order's line in the map's strip (#500): the label is cut with « … », « Annuler » keeps its width. */
 .wmstrip .mzord{display:flex;align-items:center;gap:6px;min-width:0;color:#ffd36b}

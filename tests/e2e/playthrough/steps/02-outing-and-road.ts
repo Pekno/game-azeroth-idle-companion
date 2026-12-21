@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { SHOTS, type Ctx, need } from '../fixture.ts';
+import { CONFIG } from '../../../../src/sim/config.ts';
 
 export async function outingAndRoad(ctx: Ctx): Promise<void> {
   const { page, chat } = need(ctx, 'chat');
@@ -14,24 +15,32 @@ export async function outingAndRoad(ctx: Ctx): Promise<void> {
   const trip = page.locator('#trip');
   await expect(trip).toBeVisible();
   await expect(trip.locator('.tn')).toHaveText(/^\d+\/\d+$/);
-  // Only the next stops are known (CONFIG.zone.route.ahead): what the walk to the valley's giver meets is in view (two chests and two adventurers on the story's
-  // seed), the giver itself, the fifth stop, is still fog.
+  // Only the next stops are known (CONFIG.zone.route.ahead, and the one the group walks to): the rest of the route is fog. The first route is the walk to the valley's giver, and
+  // what it meets (the world's real chests and strangers) is the seed's: three stops at most, none beyond the horizon. Two strangers are planted past the giver while the game is
+  // frozen, so that the fog has stops to cover, and taken off again before the walk goes on.
+  await page.evaluate(() => {
+    const ga = (window as any).__ga;
+    ga.setSpeed(0);
+    const z = ga.game.zone;
+    const end = z.track[z.track.length - 1];
+    for (const k of [1, 2]) z.track.push({ kind: 'adventurer', at: [end.at[0] + 40 * k, end.at[1]] });
+  });
   await expect(trip.locator('.tk').first()).toBeVisible();
-  await expect(trip.locator('.tk.q')).toHaveCount(0);
-  expect(await trip.locator('.td.fog').count()).toBeGreaterThan(0);
+  await expect(trip.locator('.td.fog')).not.toHaveCount(0);
+  expect(await trip.locator('.tk').count()).toBeLessThanOrEqual(CONFIG.zone.route.ahead + 1);
   // A fog canvas lies over them (render/road-fog.ts): some of its pixels are drawn.
-  const fogA = await trip.locator('canvas.tfog').evaluate((c) => {
+  await expect.poll(() => trip.locator('canvas.tfog').evaluate((c) => {
     const x = (c as HTMLCanvasElement).getContext('2d')!;
     const d = x.getImageData(0, 0, (c as HTMLCanvasElement).width, (c as HTMLCanvasElement).height).data;
     let a = 0;
     for (let i = 3; i < d.length; i += 4) a += d[i];
     return a;
-  });
-  expect(fogA).toBeGreaterThan(0);
+  })).toBeGreaterThan(0);
   // The canvas lets the pointer through: a fogged step still has its tooltip.
   await trip.locator('.td.fog').first().hover({ force: true });
   await expect(page.locator('#tip')).toContainText('Encore inconnue');
   await page.mouse.move(5, 5);
+  await page.evaluate(() => { const ga = (window as any).__ga; ga.game.zone.track.splice(-2, 2); ga.setSpeed(1); });
   await expect(trip.locator('.tok .tarrow')).toHaveAttribute('src', /^data:image\/png/);
   // Over the XP bar's right half, its right end on the XP bar's.
   const [tb, xb] = await Promise.all([trip.boundingBox(), page.locator('#xpbar').boundingBox()]);
