@@ -8,7 +8,7 @@ import { gainXP, xpPoints } from '../../src/sim/player.ts';
 import { supplyPrice } from '../../src/sim/road.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import {
-  chestCoins, curve, eliteCoins, hasMana, heroSheet, itemArmor, itemPrice, mobXp, questLevelK, questMoney, questXpBase,
+  curve, eliteCoins, hasMana, heroSheet, itemArmor, itemPrice, mobXp, questLevelK, questMoney, questXpBase,
   durOf, durPoints, hasDurability, itemRepairCost, repairCost, roundQuestXp, staminaLife, tierHeal, tierSeconds, xpToLevel,
 } from '../../src/sim/scale.ts';
 import { ensureGear, mateLife, personUnit } from '../../src/sim/mate-gear.ts';
@@ -160,10 +160,9 @@ describe('money', () => {
     expect(eliteCoins(60)).toBe(215 * CONFIG.scale.coins.elite);
   });
 
-  it('quests, chests and food cost what they do in the genre', () => {
+  it('quests and food cost what they do in the genre', () => {
     expect(questMoney(10)).toBe(330);
     expect(questMoney(50)).toBe(10000);
-    expect(chestCoins(10)).toBe(50);
     expect(supplyPrice(CONTENT, 'food', 1)).toBe(5);
     expect(supplyPrice(CONTENT, 'drink', 45)).toBe(800);
   });

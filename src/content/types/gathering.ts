@@ -72,6 +72,8 @@ export interface ChestDef {
   size: number;
   /** Its loot table (`gobject:<loot entry>`). */
   loot: string;
+  /** The copper it holds, from the least to the most (the dump's `mingold`, `maxgold`); missing: no coins. */
+  coins?: [min: number, max: number];
   /** What opening it asks; missing: nothing. */
   lock?: ChestLock;
 }

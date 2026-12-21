@@ -277,15 +277,18 @@ describe('what comes after the window', () => {
     pileOf(last, [{ kind: 'coins', copper: 5 }]);
     ticks(last, WIN + CONFIG.tickMs);
     expect(last.zone.phase).toBe('inn');
-    // The road chest: its coins (and its item) in a window of its own, the step counted, then the road.
+    // A real chest (#545): its own table's items and its own coins in a window of its own, named for it, the step counted, then the road.
+    const def = CONTENT.zones.find((z) => z.id === 'zone:12')!.chests!.find((c) => c.name === 'Solid Chest')!;
     const chest = heroGame(7);
-    chest.zone.track = chest.zone.track.map((_, i) => (i === 0 ? { kind: 'chest' as const } : { kind: 'fight' as const }));
+    chest.zone.track = chest.zone.track.map((_, i) => (i === 0 ? { kind: 'chest' as const, chest: def } : { kind: 'fight' as const }));
     runUntil(chest, () => chest.zone.phase === 'loot');
-    expect(chest.loot).toMatchObject({ name: 'Coffre', src: 'chest' });
-    expect(chest.loot!.rows[0].kind).toBe('coins');
+    expect(chest.loot).toMatchObject({ name: 'Solid Chest', src: 'chest' });
+    expect(chest.loot!.rows.some((r) => r.kind === 'item')).toBe(true);
+    const paid = chest.loot!.rows.find((r) => r.kind === 'coins')!;
+    expect(paid.kind === 'coins' && paid.copper >= def.coins![0] && paid.copper <= def.coins![1]).toBe(true);
     expect(chest.zone.outing).toBe(1);
     expect(chest.zone.track[0].done).toBe(true);
-    expect(chat(chest)).toContain('Tu ouvres un coffre au bord du chemin.');
+    expect(chat(chest)).toContain('Tu ouvres : Solid Chest.');
     runUntil(chest, () => chest.zone.phase !== 'loot');
     expect(chest.zone.outing).toBe(1);
     expect(chat(chest).some((l) => l.startsWith('Tu ramasses'))).toBe(true);

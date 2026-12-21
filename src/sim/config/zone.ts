@@ -2,9 +2,9 @@ import type { Quality } from './gear.ts';
 
 export const zone = {
   /**
-   * An outing's extras (sim/zone/stops.ts `extrasFor`): per `per` slots of walk (`route.slotYd` yards each), a chest and an adventurer at those chances.
+   * An outing's extras (sim/zone/stops.ts `extrasFor`): per `per` slots of walk (`route.slotYd` yards each), an adventurer at that chance. The chests are not rolled any more: the zone's real ones are walked to (#545, spawns.ts `chestsAlong`).
    */
-  outing: { per: 10, chest: 0.6, adventurer: 0.8,
+  outing: { per: 10, adventurer: 0.8,
     /** The outings in a row, in one zone, that gain no experience at all after which the zone is lost to the planner like one he died out of (#339 step 3, danger.ts `startOuting`): a stall, three outings are about ten minutes of play. */
     dryMax: 3,
     /**
@@ -29,7 +29,12 @@ export const zone = {
    */
   route: { aggro: { detect: 18, levels: 25, min: 5 }, avoid: { perCell: 200, perLevel: 200 }, assistYd: 10,
     /** How far from his walked path a gatherer meets the nodes he can gather: the minimap's own window, 28 picture pixels of the zone map's 300 round the hero, in yards across the 39 zones' extents a median of 392 (from 203 to 946; #499, the owner's Q1 (a)). */
-    trackYd: 392, ahead: 3, grindPulls: 8, trackWaitMs: 300_000, gatherCount: 10, gatherMs: 6000, stuckMs: 1_200_000,
+    trackYd: 392,
+    /**
+     * How far from his walked path the hero sees a treasure chest and walks to it (#545). Classic has no tracking for chests: the player sees the model, so this is not `trackYd`. 90 yards is CMaNGOS's default `Visibility.Distance.Continents` (what the server shows a player on a continent: a game object farther away is not sent to the client). NOT verified: the dump holds no mangosd.conf, so the 90 is from memory of its default, and the client's own draw distance for a small model (it may cull sooner, with its object fade) was not looked at.
+     */
+    chestYd: 90,
+    ahead: 3, grindPulls: 8, trackWaitMs: 300_000, gatherCount: 10, gatherMs: 6000, stuckMs: 1_200_000,
     slotYd: 72, wornOptions: [0, 0.1, 0.25, 0.4] as readonly number[], wornBelow: 0.25 },
   /**
    * Events on the track (things come to the group): quest giver, chest, stranger, gathering. `offer` and `turnin`: the
@@ -93,8 +98,6 @@ export const zone = {
     /** A gathering (a `gather` goal's object) is ambushed by the owners of the place at this chance. */
     gather: { ambush: 0.35 },
   },
-  /** A chest on the road: CONFIG.scale.chest coins at the hero's level (the zone's top at most), ± spread/2, and an item at `item`. */
-  chest: { spread: 0.8, item: 0.3 },
   /** The flight to another zone (world map): the flight itself, between the two Towns (zone.ts travelLeg, mount.ts travelMsOf). */
   travelMs: 6000,
   /**

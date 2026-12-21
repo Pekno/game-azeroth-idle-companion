@@ -1,4 +1,4 @@
-import type { MobDef, MobRank, MobShape, NodeDef, ProfessionId, QuestDef, QuestGoal, QuestGoalKind, QuestReward } from '../../content/types.ts';
+import type { ChestDef, MobDef, MobRank, MobShape, NodeDef, ProfessionId, QuestDef, QuestGoal, QuestGoalKind, QuestReward } from '../../content/types.ts';
 import { QUALITIES } from '../../content/types.ts';
 import type { enemyPets } from '../combat-party.ts';
 import type { Fight } from '../combat/index.ts';
@@ -229,6 +229,8 @@ export interface OutingNode {
   mob?: MobDef;
   /** The resource node a `node` step holds (rolled with the track). */
   node?: NodeDef;
+  /** The treasure chest a `chest` step holds (#545: the zone's real one at its point `point`, walked to). */
+  chest?: ChestDef;
   /** The enemy players a `pvp` step holds (rolled with the track on game.rng.pvp: 1-3, or a lone ganker). */
   pvp?: PvpEnemy[];
   /** A `pvp` step the chat has announced (once, when it came within view). */

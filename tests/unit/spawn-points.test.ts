@@ -205,7 +205,7 @@ describe('spawn points and the aggro rule (#481 step 2)', () => {
     expect(mine[0].pack.map((m) => m.i).sort()).toEqual([a.i, b.i].sort());
     expect(hits.filter((h) => h.pack.some((m) => m.i === b.i))).toHaveLength(1);
     // A down member leaves the pack.
-    g.player.spawnBack[ELWYNN] = { m: { [b.i]: [g.time + 1e9, 0] }, n: {} };
+    g.player.spawnBack[ELWYNN] = { m: { [b.i]: [g.time + 1e9, 0] }, n: {}, c: {} };
     const alone = meetAlong(g, line(a.at)).find((h) => h.p.i === a.i)!;
     expect(alone.pack.map((m) => m.i)).toEqual([a.i]);
     // Two points between 11 and 17 yards apart, each with nothing else within 10: two packs.

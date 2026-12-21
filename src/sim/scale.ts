@@ -185,8 +185,6 @@ export const eliteCoins = (level: number): number => curve(S.coins.mob, level) *
 /** What a quest of that level pays (before its objective's factor). */
 export const questMoney = (questLevel: number): number => Math.round(curve(S.questMoney, questLevel));
 
-/** A chest on the road at that level, on average. */
-export const chestCoins = (level: number): number => curve(S.chest, level);
 
 /* ---------- durability and repairs ---------- */
 

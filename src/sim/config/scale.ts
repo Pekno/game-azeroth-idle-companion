@@ -47,8 +47,6 @@ export const scale = {
   },
   /** A quest's money by its level (what the genre's quests pay when they pay). */
   questMoney: [[1, 20], [5, 130], [10, 330], [15, 700], [20, 1150], [25, 1800], [30, 2600], [35, 4000], [40, 5500], [45, 8000], [50, 10000], [55, 12500], [60, 17000]],
-  /** A chest on the road, by level (the genre's Battered, Solid and Iron Bound chests). */
-  chest: [[1, 10], [5, 15], [10, 50], [15, 90], [20, 165], [30, 300], [40, 600], [50, 800], [60, 1000]],
   /** A food or drink by its tier's level, when the tier gives no price (the innkeepers' bread and water). */
   supplyPrice: [[1, 5], [5, 25], [15, 100], [25, 200], [35, 400], [45, 800]],
   /**

@@ -1,5 +1,5 @@
 import { CAMP_RADIUS, MAX_CAMPS, campsOf } from '../../content/camps.ts';
-import type { MobDef, NodeDef, Spot, ZoneDef } from '../../content/types.ts';
+import type { ChestDef, MobDef, NodeDef, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { heroSide } from '../loot-conditions.ts';
@@ -265,6 +265,109 @@ export function gatherPoint(g: Game, zoneId: string, i: number): void {
   leavePool(g, zoneId, 'n', p);
 }
 
+
+/** The distance from `at` to the polyline `pts`, and the yards walked along it to the nearest place. */
+function nearestAlong(pts: readonly Pt[], at: Pt): { d: number; along: number } {
+  let best = Infinity;
+  let along = 0;
+  let walked = 0;
+  for (let s = 0; s < Math.max(1, pts.length - 1); s++) {
+    const a = pts[s];
+    const b = pts[s + 1] ?? a;
+    const seg = toSegment(at, a, b);
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (seg.d < best) [best, along] = [seg.d, walked + len * seg.t];
+    walked += len;
+  }
+  return { d: best, along };
+}
+
+/** One treasure chest's point (#545): `i` its index in the zone's chest points, `chest` what stands there (a set's most likely alternative: `standingChest` gives the one standing), `set` its index in `ZoneSpawns.chestSets` when several can stand, the rest as a node's. */
+export interface ChestPoint {
+  i: number;
+  chest: ChestDef;
+  set?: number;
+  at: Pt;
+  respawnS: number;
+  respawnMax: number;
+  pool: number;
+  chance: number;
+}
+
+const chestCache = new WeakMap<ZoneDef, ChestPoint[]>();
+
+/** Decodes `zd.spawns.chests` as `zonePoints` does the monsters' (a negative `who` is a `chestSets` entry, its most likely alternative first); a row that does not resolve is skipped. Cached per zone. */
+export function chestPoints(zd: ZoneDef): ChestPoint[] {
+  const hit = chestCache.get(zd);
+  if (hit) return hit;
+  const out: ChestPoint[] = [];
+  const sp = zd.spawns;
+  for (const r of sp?.chests ?? []) {
+    let who = r[0];
+    const set = who < 0 ? -who - 1 : undefined;
+    if (who < 0) {
+      let best: [number, number] | null = null;
+      for (const a of sp?.chestSets?.[-who - 1] ?? []) if (!best || a[1] > best[1]) best = a;
+      who = best ? best[0] : -1;
+    }
+    const chest = zd.chests?.[who];
+    if (!chest) continue;
+    for (let k = 5; k + 1 < r.length; k += 2) out.push({ i: out.length, chest, ...(set === undefined ? {} : { set }), at: [r[k], r[k + 1]], respawnS: r[3], respawnMax: Math.max(r[3], r[4]), pool: r[1], chance: r[2] });
+  }
+  chestCache.set(zd, out);
+  return out;
+}
+
+/** The chest that stands on a point now: a set's point has its most likely alternative until it is opened, then the one `openChestPoint` rolled. */
+export function standingChest(g: Game, zd: ZoneDef, p: ChestPoint): ChestDef {
+  const e = p.set === undefined ? undefined : g.player.spawnBack[zd.id]?.c[p.i];
+  const alt = e ? zd.spawns?.chestSets?.[p.set!]?.[e[1]]?.[0] : undefined;
+  return (alt === undefined ? undefined : zd.chests?.[alt]) ?? p.chest;
+}
+
+/** Whether the zone's chest point `i` stands: it was never opened, or its respawn has run out. */
+export function chestUp(g: Game, zoneId: string, i: number): boolean {
+  return (g.player.spawnBack[zoneId]?.c[i]?.[0] ?? -Infinity) <= g.time;
+}
+
+/**
+ * A chest nobody's lock stops (#545): none of the locked ones is walked to or opened, whatever the hero can do. The one rule to change when the owner says who opens
+ * a footlocker (the lock's `pick` is a Rogue's Pick Lock, its `key` an item; none is modelled).
+ */
+export const chestOpens = (c: ChestDef): boolean => !c.lock;
+
+/** A chest point opened is away for a respawn rolled whole seconds between the dump's minimum and maximum (`g.rng.spawn`), and a set's point rolls which alternative comes back; it leaves its pool as a gathered node does. */
+export function openChestPoint(g: Game, zoneId: string, i: number): void {
+  const zd = zoneId === g.player.zone ? g.zoneDef() : zoneById(g.content, zoneId);
+  const p = zd ? chestPoints(zd)[i] : undefined;
+  if (!zd || !p) return;
+  const s = p.respawnS + g.rng.spawn.int(p.respawnMax - p.respawnS + 1);
+  const z = spawnZone(g.player, zoneId);
+  let alt = z.c[i]?.[1] ?? 0;
+  const set = p.set === undefined ? undefined : zd.spawns?.chestSets?.[p.set];
+  if (set?.length) alt = set.indexOf(g.rng.spawn.weighted(set, (a) => a[1]));
+  z.c[i] = [g.time + s * 1000, alt];
+  leavePool(g, zoneId, 'c', p);
+}
+
+/**
+ * The chest points the walked path `pts` passes within `route.chestYd` of (the player sees a chest: Classic has no tracking for them), in path order, that stand (up, in their
+ * pool) and that nobody's lock stops (`chestOpens`), none in `skip`. Never rolls a respawn, never writes a point's state.
+ */
+export function chestsAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<number>): Array<{ p: ChestPoint; chest: ChestDef }> {
+  if (!pts.length) return [];
+  const zd = g.zoneDef();
+  const out: Array<{ p: ChestPoint; chest: ChestDef; along: number }> = [];
+  for (const p of chestPoints(zd)) {
+    if (skip?.has(p.i) || !chestUp(g, zd.id, p.i) || !inPool(g, zd.id, 'c', p)) continue;
+    const chest = standingChest(g, zd, p);
+    if (!chestOpens(chest)) continue;
+    const { d, along } = nearestAlong(pts, p.at);
+    if (d <= R.chestYd) out.push({ p, chest, along });
+  }
+  return out.sort((a, b) => a.along - b.along || a.p.i - b.p.i);
+}
+
 /**
  * The node points the walked path `pts` passes within `trackYd` of, in path order, that the hero can gather (`gatherNodes`) and that stand (up, in their pool), none in `skip`:
  * the minimap shows them to a gatherer, so he walks to them. Never rolls a respawn, never writes a point's state.
@@ -280,18 +383,8 @@ export function nodesAlong(g: Game, pts: readonly Pt[], skip?: ReadonlySet<numbe
   const out: Array<{ p: NodePoint; along: number }> = [];
   for (const p of all) {
     if (!want.has(p.node.id) || skip?.has(p.i) || !nodeUp(g, zd.id, p.i) || !inPool(g, zd.id, 'n', p)) continue;
-    let best = Infinity;
-    let along = 0;
-    let walked = 0;
-    for (let s = 0; s < Math.max(1, pts.length - 1); s++) {
-      const a = pts[s];
-      const b = pts[s + 1] ?? a;
-      const seg = toSegment(p.at, a, b);
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (seg.d < best) [best, along] = [seg.d, walked + len * seg.t];
-      walked += len;
-    }
-    if (best <= R.trackYd) out.push({ p, along });
+    const { d, along } = nearestAlong(pts, p.at);
+    if (d <= R.trackYd) out.push({ p, along });
   }
   return out.sort((a, b) => a.along - b.along || a.p.i - b.p.i).map((o) => o.p);
 }

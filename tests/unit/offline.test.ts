@@ -253,7 +253,8 @@ describe('what runs in absence', () => {
 
   it('the professions: each one used or risen in, with what it gathered (the nodes, the corpses skinned), the totals beside', () => {
     const save = { ...HARD, professions: { mining: { skill: 60, max: 150 }, skinning: { skill: 130, max: 225 } } };
-    const g = new Game({ content: CONTENT, seed: 5, save });
+    // Seed 6 since #545 (5 before): the real chests moved the zone stream, and skinning is a handful of corpses in these two hours (0 at seed 5, 1 to 3 at the others).
+    const g = new Game({ content: CONTENT, seed: 6, save });
     const r = catchUp(g, 2 * H)!;
     const by = (id: string) => r.professions.find((x) => x.id === id);
     // Ashenvale has veins and beasts (skinning 130: the level-25 beasts' 125), both used; herbalism (not known) is not in the report.

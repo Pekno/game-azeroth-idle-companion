@@ -5,7 +5,6 @@
 import { CONFIG } from '../../src/sim/config.ts';
 import { grayLevel, recommendedGs, xpFactor } from '../../src/sim/levels.ts';
 import {
-  chestCoins,
   curve,
   eliteCoins,
   itemPrice,
@@ -118,7 +117,7 @@ export function mountFormulas(root: HTMLElement): { show(): void } {
 
     grid.append(
       lineChart({ title: 'Quest XP (questXpBase)', xLabel: 'quest level', yLabel: 'XP', xFormat: lvl, zero: true, series: [fn('questXpBase', questXpBase)] }),
-      lineChart({ title: 'Coins from a mob, an elite and a chest (copper)', xLabel: 'level', yLabel: 'copper', xFormat: lvl, zero: true, series: [fn('mob', (l) => curve(C.coins.mob, l)), fn('elite (eliteCoins)', eliteCoins), fn('chest (chestCoins)', chestCoins)] }),
+      lineChart({ title: 'Coins from a mob and an elite (copper)', xLabel: 'level', yLabel: 'copper', xFormat: lvl, zero: true, series: [fn('mob', (l) => curve(C.coins.mob, l)), fn('elite (eliteCoins)', eliteCoins)] }),
       lineChart({ title: 'Quest money (questMoney)', xLabel: 'quest level', yLabel: 'copper', xFormat: lvl, zero: true, series: [fn('questMoney', questMoney)] }),
       lineChart({ title: 'Recommended gear score (recommendedGs)', xLabel: 'level', yLabel: 'GS', xFormat: lvl, zero: true, series: [fn('recommendedGs', recommendedGs)] }),
     );

@@ -22,7 +22,7 @@ import { endOrder } from './order.ts';
 /*
  * The route of an outing as a list of stops (#481, step 4): where the hero goes, built from the quest log, never drawing from a stream and never
  * writing. The fights met on the way come from the spawn grid when the leg is planned (spawns.ts `meetAlong`); `extrasFor` is what a walk of so many
- * yards meets besides (a chest, a stranger, a rare, a resource node, enemy players), the draws the rolled track made per slot, per yard walked.
+ * yards meets besides (a stranger, a rare, a resource node, enemy players), the draws the rolled track made per slot, per yard walked.
  */
 
 const R = CONFIG.zone.route;
@@ -191,7 +191,7 @@ export function goalMet(g: Game): boolean {
 
 /** The route's shape as one string: its kinds, plans and spots, so that a rebuilt route is told from the one under way. */
 export const routeSig = (nodes: readonly OutingNode[]): string =>
-  nodes.map((n) => `${n.kind}${n.grind ? 'g' : ''}:${n.plan ? `${n.plan.quest}.${n.plan.name}` : ''}:${n.mob?.id ?? ''}:${n.node?.id ?? ''}:${n.at ? `${Math.round(n.at[0])},${Math.round(n.at[1])}` : ''}`).join('|');
+  nodes.map((n) => `${n.kind}${n.grind ? 'g' : ''}:${n.plan ? `${n.plan.quest}.${n.plan.name}` : ''}:${n.mob?.id ?? ''}:${n.node?.id ?? n.chest?.id ?? ''}:${n.at ? `${Math.round(n.at[0])},${Math.round(n.at[1])}` : ''}`).join('|');
 
 /** A count of rolls for an expected number: the whole part always, the rest by one chance. */
 function rolls(c: number, chance: (p: number) => boolean): number {
@@ -200,7 +200,7 @@ function rolls(c: number, chance: (p: number) => boolean): number {
 }
 
 /**
- * What a walk of `yd` yards meets besides the fights: the draws the rolled track made per slot,
+ * What a walk of `yd` yards meets besides the fights (the chests are the zone's real ones, spliced by walk.ts, not rolled): the draws the rolled track made per slot,
  * scaled to the yards (`yd / slotYd` slots), on the same streams and in the same order. A chance above 1 is several rolls. A place is not a slot: the
  * extras are per yard walked, not per fight met, so the aggro rule moves none of their rates.
  */
@@ -210,9 +210,7 @@ export function extrasFor(g: Game, yd: number): OutingNode[] {
   const slots = yd / R.slotYd;
   const r = g.rng.zone;
   const zd = g.zoneDef();
-  for (const [kind, chance] of [['chest', T.chest], ['adventurer', T.adventurer]] as const) {
-    for (let k = rolls((chance / T.per) * slots, (p) => r.chance(p)); k > 0; k--) out.push({ kind });
-  }
+  for (let k = rolls((T.adventurer / T.per) * slots, (p) => r.chance(p)); k > 0; k--) out.push({ kind: 'adventurer' });
   const share = nodeShare(zd);
   // A zone with node points has its nodes where they grow (walkLeg splices them): no node is rolled for the scenery or the gatherer.
   const placed = nodePoints(zd).length > 0;

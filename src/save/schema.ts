@@ -448,6 +448,8 @@ export interface OutingNodeSave {
   point?: number;
   /** A `node` step's node, by its id (`node:<entry>@<zone>`): added without a version bump (2026-11-02); a node step without it is no outing. */
   node?: string;
+  /** A `chest` step's chest, by its id (`chest:<entry>@<zone>`, #545): added without a bump; a chest step without it (an old save's rolled one) is no outing. */
+  chest?: string;
   /** A `pvp` step's enemy players (1-3: name, race, class, gender, role, level, gear share, ganker): added without a version bump (2026-11-03); a pvp step without them is no outing. */
   pvp?: PvpEnemy[];
   /** A `pvp` step the chat has announced (it came within view). */

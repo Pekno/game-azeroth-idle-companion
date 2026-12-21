@@ -72,6 +72,11 @@ export function outingV4(raw: unknown): OutingSave | null {
       if (typeof n.node !== 'string' || !n.node) return null;
       node.node = n.node;
     }
+    // A chest step is its chest (#545): the real chests are the zone's own; one rolled (an old save's) leaves no outing to resume.
+    if (node.kind === 'chest') {
+      if (typeof n.chest !== 'string' || !n.chest) return null;
+      node.chest = n.chest.slice(0, 80);
+    }
     // A PvP step is its enemies: 1 to 3 of them, each whole, else there is nothing to fight and no outing.
     if (node.kind === 'pvp') {
       const foes = pvpEnemies(n.pvp);

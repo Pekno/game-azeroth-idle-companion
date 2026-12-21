@@ -61,6 +61,7 @@ export function outingSave(g: Game): OutingSave {
     if (n.pvp) s.pvp = n.pvp.map((e) => ({ ...e }));
     if (n.revealed) s.revealed = true;
     if (n.node) s.node = n.node.id;
+    if (n.chest) s.chest = n.chest.id;
     if (n.ready) s.ready = true;
     if (n.meals) s.meals = n.meals;
     if (n.done) s.done = true;
@@ -145,6 +146,12 @@ function trackOf(g: Game, zd: ZoneDef, s: OutingSave): { track: OutingNode[] } |
       const def = zd.nodes.find((x) => x.id === n.node);
       if (!def) return null;
       node.node = def;
+    }
+    // A chest step finds its chest again in the zone's: a rolled one of an old save (none) or one the zone lost makes it a new outing.
+    if (n.kind === 'chest') {
+      const def = zd.chests?.find((x) => x.id === n.chest);
+      if (!def) return null;
+      node.chest = def;
     }
     // A PvP step finds its enemies' race and class in the world: an old save's pair the world lost makes it a new outing.
     if (n.kind === 'pvp') {
