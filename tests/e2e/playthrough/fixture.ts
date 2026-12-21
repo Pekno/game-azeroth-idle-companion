@@ -127,6 +127,35 @@ export const inZone = (page: Page) => expect(page.locator('#tracker')).toContain
 
 export const setSpeed = (page: Page, v: number) => page.evaluate((s) => (window as any).__ga.setSpeed(s), v);
 
+/**
+ * Plays the game, frozen at speed 0, in steps of `stepMs` until `until(game)` holds, and leaves it frozen on that tick. For a phase that lasts a few seconds of game
+ * (an enemy player's approach, a fight, a walk between two): at ×4 or ×8 the loop plays each frame's real time in steps of 5 s with nothing looked at between, so a frame
+ * a starved runner makes late steps over the whole phase. `until` is read in the page: it takes the game and `arg` (JSON) and closes over nothing.
+ */
+export const playUntil = (page: Page, until: (game: any, arg: any) => boolean, arg: unknown = null, maxMs = 600_000, stepMs = 50) =>
+  page.evaluate(async ({ src, arg, maxMs, stepMs }) => {
+    const ga = (window as any).__ga;
+    const done = (0, eval)(`(${src})`) as (game: unknown, arg: unknown) => boolean;
+    ga.setSpeed(0);
+    let played = 0;
+    while (!done(ga.game, arg)) {
+      if (played >= maxMs) throw new Error(`playUntil: ${src} never held in ${maxMs} ms of game`);
+      // A second of game, then a frame: the loop drains the sim's events and draws.
+      for (let i = 0; i < 20 && !done(ga.game, arg); i++, played += stepMs) ga.game.advance(stepMs);
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+  }, { src: until.toString(), arg, maxMs, stepMs });
+
+/**
+ * The queued battleground's wait ends and its proposal shows, the game frozen on its first tick: it lasts 12 s of game, 1.5 s at ×8, which a loaded runner spent between
+ * seeing the veil and clicking « Entrer ». The caller clicks the pin (the answer is taken at once) and then sets the speed.
+ */
+export const bgProposal = async (page: Page) => {
+  await page.evaluate(() => { (window as any).__ga.game.bgQueue.left = 0; });
+  await playUntil(page, (g) => g.bgQueue?.phase === 'prop');
+  await expect(page.locator('#veil .pready')).toBeVisible();
+};
+
 /** The Town's street at night (the walk takes the road's pace, 8 s at most, in real time at any speed; the timeout adds a margin): until the hero stands before whoever's tab is open (the street no longer scrolls), for the screenshots. */
 export const onStage = (page: Page) =>
   expect.poll(() => page.evaluate(async () => {

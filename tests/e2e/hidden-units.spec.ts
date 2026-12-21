@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { watchErrors, boot, awaySave, inZone, setSpeed, SHOTS, pvpSave } from './playthrough/fixture.ts';
+import { watchErrors, boot, awaySave, inZone, playUntil, setSpeed, SHOTS, pvpSave } from './playthrough/fixture.ts';
 
 // Hidden, a character is drawn see-through: the screenshots show it (render/zone-scene.ts, HIDDEN_ALPHA).
 for (const [race, cls, line, level, zone] of [['humain', 'Voleur', 'Stealth', 20, 'zone:10'], ['tauren', 'Druide', 'Prowl', 40, 'zone:405']] as const) {
@@ -24,10 +24,9 @@ for (const [race, cls, line, level, zone] of [['humain', 'Voleur', 'Stealth', 20
     // (The chat would cover the partners' slots.)
     await page.addStyleTag({ content: '#chatbox{visibility:hidden}' });
     const freezeAt = async (phases: string[]) => {
-      // (×8: the walk to the first camp is the real one of #285, a minute or more of game time; the phase waited for lasts long enough to freeze on at this speed.)
-      await setSpeed(page, 8);
-      await page.waitForFunction((ps) => ps.includes((window as any).__ga.game.zone.phase), phases, { polling: 16, timeout: 60_000 });
-      await setSpeed(page, 0);
+      // (Played in steps, frozen: the walk to the first camp is the real one of #285, a minute or more of game time, and a phase waited for lasts a few seconds,
+      // which a late frame at ×8 plays whole, 5 s a step, with nothing looked at between.)
+      await playUntil(page, (g, ps) => ps.includes(g.zone.phase), phases);
       await page.waitForTimeout(150);
     };
     // Running at the monster, not yet seen: all who hide are see-through, the mage solid.

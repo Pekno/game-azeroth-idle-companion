@@ -174,13 +174,12 @@ test('migrates a prototype v2 save', async ({ page }) => {
   // the window's countdown waits), « Arrêter » ends it, « Réinitialiser » puts the try away in the earlier ones.
   await town.locator('.ftabs .ftab[data-tab="dummy"]').click();
   await expect(town.locator('.qscroll.tbody')).toContainText('Niveau du mannequin');
-  await expect(town.locator('.ftabs')).toBeVisible();
-  // (All nine tabs sit under the frame.)
+  await expect(town.locator('.ftabs')).toHaveCount(2);
+  // (All the tabs sit under the frame, on two rows past seven: #521.)
   const tabsFit = await page.evaluate(() => {
-    const f = document.querySelector('#wTown .ftabs')!.getBoundingClientRect();
     const w = document.querySelector('#wTown')!.getBoundingClientRect();
-    const last = document.querySelector('#wTown .ftab[data-tab="dummy"]')!.getBoundingClientRect();
-    return last.right <= w.right + 1 && f.left >= w.left - 1;
+    const tabs = [...document.querySelectorAll('#wTown .ftabs .ftab')].map((t) => t.getBoundingClientRect());
+    return tabs.length > 7 && tabs.every((t) => t.width > 0 && t.left >= w.left - 1 && t.right <= w.right + 1);
   });
   expect(tabsFit).toBe(true);
   await setSpeed(page, 4);

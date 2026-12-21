@@ -67,3 +67,38 @@ test('gathers on the road: a Copper Vein mined, the Métiers tab', async ({ page
   // « after the kill’s window: a cast per corpse, a second pile of skin, the count, the step on ». The loot window it opens is the mining half's.)
   expect(errors).toEqual([]);
 });
+
+for (const w of [1152, 1512]) {
+  test(`hovering a mark of the minimap names it, a click still opens the map, at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': gatherSave() });
+    await inZone(page);
+    await setSpeed(page, 0);
+    // A miner sees the veins round him: a first sweep of the round map finds the pixel that names one, then the real pointer goes there (#539).
+    const spot = await page.evaluate(() => {
+      const el = document.getElementById('mm')!;
+      const r = el.getBoundingClientRect();
+      const tip = document.getElementById('tip')!;
+      for (let y = 0; y < r.height; y += 2) for (let x = 0; x < r.width; x += 2) {
+        el.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + x, clientY: r.top + y, bubbles: true }));
+        if (!tip.hidden && /Vein/.test(tip.textContent!)) return [r.left + x, r.top + y];
+      }
+      return null;
+    });
+    expect(spot).not.toBeNull();
+    await page.mouse.move(5, 5);
+    await page.mouse.move(spot![0], spot![1]);
+    const tip = page.locator('#tip');
+    const named = (await tip.isVisible()) ? await tip.innerText() : '';
+    expect(named).toContain('Copper Vein');
+    expect(named).toContain('de toi');
+    await page.screenshot({ path: `${SHOTS}/01-minimap-tip-${w}.png` });
+    // Off the map the tip goes, and a click still opens the world map (no mark takes an order there).
+    await page.mouse.move(5, 5);
+    await expect(tip).toBeHidden();
+    await page.locator('#mm').click();
+    await expect(page.locator('#wMap')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}

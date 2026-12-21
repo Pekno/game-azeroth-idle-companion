@@ -38,10 +38,18 @@ async function shots(page: Page, name: string): Promise<void> {
     await page.waitForTimeout(300);
     const m = await page.evaluate(() => {
       const win = document.querySelector('#wTown')!.getBoundingClientRect();
-      const tabs = [...document.querySelectorAll('#wTown .ftabs .ftab')].map((t) => t.getBoundingClientRect());
-      return { n: tabs.length, left: Math.min(...tabs.map((t) => t.left)) - win.left, right: win.right - Math.max(...tabs.map((t) => t.right)) };
+      const btns = [...document.querySelectorAll<HTMLElement>('#wTown .ftabs .ftab')];
+      const tabs = btns.map((t) => t.getBoundingClientRect());
+      // Each label's own box (the art's caps of two tabs may overlap, their words never): whole inside its own tab, and clear of every other label.
+      const words = btns.map((t) => { const r = document.createRange(); r.selectNodeContents(t.firstChild!); return r.getBoundingClientRect(); });
+      const touching = words.flatMap((a, i) => words.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
+      const outside = words.filter((a, i) => a.left < tabs[i].left || a.right > tabs[i].right).length;
+      return { n: tabs.length, rows: new Set(tabs.map((t) => Math.round(t.top))).size, touching, outside, left: Math.min(...tabs.map((t) => t.left)) - win.left, right: win.right - Math.max(...tabs.map((t) => t.right)) };
     });
     expect(m.n).toBe(10);
+    // Ten tabs go on two rows, every label whole and clear of the next (#521).
+    expect(m.rows).toBe(2);
+    expect(m).toMatchObject({ touching: 0, outside: 0 });
     expect(m.left).toBeGreaterThanOrEqual(-1);
     expect(m.right).toBeGreaterThanOrEqual(-1);
     await page.mouse.move(5, 5);

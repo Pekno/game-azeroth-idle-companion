@@ -64,5 +64,6 @@
 .tframed .ftabs{left:8px;right:0;gap:0}
 .tframed .ftabs .cat.ftab{position:relative;padding-left:1px;padding-right:1px;font-size:11px;min-width:0;white-space:nowrap}
 .tframed .ftabs .cat.ftab+.cat.ftab{margin-left:-11px}
+.tframed .ftabs.row2{margin-top:calc(var(--ftab-h) - 3px)}
 .tframed .ftab .tdot{position:absolute;right:-8px;top:4px;width:7px;height:7px;border-radius:50%;background:#e0564a;border:1px solid #000}
 .tframed .ftab .tdot.gold{background:#ffd36b}

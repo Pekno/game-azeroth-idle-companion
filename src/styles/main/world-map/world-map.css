@@ -63,6 +63,7 @@
 /* The route's legend row (#481): four items that wrap onto a second line at 1152 instead of being cut. */
 .mzl2.mzroute{flex-wrap:wrap;row-gap:0}
 .mzl2.mzroute>span:last-child{overflow:visible;white-space:nowrap}
+.wmk.moment{filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000)}
 .wmk.go{cursor:pointer}
 .wmk.go:hover{filter:drop-shadow(0 0 3px #ffd36b)}
 .wmk.ordered{outline:2px solid #ffd36b;outline-offset:2px;border-radius:50%}

@@ -6,6 +6,7 @@ import { sideOf } from '../sim/zone/walk.ts';
 import { routeLine, routeMetNodes } from '../sim/zone/stops.ts';
 import { momentsAhead } from '../sim/zone/moments.ts';
 import { CONFIG } from '../sim/config.ts';
+import { minimapHits } from '../render/minimap.ts';
 import { destination, heroPlace, metresText, pathNote, pictureStep, placeOn, walkLine, zoneMapMarks, MARK_NAME, type MapMark, type MarkKind, type SegKind } from '../render/zone-marks.ts';
 import type { App } from './types.ts';
 import { esc, imTall, imWhole, TONE } from './kit.ts';
@@ -133,8 +134,8 @@ function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
   return [...quests, ...met, ...moments, ...zoneFlights(app, zd), ...zoneDocks(app, zd)];
 }
 
-/** Each kind's height on the picture (screen pixels). */
-const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 16, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14, dock: 16, met: 12, moment: 14 };
+/** Each kind's height on the picture (screen pixels; an icon is drawn at a whole multiple of its own side, so the 10-px star is drawn at 20: at 14 it came out 10 and was lost on the green map, #531). */
+const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 16, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14, dock: 16, met: 12, moment: 20 };
 /** The destination's icon, a little bigger than the marks it may sit on. */
 const DEST_PX = 18;
 
@@ -150,7 +151,7 @@ const icon = (id: string, px: number): string =>
   id.startsWith('dock:') ? dockIcon(id.slice(5) as DockKind, px) : id === 'questAvailable' || id === 'questComplete' || id === 'questIncomplete' ? imTall(id, px) : imWhole(id, px);
 
 /** The tooltip of a mark: its title, its lines, and how far it is from the hero. */
-function markTip(app: App, m: MapMark, lines: readonly string[] = m.lines): string {
+export function markTip(app: App, m: Pick<MapMark, 'title' | 'lines' | 'at'>, lines: readonly string[] = m.lines): string {
   const here = heroPlace(app.game)?.at;
   const d = here ? Math.hypot(here[0] - m.at[0], here[1] - m.at[1]) : null;
   return (
@@ -429,6 +430,43 @@ export function legendHTML(app: App): string {
   const dk = dockLegend(app, place.at);
   if (dk) lines.push(row(dk.ic, dk.text).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   return lines.join('');
+}
+
+/** The smallest hover area of a minimap mark, in screen pixels (the nodes' icons are 10 px tall). */
+const MINIMAP_HIT_PX = 12;
+
+/**
+ * Hovering a mark of the minimap names it in the zone map's tooltip (#539): the marks the last frame drew are the hover areas (`minimapHits`, tested on the pointer's
+ * place, so nothing is rebuilt as the hero moves and a click goes to the canvas as before: the minimap gives no order, #494).
+ */
+export function initMinimapTips(app: App): void {
+  const mm = document.getElementById('mm');
+  if (!mm) return;
+  let on = '';
+  mm.addEventListener('pointermove', (e) => {
+    const { hits, px } = minimapHits();
+    const r = mm.getBoundingClientRect();
+    // The canvas sits inside the 3-px border, shown 112 px wide under the screen's scale.
+    const s = r.width / mm.offsetWidth;
+    const k = px / mm.clientWidth;
+    const x = ((e.clientX - r.left) / s - mm.clientLeft) * k;
+    const y = ((e.clientY - r.top) / s - mm.clientTop) * k;
+    const reach = (MINIMAP_HIT_PX / 2) * k;
+    let hit = null;
+    for (let i = hits.length - 1; i >= 0 && !hit; i--) {
+      const h = hits[i];
+      if (Math.abs(x - h.x) <= Math.max(h.w / 2, reach) && Math.abs(y - h.y) <= Math.max(h.h / 2, reach)) hit = h;
+    }
+    const key = hit ? `${hit.tip.title}|${hit.tip.at}` : '';
+    if (key === on) return;
+    on = key;
+    if (hit) placeTip(markTip(app, hit.tip), mm);
+    else hideTip();
+  });
+  mm.addEventListener('pointerleave', () => {
+    if (on) hideTip();
+    on = '';
+  });
 }
 
 /** A logout tears the screen down (ui/life.ts). */
