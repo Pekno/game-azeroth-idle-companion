@@ -42,4 +42,21 @@ describe('road moment view', () => {
     expect(v.countdown).toBe('Continuer dans 6 s');
     expect(v.pct).toBe(75);
   });
+  it('reads the wave 2 moments, the default last', () => {
+    const help: RoadMoment = { id: 4, kind: 'help', step: 1, name: 'Defias Thug', defaultPick: 'on', t: 0, dur: 10_000, options: [opt('on', 'Continuer', 0, 0), opt('help', 'Aider', 0, 2, 'monstre, 90 XP')] };
+    const v = roadMomentView(help)!;
+    expect(v.line).toBe('Un aventurier se bat contre Defias Thug.');
+    expect(v.options.map((o) => o.label)).toEqual(['Aider', 'Continuer']);
+    expect(v.options[0].pips).toBe('▮▮▯');
+    const giver: RoadMoment = { id: 5, kind: 'giver', step: 1, name: 'Marshal McBride', defaultPick: 'on', t: 0, dur: 8000, options: [opt('on', 'Continuer', 0, 0), opt('take', 'Prendre la quête', 9000, 0, '« Kobold Camp » 250 XP')] };
+    const g = roadMomentView(giver)!;
+    expect(g.line).toBe('Marshal McBride a une quête pour toi.');
+    expect(g.options[1]).toMatchObject({ label: 'Continuer', isDefault: true });
+    const hurt: RoadMoment = { id: 6, kind: 'hurt', step: 1, name: 'blessé', defaultPick: 'rest', t: 0, dur: 8000, options: [opt('push', 'Continuer', 0, 2, 'évite ~30 s de repos'), opt('rest', 'Se reposer', 30_000, 0)] };
+    const h = roadMomentView(hurt, null, { hp: 41.6, mana: 80 })!;
+    expect(h.line).toBe('Tu arrives blessé (42 % de vie).');
+    expect(h.options.map((o) => o.label)).toEqual(['Continuer', 'Se reposer']);
+    expect(h.options[1].isDefault).toBe(true);
+    expect(roadMomentView({ ...hurt, name: 'à court de mana' }, null, { hp: 90, mana: 20 })!.line).toBe('Tu arrives à court de mana (20 %).');
+  });
 });
