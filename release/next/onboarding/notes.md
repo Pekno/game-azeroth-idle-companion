@@ -50,9 +50,11 @@ Closes #553
 - Found by the testers, already so on `main`, not changed here: the queue's wait estimate shows only in the eye's tooltip; the penalty of fighting without food is said in the chat alone; the calendar's type list cuts « Soirée JcJ »; a level-20 guild can plan a level-60 raid; the micro buttons keep the browser's own tooltip beside the game's.
 - In a dungeon the group ends a fight standing over the fallen, and the meter or the party frames can cover a body at the scene's edge: a sparkling body is not always in the clear, as on the road it is.
 - A lesson that comes up over a window (not a popup) as the player reaches for a control still takes that click: the bubble's button flashes, the control is not pressed.
+- For the cut: three player lines `main` holds, not released yet, describe the bubbles this branch removes (`auto-travel`: the map's second hint and the bubble off the zones' list; `monsters-follow-ups`: the auto-travel bubble level with its box, #542). A landing may not edit a fragment `main` holds: leave them out of the version's entry; the map's lesson shows the box.
 
 ## Measured
 
+- Caught up with `main` at `5da0460f`: conflicts in `src/ui/town.ts` (its two rows of tabs kept, with the new tabs' glow), `docs/ui/tips.md` and `docs/commands/e2e.md`; `tip-hints.ts` and `tips.spec.ts` stay deleted, #542's fix going with the bubble it placed. The figures below are from before it; the gates ran again on the new base.
 - `tsc` on both configs: clean. Unit tests: 457 files, 7,293 tests, green.
 - The whole e2e on a fresh build (6 workers, 14.7 min): 299 tests, all green (`dungeon-loot.spec.ts` is the new one). In the run before the loot pointer, `story-windows.spec.ts` failed once at its flight step (the click that cancels a trip on the hero's own flight master left the map open, a redraw the step already retries its hover for) and passed 3 times out of 3 alone.
 - Of them `lessons.spec.ts` is 108 tests (the 54 lessons at 1152 and 1512 wide) and `lessons-flow.spec.ts` 6.
