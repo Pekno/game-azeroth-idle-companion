@@ -159,7 +159,17 @@ for (const w of [1152, 1512]) {
     await expect(page.locator('#wmmk')).toBeVisible();
     await expect(page.locator('#wmleg')).toContainText('moment');
     await page.waitForTimeout(500);
+    // The ★ is on the map (a mark of kind moment), and its tooltip names the rare and says how far it is.
+    const star = page.locator('#wmmk .wmk.moment');
+    await expect(star).toHaveCount(1);
+    await star.hover();
+    await expect(page.locator('#tip')).toContainText(rare.name);
+    await expect(page.locator('#tip')).toContainText('de toi');
     await page.screenshot({ path: `${SHOTS}/road-moments-map-${w}.png` });
+    // Once the outing's budget is spent the star goes (the legend keeps no « moment » either).
+    await page.evaluate(() => { const z = (window as any).__ga.game.zone; z.roads.raised = 99; });
+    await expect(star).toHaveCount(0);
+    await expect(page.locator('#wmleg')).not.toContainText('moment');
     expect(errors).toEqual([]);
   });
 }

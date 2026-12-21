@@ -1657,7 +1657,10 @@ function townFramed(app: App, f: Art): string {
   const tabs = openTabs(g).map(
     ([t, label]) =>
       `<button class="cat ftab${tab === t ? ' on' : ''}" data-act="townTab" data-tab="${t}" role="tab" aria-selected="${tab === t}" title="${esc(doorText(doorStatus(g, t)))}">${label}${dots[t]}</button>`,
-  ).join('');
+  );
+  // A capital's ten tabs do not fit one row at 1152 wide: past seven they go on two rows (the half of them each), never a shortened label.
+  const rows = tabs.length > 7 ? [tabs.slice(0, Math.ceil(tabs.length / 2)), tabs.slice(Math.ceil(tabs.length / 2))] : [tabs];
+  const tabRows = rows.map((r, i) => `<div class="ftabs${i ? ' row2' : ''}" role="tablist" style="top:${f.height * K - 9}px">${r.join('')}</div>`).join('');
   // The restock's strip: the foot's dark part, a little under the goods, down to the plate.
   const [fx, fy, fw] = A.foot;
   const strip: Rect = [fx + 4, fy + 4, fw - 8, A.plate[1] - fy - 6];
@@ -1679,7 +1682,7 @@ function townFramed(app: App, f: Art): string {
     body +
     `<div class="mbarp" style="${at(A.plate)}" title="${esc(COUNT_TIP)}"><i id="shopbar"></i><span class="scount">${countText(g, g.zone.shop?.t ?? 0)}</span></div>` +
     `<div class="mmoney" style="${at(A.money)}">${coins(g.player.gold, true)}</div>` +
-    `<div class="ftabs" role="tablist" style="top:${f.height * K - 9}px">${tabs}</div>`
+    tabRows
   );
 }
 

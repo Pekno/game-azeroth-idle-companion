@@ -11,7 +11,7 @@ import { type Ctx2D } from './pixel.ts';
 import { heroWorld } from './scene-zone.ts';
 import { routeLine, routeMet } from '../sim/zone/stops.ts';
 import { nearNodes } from '../sim/zone/spawns.ts';
-import { destination, heroPlace, pictureStep, placeOn, zoneMapMarks, type HeroPlace, type Pt, type SegKind } from './zone-marks.ts';
+import { destination, heroPlace, MARK_NAME, pictureStep, placeOn, walkLine, zoneMapMarks, type HeroPlace, type MapMark, type Pt, type SegKind } from './zone-marks.ts';
 
 /** The minimap canvas's side: 3 canvas pixels per minimap pixel (56 × 3), smoothed and shown in its 112-px box. */
 export const MINIMAP_PX = 168;
@@ -91,12 +91,30 @@ function drawArrow(c: Ctx2D, k: number, ghost: boolean, casting: boolean): void 
 /** Each kind of mark's height in screen pixels on the minimap (the client's own icons, a little smaller than its tracking markers: the minimap here is 112 px). */
 const MARK_H: Record<string, number> = { inn: 12, flight: 12, vendor: 10, giver: 16, ender: 16, incomplete: 16, objective: 10, dest: 14, node: 10 };
 
-/** An icon of the client's, centred on a canvas point, `h` screen pixels tall (a minimap pixel is 2 screen pixels: `k` canvas pixels the picture's pixel, `k / 2` a screen pixel). */
-function icon(c: Ctx2D, id: string, x: number, y: number, h: number, k: number): void {
+/** What a hover on a drawn mark says (the zone map's tooltip, ui/map-marks.ts `markTip`): its title, its lines and where it stands in the world. */
+export type MarkTip = Pick<MapMark, 'title' | 'lines' | 'at'>;
+/** A mark as the last frame drew it: its box in canvas pixels, and its tip. */
+export interface MinimapHit {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  tip: MarkTip;
+}
+let hits: MinimapHit[] = [];
+let hitsPx = 0;
+/** The marks the last frame drew, bottom to top, and the canvas's side they are measured in (hover only: the minimap gives no order, #494). */
+export function minimapHits(): { hits: readonly MinimapHit[]; px: number } {
+  return { hits, px: hitsPx };
+}
+
+/** An icon of the client's, centred on a canvas point, `h` screen pixels tall (a minimap pixel is 2 screen pixels: `k` canvas pixels the picture's pixel, `k / 2` a screen pixel); `tip` makes it a hover area. */
+function icon(c: Ctx2D, id: string, x: number, y: number, h: number, k: number, tip?: MarkTip): void {
   const img = uiTwinCanvas(id);
   const hh = (h * k) / 2;
   const w = (hh * uiIconSide(id)) / uiIconHeight(id);
   c.drawImage(img, x - w / 2, y - hh / 2, w, hh);
+  if (tip) hits.push({ x, y, w, h: hh, tip });
 }
 
 /** A path in canvas pixels cut where it first leaves the circle of radius `rim` round `mid` (the point on the rim added); `out` when it left. */
@@ -192,13 +210,13 @@ function drawQuestMarks(c: Ctx2D, game: Game, box: readonly number[], at: [numbe
   c.imageSmoothingQuality = 'high';
   c.shadowColor = 'rgba(0,0,0,.95)';
   c.shadowBlur = k;
-  const all = zoneMapMarks(game).filter((m) => m.ic && (QUEST_KINDS.includes(m.kind) || m.kind === GREY_KIND)).map((m) => ({ kind: m.kind, ic: m.ic as string, x: to(m.at)[0], y: to(m.at)[1] }));
+  const all = zoneMapMarks(game).filter((m) => m.ic && (QUEST_KINDS.includes(m.kind) || m.kind === GREY_KIND)).map((m) => ({ kind: m.kind, ic: m.ic as string, x: to(m.at)[0], y: to(m.at)[1], tip: m }));
   const inside = mid * 0.92;
   const shown = [...all.filter((m) => Math.hypot(m.x - mid, m.y - mid) <= inside), ...rimPins(all, mid, inside, mid * 0.8)];
   // The grey « ? » first (under), the « ? » last: a hand-in outranks an offer, and both a quest still held, where they stand together.
   const rank = (kind: string): number => (kind === GREY_KIND ? 0 : kind === 'giver' ? 1 : 2);
   shown.sort((a, b) => rank(a.kind) - rank(b.kind));
-  for (const m of shown) icon(c, m.ic, m.x, m.y, MARK_H[m.kind], k);
+  for (const m of shown) icon(c, m.ic, m.x, m.y, MARK_H[m.kind], k, m.tip);
   c.shadowColor = 'transparent';
   c.shadowBlur = 0;
   c.imageSmoothingEnabled = smooth;
@@ -212,7 +230,7 @@ function drawNodes(c: Ctx2D, game: Game, to: (p: readonly number[]) => [number, 
   for (const { p, prof } of nearNodes(game)) {
     const [x, y] = to(p.at);
     if (Math.hypot(x - mid, y - mid) > mid * 0.92) continue;
-    icon(c, NODE_ICON[prof], x, y, MARK_H.node, k);
+    icon(c, NODE_ICON[prof], x, y, MARK_H.node, k, { title: p.node.name, lines: [prof === 'mining' ? 'Filon' : 'Herbe'], at: p.at });
   }
 }
 
@@ -239,7 +257,7 @@ function drawRoute(c: Ctx2D, game: Game, to: (p: readonly number[]) => [number, 
   c.stroke();
   for (const p of routeMet(game)) {
     const [x, y] = to(p);
-    if (Math.hypot(x - mid, y - mid) <= rim) icon(c, 'objPack', x, y, MARK_H.objective, k);
+    if (Math.hypot(x - mid, y - mid) <= rim) icon(c, 'objPack', x, y, MARK_H.objective, k, { title: MARK_NAME.met, lines: ['Un monstre te voit passer ici.'], at: p });
   }
   c.restore();
 }
@@ -280,9 +298,9 @@ function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, nu
     if (!m.ic || m.kind === 'graveyard' || m.kind === GREY_KIND || QUEST_KINDS.includes(m.kind)) continue;
     const [x, y] = to(m.at);
     if (Math.hypot(x - mid, y - mid) > mid * 0.92) continue;
-    icon(c, m.ic, x, y, MARK_H[m.kind], k);
+    icon(c, m.ic, x, y, MARK_H[m.kind], k, m);
   }
-  if (dest?.ic && held) icon(c, dest.ic, held[0], held[1], MARK_H.dest, k);
+  if (dest?.ic && held) icon(c, dest.ic, held[0], held[1], MARK_H.dest, k, { title: 'Destination', lines: [walkLine({ ...dest.walk, seg: undefined })], at: dest.at });
   c.imageSmoothingEnabled = smooth;
 }
 
@@ -351,6 +369,7 @@ export function roadMap(game: Game, road: string | null): RoadMap | null {
  */
 export function drawMinimap(c: Ctx2D, game: Game, fog: Fog | null, road: string | null = null): void {
   arrow.on = false;
+  hits = [];
   const r = game.run;
   const dungeon = game.mode === 'dungeon' && !!r && !!fog;
   // The canvas is MINIMAP_PX either way (the zone's picture sets its own density, 3 in the client's maps), smoothed, shown in 112 px.
@@ -361,6 +380,7 @@ export function drawMinimap(c: Ctx2D, game: Game, fog: Fog | null, road: string 
   const k = minimapDensity(pic ? pic.naturalWidth : null, art(id).width);
   if (c.canvas.width !== 56 * k) c.canvas.width = c.canvas.height = 56 * k;
   c.canvas.classList.add('wnat');
+  hitsPx = c.canvas.width;
   c.clearRect(0, 0, c.canvas.width, c.canvas.height);
   if (dungeon && r && fog) {
     c.fillStyle = '#07060b';
