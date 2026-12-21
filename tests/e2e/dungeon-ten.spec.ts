@@ -44,8 +44,13 @@ test('Upper Blackrock Spire is queued and played with ten', async ({ page }) => 
 
   // The proposal: ten ready marks.
   await page.evaluate(() => (window as any).__ga.setSpeed(8));
-  await expect(page.locator('#pin')).toBeVisible({ timeout: 120_000 });
-  await page.evaluate(() => (window as any).__ga.setSpeed(1));
+  // It lasts 12 s of game, 1.5 s at x8, less than a loaded runner takes to see it and click: the game is frozen in the page on the frame it comes.
+  await page.waitForFunction(() => {
+    const ga = (window as any).__ga;
+    if (ga.game.queue?.phase !== 'prop') return false;
+    ga.setSpeed(0);
+    return true;
+  }, undefined, { timeout: 120_000, polling: 'raf' });
   await page.locator('#pin').click();
   await expect(page.locator('.lfgdmate')).toHaveCount(10);
   await page.screenshot({ path: `${SHOTS}/23-ten-proposal.png` });
