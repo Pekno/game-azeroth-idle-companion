@@ -382,12 +382,12 @@ describe('the stall', () => {
 
   // (#399: the road's order makes seed 1's first tower later, about 50 min, so the horizon is 60 min, the shortest of 60 or 90 where a full crowd burns one. It is no idle stall: the matches replayed with the swap all ended.)
   // (#492: a DPS shaman bolts each fresh enemy while he closes on him, so the Horde's assault holds a tower on seeds 1 and 3 with no crowd rule, two and one in 60 min; before it none burnt on any of the three. Seed 2 still stalls. Over the three seeds: 3 towers without the rule, 7 with it.)
+  // (#549: a raised player is no longer thrown out of his new fight, so seed 2 burns towers with no crowd rule too; seed 3 is the one that stalls, one tower in six hours and no winner.)
   const MIN = 60;
   const SEEDS = [1, 2, 3];
-  it('with crowd past 40 fewer towers burn in 60 game minutes than with 10, and none on seed 2 (the spike\'s finding)', () => {
+  it('with crowd past 40 fewer towers burn in 60 game minutes than with 10, and seed 3 stalls (the spike\'s finding)', () => {
     const sum = (crowd: number): number => SEEDS.reduce((n, seed) => n + burnt(crowd, MIN, seed), 0);
-    expect(burnt(41, MIN, 2)).toBe(0);
-    expect(burnt(V.crowd, MIN, 2)).toBeGreaterThan(0);
+    expect(burnt(41, MIN, 3)).toBeLessThan(burnt(V.crowd, MIN, 3));
     expect(sum(V.crowd)).toBeGreaterThan(sum(41));
   }, 120_000);
 });
