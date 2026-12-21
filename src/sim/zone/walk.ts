@@ -303,6 +303,8 @@ function planStop(g: Game): WalkLeg {
   if (!node || node.failed) return flat(g, 'fight', step);
   switch (node.kind) {
     case 'fight': {
+      // The stranger's attackers (a road moment's « Aider »): fought where the stranger stands, no walk.
+      if (node.help) return flat(g, 'fight', step);
       // A fight with a place (a grind's camp, a point met on the way) walks there; one with none draws among the monsters near the hero.
       if (node.at) return legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], P.walkYards, node.mob ? { mob: node.mob } : {}) ?? flat(g, 'fight', step);
       const pull = pullFrom(g, from);

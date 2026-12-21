@@ -168,6 +168,8 @@ export interface RoadMoment {
   waitUntil?: number;
   /** A giver moment's quest, by its dump entry id (wave 2, issue #532). */
   quest?: string;
+  /** A help moment's attacker, by monster id (wave 2, issue #532). */
+  mob?: string;
 }
 
 /** What a click on a mark of the zone map orders (issue #500): a giver's quests to take, a hand-in, a quest's objective, a camp of the route, a rare, a town. */
