@@ -421,7 +421,7 @@ describe('a node step', () => {
     // (A route's extras are drawn per yard walked: `YD` is thirty of the old rolled slots.)
     let nodes = 0;
     for (let seed = 1; seed <= 60; seed++) {
-      for (const n of extrasFor(heroAt(seed, {}), YD, 0).filter((x) => x.kind === 'node')) {
+      for (const n of extrasFor(heroAt(seed, {}), YD).filter((x) => x.kind === 'node')) {
         nodes++;
         expect(ZD.nodes).toContain(n.node);
       }
@@ -450,7 +450,7 @@ describe('a node step', () => {
   describe('the gatherer\'s rolls', () => {
     const BARRENS = CONTENT.zones.find((z) => z.name === 'The Barrens')!;
     const SWAMP = CONTENT.zones.find((z) => z.name === 'Swamp of Sorrows')!;
-    const trackOf = (seed: number, zone: string, professions: Record<string, unknown>): OutingNode[] => extrasFor(heroAt(seed, { zone, professions }), YD, 0);
+    const trackOf = (seed: number, zone: string, professions: Record<string, unknown>): OutingNode[] => extrasFor(heroAt(seed, { zone, professions }), YD);
     const added = (seed: number, zone: string, professions: Record<string, unknown>): OutingNode[] => {
       const plain = trackOf(seed, zone, {});
       const mine = trackOf(seed, zone, professions);
@@ -463,7 +463,7 @@ describe('a node step', () => {
       for (const professions of [{}, { skinning: { skill: 1, max: 75 } }]) {
         const g = heroAt(3, { professions });
         const before = g.rng.gather.state;
-        extrasFor(g, YD, 0);
+        extrasFor(g, YD);
         expect(g.rng.gather.state).toBe(before);
       }
     });
@@ -472,7 +472,7 @@ describe('a node step', () => {
       expect(SWAMP.nodes.filter((n) => n.prof === 'mining' && n.skill <= 1)).toEqual([]);
       const g = heroAt(3, { zone: SWAMP.id, professions: MINING });
       const before = g.rng.gather.state;
-      extrasFor(g, YD, 0);
+      extrasFor(g, YD);
       expect(g.rng.gather.state).toBe(before);
     });
 

@@ -27,7 +27,6 @@ const EXPECTED = [
   'encounterWeight',
   'enderHere',
   'fallenMs',
-  'farDamage',
   'flightMarks',
   'flightMarksOf',
   'foreseePack',

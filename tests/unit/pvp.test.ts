@@ -113,7 +113,7 @@ describe('territory', () => {
 describe('the rolls', () => {
   // On a route the enemy players are extras drawn for each walk (`extrasFor`, per yard walked): 7,200 yards are a hundred of the old slots.
   const WALK = 7_200;
-  const pvpSteps = (g: Game, yd = WALK) => extrasFor(g, yd, 0).filter((n) => n.kind === 'pvp');
+  const pvpSteps = (g: Game, yd = WALK) => extrasFor(g, yd).filter((n) => n.kind === 'pvp');
 
   it('none in the own territory, none under level 10, the route never starts with one', () => {
     for (let seed = 1; seed <= 20; seed++) {
@@ -240,7 +240,7 @@ describe('the rolls', () => {
 
   it('the enemies of one walk never share a name, however many the walk meets', () => {
     const g = hero(3, WESTFALL, 25);
-    const names = extrasFor(g, 3 * WALK_YD, 0).flatMap((n) => n.pvp ?? []).map((e) => e.name);
+    const names = extrasFor(g, 3 * WALK_YD).flatMap((n) => n.pvp ?? []).map((e) => e.name);
     expect(names.length).toBeGreaterThan(0);
     expect(new Set(names).size).toBe(names.length);
   });

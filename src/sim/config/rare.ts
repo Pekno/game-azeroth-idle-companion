@@ -1,7 +1,7 @@
 /**
  * The zones' rares and their collections (the endgame's fifth pillar, sim/rares.ts). A rare (rank rare or rareElite)
  * the hero kills is away for its respawn (MobDef.respawn, from the dump's spawn timers): not met in ordinary fights,
- * nor on rare steps (zone.far.rare) and rare quests, until then. At the level cap
+ * nor on rare stops and rare quests, until then. At the level cap
  * the rare steps and the rare quests reach every rare of the zone up to the window's top (levels.window), however far
  * under the hero (`capAll`): the world's 55-60 zones list rares of 44 to 56 that a level-60 hero's window never meets,
  * and a zone's collection is every rare it lists.

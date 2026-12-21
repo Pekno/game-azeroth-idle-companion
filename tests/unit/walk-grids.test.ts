@@ -8,7 +8,7 @@ import { bit, encodeWalkGrids, packPlane, parseWalkGrids, STEP_DIRS, WALK_CELL }
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { legMs, rideOf, routeAt, routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
-import { aggroYd, zonePoints } from '../../src/sim/zone/spawns.ts';
+import { aggroYd, toSegment, zonePoints } from '../../src/sim/zone/spawns.ts';
 import { ensureLeg, finishLeg, heroAt, heroNow, legProgress } from '../../src/sim/zone/walk.ts';
 import { stepWaitMs } from '../../src/sim/mount.ts';
 import { zonePlaces } from '../../tools/walk-grids/places.ts';
@@ -657,7 +657,7 @@ describe('a leg of the outing', () => {
   });
 });
 
-describe('the paths go around the camps that out-level the hero (#499, step 6)', () => {
+describe('the paths go around the camps that out-level the hero (#499, step 6; every camp since #514, below)', () => {
   const grid = GRIDS['zone:12'];
   const zd = CONTENT.zones.find((z) => z.id === 'zone:12')!;
   const standable = (p: Pt): boolean => {
@@ -673,7 +673,7 @@ describe('the paths go around the camps that out-level the hero (#499, step 6)',
   const lvl = (mid: number): Game => ({ content: CONTENT, player: { zone: 'zone:12', level: mid } }) as unknown as Game;
   const mid = Math.round((found.p.mob.level[0] + found.p.mob.level[1]) / 2);
 
-  it('bends around a camp 5 levels above him, longer than the way of a hero who out-levels it', () => {
+  it('bends around a camp 5 levels above him, further and longer than the way of a hero 10 levels over it', () => {
     const wary = routeBetween(lvl(mid - 5), found.a, found.b)!;
     const bold = routeBetween(lvl(mid + 10), found.a, found.b)!;
     expect(wary.yd).toBeGreaterThan(bold.yd);
@@ -683,15 +683,67 @@ describe('the paths go around the camps that out-level the hero (#499, step 6)',
     expect(near(wary)).toBeGreaterThan(near(bold));
     expect(near(wary)).toBeGreaterThan(Math.min(range, 150) * 0.5);
   });
+});
 
-  it('does not bend for a gray monster (10 levels under him) and comes back the same for the same inputs', () => {
-    const gray = routeBetween(lvl(mid + 10), found.a, found.b)!;
-    const grayAgain = routeBetween(lvl(mid + 10), found.a, found.b)!;
-    expect(grayAgain.pts).toEqual(gray.pts);
-    // No overlay for him: the way is the one of a hero far above (also none), and shorter than the way of a wary one.
-    expect(routeBetween(lvl(mid + 40), found.a, found.b)!.pts).toEqual(gray.pts);
-    expect(gray.yd).toBeLessThan(routeBetween(lvl(mid - 5), found.a, found.b)!.yd);
-    const a = routeBetween(lvl(mid - 5), found.a, found.b)!;
-    expect(routeBetween(lvl(mid - 5), found.a, found.b)!.pts).toEqual(a.pts);
+describe('every camp that attacks him on sight is skirted, by the range it pulls from (#514)', () => {
+  const C = WALK_CELL;
+  const SIZE = 61;
+  const X0 = 1000;
+  const at = (r: number, c: number): Pt => [Math.round(X0 - (r + 0.5) * C), Math.round(X0 - (c + 0.5) * C)];
+  const camp = at(30, 30);
+  /** A zone of SIZE x SIZE cells, `open` the cells that can be stood on, with one monster of level `mobLevel` standing at the middle. */
+  const world = (open: (r: number, c: number) => boolean, mobLevel: number, aggro?: 'horde'): Content => {
+    const cells = new Uint8Array(SIZE * SIZE);
+    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) cells[r * SIZE + c] = open(r, c) ? 1 : 0;
+    const grid: WalkGrid = { rows: SIZE, cols: SIZE, x0: X0, y0: X0, pass: packPlane(cells), water: packPlane(new Uint8Array(SIZE * SIZE)), links: [] };
+    const mob = { id: 'm', name: 'Camp', level: [mobLevel, mobLevel], detect: 18, ...(aggro ? { aggro } : {}) };
+    const zone = { id: 'zone:camp', name: 'Camp', mobs: [mob], spawns: { mobs: [[0, 1, 1, 60, 60, camp[0], camp[1]]], sets: [] } } as unknown as ZoneDef;
+    return { ...CONTENT, zones: [zone], walkGrids: { 'zone:camp': grid } };
+  };
+  const heroAt = (content: Content, level: number): Game => ({ content, player: { zone: 'zone:camp', level } }) as unknown as Game;
+  const west = at(30, 4);
+  const east = at(30, 56);
+  /** How near the way comes to the camp (its segments, not only its points: a straight way has two). */
+  const near = (r: ReturnType<typeof routeBetween>): number => Math.min(...r!.pts.slice(1).map((q, i) => toSegment(camp, r!.pts[i], q).d));
+  const open = (): Content => world(() => true, 20);
+
+  it('goes around a camp of his own level, and a monster is no less a camp for being under him', () => {
+    const own = routeBetween(heroAt(open(), 20), west, east)!;
+    expect(near(own)).toBeGreaterThanOrEqual(aggroYd({ level: [20, 20], detect: 18 }, 20));
+    expect(own.yd).toBeGreaterThan(straight(west, east));
+    const under = routeBetween(heroAt(open(), 30), west, east)!;
+    expect(near(under)).toBeGreaterThanOrEqual(aggroYd({ level: [20, 20], detect: 18 }, 30));
+  });
+
+  it('the circle a lower monster is skirted by is the smaller one its range makes: a yard less for each level under him, 5 yards at the least', () => {
+    const near20 = near(routeBetween(heroAt(open(), 20), west, east)!);
+    const near30 = near(routeBetween(heroAt(open(), 30), west, east)!);
+    const near60 = near(routeBetween(heroAt(open(), 60), west, east)!);
+    expect(aggroYd({ level: [20, 20], detect: 18 }, 30)).toBe(8);
+    expect(aggroYd({ level: [20, 20], detect: 18 }, 60)).toBe(5);
+    expect(near30).toBeLessThan(near20);
+    // (A cell of slack: the way hugs the cells the cost marks, 3 yards between a range of 8 and one of 5.)
+    expect(near60).toBeLessThanOrEqual(near30 + C);
+    // (The way never comes inside the range the cost is laid over, and does not go wider than it either: a cell wide each side.)
+    for (const [level, n] of [[20, near20], [30, near30], [60, near60]] as const) expect(n).toBeLessThan(aggroYd({ level: [20, 20], detect: 18 }, level) + 3 * C);
+  });
+
+  it('goes through it when there is no way round: the way is a corridor, and he is not turned back', () => {
+    const corridor = world((r) => r === 30, 20);
+    const way = routeBetween(heroAt(corridor, 20), west, east)!;
+    expect(way).toBeTruthy();
+    expect(near(way)).toBeLessThan(C);
+    expect(way.pts[way.pts.length - 1]).toEqual(east);
+  });
+
+  it('reaches a camp he is sent to: a place inside the range is still the way’s end', () => {
+    const way = routeBetween(heroAt(open(), 20), west, camp)!;
+    expect(way.pts[way.pts.length - 1]).toEqual(camp);
+    expect(way.yd).toBeGreaterThan(0);
+  });
+
+  it('does not skirt a monster that does not attack him on sight: the straight way, the other side’s enemy is not his', () => {
+    const horde = routeBetween(heroAt(world(() => true, 20, 'horde'), 20), west, east)!;
+    expect(near(horde)).toBeLessThan(C);
   });
 });

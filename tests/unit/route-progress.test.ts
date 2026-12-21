@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/sim/config.ts';
 import { autopilot, simulate } from '../../src/sim/headless.ts';
+import { statOf } from '../../src/sim/stats.ts';
 import { suggestZone } from '../../src/sim/zone/track.ts';
 import { checkStuck, refreshRoute } from '../../src/sim/zone/stops.ts';
 import { fightable, noteOutingDeath } from '../../src/sim/zone/danger.ts';
 import { planWork } from '../../src/sim/zone/plan.ts';
 import { planQuest, takeQuest } from '../../src/sim/zone/quests.ts';
 import { markStep } from '../../src/sim/zone/step.ts';
-import { farDamage } from '../../src/sim/zone/trip.ts';
 import { ensureLeg, heroAt, standAt } from '../../src/sim/zone/walk.ts';
-import { farDamageAt } from '../../src/sim/road.ts';
 import { questEntry, questsReady } from '../../src/sim/quests.ts';
 import type { OutingNode } from '../../src/sim/zone.ts';
 import { CONTENT, game } from './helpers/content.ts';
@@ -34,7 +33,10 @@ describe('the route keeps the hero going', () => {
         let last = g.player.xp + g.player.level;
         const win = windowAt(level);
         for (let w = 0; w < (HOURS * 3_600_000) / win; w++) {
+          const trips = statOf(g, 'trainTrips');
           simulate(g, win, {});
+          // (A trip to the trainer's town is no stall of the route: 9 minutes from Dun Morogh to Stormwind and as many back, when the purse pays the spells (#522). The window that holds one is given another.)
+          if (statOf(g, 'trainTrips') > trips) simulate(g, win, {});
           const now = g.player.xp + g.player.level;
           expect(now, `seed ${seed}, window ${w}`).toBeGreaterThan(last);
           last = now;
@@ -164,16 +166,6 @@ describe('the causes of the stuck climb', () => {
     g.time += 60_000;
     markStep(g);
     expect(z.lastStopAt).toBe(stamp);
-  });
-
-  it('adds no distance damage on a route, and keeps it on a track set by hand', () => {
-    const g = game(6, { level: 5 });
-    const z = g.zone;
-    z.outing = 40;
-    expect(farDamage(z)).toBe(1);
-    z.routeTrack = null;
-    expect(farDamageAt(40)).toBeGreaterThan(1);
-    expect(farDamage(z)).toBe(farDamageAt(40));
   });
 
   it('counts on a route the deaths of the last outingWindowMs alone', () => {

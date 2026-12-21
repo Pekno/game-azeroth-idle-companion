@@ -9,6 +9,7 @@ import { Game } from '../../src/sim/game.ts';
 import { territory } from '../../src/sim/pvp.ts';
 import { questEntry } from '../../src/sim/quests.ts';
 import { travelTo, tripTo, bestWork, planWork, questWorkMs, offersAt } from '../../src/sim/zone.ts';
+import { searchStats } from '../../src/sim/zone/path.ts';
 import { enderZones } from '../../src/sim/zone/where.ts';
 import { fightable, noteOutingDeath, workable } from '../../src/sim/zone/danger.ts';
 import { basePace, inTown, tripFights } from '../../src/sim/zone/plan.ts';
@@ -40,8 +41,7 @@ describe('planWork', () => {
         expect(bestWork(g).id).toBe(plan.zone.id);
       }
     }
-    // 16 cold plans: each one prices every candidate trip's fights (#499), about 3 s at level 60 and 24 s in all on a runner.
-  }, 90_000);
+  });
 
   it('a new hero stays in the zone he starts in: its offers are the work, and standing there costs no trip', () => {
     const g = hero(1, 'humain');
@@ -192,7 +192,8 @@ describe('the decisions', () => {
     const tasks = zones.map((z) => handIns(g0, z).slice(0, 4).map((d) => doneTask(g, d, z)));
     // (The zones stand empty here: #499 prices a trip's fights and refuses a way through a skull, which this test, about the work, leaves out.)
     for (const z of g.content.zones) z.spawns = undefined;
-    const first = planWork(g);
+    // (Every candidate priced: the lazy pricing leaves the ones that cannot win out of the ranking, #541.)
+    const first = planWork(g, { exhaustive: true });
     expect(zones.map((z) => z.id).sort()).toEqual(first.ranked.filter((c) => c.hands === 4).map((c) => c.zone.id).sort());
     // He goes to the first and hands in what stands there: it is no work any more, the other stays.
     g.player.zone = first.zone.id;
@@ -252,7 +253,7 @@ describe('the decisions', () => {
     if (!found) return;
     expect(fightable(g, found.to)).toBe(false);
     doneTask(g, found.def, found.from);
-    const plan = planWork(g);
+    const plan = planWork(g, { exhaustive: true });
     const c = plan.ranked.find((x) => x.zone.id === found!.to.id);
     expect(c?.hands).toBe(1);
     expect(c?.held).toBe(0);
@@ -331,27 +332,28 @@ describe('a hero who earns nothing where he stands', () => {
 
 /* Step 11 of #499: the planner prices a trip's fights and refuses a way through a skull; an order of the player's is not refused. */
 describe('a trip’s fights in the plan', () => {
-  const BARRENS = 'zone:17';
+  // (Silverpine Forest: since every camp is skirted, #514, a hero's walk out of Durotar meets nothing on the Barrens' way; the way to the forest crosses one pack at level 10, 59 s of fights.)
+  const SILVERPINE = 'zone:130';
   const SK = CONFIG.zone.plan as { skullLevels: number };
   const orc = (level = 10): Game => {
     const g = new Game({ seed: 3, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Voleur' }), gold: 0 } });
     g.settings.invitePolicy = 'none';
-    g.player.level = level; // (a level-1 hero's path goes round every camp and meets nothing, #499 step 6)
+    g.player.level = level;
     return g;
   };
 
   it('a trip with packs prices more than its bare walk', () => {
     const g = orc();
-    const trip = tripTo(g, zoneById(CONTENT, BARRENS)!)!;
+    const trip = tripTo(g, zoneById(CONTENT, SILVERPINE)!)!;
     const f = tripFights(g, trip);
     expect(f.ms).toBeGreaterThan(0);
-    const c = planWork(g).ranked.find((x) => x.zone.id === BARRENS);
+    const c = planWork(g).ranked.find((x) => x.zone.id === SILVERPINE);
     if (c) expect(c.tripMs).toBe(trip.ms + f.ms);
   });
 
   it('refuses a way through a pack skullLevels above the hero for the planner, and not for an order', () => {
     const g = orc();
-    const trip = tripTo(g, zoneById(CONTENT, BARRENS)!)!;
+    const trip = tripTo(g, zoneById(CONTENT, SILVERPINE)!)!;
     const old = SK.skullLevels;
     try {
       // A level-17 human: zones of his band are ranked with their trips' fights priced.
@@ -363,9 +365,9 @@ describe('a trip’s fights in the plan', () => {
       expect(tripFights(g, trip).skull).toBe(true);
       const kept = planWork(l17()).ranked.map((c) => c.zone.id);
       expect(far.filter((id) => kept.includes(id))).toEqual([]);
-      expect(autoTravelTo(g)).not.toBe(BARRENS);
-      expect(travelTo(g, BARRENS)).toBe(true);
-      expect(g.zone.travel?.to).toBe(BARRENS);
+      expect(autoTravelTo(g)).not.toBe(SILVERPINE);
+      expect(travelTo(g, SILVERPINE)).toBe(true);
+      expect(g.zone.travel?.to).toBe(SILVERPINE);
       SK.skullLevels = old;
       // (As configured, the planner keeps a zone only when its trip's walks meet no skull.)
       const h = orc();
@@ -377,4 +379,59 @@ describe('a trip’s fights in the plan', () => {
       SK.skullLevels = old;
     }
   });
+});
+
+/* #541: the planner prices a trip's real walks and fights only for the candidates that can win; the decision is the one of pricing them all. */
+describe('the lazy pricing of the candidates (#541)', () => {
+  it('decides as with every candidate priced, for both sides, several levels and places', () => {
+    let lazier = 0;
+    for (const [race, cls] of [['humain', 'Voleur'], ['orc', 'Guerrier']] as const) {
+      for (const level of [1, 12, 25, 45, 60]) {
+        for (const seed of [3]) {
+          const make = (): Game => hero(seed, race, level, cls);
+          const lazy = planWork(make());
+          const full = planWork(make(), { exhaustive: true });
+          const g = make();
+          expect([lazy.zone.id, lazy.why, lazy.here?.gain, lazy.here?.tripMs].join(), `${race} ${level} #${seed}`).toBe([full.zone.id, full.why, full.here?.gain, full.here?.tripMs].join());
+          const priced = new Map(full.ranked.map((c) => [c.zone.id, c]));
+          for (const c of lazy.ranked) {
+            const e = priced.get(c.zone.id)!;
+            expect([c.gain, c.tripMs, c.fare], `${race} ${level} ${c.zone.id}`).toEqual([e.gain, e.tripMs, e.fare]);
+          }
+          // The zone he stands in and the first other one (workable's `next`) are the same, and the lazy list is the exhaustive one with candidates left out, in its order.
+          const firstOther = (p: ReturnType<typeof planWork>): string | undefined => p.ranked.find((c) => c.zone.id !== g.zoneDef().id)?.zone.id;
+          expect(firstOther(lazy), `${race} ${level} next`).toBe(firstOther(full));
+          expect(lazy.ranked.map((c) => c.zone.id)).toEqual(full.ranked.filter((c) => priced.has(c.zone.id) && lazy.ranked.some((x) => x.zone.id === c.zone.id)).map((c) => c.zone.id));
+          if (lazy.ranked.length < full.ranked.length) lazier++;
+        }
+      }
+    }
+    // (Most of the plans leave candidates unpriced: the pricing is lazy, not just the same.)
+    expect(lazier).toBeGreaterThan(3);
+  }, 60_000);
+
+  it('the optimistic trip is never longer than the real one, for every zone, as the lazy pricing needs', () => {
+    for (const level of [30, 60]) {
+      const g = hero(4, 'orc', level, 'Guerrier');
+      for (const z of CONTENT.zones) {
+        if (z.id === g.zoneDef().id) continue;
+        const b = tripTo(g, z, true);
+        const e = tripTo(g, z);
+        expect(!!b, `${level} ${z.id}`).toBe(!!e);
+        if (b && e) expect(b.ms - b.legs.length - 1, `${level} ${z.id}`).toBeLessThanOrEqual(e.ms);
+      }
+    }
+  }, 60_000);
+
+  it('a cold plan runs a bounded number of searches and opens a bounded number of cells (the same on every machine)', () => {
+    // Measured at 12 searches and 0.2 M cells at level 10, 8 and 0.5 M at 30, 12 and 0.8 M at 45, 19 and 1.3 M at 60 (59 and 2.4 M the very first time, which lays the docks' boarding points); before the lazy pricing 34 to 46 searches and up to 2.6 M cells.
+    for (const level of [10, 30, 45, 60]) {
+      const g = hero(3, 'humain', level);
+      searchStats.searches = 0;
+      searchStats.cells = 0;
+      planWork(g);
+      expect(searchStats.searches, `level ${level}`).toBeLessThanOrEqual(80);
+      expect(searchStats.cells, `level ${level}`).toBeLessThanOrEqual(4_000_000);
+    }
+  }, 60_000);
 });

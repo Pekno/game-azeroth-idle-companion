@@ -282,8 +282,7 @@ function planLeg(g: Game): WalkLeg {
   // (The extras of a stop's walk are drawn once: the walk planned again after a fight on the way covers the same ground. Only a stop of the route draws them: an extra's own walk, to a rare's or a
   // node's spot, drew extras again, each with its own walk, and the track grew without end.)
   const routeStop = !!node.goal || node.kind === 'quest' || node.kind === 'objective' || (node.kind === 'fight' && !!node.grind);
-  const extras = node.drawn || !routeStop ? [] : extrasFor(g, leg.yd, z.routeYd);
-  if (!node.drawn) z.routeYd += leg.yd;
+  const extras = node.drawn || !routeStop ? [] : extrasFor(g, leg.yd);
   node.drawn = true;
   found.push(...grow);
   if (!found.length && !extras.length) return leg;

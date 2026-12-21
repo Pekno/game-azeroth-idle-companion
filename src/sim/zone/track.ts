@@ -78,7 +78,6 @@ export function newOuting(g: Game): void {
   logStale(g);
   z.stuck = null;
   z.metPts.clear();
-  z.routeYd = 0;
   z.moment = null;
   z.aroundMs = 0;
   z.roads.raised = 0;
@@ -102,7 +101,6 @@ export function createZone(g: Game): ZoneState {
     stuck: null,
     routeTrack: null,
     metPts: new Set(),
-    routeYd: 0,
     moment: null,
     aroundMs: 0,
     roads: { raised: 0, lastAt: -Infinity, seq: 0 },

@@ -63,7 +63,7 @@ describe('XP', () => {
     expect(S.coins).not.toHaveProperty('share');
     expect(S).not.toHaveProperty('loot');
     expect(CONFIG.zone).not.toHaveProperty('rare');
-    expect(CONFIG.zone.far).not.toHaveProperty('xp');
+    expect(CONFIG.zone).not.toHaveProperty('far');
     expect(CONFIG.queue).not.toHaveProperty('randomBonus');
     expect(CONFIG.dungeon).not.toHaveProperty('xp');
   });

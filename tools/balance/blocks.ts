@@ -15,7 +15,6 @@ import { MAX_PLACES } from '../../src/sim/guild.ts';
 import { recommendedGs } from '../../src/sim/levels.ts';
 import { raidRec } from '../../src/sim/raid.ts';
 import { NAXX_ID, NAXX_WINGS, stageLabel, stageNumbers, stageShare, tierLabel, TIER_SHARE } from './tier-gear.ts';
-import { safeSteps } from '../../src/sim/road.ts';
 import { goodRank, tabardName } from '../../src/sim/reputation.ts';
 import { collectionGold, zoneRares } from '../../src/sim/rares.ts';
 import { durationText, money } from '../../src/sim/text.ts';
@@ -361,6 +360,9 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         const tripDeathsH = r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].tripDeaths / hours[k]] : []));
         out.metric(`${k}.tripDeathsH`, `Levels ${a}-${b}: the hero's deaths per hour in a fight on a trip's way (${what})`, tripDeathsH.length ? tripDeathsH : NaN, { unit: 'deaths/h', col: 'trip deaths/h' });
         out.metric(`${k}.tripGaveUp`, `Levels ${a}-${b}: trips given up at the death cap (${what})`, r.quests.map((q) => q[bi].tripGaveUp), { unit: 'trips', col: 'trips given up' });
+        // The trips to the class trainer (#522): how many an hour; the hours they took are in `.plan.share.travel` and `.plan.share.inn`.
+        const trainTripsH = r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].trainTrips / hours[k]] : []));
+        out.metric(`${k}.trainTripsH`, `Levels ${a}-${b}: trips to the class trainer per hour (${what})`, trainTripsH.length ? trainTripsH : NaN, { unit: 'trips/h', col: 'trainer trips/h' });
         // The way home (v121): the share of the bracket's outings that ended on foot, the Hearthstone being on its hour's cooldown.
         out.metric(`${k}.walksHome`, `Levels ${a}-${b}: share of the outings that walked home, the Hearthstone on its cooldown (${what})`, walks.length ? walks : NaN, { unit: 'share', col: 'walk home' });
         // The quest log (2026-12-06): how full it is, what a giver step hands in, and the kills that pay several quests at once.
@@ -591,7 +593,7 @@ export const BLOCKS: BlockDef[] = [
     needs: (c) => c.gearLevels.flatMap((level) => gearClasses(c).flatMap((cls) => DOLLS.map((q) => `zone:gear:${level}:${cls}:${q}`))),
     render(c, raws, out) {
       if (c.gearLevels.length) {
-        out.line(`Zone, by gear (${c.zoneMin} min, auto-equip off): GS, gearK, steps the gear holds (safeSteps), what a death costs at the Forge (and how many ordinary fights' gold) · by outing length: deaths, XP (of a level) and repairs per 10 min · at 10 steps, supplies + repairs`);
+        out.line(`Zone, by gear (${c.zoneMin} min, auto-equip off): GS, gearK, what a death costs at the Forge (and how many ordinary fights' gold) · by outing length: deaths, XP (of a level) and repairs per 10 min · at 10 steps, supplies + repairs`);
       }
       for (const level of c.gearLevels) {
         for (const cls of gearClasses(c)) {
@@ -606,14 +608,13 @@ export const BLOCKS: BlockDef[] = [
             const rows = rs.map((r, i) => `${String(GEAR_LENGTHS[i]).padStart(2)}: ${r.deaths.toFixed(1).padStart(4)} ${pct(avg(r.rates) * 10).padStart(7)} ${money(Math.round(r.repairs10)).padStart(11)}`).join('   ');
             const ten = rs[GEAR_LENGTHS.indexOf(10)] ?? rs[0];
             const fights = probe.death / Math.max(1, ten.fightGold);
-            out.line(`    ${q.padEnd(7)} GS ${String(probe.gs).padStart(4)} · ×${probe.k.toFixed(2)} · holds ${String(probe.safe).padStart(2)} · death ${money(probe.death).padStart(11)} (${fights.toFixed(1)} fights of ${money(Math.round(ten.fightGold))})   ${rows}   · sinks ${sinksText(ten)}`);
+            out.line(`    ${q.padEnd(7)} GS ${String(probe.gs).padStart(4)} · ×${probe.k.toFixed(2)} · death ${money(probe.death).padStart(11)} (${fights.toFixed(1)} fights of ${money(Math.round(ten.fightGold))})   ${rows}   · sinks ${sinksText(ten)}`);
             const p = `gear.${level}.${cls}.${q}`;
             const label = `${cls} at ${level}, ${q}`;
             const head = first && (q === 'empty' || q === 'green');
             out.row(q === 'empty' ? { kind: 'quality', id: 'none', label: 'nothing' } : { kind: 'quality', id: q }, () => {
               out.metric(`${p}.gs`, `${label}: gear score`, probe.gs, { col: 'GS' });
               out.metric(`${p}.gearK`, `${label}: gearK`, probe.k, { col: 'gearK' });
-              out.metric(`${p}.safe`, `${label}: steps the gear holds`, probe.safe, { unit: 'steps', col: 'holds (steps)', headline: head && q === 'green' });
               out.metric(`${p}.death`, `${label}: what a death costs at the Forge`, probe.death, { unit: 'copper', col: 'death cost' });
               out.metric(`${p}.sinks`, `${label}: supplies + repairs at 10 steps, share of the gold earned`, ten.sinks, { unit: 'share', col: 'sinks share @10' });
               rs.forEach((r, i) => {
@@ -641,20 +642,19 @@ export const BLOCKS: BlockDef[] = [
         const { save } = classGearHero(c, cls);
         const probe = heroGame({ seed: 0, content, save });
         probe.player.equipment = { ...makeDoll(c, cls, c.classLevel, 'green') };
-        return { cls, style: soloStyle(classRoles(content, cls)), gs: probe.gearScore(), safe: safeSteps(probe), rows: aggregate<ZoneResult[]>(c, `zone:classGear:${cls}`, raws) };
+        return { cls, style: soloStyle(classRoles(content, cls)), gs: probe.gearScore(), rows: aggregate<ZoneResult[]>(c, `zone:classGear:${cls}`, raws) };
       });
       const ref = all.find((x) => x.cls === content.hero.defaultClass) ?? all[0];
       const refXp = (i: number) => Math.max(1e-9, avg(ref.rows[i].points));
-      out.line(`Zone, by class at level ${c.classLevel} in a full doll of greens of that level, all in ${classZone.name} (${classZone.minLevel}-${classZone.maxLevel}; ${c.zoneMin} min, auto-equip off)   [solo style]: GS, steps the gear holds (safeSteps) · by outing length: XP (of a level) per 10 min and against the default class's, deaths per 10 min`);
+      out.line(`Zone, by class at level ${c.classLevel} in a full doll of greens of that level, all in ${classZone.name} (${classZone.minLevel}-${classZone.maxLevel}; ${c.zoneMin} min, auto-equip off)   [solo style]: GS · by outing length: XP (of a level) per 10 min and against the default class's, deaths per 10 min`);
       // The headlines: the default class's pace at the short outing and the classes furthest from it.
       const heads = extremeCaptions(all.map((x) => x.cls), (cls) => avg(all.find((x) => x.cls === cls)!.rows[0].points) / refXp(0), 'slowest class', 'fastest class');
       heads.set(ref.cls, 'default class');
       for (const x of all) {
         const rows = x.rows.map((r, i) => `${String(CLASS_LENGTHS[i]).padStart(2)} steps ${pct(avg(r.rates) * 10).padStart(7)} (${pct(avg(r.points) / refXp(i)).padStart(7)}) ${r.deaths.toFixed(1).padStart(4)} deaths`).join('   ');
-        out.line(`  ${x.cls.padEnd(10)} ${x.style.padEnd(5)} GS ${String(x.gs).padStart(4)} · holds ${String(x.safe).padStart(2)}   ${rows}`);
+        out.line(`  ${x.cls.padEnd(10)} ${x.style.padEnd(5)} GS ${String(x.gs).padStart(4)}   ${rows}`);
         out.row(classRef(x.cls), () => {
           out.metric(`classGear.${x.cls}.gs`, `${x.cls} in greens: gear score`, x.gs, { col: 'GS' });
-          out.metric(`classGear.${x.cls}.safe`, `${x.cls} in greens: steps the gear holds`, x.safe, { unit: 'steps', col: 'holds (steps)' });
           x.rows.forEach((r, i) => {
             const steps = CLASS_LENGTHS[i];
             const head = i === 0 ? heads.get(x.cls) : undefined;

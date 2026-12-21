@@ -362,8 +362,6 @@ export interface ZoneState {
   routeTrack: OutingNode[] | null;
   /** The spawn points already met on this outing's legs (spliced in as fights on the way): a point is met once an outing. Runtime. */
   metPts: Set<number>;
-  /** The yards of the legs planned this outing (the extras' `absYd`). Runtime. */
-  routeYd: number;
   /** The open road moment (the walk, the timers and the regen stand still), else null. Runtime. */
   moment: RoadMoment | null;
   /** The time (ms) a « Contourner » pick adds to the next leg planned; ensureLeg moves it onto the leg. Runtime. */

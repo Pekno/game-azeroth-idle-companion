@@ -12,7 +12,6 @@ import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { collectionGold, collectionOf, rareKilled, rareLeft, rareUp, respawnMs, setRareDown, zoneRares } from '../../src/sim/rares.ts';
 import { questMoney } from '../../src/sim/scale.ts';
 import { durationText, money, thousands } from '../../src/sim/text.ts';
-import { extrasFor } from '../../src/sim/zone/stops.ts';
 import { eligibleMobs, planQuest, questTargets, rareMobs } from '../../src/sim/zone.ts';
 import { holdTask, taskOf } from './helpers/quests.ts';
 
@@ -90,8 +89,7 @@ describe('up or down', () => {
     // Without the hero, the zone's list as it is.
     expect(eligibleMobs(zd, 13, false)).toContain(m);
     expect(rareMobs(zd, 13, g.player)).toEqual([]);
-    // No rare step on a long walk (the extras draw none), and its quest has nobody to hunt.
-    for (let i = 0; i < 20; i++) expect(extrasFor(g, 20_000, 5_000).some((n) => n.kind === 'rare')).toBe(false);
+    // Its quest has nobody to hunt.
     expect(questTargets(g, taskOf(planQuest(g, HUNT)))).toEqual([]);
     // The time left runs down with game time, and the save keeps it: a reload changes nothing.
     for (let i = 0; i < 100; i++) g.step();

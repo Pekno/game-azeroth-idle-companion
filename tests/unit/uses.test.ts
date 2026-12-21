@@ -183,7 +183,7 @@ describe('the warlock’s Life Tap', () => {
     expect(said(g).some((l) => /points de vie en mana/.test(l))).toBe(true);
     // And it stops: the mana reaches what the next fight needs, or the life reaches the floor.
     until(g, () => g.zone.cast === null && g.zone.phase === 'wait', 2 * MIN);
-    const floor = restFloor(g, g.zone.outing).mana;
+    const floor = restFloor(g).mana;
     expect(g.group[0].mana >= floor - 0.01 || g.group[0].hp <= CONFIG.combat.utility.lifeTapHpFloor * 100 + 0.01).toBe(true);
   });
 

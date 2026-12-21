@@ -6,8 +6,9 @@ import type { Game } from '../game.ts';
 import { homeWalkMs, roadK } from '../mount.ts';
 import { crossGround } from './cross.ts';
 import { routeBetween, routeMs } from './path.ts';
+import { WALK_CELL } from '../../content/walk-grids.ts';
 import { mapOfZone, type PlaceAt } from './places.ts';
-import { boardWaitMs, boardingPoint, ridable, type Place } from './transport.ts';
+import { boardWaitMs, boardingPoint, ferriesIn, ridable, type Place } from './transport.ts';
 import type { Town } from '../towns.ts';
 import type { RouteLeg, TravelRoute } from './types.ts';
 import { mastersAlong } from './discover.ts';
@@ -78,8 +79,57 @@ function groundMs(g: Game, a: Node, b: Node, k: number): { ms: number; yd: numbe
     const route = routeBetween(g, a.place.at, b.place.at, zone, false, !!(a.place.dock || b.place.dock), [a.place.layer, b.place.layer]);
     if (route) return { ms: routeMs(route, k), yd: route.yd };
   }
-  const yd = Math.hypot(a.place.at[0] - b.place.at[0], a.place.at[1] - b.place.at[1]);
+  return straightMs(a.place, b.place, k);
+}
+
+const straightMs = (a: Place, b: Place, k: number): { ms: number; yd: number } => {
+  const yd = Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]);
   return { ms: ((yd / RUN) * 1000) / k, yd };
+};
+
+/** A rectangle of the world: where a zone's grid has ground, on its map. */
+type Box = { map: number; x0: number; x1: number; y0: number; y1: number };
+
+/**
+ * The zones where the ground is quicker than the straight line (#541): a same-zone ferry of the hero's side (`ferriesIn`) or a link of the zone's grid that spans more yards than its ride at the quickest pace
+ * (`mount.speed`: Teldrassil's hand link joins two parts of the island in no time). Everywhere else a path over the grids is never shorter than the line, so a trip priced by the lines is a lower bound of the real one.
+ * The box is the grid's own (`crossGround` gives a stretch of the line to a zone only where its grid has ground).
+ */
+function quickZones(g: Game): Box[] {
+  const kMax = Math.max(...CONFIG.mount.speed, ...Object.values(CONFIG.mount.roadSpells));
+  const out: Box[] = [];
+  for (const z of g.content.zones) {
+    const grid = g.content.walkGrids?.[z.id];
+    if (!grid || !z.extent) continue;
+    const N = grid.rows * grid.cols;
+    const at = (n: number): Pt => {
+      const c = n % N;
+      const r = Math.floor(c / grid.cols);
+      return [grid.x0 - (r + 0.5) * WALK_CELL, grid.y0 - (c - r * grid.cols + 0.5) * WALK_CELL];
+    };
+    if (ferriesIn(g, z.id).length || grid.links.some((l) => (Math.hypot(at(l.a)[0] - at(l.b)[0], at(l.a)[1] - at(l.b)[1]) / (RUN * kMax)) * 1000 > l.ms)) {
+      out.push({ map: z.extent.map, x0: grid.x0 - grid.rows * WALK_CELL, x1: grid.x0, y0: grid.y0 - grid.cols * WALK_CELL, y1: grid.y0 });
+    }
+  }
+  return out;
+}
+
+/** Whether the line between two places meets one of the quick zones (Liang-Barsky): its price is then the real one, not the line's. */
+function quickAround(boxes: Box[], a: Place, b: Place): boolean {
+  const dx = b.at[0] - a.at[0];
+  const dy = b.at[1] - a.at[1];
+  return boxes.some((x) => {
+    if (x.map !== a.map) return false;
+    let t0 = 0;
+    let t1 = 1;
+    for (const [p, q] of [[-dx, a.at[0] - x.x0], [dx, x.x1 - a.at[0]], [-dy, a.at[1] - x.y0], [dy, x.y1 - a.at[1]]]) {
+      if (p === 0) {
+        if (q < 0) return false;
+      } else if (p < 0) t0 = Math.max(t0, q / p);
+      else t1 = Math.min(t1, q / p);
+    }
+    return t0 <= t1;
+  });
 }
 
 /** The masters (not known yet) near the straight line a walk follows: what the walker passes and learns (`flight.discoverYd`). */
@@ -98,7 +148,8 @@ export interface Found {
  * The quickest way from one place to the first reached of several goals (the spots of one destination), starting at game time `startMs`, over the masters the hero knows; `fly` false takes no
  * line (a hero who cannot pay). Null when none is reachable (an island with no transport for the side, a goal on a continent no transport serves).
  */
-export function routeFrom(g: Game, from: Stop, goals: readonly Stop[], startMs: number, fly: boolean): Found | null {
+export function routeFrom(g: Game, from: Stop, goals: readonly Stop[], startMs: number, fly: boolean, optimistic = false): Found | null {
+  const quick = optimistic ? quickZones(g) : null;
   const side = sideOf(g);
   const k = roadK(g);
   const nodes: Node[] = [{ ...from, kind: 'start', exact: true }];
@@ -170,7 +221,7 @@ export function routeFrom(g: Game, from: Stop, goals: readonly Stop[], startMs: 
       const b = nodes[v];
       if (done[v] || v === u || b.kind === 'alight' || !groundOk(a.place, b.place)) continue;
       // (A master the goal stands at, or the start's own: no need to walk through a place twice.)
-      const w = groundMs(g, a, b, k);
+      const w = quick && !quickAround(quick, a.place, b.place) ? straightMs(a.place, b.place, k) : groundMs(g, a, b, k);
       relax(v, { ms: w.ms, fare: 0, kind: 'walk', yd: w.yd });
     }
   }
@@ -198,7 +249,7 @@ export function routeFrom(g: Game, from: Stop, goals: readonly Stop[], startMs: 
     } else if (e.ms > 0) {
       const learn = passed(g, a.place, b.place);
       // A walk from one zone into another is walked over the grids of the zones it crosses, when one end is exact (the line stays straight where a stretch has no way).
-      const cross = a.place.zone && b.place.zone && a.place.zone !== b.place.zone && (a.exact || b.exact) ? crossGround(g, a.place, b.place, k) : null;
+      const cross = a.place.zone && b.place.zone && a.place.zone !== b.place.zone && (a.exact || b.exact) && !(quick && !quickAround(quick, a.place, b.place)) ? crossGround(g, a.place, b.place, k) : null;
       if (cross) total += cross.ms - e.ms;
       legs.push({ kind: 'walk', ms: cross?.ms ?? e.ms, from: a.name, to: b.name, yd: Math.round(cross?.yd ?? e.yd), fromAt: [a.place.at[0], a.place.at[1]], toAt: [b.place.at[0], b.place.at[1]], ...(learn.length ? { learn } : {}), ...(cross ? { pieces: cross.pieces } : {}) });
     }
@@ -284,7 +335,7 @@ const spotsOf = (p: PlaceAt): Pt[] => [...p.spots].sort((a, b) => b[3] - a[3]).s
  * he knows, boats with their real wait, ground between zones, and the last walk to the spot. The time is the real one (`ms`), the fare in copper. Null when no way exists, or the world has no positions.
  * A zone's Town as the destination is the arrival a zone change plays: the same legs, so the price is what the leg takes.
  */
-export function tripTo(g: Game, dest: Dest): Trip | null {
+export function tripTo(g: Game, dest: Dest, optimistic = false): Trip | null {
   if (!realWalks(g) || !g.content.flights) return null;
   const here = g.zoneDef();
   const zone = isZone(dest) ? dest.id : dest.zone;
@@ -321,10 +372,10 @@ export function tripTo(g: Game, dest: Dest): Trip | null {
   // walked grows past the planner's horizon and no zone was ever worth the trip while the stone was on its cooldown (#481).
   const lead = (hearth ? CONFIG.zone.inn.hearthMs : homeWalk(g, homeWalkMs(g))) + (homeLegMs ? 0 : F.townMs);
   const t0 = g.time + lead + (homeLegMs?.ms ?? 0);
-  let found = routeFrom(g, start, goals, t0, true);
+  let found = routeFrom(g, start, goals, t0, true, optimistic);
   let walkedFor: Trip['walkedFor'];
   if (found && found.fare > g.player.gold) {
-    found = routeFrom(g, start, goals, t0, false);
+    found = routeFrom(g, start, goals, t0, false, optimistic);
     walkedFor = 'money';
   }
   if (!found) return null;

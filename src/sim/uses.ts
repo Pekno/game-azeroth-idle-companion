@@ -6,7 +6,6 @@ import { cooldownLeft, startCooldown } from './battle-rez.ts';
 import { heroShown } from './mate-gear.ts';
 import { conjuredItemOf, conjureStone, holdsItem } from './stones.ts';
 import { CONFIG } from './config.ts';
-import { farSteps } from './zone/trip.ts';
 import type { Game } from './game.ts';
 import { knownSet, knownSpell } from './known.ts';
 import { formOfSpell, postureLines } from './posture.ts';
@@ -142,7 +141,7 @@ const frOf = (g: Game, spell: SpellDef): string => g.content.classSpells[g.playe
  * Percent of the hero's mana the next fight needs (road.ts restFloor), below which Life Tap and Evocation are played; in a dungeon the break's own
  * floor (CONFIG.dungeon.restTo: the zone track is not the run's).
  */
-const manaFloor = (g: Game): number => (g.mode === 'dungeon' ? CONFIG.dungeon.restTo : restFloor(g, farSteps(g.zone)).mana);
+const manaFloor = (g: Game): number => (g.mode === 'dungeon' ? CONFIG.dungeon.restTo : restFloor(g).mana);
 
 export const UTILITIES: Record<UtilityKind, Utility> = {
   conjure: {

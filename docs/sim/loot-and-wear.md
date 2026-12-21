@@ -45,7 +45,7 @@ Part of the simulation's docs (docs/sim.md).
   The chat says what it costs (« Ton équipement a souffert : −10 % de durabilité (réparations : …) »; « Objet cassé : … » at 0).
   A won fight costs nothing in itself; there is no spirit healer (the ghost runs back), so no 25 % resurrection charge.
   No gold goes on the spot.
-  A broken item (`broken`) scores 0 (`score`; `itemScore` is the whole item's, which `bestSlot` compares, so a broken item is repaired, not replaced or sold) and gives no armor, stats or damage in `heroSheet`, so gearK, `safeSteps`, the finder's refusals and the wipe term feel it.
+  A broken item (`broken`) scores 0 (`score`; `itemScore` is the whole item's, which `bestSlot` compares, so a broken item is repaired, not replaced or sold) and gives no armor, stats or damage in `heroSheet`, so gearK, the finder's refusals and the wipe term feel it.
   **The price** (`itemRepairCost(content, item, discount)`, Player::DurabilityRepair): `trunc(lost points × DurabilityCosts[item level][dcost] × DurabilityQuality[quality])`, then `trunc(× discount)` (the reputation rank's `priceK`), at least 1 copper for an item that lost any;
   the client's two tables are the world's `durability.costs` and `.quality` (the CSVs' floats, as C++ reads them).
   `repairGear(g, auto)` (the `repair` command, « Réparer tout », only while the Town window is open; or the night's) is Player::DurabilityRepairAll: the worn items in Classic's slot order, then the bag's (they keep the durability they had when taken off), each repaired in full only if the gold covers its whole price, else it waits and the next is tried (no repair in part), one chat line (the items that waited are named), and adds to `z.repaired`;

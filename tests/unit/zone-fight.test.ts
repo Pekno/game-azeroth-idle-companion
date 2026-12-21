@@ -329,13 +329,13 @@ describe('the traits and the race as unit modifiers', () => {
     }
   });
 
-  it('the further out, the harder they hit: the distance’s factor is on each monster, from step one', () => {
+  it('the further out, the same blows: no distance factor on a monster', () => {
     const g = hero('Guerrier', 'humain', 10, {});
     g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.outing = 20;
     until(g, () => g.zone.phase === 'fight');
     const foe = g.zone.fight!.combat.units.get('foe0')!;
-    expect(1 + (foe.base.damageDone.all ?? 0) / 100).toBeCloseTo(1 + 20 * CONFIG.zone.far.damage, 9);
+    expect(1 + (foe.base.damageDone.all ?? 0) / 100).toBe(1);
   });
 });
 

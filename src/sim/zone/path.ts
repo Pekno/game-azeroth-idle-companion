@@ -226,6 +226,9 @@ function pop(): number {
   return k;
 }
 
+/** What the searches cost, counted and never read by the game: the searches run and the cells they opened (closed). The same on every machine, unlike a time: the planner's tests pin a ceiling on them (#541). */
+export const searchStats = { searches: 0, cells: 0 };
+
 /** The cells of the cheapest way from cell `s` to cell `t`, or null when there is none (a path that does not exist cannot happen on a grid made by the tool: its passable cells are one land). */
 function search(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean, danger: Int32Array | null): number[] | null {
   const g = p.grid;
@@ -235,6 +238,7 @@ function search(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean,
   reserve(N * (1 + (g.floors?.length ?? 0)));
   const cur = ++ws.cur;
   ws.hn = 0;
+  searchStats.searches++;
   const tp = t % N;
   const tr = (tp / W) | 0;
   const tc = tp - tr * W;
@@ -255,6 +259,7 @@ function search(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean,
     const k = pop();
     if (ws.closed[k] === cur) continue;
     ws.closed[k] = cur;
+    searchStats.cells++;
     if (k === t) break;
     // A node is a cell of the ground's layer, or `N + cell` of the floors' (issue #321): a walker stays on its layer, the steps and the links change it.
     const layer = (k / N) | 0;
@@ -449,10 +454,11 @@ function snap(p: Prepared, r: number, c: number): number | null {
 const dangers = new WeakMap<Game, Map<string, Int32Array | null>>();
 
 /**
- * The extra cost of each cell of a zone's ground for a hero of his level (the owner, 2026-12-18: « the grid is a cost on the path, heavier where the monsters out-level him »),
- * or null when no monster out-levels him. A spawn point whose middle level is above `heroLevel - avoid.from`, and whose monster attacks him on sight (`attacksOnSight`), adds `avoid.perCell + avoid.perLevel * (levels above the hero)` to
- * every cell within its `aggroYd`; where several reach a cell the dearest counts (a sum would make a crowded camp a wall). It ignores what is down, on purpose: a path
- * stays a function of the cells and the level, so it can be cached, and a camp emptied for a while is still a place to go round. Cached per game, zone and level.
+ * The extra cost of each cell of a zone's ground for a hero of his level (the owner, 2026-12-18: « the grid is a cost on the path, heavier where the monsters out-level him »; 2026-12-21, #514: « skirt every
+ * camp, note that lower level should have a lower aggro radius »), or null when no monster of the zone attacks him on sight. A spawn point whose monster attacks him on sight (`attacksOnSight`) adds
+ * `avoid.perCell + avoid.perLevel * (levels above the hero)` to every cell within its `aggroYd`, the range that monster would really pull him from (it shrinks a yard for each level it is below him); where several reach a cell
+ * the dearest counts (a sum would make a crowded camp a wall). It ignores what is down, on purpose: a path stays a function of the cells and the level, so it can be cached, and a camp emptied for a while is still a place to go round.
+ * Cached per game, zone and level.
  */
 function dangerCost(g: Game, zone: string, grid: WalkGrid): Int32Array | null {
   const L = g.player.level;
@@ -468,7 +474,7 @@ function dangerCost(g: Game, zone: string, grid: WalkGrid): Int32Array | null {
   for (const pt of zd ? zonePoints(zd) : []) {
     const lvl = Math.round((pt.mob.level[0] + pt.mob.level[1]) / 2);
     // (a monster that does not attack him on sight, a boar, is nothing to go round)
-    if (lvl <= L - A.from || !attacksOnSight(pt.mob, side)) continue;
+    if (!attacksOnSight(pt.mob, side)) continue;
     const cost = A.perCell + A.perLevel * Math.max(0, lvl - L);
     // (a cell's width more than the range: the smoothed line between two cells can graze the edge of a cell it is not counted in)
     const rad = aggroYd(pt.mob, L) + WALK_CELL;
@@ -541,7 +547,7 @@ function routeBase(g: Game, from: Pt, to: Pt, zone: string, ghost: boolean, dry:
   if (sa === null || sb === null) return null;
   let cache = caches.get(g);
   if (!cache) caches.set(g, (cache = new Map()));
-  // A ghost runs straight to its body and a dry walk is the way to a pier (its length is the world's, not the hero's): they avoid nothing. The others go around the camps that out-level the hero, so the hero's level is part of the key.
+  // A ghost runs straight to its body and a dry walk is the way to a pier (its length is the world's, not the hero's): they avoid nothing. The others go around every camp that attacks the hero on sight, so the hero's level is part of the key.
   const danger = ghost || dry ? null : dangerCost(g, zone, grid);
   const key = `${zone}|${sa}|${sb}${ghost ? '|g' : ''}${dry ? '|d' : ''}${danger ? `|L${g.player.level}` : ''}`;
   let mid = cache.get(key);

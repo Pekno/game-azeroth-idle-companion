@@ -20,28 +20,17 @@ export const zone = {
    * the owner's rule of #494: `max(min, detect + min(levels, mobLevel - heroLevel))` yards. `detect` is the dump's `creature_template.Detection`
    * (18 for 10,253 of its 10,384 creatures), and only the fallback: each creature's own (`MobDef.detect`) is read first; `levels` caps the level difference counted, not the yards: there is no cap in yards (43 at most).
    * `assistYd`: how far a monster's call for help carries unless its template says (`MobDef.call`), 10: CMaNGOS's `CreatureFamilyAssistanceRadius` (the default of `mangosd.conf`); the up points within it of its own faction that answer calls join the fight (`meetAlong`).
-   * `avoid` (#499, step 6): the cost a path pays to cross the aggro range of a monster that out-levels the hero, in the search's units (a land step is 100): `perCell` for each cell in range of a monster whose level is above the hero's minus `from`, `perLevel` more for each level above him. 200 each (twice a land cell): a project lever, not Classic's (« Classic players keep to roads the game has no data for »); tuned only by the deaths measured.
+   * `avoid` (#499, step 6; every camp since #514): the cost a path pays to cross the aggro range of a monster that attacks the hero on sight, in the search's units (a land step is 100): `perCell` for each cell in range of such a monster, `perLevel` more for each level it is above him. The range is the monster's own `aggroYd`, which shrinks a yard for each level it is below him. 200 each (twice a land cell): a project lever, not Classic's (« Classic players keep to roads the game has no data for »); tuned only by the deaths measured.
    * `ahead`: stops the bar shows before the fog. `grindPulls`: fights of a grind stop.
    * `trackWaitMs`: how long « Traquer » waits at a rare's spot before the goal ends. `gatherCount`: the default count of « Récolter ». `gatherMs`: the game time one gathering takes, for the goal window's estimate (6 s).
    * `stuckMs`: game time without progress after which the route is dropped for a grind. `slotYd`: yards of walk worth one of the old rolled slots,
    * which scales the chests, rares and strangers' chances: 72, the mean yards of a step's walk (the fight, giver, objective and hand-in legs of the walk tally) over
    * 3 seeds × 5 h of `simulate` + `autopilot` from a level 5, 25 and 45 warrior (104, 56 and 56 yd: the first climbs to 11-12 within its hours), measured once for #481 step 4. `wornOptions`: the choices of « équipement < »; `wornBelow`: its default.
    */
-  route: { aggro: { detect: 18, levels: 25, min: 5 }, avoid: { from: 0, perCell: 200, perLevel: 200 }, assistYd: 10,
+  route: { aggro: { detect: 18, levels: 25, min: 5 }, avoid: { perCell: 200, perLevel: 200 }, assistYd: 10,
     /** How far from his walked path a gatherer meets the nodes he can gather: the minimap's own window, 28 picture pixels of the zone map's 300 round the hero, in yards across the 39 zones' extents a median of 392 (from 203 to 946; #499, the owner's Q1 (a)). */
     trackYd: 392, ahead: 3, grindPulls: 8, trackWaitMs: 300_000, gatherCount: 10, gatherMs: 6000, stuckMs: 1_200_000,
     slotYd: 72, wornOptions: [0, 0.1, 0.25, 0.4] as readonly number[], wornBelow: 0.25 },
-  /**
-   * How far from the inn: from the first step past `damageFrom` the damage monsters deal grows by `damage` per step (step 10 ≈ +15 %,
-   * step 30 ≈ +45 %). Distance pays no XP (v121): the cost of going back on foot, with the hearthstone on its cooldown, is the price of a
-   * short outing (zone.ts innLeg).
-   * `safe`: the hero's gear « holds » as long as an ordinary same-level fight costs at most `share` of the meal's
-   * top (rest.eatBelow, what a meal brings back) on average, so that a bad one (the jitter's top, ×1.2) from where the hero sits down to eat
-   * still leaves them standing; a hero who heals themselves counts `selfHeal` of it (road.ts safeSteps, measured); `cap`: the most steps it says (30, what the old outing's longest length was).
-   * `rare`: past step `from`, each fight has `perStep` per step beyond it (at most `max`) of being the zone's rare,
-   * met alone, after the group got ready; it drops its table once, like any monster.
-   */
-  far: { damage: 0.015, damageFrom: 0, safe: { share: 0.65, selfHeal: 0.83, cap: 30 }, rare: { from: 10, perStep: 0.02, max: 0.15 } },
   /**
    * Events on the track (things come to the group): quest giver, chest, stranger, gathering. `offer` and `turnin`: the
    * giver's frame and the reward frame wait for the player (« Accepter », « Terminer la quête »), or this long.

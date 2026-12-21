@@ -47,7 +47,7 @@ import { heroSide } from '../sim/loot-conditions.ts';
 import { bgFactionHere, bgGoodBlock, bgGoods, markAsk, markBlock, markHeld, markPays, markTurnIns, marksHeld, quartermasterNews, rankBlock, rankShop } from '../sim/quartermaster.ts';
 import { exchangeAsk, exchangeBlock, exchangeOffered, exchangesOf } from '../sim/exchange.ts';
 import { turnInAsk, turnInBlock, turnInHeld, turnInOffered, turnInPays, turnInsOf } from '../sim/turnin.ts';
-import { bestTier, buyBackValue, carriedTier, isPotionKind, mealKinds, mealSeconds, pickedTier, safeSteps, soldTiers, supplyBlock, supplyCost, supplyKinds, tierItem, tiersOf, type RoadCell } from '../sim/road.ts';
+import { bestTier, buyBackValue, carriedTier, isPotionKind, mealKinds, mealSeconds, pickedTier, soldTiers, supplyBlock, supplyCost, supplyKinds, tierItem, tiersOf, type RoadCell } from '../sim/road.ts';
 import { heroSet } from '../sim/sets.ts';
 import { durOf, STAT_NAME, tierHeal, tierSeconds } from '../sim/scale.ts';
 import { money, thousands } from '../sim/text.ts';
@@ -56,7 +56,7 @@ import { petPaneHTML } from './pet-pane.ts';
 import { specLabel, spent } from '../sim/talents.ts';
 import { learnable, upcoming, resetBlock, respecPrice, roleBlock, specName, trainBlock, trainerName, type Learnable } from '../sim/trainer.ts';
 import { SUPPLY_KINDS, type Item, type MealKind, type PotionKind, type Role, type SupplyKind } from '../sim/types.ts';
-import { farDamage, hearthBlocked, homeNameOf, nightTown, townNameOf } from '../sim/zone.ts';
+import { hearthBlocked, homeNameOf, nightTown, townNameOf } from '../sim/zone.ts';
 import { buildTowns, townPages } from '../sim/towns.ts';
 import { bindBars, frameArt, frameTitle, frameX, ringImg, scrollPart, scrollWidth, setFramed, syncBars } from './frame.ts';
 import { $, artImg, at, cap, cbx, coins, durText, esc, FACTION_COLOR, factionCrest, FRAME_K, frameImg, linkAttr, QC, RANK_COLOR, repBar, RL, slotLine, standingText, TONE, wearCls } from './kit.ts';
@@ -128,31 +128,13 @@ export const supplyImg = (g: Game, k: SupplyKind, size = 14, tier?: SupplyTier):
   return `<img class="px" src="${pic.src}" width="${size}" height="${size}" alt="">`;
 };
 
-/** Percent, as the game says it (« +18 % »). */
-const pc = (x: number) => Math.round(x * 100);
-
-/** How far the group is, in words: « étape 7 · monstres +4 % », or '' at the inn's door. */
+/** How far the group is, in words: « étape 7 », or '' at the inn's door. */
 export function distanceText(g: Game): string {
   const z = g.zone;
   const k = Math.min(z.outing, z.track.length);
   if (!k || z.phase === 'inn') return '';
-  const dmg = pc(farDamage(z) - 1);
-  return `étape ${k}${dmg ? ` · monstres +${dmg} %` : ''}`;
+  return `étape ${k}`;
 }
-
-/**
- * How far the hero's gear holds, in words (road.ts safeSteps): « Ton équipement tient ≈ 14 étapes ». Past it, the
- * fights cost more than the meals' margin: the deaths come.
- */
-export function holdsText(g: Game): string {
-  const n = safeSteps(g);
-  if (n <= 0) return 'Ton équipement ne tient même pas une étape';
-  if (n >= Z.far.safe.cap) return `Ton équipement tient les ${Z.far.safe.cap} étapes`;
-  return `Ton équipement tient ≈ ${n} étape${n > 1 ? 's' : ''}`;
-}
-
-/** Why the gear's reach matters (the Aventure window's line and the outing bar's red tick say it). */
-export const HOLDS_WHY = 'Au-delà, un combat ordinaire coûte plus que la marge des pauses : les morts arrivent (vagues, bandes, élites d’abord). Les monstres frappent 1,5 % plus fort à chaque étape.';
 
 /** The last « équipement < » value the hero had on (25 % by default), put back when its box is checked again (the Aventure window). */
 export const wornMemory: { v: number } = { v: CONFIG.zone.route.wornBelow };
@@ -209,7 +191,6 @@ function hearthTip(g: Game): string {
     `${tipName('Pierre de foyer')}<div>Unique</div>` +
     `<div style="color:#2fe04a">Utiliser : te ramène à ${esc(inn)} après le combat en cours. La sortie s’arrête là, et l’éloignement retombe à zéro.</div>` +
     (far ? `<div>Éloignement : ${esc(far)}</div>` : '') +
-    `<div>${esc(holdsText(g))}.</div>` +
     (z.hearth ? `<div style="color:${TONE.gold}">En route dès la fin du combat.</div>` : no ? `<div style="color:${TONE.red}">${esc(no)}</div>` : '')
   );
 }

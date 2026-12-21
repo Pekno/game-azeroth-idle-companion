@@ -155,8 +155,15 @@ interface Part {
   offers: QuestDef[];
 }
 
-/** The zone and the ranking: see the file's comment. Asks nothing of the game's streams and changes nothing. */
-export function planWork(g: Game): WorkPlan {
+/** A candidate while it is priced: `exact` when its trip and its trip's fights are the real ones, else the optimistic trip (`tripTo`'s lines) its gain is an upper bound of. */
+type Item = Candidate & { reach: boolean; base: number; exact: boolean };
+
+/**
+ * The zone and the ranking: see the file's comment. Asks nothing of the game's streams and changes nothing. A trip is dear to price (its walks laid on the grids, its fights), so the candidates are first priced
+ * by an optimistic trip (the straight lines, no monster: never longer than the real one, so its gain is never lower) and priced for real from the best bound down, until the best of the other zones beats the next bound (#541):
+ * the decision, and the first zone after the one he stands in, are the same as with every trip priced, which `exhaustive` does (the test's reference). `ranked` holds the candidates priced for real.
+ */
+export function planWork(g: Game, opts: { exhaustive?: boolean } = {}): WorkPlan {
   const cur = g.zoneDef();
   const L = g.player.level;
   const parts = new Map<string, Part>();
@@ -188,7 +195,7 @@ export function planWork(g: Game): WorkPlan {
   }
   const minWorth = P.minWorth * xpToLevel(L);
   const real = realWalks(g);
-  const ranked: (Candidate & { reach: boolean; base: number })[] = [];
+  const ranked: Item[] = [];
   // A hero's own starting zone with quests he can take at his level (offers, and the chain ahead where he stands) keeps him there: another race's starting zone is no candidate (issue #469; Classic levels a new hero in his valley).
   const home = startZoneFor(g.content, g.hero.race.id);
   const homeZone = zones.find((z) => z.id === home);
@@ -232,16 +239,39 @@ export function planWork(g: Game): WorkPlan {
       }
     }
     if (worth < minWorth && z.id !== cur.id) continue;
-    ranked.push(candidate(g, z, town, worth, workMs, hands.length, town ? 0 : p.held.length, offers.length, real));
+    ranked.push(candidate(g, z, town, worth, workMs, hands.length, town ? 0 : p.held.length, offers.length, real, !opts.exhaustive));
   }
   // Staying is always a plan, with no work or with some: the zone he stands in earns the base pace of its monsters over the horizon. And the zone of his level (`suggestZone`), where a hero with nothing to do is sent to grind and to find offers.
-  if (!ranked.some((c) => c.zone.id === cur.id)) ranked.push(candidate(g, cur, false, 0, 0, 0, 0, 0, real));
+  if (!ranked.some((c) => c.zone.id === cur.id)) ranked.push(candidate(g, cur, false, 0, 0, 0, 0, 0, real, false));
   const grind = suggestZone(g);
-  if (!ranked.some((c) => c.zone.id === grind.id) && zones.some((z) => z.id === grind.id)) ranked.push(candidate(g, grind, false, 0, 0, 0, 0, 0, real));
-  const ok = ranked.filter((c) => c.reach);
+  if (!ranked.some((c) => c.zone.id === grind.id) && zones.some((z) => z.id === grind.id)) ranked.push(candidate(g, grind, false, 0, 0, 0, 0, 0, real, !opts.exhaustive));
   // Every candidate is priced over the same span, the horizon (tried longer and shorter in step 5b: 30 minutes is the best of 15, 30 and 120, see config/zone.ts).
   const H = P.horizonMs;
-  for (const c of ok) price(c, H);
+  const all = ranked.filter((c) => c.reach);
+  for (const c of all) price(c, H);
+  // The real price, best bound first. A skull makes a candidate no candidate; one is refused for good only by its real trip.
+  const pend = all.filter((c) => !c.exact).sort((a, b) => b.gain - a.gain);
+  const settle = (c: Item): void => {
+    settleTrip(g, c);
+    price(c, H);
+  };
+  let next = 0;
+  // (Stop when the best of the other zones beats the next bound: it also beats every bound after it, and the zone he stands in costs no trip. A tie goes on, the order of a tie is the order of the candidates.)
+  let other = Math.max(-Infinity, ...all.filter((c) => c.exact && c.reach && c.zone.id !== cur.id).map((c) => c.gain));
+  while (next < pend.length && !(other > pend[next].gain)) {
+    const c = pend[next++];
+    settle(c);
+    if (c.reach && c.zone.id !== cur.id) other = Math.max(other, c.gain);
+  }
+  // No work worth a quest anywhere is a decision of its own (`none`): a candidate left unpriced that has some may be reachable.
+  if (!all.some((c) => c.exact && c.reach && c.worth >= minWorth)) {
+    for (; next < pend.length; next++) {
+      if (pend[next].worth < minWorth) continue;
+      settle(pend[next]);
+      if (pend[next].reach) break;
+    }
+  }
+  const ok = all.filter((c) => c.exact && c.reach);
   ok.sort((a, b) => b.gain - a.gain || (a.zone.id === cur.id ? -1 : 0));
   const here = ok.find((c) => c.zone.id === cur.id) ?? null;
   const best = ok[0] ?? null;
@@ -256,25 +286,43 @@ export function planWork(g: Game): WorkPlan {
  * One zone's candidate: its work, and what the hero earns over the horizon `H` by working it (`gain`, XP). The trip is time at nothing; then the work at its own pace until it runs out or `H` does; the rest of
  * `H`, and the base pace of the zone (`basePace`: the XP a hero earns killing with no quest) all the time he is not travelling. `score` is the same gain in XP an hour, for the trace.
  */
-function candidate(g: Game, z: ZoneDef, town: boolean, worth: number, workMs: number, hands: number, held: number, offers: number, real: boolean): Candidate & { reach: boolean; base: number } {
+function candidate(g: Game, z: ZoneDef, town: boolean, worth: number, workMs: number, hands: number, held: number, offers: number, real: boolean, optimistic: boolean): Item {
   let tripMs = 0;
   let fare = 0;
   let reach = true;
+  let exact = true;
   if (z.id !== g.zoneDef().id) {
-    const trip = real ? tripTo(g, z) : null;
+    // (The optimistic trip is the lines' and none of the fights, less what the legs' rounding could add: never longer than the real one.)
+    const trip = real ? tripTo(g, z, optimistic) : null;
     if (real && !trip) reach = false;
     tripMs = trip ? trip.ms : Z.travelMs;
-    if (trip) {
-      // The trip's fights: the packs its walks cross are time at nothing too, and a way through a skull is no way (only the planner refuses it: an order of the player's goes through `travelTo`).
+    fare = trip?.fare ?? 0;
+    if (trip && optimistic) {
+      tripMs = Math.max(0, tripMs - trip.legs.length - 1);
+      exact = false;
+    } else if (trip) {
       const f = tripFights(g, trip);
       if (f.skull) reach = false;
       tripMs += f.ms;
     }
-    fare = trip?.fare ?? 0;
   }
   // (A zone he cannot fight in earns no grind: he dies there.)
   const base = town || !fightable(g, z) ? 0 : basePace(g, z);
-  return { zone: z, worth, workMs, tripMs, fare, gain: 0, score: 0, hands, held, offers, reach, base };
+  return { zone: z, worth, workMs, tripMs, fare, gain: 0, score: 0, hands, held, offers, reach, base, exact };
+}
+
+/** Prices a candidate's trip for real: the way laid on the grids, the fights of its walks, and a skull on it makes the candidate unreachable (only the planner refuses it: an order of the player's goes through `travelTo`). */
+function settleTrip(g: Game, c: Item): void {
+  const trip = tripTo(g, c.zone);
+  c.exact = true;
+  if (!trip) {
+    c.reach = false;
+    return;
+  }
+  const f = tripFights(g, trip);
+  c.reach = !f.skull;
+  c.tripMs = trip.ms + f.ms;
+  c.fare = trip.fare;
 }
 
 /**
