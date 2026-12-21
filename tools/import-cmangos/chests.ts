@@ -25,6 +25,8 @@ export interface ChestTemplate {
   size: number;
   /** gameobject_loot_template entry. */
   loot: number;
+  /** gameobject_template mingold and maxgold (copper); missing: it holds no coins. */
+  coins?: [min: number, max: number];
   lock?: ChestLock;
 }
 
@@ -84,7 +86,8 @@ export function chestTemplates(got: Cols, glt: Cols, locks: ClientTable, nameOf:
       skip('treasure-locked objects with no model, a quest row in their loot or quest items only, left out');
       continue;
     }
-    out.set(entry, { entry, name: (nameOf(entry) || got.str(r, 'name')).trim(), display, size: got.num(r, 'size') > 0 ? got.num(r, 'size') : 1, loot, ...(read.lock ? { lock: read.lock } : {}) });
+    const [min, max] = [got.num(r, 'mingold'), got.num(r, 'maxgold')];
+    out.set(entry, { entry, name: (nameOf(entry) || got.str(r, 'name')).trim(), display, size: got.num(r, 'size') > 0 ? got.num(r, 'size') : 1, loot, ...(max > 0 ? { coins: [Math.min(min, max), max] } : {}), ...(read.lock ? { lock: read.lock } : {}) });
   }
   return out;
 }

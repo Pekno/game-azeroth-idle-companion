@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, cloneContent, trainedSave } from './helpers/content.ts';
+import { atLokhtos } from './helpers/quartermaster.ts';
 import { veteranSave } from './helpers/gear.ts';
 import { giveRecipe, giveRecipeBlock, learnersOf, orderWant, memberKnows, artisanTick, cancelOrder, deliverOrders, craftSkillOf, initCrafts, orderBlock, orderStatus, paceWord, personCrafts, personSpec, placeOrder } from '../../src/sim/artisans.ts';
 import { kickMember, quitGuild } from '../../src/sim/guild.ts';
@@ -528,7 +529,7 @@ describe('the emissary and a guild crafter', () => {
   const mk = (members: ReturnType<typeof save>[]): Game => {
     const base = trainedSave(CONTENT, { name: 'Testeur', race: 'nain', gender: 'm', cls: 'Guerrier' });
     const g = new Game({ content: CONTENT, seed: 5, save: { ...base, level: 60, zone: 'zone:51', gold: 100_000_000, reputations: { [THORIUM]: 42_000 }, guild: { ...base.guild, founded: true, tier: 3, places: 4, members } } as never });
-    g.zone.shop = { t: 0 };
+    atLokhtos(g, CONTENT);
     for (const m of g.members) Object.assign(m, { online: true, nextToggle: 1e12 });
     return g;
   };

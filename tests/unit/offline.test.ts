@@ -253,8 +253,9 @@ describe('what runs in absence', () => {
 
   it('the professions: each one used or risen in, with what it gathered (the nodes, the corpses skinned), the totals beside', () => {
     const save = { ...HARD, professions: { mining: { skill: 60, max: 150 }, skinning: { skill: 130, max: 225 } } };
-    const g = new Game({ content: CONTENT, seed: 5, save });
-    const r = catchUp(g, 2 * H)!;
+    // (Four hours: a walk that skirts the camps and mines on its way skins a handful of corpses, none in two hours at half the seeds.)
+    const g = new Game({ content: CONTENT, seed: 4, save });
+    const r = catchUp(g, 4 * H)!;
     const by = (id: string) => r.professions.find((x) => x.id === id);
     // Ashenvale has veins and beasts (skinning 130: the level-25 beasts' 125), both used; herbalism (not known) is not in the report.
     expect(by('mining')?.gathers).toBeGreaterThan(0);

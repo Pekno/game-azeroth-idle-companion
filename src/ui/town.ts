@@ -7,7 +7,8 @@ import { bagBlock, bagCells, bagGain, bagsNews, bagUp, merchantBags, wornBags } 
 import { CONFIG } from '../sim/config.ts';
 import { damagedItems, repairBill, repairPrice } from '../sim/forge.ts';
 import type { Game } from '../sim/game.ts';
-import type { PvpFactionDef } from '../content/types.ts';
+import type { PvpFactionDef, ReputationDef } from '../content/types.ts';
+import { factionsHere, pageOpen, quartermasterNames, quartermastersHere, sellingHere, takingHere } from '../sim/emissary.ts';
 import { charterBlock, charterPrice, MAX_PLACES, nextTier, placeBlock, placePrice, rosterSize, tierBlock } from '../sim/guild.ts';
 import { itemCount, worth } from '../sim/player.ts';
 import { learnBlock, nextRank, professionOf, profName, rankIndex, rankName } from '../sim/professions.ts';
@@ -308,6 +309,8 @@ const TOWN_TABS: ReadonlyArray<readonly [TownTab, string]> = [
 
 /** The tabs the night's town opens, in the window's fixed order (every tab in a content with no towns). */
 export function openTabs(g: Game): ReadonlyArray<readonly [TownTab, string]> {
+  // In a run, a quartermaster's page alone (#516).
+  if (g.mode === 'dungeon') return TOWN_TABS.filter(([t]) => t === 'emissary');
   const town = nightTown(g);
   if (!town) return buildTowns(g.content).length ? [] : TOWN_TABS;
   const pages = townPages(g, town);
@@ -316,8 +319,8 @@ export function openTabs(g: Game): ReadonlyArray<readonly [TownTab, string]> {
 
 /** The window's title: the town's name, cut with « … » (and the full name in its tooltip) when it is long. */
 function townTitle(g: Game): string {
-  const name = cap(townNameOf(g));
-  const short = name.length > 20 ? `${name.slice(0, 19).trimEnd()}…` : name;
+  const name = cap(g.mode === 'dungeon' ? quartermasterNames(g) : townNameOf(g));
+  const short = name.length > 24 ? `${name.slice(0, 23).trimEnd()}…` : name;
   return `<span title="${esc(name)}">${esc(short)}</span>`;
 }
 
@@ -385,12 +388,13 @@ export function doorStatus(g: Game, tab: TownTab): DoorStatus {
       return { lines: [`${g.members.length}/${rosterSize(g)} membres`, `${p.guild.places}/${MAX_PLACES} places`], tone: tierBlock(g) && placeBlock(g) ? '' : 'gold' };
     }
     case 'emissary': {
-      const f = factionOfZone(g);
+      const here = factionsHere(g);
       const bgf = bgFactionHere(g);
-      if (!f && bgf) return { lines: [bareName(bgf.name), reputationRank(factionPoints(g, bgf.id)).name], tone: bgGoods(g, bgf).some((x) => !bgGoodBlock(g, x.good.item)) ? 'gold' : '' };
-      if (!f) return { lines: ['Pas d’émissaire ici'], tone: 'dim' };
-      const buy = !goodBlock(g, 'tabard') || turnInsOf(g, f.id).some((t) => turnInOffered(g, t) && turnInHeld(g, t) > 0 && !turnInBlock(g, t.id)) || emissaryRecipes(g, f.id).some((x) => !emissaryRecipeBlock(g, x.good.item));
-      return { lines: [bareName(f.name), reputationRank(factionPoints(g, f.id)).name], tone: buy ? 'gold' : '' };
+      if (!here.length && bgf) return { lines: [bareName(bgf.name), reputationRank(factionPoints(g, bgf.id)).name], tone: bgGoods(g, bgf).some((x) => !bgGoodBlock(g, x.good.item)) ? 'gold' : '' };
+      if (!here.length) return { lines: ['Pas d’émissaire ici'], tone: 'dim' };
+      const buy = here.some((f) => !goodBlock(g, 'tabard', f.id) || takingHere(g).some((x) => x.id === f.id && turnInsOf(g, f.id).some((t) => turnInOffered(g, t) && turnInHeld(g, t) > 0 && !turnInBlock(g, t.id))) || (sellingHere(g).some((x) => x.id === f.id) && emissaryRecipes(g, f.id).some((x) => !emissaryRecipeBlock(g, x.good.item))));
+      const f = here[0]!;
+      return { lines: [here.length > 1 ? here.map((x) => bareName(x.name)).join(' · ') : bareName(f.name), here.length > 1 ? `${here.length} factions` : reputationRank(factionPoints(g, f.id)).name], tone: buy ? 'gold' : '' };
     }
     case 'quartermaster': {
       const rank = heroRank(p);
@@ -436,6 +440,10 @@ export function doorStatus(g: Game, tab: TownTab): DoorStatus {
  * restock, the Forge's night; a shortfall in red. Nothing at all: « Cette nuit : rien à régler. ».
  */
 export function receipt(g: Game): string {
+  // A quartermaster's page in a run (#516): no night, no receipt.
+  if (g.mode === 'dungeon') return 'Sa page reste ouverte jusqu’à la fin de la sortie.';
+  // Nor at an outpost (Gorn One Eye's): no inn, no smith.
+  if (nightTown(g)?.kind === 'quartermaster') return 'Un simple poste : ni auberge, ni forge.';
   const s = g.zone.shop;
   // Each part ends on its amount, kept on one line with it (and the sentence's last period): `end` is '.' on the last.
   const nb = (html: string) => `<span class="tnb">${html}</span>`;
@@ -463,6 +471,7 @@ export function receipt(g: Game): string {
 
 /** The countdown's words, in game seconds: « Tu repars dans 6 s ». */
 const countText = (g: Game, t: number): string => {
+  if (g.mode === 'dungeon') return 'Jusqu’à la fin de la sortie';
   if (g.craftCast) return 'Fabrication en cours…';
   // The sim holds the countdown while the training dummy's fight runs.
   if (dummyRunning(g)) return 'Entraînement en cours';
@@ -918,47 +927,58 @@ function doorRows(g: Game, factionId: string): string {
 function emissaryBody(app: App): string {
   const g = app.game;
   const p = g.player;
-  const f = factionOfZone(g);
+  const here = factionsHere(g);
   const bgf = bgFactionHere(g);
-  if (!f && bgf) return `<div class="shopq">« L’émissaire ${esc(ofName(bgf.name))} te salue : ses champs de bataille font ta réputation. »</div>${bgSectionHtml(g, bgf)}`;
-  if (!f) return `<div class="shopq">« Aucune faction n’a d’émissaire ici. Ses quêtes et ses monstres ne valent de réputation à personne. »</div>`;
-  const pts = factionPoints(g, f.id);
+  if (!here.length && bgf) return `<div class="shopq">« L’émissaire ${esc(ofName(bgf.name))} te salue : ses champs de bataille font ta réputation. »</div>${bgSectionHtml(g, bgf)}`;
+  if (!here.length) return `<div class="shopq">« Aucun émissaire de faction ne se tient ici. »</div>`;
+  const sells = new Set(sellingHere(g).map((x) => x.id));
+  const takes = new Set(takingHere(g).map((x) => x.id));
+  const own = factionOfZone(g)?.id;
   const disc = goodRank('discount');
   const off = Math.round(MT.discount * 100);
-  // The pill says the rank it wants (green once reached); the red line only when the rank is there and something else is not.
-  const good = (x: 'tabard', o: Pick<TownRowOpts, 'icon' | 'title' | 'what' | 'act' | 'attrs'>): string => {
-    const rank = goodRank(x);
+  // One faction's part: its standing, what the quartermaster sells (recipes, food, mantles) and takes (turn-ins), then the goods every faction has (the tabard, the doors, the exchanges).
+  const part = (f: ReputationDef): string => {
+    const pts = factionPoints(g, f.id);
+    // The pill says the rank it wants (green once reached); the red line only when the rank is there and something else is not.
+    const rank = goodRank('tabard');
     const ok = reached(g, f.id, rank.id);
-    return townRow({ ...o, pill: `Dès ${rank.name}`, pillOk: ok, price: goodPrice(g, x), block: goodBlock(g, x), sayBlock: ok });
-  };
-  return (
-    `<div class="shopq">« L’émissaire ${esc(ofName(f.name))} te salue : ses quêtes et ses monstres font ta réputation. »</div>` +
-    `<div class="srow erow"><span class="ric">${factionCrest(f.id, 24)}</span><div class="sname"><div>${esc(cap(f.name))}</div>` +
-    `<div class="sprice" style="color:${FACTION_COLOR[reputationRank(pts).id]}">${esc(standingText(pts))}</div>${repBar(pts)}</div></div>` +
-    recipeRows(g, f.id) +
-    turnInRows(g, f.id) +
-    exchangeRows(g, f.id) +
-    doorRows(g, f.id) +
-    `<div class="tsec">Biens</div>` +
-    good('tabard', {
+    const tabard = townRow({
       icon: factionCrest(f.id, 18),
       title: esc(tabardName(f)),
       what: p.tabards.includes(f.id) ? `Le tien${p.tabard === f.id ? ', porté' : ''} : ses couleurs sur l’emplacement Tabard de ta fiche (C).` : 'Ses couleurs, à porter sur l’emplacement Tabard de ta fiche (C).',
       act: 'buyTabard',
-    }) +
-    foodRows(g, f.id) +
-    mantleRows(g, f.id) +
-    townRow({
-      icon: im('mount', 18),
-      title: `Monture épique : −${off} %`,
-      pill: `Dès ${disc.name}`,
-      pillOk: reached(g, f.id, disc.id),
-      what: reached(g, f.id, disc.id) ? 'Aux écuries de cette ville.' : 'Aux écuries de ses villes.',
-      price: null,
-      block: null,
-    }) +
-    (bgf ? bgSectionHtml(g, bgf) : '')
-  );
+      attrs: ` data-faction="${f.id}"`,
+      pill: `Dès ${rank.name}`,
+      pillOk: ok,
+      price: goodPrice(g, 'tabard'),
+      block: goodBlock(g, 'tabard', f.id),
+      sayBlock: ok,
+    });
+    return (
+      `<div class="srow erow"><span class="ric">${factionCrest(f.id, 24)}</span><div class="sname"><div>${esc(cap(f.name))}</div>` +
+      `<div class="sprice" style="color:${FACTION_COLOR[reputationRank(pts).id]}">${esc(standingText(pts))}</div>${repBar(pts)}</div></div>` +
+      (sells.has(f.id) ? recipeRows(g, f.id) : '') +
+      (takes.has(f.id) ? turnInRows(g, f.id) : '') +
+      exchangeRows(g, f.id) +
+      doorRows(g, f.id) +
+      `<div class="tsec">Biens</div>` +
+      tabard +
+      (sells.has(f.id) ? foodRows(g, f.id) + mantleRows(g, f.id) : '') +
+      // The epic mount's discount is the stables' of the zone's faction (sim/mount.ts): said where that faction is served.
+      (f.id === own
+        ? townRow({
+            icon: im('mount', 18),
+            title: `Monture épique : −${off} %`,
+            pill: `Dès ${disc.name}`,
+            pillOk: reached(g, f.id, disc.id),
+            what: reached(g, f.id, disc.id) ? 'Aux écuries de cette ville.' : 'Aux écuries de ses villes.',
+            price: null,
+            block: null,
+          })
+        : '')
+    );
+  };
+  return `<div class="shopq">« ${esc(quartermasterNames(g))} ${quartermastersHere(g).length > 1 ? 'te saluent' : 'te salue'}. »</div>` + here.map(part).join('') + (bgf ? bgSectionHtml(g, bgf) : '');
 }
 
 /* ---------- the goods vendor: the bags ---------- */
@@ -1673,13 +1693,23 @@ function townFramed(app: App, f: Art): string {
  * hers; for the registrar's, the emissary's or the stables' news alone, on theirs. A tab's page keeps its scroll while
  * the tab stays.
  */
+/** The run's page has no night's receipt and no countdown: an empty shop. */
+const RUN_SHOP = { t: 0 } as NonNullable<Game['zone']['shop']>;
+
 /** What the Town window last drew (renderTown). */
 const townDrawn = new WeakMap<HTMLElement, string>();
 
 export function renderTown(app: App): void {
   const el = $('wTown');
   const g = app.game;
-  const s = g.mode === 'zone' ? g.zone.shop : null;
+  // In a run (#516) the quartermaster's page stands in for the Town window: opened as the group reaches him, again by his line on the tracker, with no countdown.
+  const stop = g.mode === 'dungeon' && g.run ? pageOpen(g) : false;
+  if (!stop) app.ui.runPage = false;
+  else if (app.ui.runPageFor !== g.run!.seed) {
+    app.ui.runPageFor = g.run!.seed;
+    app.ui.runPage = true;
+  }
+  const s = g.mode === 'zone' ? g.zone.shop : stop && app.ui.runPage ? RUN_SHOP : null;
   if (!s) {
     if (!el.hidden) hideTip();
     el.hidden = true;
@@ -1801,7 +1831,17 @@ export function roadAct(app: App, a: HTMLElement): boolean {
     case 'buy': if (kind) app.send({ type: 'buy', kind, n: Number(a.dataset.n ?? 1), ...(a.dataset.level ? { level: Number(a.dataset.level) } : {}) }); break;
     case 'pick': if (kind) app.send({ type: 'pickSupply', kind, level: Number(a.dataset.level ?? 0) }); break;
     case 'pickBest': if (kind) app.send({ type: 'pickSupply', kind, level: p.supplyPick[kind] ? 0 : bestTier(g.content, kind, p.level).level }); break;
-    case 'closeShop': app.send({ type: 'closeShop' }); break;
+    case 'closeShop':
+      // The run's quartermaster page has no night to end: the × only hides it (his line on the tracker brings it back).
+      if (g.mode === 'dungeon') {
+        app.ui.runPage = false;
+        renderTown(app);
+      } else app.send({ type: 'closeShop' });
+      break;
+    case 'runPage':
+      app.ui.runPage = true;
+      renderTown(app);
+      break;
     // The Mannequin tab: play, stop, reset the meter, the dummy's level (ui/dummy.ts).
     case 'dummyStart': app.send({ type: 'dummy', act: 'start' }); break;
     case 'dummyStop': app.send({ type: 'dummy', act: 'stop' }); break;
@@ -1814,7 +1854,7 @@ export function roadAct(app: App, a: HTMLElement): boolean {
     case 'charter': app.send({ type: 'charter', weekId: thisWeek() }); break;
     case 'buyTier': app.send({ type: 'buyTier' }); break;
     case 'buyPlace': app.send({ type: 'buyPlace' }); break;
-    case 'buyTabard': app.send({ type: 'buyTabard' }); break;
+    case 'buyTabard': app.send({ type: 'buyTabard', ...(a.dataset.faction ? { faction: a.dataset.faction } : {}) }); break;
     // « Remettre » (once) and « Tout » (as many times as the bags hold): the commands clamp `n` to what the bags allow.
     case 'keepFor': app.send({ type: 'keepFor', faction: a.dataset.id!, on: a.dataset.on === '1' }); break;
     case 'turnIn': app.send({ type: 'turnIn', id: a.dataset.id!, n: a.dataset.n === 'all' ? 9999 : Number(a.dataset.n ?? 1) }); break;

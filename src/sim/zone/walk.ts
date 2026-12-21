@@ -17,7 +17,7 @@ import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
 import { ghostRunMs, hearthLeftMs, heroGhost, routeNow, walkHome } from './trip.ts';
 import type { OutingNode, TravelRoute, WalkKind, WalkLeg } from './types.ts';
-import { meetAlong, nodesAlong } from './spawns.ts';
+import { chestsAlong, meetAlong, nodesAlong } from './spawns.ts';
 import { checkStuck, extrasFor, routed } from './stops.ts';
 import { orderTask } from './order.ts';
 import { listedZone, offersAt } from './where.ts';
@@ -92,7 +92,7 @@ export function homeSpot(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDe
  * Null only in a content with no towns (no `ZoneDef.people`).
  */
 export function homeTown(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDef()): Town | null {
-  const mine = zoneTowns(g.content, zd.id).filter((t) => usableTown(g, t));
+  const mine = zoneTowns(g.content, zd.id).filter((t) => t.kind !== 'quartermaster' && usableTown(g, t));
   const pick = (list: Town[]): Town | null => {
     let best: Town | null = null;
     let bd = Infinity;
@@ -279,12 +279,15 @@ function planLeg(g: Game): WalkLeg {
   if (node.kind === 'node' && node.point !== undefined) seen.add(node.point);
   const grow: OutingNode[] = nodesAlong(g, pts, seen).map((p) => ({ kind: 'node', met: true, node: p.node, point: p.i, at: [Math.round(p.at[0]), Math.round(p.at[1])] }));
   for (const n of grow) z.nodePts.add(n.point!);
+  // The chests he sees (`route.chestYd`) are walked to and opened too, each once: the ones already on the track are not spliced twice (a reload keeps none of `nodePts`).
+  const spliced = new Set(z.track.filter((t) => t.kind === 'chest' && t.point !== undefined).map((t) => t.point!));
+  const chests: OutingNode[] = chestsAlong(g, pts, spliced).map((c) => ({ kind: 'chest', met: true, chest: c.chest, point: c.p.i, at: [Math.round(c.p.at[0]), Math.round(c.p.at[1])] }));
   // (The extras of a stop's walk are drawn once: the walk planned again after a fight on the way covers the same ground. Only a stop of the route draws them: an extra's own walk, to a rare's or a
   // node's spot, drew extras again, each with its own walk, and the track grew without end.)
   const routeStop = !!node.goal || node.kind === 'quest' || node.kind === 'objective' || (node.kind === 'fight' && !!node.grind);
   const extras = node.drawn || !routeStop ? [] : extrasFor(g, leg.yd);
   node.drawn = true;
-  found.push(...grow);
+  found.push(...grow, ...chests);
   if (!found.length && !extras.length) return leg;
   z.track.splice(z.outing, 0, ...found, ...extras);
   return planStop(g);
@@ -306,6 +309,7 @@ function planStop(g: Game): WalkLeg {
       return (pull && legTo(g, 'fight', step, pull.spots, P.walkYards, { mob: pull.mob })) ?? flat(g, 'fight', step);
     }
     case 'rare': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], P.walkYards)) || (node.mob?.at && legTo(g, 'fight', step, node.mob.at, P.walkYards)) || flat(g, 'fight', step);
+    case 'chest': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], 0)) || flat(g, 'fight', step);
     case 'node': return (node.at && legTo(g, 'fight', step, [[node.at[0], node.at[1], 0, 1]], 0)) || (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
     case 'town': return (node.at && legTo(g, 'giver', step, [[node.at[0], node.at[1], 0, 1]], 0)) || flat(g, 'giver', step);
     case 'quest': {

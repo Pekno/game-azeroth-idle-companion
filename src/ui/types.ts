@@ -142,6 +142,9 @@ export interface UiState {
   tradeSlot: SlotKey | null;
   /** The Town window's tab (set when it opens, at night or at a flight's arrival: the Forge's when it opened for the repairs alone). */
   townTab: TownTab;
+  /** The quartermaster's page of a run (#516) is shown: opened by the group's arrival at his place and by his line on the tracker, closed by its ×; `runPageFor`: the run it was last opened for. */
+  runPage: boolean;
+  runPageFor: number | null;
   /** The loot window hidden for this pile (its ×, Escape): the purse opens it again; another pile shows itself. */
   lootHidden: number | null;
   /** The DPS meter's tab, and whether it is open (else only its title bar shows). */

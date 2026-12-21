@@ -19,7 +19,8 @@ test('the bags: the vendor’s news opens the Town on his tab, a purchase wears 
   await expect(shop).toBeVisible({ timeout: 90_000 });
   await setSpeed(page, 1);
   const tab = (t: string) => shop.locator(`.ftabs .ftab[data-tab="${t}"]`);
-  await expect(shop.locator('.ftabs .ftab')).toHaveCount(7); // the home town's own pages (issue #502): no registrar, quartermaster or dummy outside a capital
+  await expect(shop.locator('.ftabs .ftab')).toHaveCount(6); // the home town's own pages (#502): no registrar, quartermaster or dummy outside a capital, and no Émissaire where no faction quartermaster stands (#516)
+  await expect(tab('emissary')).toHaveCount(0);
   await expect(tab('merchant')).toHaveClass(/\bon\b/);
   await expect(tab('merchant').locator('.tdot.gold')).toHaveCount(1);
   await expect(tab('merchant')).toHaveAttribute('title', 'Aucun sac · Nouveau : Heavy Brown Bag');

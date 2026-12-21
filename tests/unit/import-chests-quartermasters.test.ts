@@ -33,18 +33,18 @@ describe('a chest\'s lock (Lock.csv)', () => {
 
 describe('the chest templates', () => {
   const got = cols(
-    ['entry', 'type', 'name', 'displayId', 'size', 'data0', 'data1', 'data6', 'data7', 'data8'],
+    ['entry', 'type', 'name', 'displayId', 'size', 'data0', 'data1', 'data6', 'data7', 'data8', 'mingold', 'maxgold'],
     [
-      [10, 3, 'Solid Chest', 259, 1, 100, 1000, 0, 0, 0],
-      [11, 3, 'Battered Footlocker', 260, 1.5, 101, 1001, 0, 0, 0],
-      [12, 3, 'Quest Crate', 261, 1, 100, 1000, 0, 0, 77],
-      [13, 3, 'Trapped Chest', 262, 1, 100, 1000, 0, 55, 0],
-      [14, 3, 'Chest of Quest Items', 263, 1, 100, 1002, 0, 0, 0],
-      [15, 3, 'Copper Vein', 264, 1, 102, 1003, 0, 0, 0],
-      [16, 3, 'Scripted Chest', 265, 1, 100, 1000, 9, 0, 0],
-      [17, 5, 'A Door', 266, 1, 100, 1000, 0, 0, 0],
-      [18, 3, 'Ritual Candle', 267, 1, 100, 1004, 0, 0, 0],
-      [19, 3, 'Horde Supply Crate', 268, 1, 100, 1005, 0, 0, 0],
+      [10, 3, 'Solid Chest', 259, 1, 100, 1000, 0, 0, 0, 121, 208],
+      [11, 3, 'Battered Footlocker', 260, 1.5, 101, 1001, 0, 0, 0, 0, 0],
+      [12, 3, 'Quest Crate', 261, 1, 100, 1000, 0, 0, 77, 0, 0],
+      [13, 3, 'Trapped Chest', 262, 1, 100, 1000, 0, 55, 0, 0, 0],
+      [14, 3, 'Chest of Quest Items', 263, 1, 100, 1002, 0, 0, 0, 0, 0],
+      [15, 3, 'Copper Vein', 264, 1, 102, 1003, 0, 0, 0, 0, 0],
+      [16, 3, 'Scripted Chest', 265, 1, 100, 1000, 9, 0, 0, 0, 0],
+      [17, 5, 'A Door', 266, 1, 100, 1000, 0, 0, 0, 0, 0],
+      [18, 3, 'Ritual Candle', 267, 1, 100, 1004, 0, 0, 0, 0, 0],
+      [19, 3, 'Horde Supply Crate', 268, 1, 100, 1005, 0, 0, 0, 0, 0],
     ],
   );
   const glt = cols(['entry', 'ChanceOrQuestChance', 'item', 'mincountOrRef'], [[1000, 20, 1, 1], [1001, 100, 1, 1], [1002, -100, 9, 1], [1003, 100, 1, 1], [1004, 100, 9, 1], [1005, 40, 1, 1], [1005, -100, 9, 1]]);
@@ -61,7 +61,7 @@ describe('the chest templates', () => {
     const left: string[] = [];
     const out = chestTemplates(got, glt, locks, (e) => (e === 10 ? '  Solid Chest ' : ''), (item) => item === 9, (why) => left.push(why));
     expect([...out.keys()]).toEqual([10, 11]);
-    expect(out.get(10)).toEqual({ entry: 10, name: 'Solid Chest', display: 259, size: 1, loot: 1000 });
+    expect(out.get(10)).toEqual({ entry: 10, name: 'Solid Chest', display: 259, size: 1, loot: 1000, coins: [121, 208] });
     expect(out.get(11)).toEqual({ entry: 11, name: 'Battered Footlocker', display: 260, size: 1.5, loot: 1001, lock: { pick: 70 } });
     expect(left).toHaveLength(6);
     expect(left.filter((w) => /quest \(a quest container\)/.test(w))).toHaveLength(1);

@@ -89,7 +89,7 @@ function drawArrow(c: Ctx2D, k: number, ghost: boolean, casting: boolean): void 
 }
 
 /** Each kind of mark's height in screen pixels on the minimap (the client's own icons, a little smaller than its tracking markers: the minimap here is 112 px). */
-const MARK_H: Record<string, number> = { inn: 12, flight: 12, vendor: 10, giver: 16, ender: 16, incomplete: 16, objective: 10, dest: 14, node: 10 };
+const MARK_H: Record<string, number> = { inn: 12, flight: 12, vendor: 10, emissary: 12, giver: 16, ender: 16, incomplete: 16, objective: 10, dest: 14, node: 10 };
 
 /** What a hover on a drawn mark says (the zone map's tooltip, ui/map-marks.ts `markTip`): its title, its lines and where it stands in the world. */
 export type MarkTip = Pick<MapMark, 'title' | 'lines' | 'at'>;

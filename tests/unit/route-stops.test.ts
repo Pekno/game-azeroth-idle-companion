@@ -83,8 +83,8 @@ describe('the extras of a walk', () => {
     const slots = 200_000 / R.slotYd;
     const got = extrasFor(g, 200_000);
     const count = (k: string) => got.filter((n) => n.kind === k).length;
-    expect(count('chest')).toBeGreaterThan((T.chest / T.per) * slots * 0.97);
-    expect(count('chest')).toBeLessThan((T.chest / T.per) * slots * 1.03);
+    // The chests are the zone's real ones now (#545): none is rolled.
+    expect(count('chest')).toBe(0);
     expect(count('adventurer')).toBeGreaterThan((T.adventurer / T.per) * slots * 0.97);
     expect(count('adventurer')).toBeLessThan((T.adventurer / T.per) * slots * 1.03);
     const share = nodeShare(g.zoneDef());

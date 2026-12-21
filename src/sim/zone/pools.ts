@@ -2,17 +2,17 @@ import { zoneById } from '../../content/index.ts';
 import type { ZoneDef } from '../../content/types.ts';
 import type { Game } from '../game.ts';
 import { spawnZone } from '../spawn-state.ts';
-import { nodePoints, zonePoints } from './spawns.ts';
+import { chestPoints, nodePoints, zonePoints } from './spawns.ts';
 
 /*
  * The pools of a zone's spawn points (#499, step 3; `ZoneDef.spawns.pools`, content/types/spawns.ts): a pool with a `limit` above 0 keeps only that many of its
- * members standing at once, whatever their number (CMaNGOS's pools: when one despawns, another of the pool spawns). Members are the zone's monster points and node
- * points; a member's id here is its monster point's index, or `nMobs + ` its node point's index. The standing members are drawn on the first read, by the
+ * members standing at once, whatever their number (CMaNGOS's pools: when one despawns, another of the pool spawns). Members are the zone's monster points, node
+ * points and chest points (#545); a member's id here is its monster point's index, `nMobs + ` its node point's index, or `nMobs + nNodes + ` its chest point's index. The standing members are drawn on the first read, by the
  * members' chances (explicit ones first; the members with none share what is left equally), on `g.rng.spawn`, and kept in `Player.spawnBack[zone].pools`
  * (saved). A pool under a mother pool with a limit draws no more than the mother's limit leaves, over all its daughters. A pool with no limit, and a point in no pool, are always standing.
  */
 
-export type PointKind = 'm' | 'n';
+export type PointKind = 'm' | 'n' | 'c';
 
 interface Member {
   id: number;
@@ -40,6 +40,7 @@ function membersOf(zd: ZoneDef): Map<number, Member[]> {
   };
   for (const p of zonePoints(zd)) add(p.pool, { id: p.i, kind: 'm', i: p.i, chance: p.chance, respawnS: p.respawnS, respawnMax: p.respawnMax });
   for (const p of nodePoints(zd)) add(p.pool, { id: nMobs + p.i, kind: 'n', i: p.i, chance: p.chance, respawnS: p.respawnS, respawnMax: p.respawnMax });
+  for (const p of chestPoints(zd)) add(p.pool, { id: nMobs + nodePoints(zd).length + p.i, kind: 'c', i: p.i, chance: p.chance, respawnS: p.respawnS, respawnMax: p.respawnMax });
   for (const list of by.values()) {
     const given = list.reduce((s, m) => s + m.w, 0);
     const none = list.filter((m) => m.w <= 0).length;
@@ -49,6 +50,9 @@ function membersOf(zd: ZoneDef): Map<number, Member[]> {
   cache.set(zd, by);
   return by;
 }
+
+/** A member's id in its pool: see the header. */
+const idOf = (zd: ZoneDef, kind: PointKind, i: number): number => (kind === 'm' ? i : kind === 'n' ? zonePoints(zd).length + i : zonePoints(zd).length + nodePoints(zd).length + i);
 
 const zoneOf = (g: Game, zoneId: string): ZoneDef | undefined => (zoneId === g.player.zone ? g.zoneDef() : zoneById(g.content, zoneId));
 
@@ -95,7 +99,7 @@ export function inPool(g: Game, zoneId: string, kind: PointKind, p: { i: number;
   if (p.pool < 0) return true;
   const zd = zoneOf(g, zoneId);
   if (!zd || !((zd.spawns?.pools?.[p.pool]?.[0] ?? 0) > 0)) return true;
-  const id = kind === 'm' ? p.i : zonePoints(zd).length + p.i;
+  const id = idOf(zd, kind, p.i);
   return standing(g, zoneId)[p.pool]?.includes(id) ?? false;
 }
 
@@ -109,16 +113,17 @@ export function leavePool(g: Game, zoneId: string, kind: PointKind, p: { i: numb
   const zd = zoneOf(g, zoneId);
   if (!zd || p.pool < 0) return;
   const list = standing(g, zoneId)[p.pool];
-  const id = kind === 'm' ? p.i : zonePoints(zd).length + p.i;
+  const id = idOf(zd, kind, p.i);
   const at = list?.indexOf(id) ?? -1;
   if (!list || at < 0) return;
   list.splice(at, 1);
   const z = spawnZone(g.player, zoneId);
-  const open = (membersOf(zd).get(p.pool) ?? []).filter((m) => !list.includes(m.id) && m.id !== id && ((m.kind === 'm' ? z.m[m.i]?.[0] : z.n[m.i]) ?? -Infinity) <= g.time);
+  const open = (membersOf(zd).get(p.pool) ?? []).filter((m) => !list.includes(m.id) && m.id !== id && ((m.kind === 'm' ? z.m[m.i]?.[0] : m.kind === 'c' ? z.c[m.i]?.[0] : z.n[m.i]) ?? -Infinity) <= g.time);
   if (!open.length) return;
   const m = g.rng.spawn.weighted(open, (x) => x.w);
   const back = g.time + (m.respawnS + g.rng.spawn.int(m.respawnMax - m.respawnS + 1)) * 1000;
   if (m.kind === 'm') z.m[m.i] = [back, z.m[m.i]?.[1] ?? 0];
+  else if (m.kind === 'c') z.c[m.i] = [back, z.c[m.i]?.[1] ?? 0];
   else z.n[m.i] = back;
   list.push(m.id);
 }

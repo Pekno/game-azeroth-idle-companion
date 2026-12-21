@@ -1,10 +1,11 @@
-import type { ReputationDef, ZoneDef } from '../content/types.ts';
+import type { PvpFactionDef, ReputationDef, ZoneDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { checkAch } from './achievements.ts';
 import type { Game } from './game.ts';
 import { diplomacyK } from './racial-world.ts';
 import { xpFactor } from './levels.ts';
 import { pricedFor } from './rep.ts';
+import { factionsHere, pageOpen } from './emissary.ts';
 import { money, thousands } from './text.ts';
 
 /*
@@ -69,6 +70,14 @@ export const factionOfZone = (g: Game, zone: ZoneDef = g.zoneDef()): ReputationD
   const id = zone.factions?.[g.hero.race.faction as 'alliance' | 'horde'];
   return id ? (g.content.reputations[id] ?? null) : null;
 };
+
+/** The battleground faction of the hero's side whose goods are sold in a zone (CONFIG.bg.officers: Arathi Highlands, Alterac Mountains), or null. */
+export function bgFactionOfZone(g: Game, zoneId: string): PvpFactionDef | null {
+  for (const f of Object.values(g.content.pvp?.factions ?? {})) {
+    if (f.side === g.hero.race.faction && CONFIG.bg.officers[f.id] === zoneId && f.goods.length) return f;
+  }
+  return null;
+}
 
 /** A faction of the world by id. */
 export const factionById = (g: Game, id: string): ReputationDef | null => g.content.reputations[id] ?? pvpFaction(g, id);
@@ -209,30 +218,30 @@ const TOWN = 'L’émissaire de la faction est en ville : passe la nuit à l’a
  * Why a good of the zone's faction can't be bought now (null: it can): no faction here, the rank not reached, bought
  * already (the tabard), the gold, the Town.
  */
-export function goodBlock(g: Game, good: Good): string | null {
-  const f = factionOfZone(g);
+export function goodBlock(g: Game, good: Good, factionId?: string): string | null {
+  const f = factionId ? factionsHere(g).find((x) => x.id === factionId) : factionsHere(g)[0];
   if (!f) return 'Aucune faction n’a d’émissaire ici.';
   const p = g.player;
   const rank = goodRank(good);
   if (!reached(g, f.id, rank.id)) return `Il faut être ${rank.name} auprès ${ofName(f.name)}.`;
   if (good === 'tabard' && p.tabards.includes(f.id)) return 'Tu as déjà ce tabard.';
   if (p.gold < goodPrice(g, good)) return `Il te faut ${money(goodPrice(g, good))}.`;
-  if (!g.zone.shop) return TOWN;
+  if (!pageOpen(g)) return TOWN;
   return null;
 }
 
 /** Refused: the reason in the chat. */
-function refused(g: Game, good: Good): boolean {
-  const why = goodBlock(g, good);
+function refused(g: Game, good: Good, factionId?: string): boolean {
+  const why = goodBlock(g, good, factionId);
   if (why) g.say(why, 'red');
   return !!why;
 }
 
-/** « Tabard » (the `buyTabard` command, at the Town): the zone's faction's tabard, worn at once when none is. */
-export function buyTabard(g: Game): boolean {
-  if (refused(g, 'tabard')) return false;
+/** « Tabard » (the `buyTabard` command, at the quartermaster's): the tabard of one of the factions he serves (the first when none is named), worn at once when none is. */
+export function buyTabard(g: Game, factionId?: string): boolean {
+  if (refused(g, 'tabard', factionId)) return false;
   const p = g.player;
-  const f = factionOfZone(g)!;
+  const f = factionId ? factionsHere(g).find((x) => x.id === factionId)! : factionsHere(g)[0]!;
   const price = goodPrice(g, 'tabard');
   p.gold -= price;
   p.tabards.push(f.id);
@@ -261,9 +270,10 @@ export function wearTabard(g: Game, id: string | null): boolean {
  * for it): the tabard once Amical and affordable. Null: nothing.
  */
 export function emissaryNews(g: Game): string | null {
-  const f = factionOfZone(g);
-  if (!f) return null;
-  const p = g.player;
-  if (reached(g, f.id, goodRank('tabard').id) && !p.tabards.includes(f.id) && p.gold >= goodPrice(g, 'tabard')) return `tabard:${f.id}`;
-  return null;
+  const f = factionsHere(g).find((x) => tabardWaiting(g, x.id));
+  return f ? `tabard:${f.id}` : null;
 }
+
+/** The faction's tabard is in reach: the rank reached, not bought, the gold there (wherever the hero stands: the goals read it away from the quartermaster). */
+export const tabardWaiting = (g: Game, factionId: string): boolean =>
+  reached(g, factionId, goodRank('tabard').id) && !g.player.tabards.includes(factionId) && g.player.gold >= goodPrice(g, 'tabard');

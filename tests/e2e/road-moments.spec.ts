@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixture.ts';
 import { CONTENT } from '../unit/helpers/content.ts';
 import { isRareRank } from '../../src/sim/rares.ts';
+import { chestPoints } from '../../src/sim/zone/spawns.ts';
 
 /*
  * Road moments (#482, step 9): the « Sur la route » frame on a routed outing. A rare is put on the route right under the walk and the outing's clock moved back
@@ -25,9 +26,13 @@ async function onRoute(page: Page): Promise<void> {
 
 /** Puts a rare under the walk, the outing two minutes old and the budget fresh, then lets the game run until the frame is up (and freezes it again). */
 async function raise(page: Page, kind: 'rare' | 'node' = 'rare'): Promise<void> {
-  await page.evaluate(({ id, kind }) => {
+  await page.evaluate(({ id, kind, n }) => {
     const ga = (window as any).__ga;
     const g = ga.game, z = g.zone;
+    // The zone's real chests (#545) are all opened for the night: one met on the way to the planted stop would be walked to first, and the moment is asked only on the
+    // first tick of a walk, which a loot window's stood time (restOrWait's walkSkipped) has already passed.
+    const back = (g.player.spawnBack[g.player.zone] ??= { m: {}, n: {}, c: {} });
+    for (let i = 0; i < n; i++) back.c[i] = [g.time + 1e9, 0];
     const node = kind === 'rare' ? { kind: 'rare', mob: g.zoneDef().mobs.find((m: any) => m.id === id) } : { kind: 'node', node: g.zoneDef().nodes[0] };
     z.track.splice(z.outing, 0, node);
     z.leg = null;
@@ -37,7 +42,7 @@ async function raise(page: Page, kind: 'rare' | 'node' = 'rare'): Promise<void> 
     z.roads.lastAt = -Infinity;
     z.roads.raised = 0;
     ga.setSpeed(8);
-  }, { id: rare.id, kind });
+  }, { id: rare.id, kind, n: chestPoints(CONTENT.zones.find((z) => z.id === "zone:12")!).length });
   // A fight met on the way to it may come first (the walk's own aggro), or the frame of a pack the hero would not pull (#499), which is given its cautious pick
   // and its share of the outing's budget back: the frame waited for comes when the walk to the rare is planned. The game is frozen in the page as it comes up.
   await page.waitForFunction((kind) => {

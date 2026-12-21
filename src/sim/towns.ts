@@ -1,22 +1,23 @@
-import type { CityId, Content, Person } from '../content/types.ts';
+import type { CityId, Content, Person, ReputationDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { sideOf } from './zone/walk.ts';
 import type { TownPage } from './zone/types.ts';
 import { TOWN_PAGES } from './zone/types.ts';
-import { factionOfZone } from './reputation.ts';
+import { bgFactionOfZone, factionClosed, factionOfZone } from './reputation.ts';
 
 /*
  * The towns (issue #502, docs/sim/towns.md): every inn, every flight master's camp and the six capitals, each with the people of service who stand in it.
+ * A faction's quartermaster who stands in none of them has an outpost of his own (`kind: 'quartermaster'`, issue #516): never a night's town, only the player's order goes there.
  * Pure and Game-free: built from `ZoneDef.people` and the flight network, once per content. A town offers only what Classic has there: its pages are
  * the ones whose person stands in it (a later step reads `people`).
  */
 
 export interface Town {
-  /** `town:inn:<entry>`, `town:flight:<entry>`, `town:repair:<entry>` or `town:city:<id>`. */
+  /** `town:inn:<entry>`, `town:flight:<entry>`, `town:repair:<entry>`, `town:city:<id>` or `town:qm:<entry>` (a quartermaster's outpost). */
   id: string;
   zone: string;
-  kind: 'inn' | 'flight' | 'repair' | 'city';
+  kind: 'inn' | 'flight' | 'repair' | 'city' | 'quartermaster';
   city?: CityId;
   name: string;
   at: [number, number];
@@ -154,7 +155,16 @@ export function buildTowns(content: Content): Town[] {
         for (const q of free) if (!used.has(q) && compatible(t.side, q.side) && dist(t.at, q.at) <= peopleYd) { t.people.push(q); used.add(q); }
       }
     }
-    out.push(...here);
+    // A quartermaster in no town (Timbermaw Hold's in Felwood): an outpost of his own, the ones within peopleYd of him with him.
+    const posts: Town[] = [];
+    for (const p of free) {
+      if (used.has(p) || !has(p, 'quartermaster')) continue;
+      used.add(p);
+      const post = nearest(posts, p, peopleYd);
+      if (post) post.people.push(p);
+      else posts.push({ id: `town:qm:${p.entry}`, zone: z.id, kind: 'quartermaster', name: p.place ?? p.name, at: [p.at[0], p.at[1]], side: p.side, people: [p] });
+    }
+    out.push(...here, ...posts);
   }
   cache.set(content, out);
   return out;
@@ -170,8 +180,36 @@ export const usablePerson = (g: Game, p: Person): boolean => !p.side || p.side =
 
 const trainsOf = (p: Person) => p.trains;
 
+/** The faction quartermasters (#516) among some people that the hero's side may use and that serve a faction open to him (sells or takes). */
+export const quartermastersAmong = (g: Game, people: readonly Person[]): Person[] =>
+  people.filter((p) => has(p, 'quartermaster') && usablePerson(g, p) && [...(p.sells ?? []), ...(p.takes ?? [])].some((f) => !factionClosed(g, f)));
+
+const served = new WeakMap<Content, Set<string>>();
+/** The factions a quartermaster of the world serves (sells or takes), in a zone, a town or an instance. */
+function quartermasterFactions(content: Content): Set<string> {
+  let set = served.get(content);
+  if (!set) {
+    set = new Set();
+    const people = [...content.zones, ...content.dungeons, ...content.raids].flatMap((x) => x.people ?? []);
+    for (const p of people) if (has(p, 'quartermaster')) for (const f of [...(p.sells ?? []), ...(p.takes ?? [])]) set.add(f);
+    served.set(content, set);
+  }
+  return set;
+}
+
+/**
+ * The zone's own faction when no quartermaster of the world serves it (the capitals' reputations: Stormwind, Ironforge, Thunder Bluff…): the tabard and the mount discount have no person in the data,
+ * so the page stays in the zone's towns as before (#516). Null for a faction with a quartermaster: his place holds the page.
+ */
+export function zoneFactionWithoutQuartermaster(g: Game, zoneId: string): ReputationDef | null {
+  const f = factionOfZone(g, g.content.zones.find((z) => z.id === zoneId));
+  return f && !quartermasterFactions(g.content).has(f.id) ? f : null;
+}
+
 /** The Town window's pages open in a town: each is open when a person the hero may use stands there (Classic's own towns offer only what stands in them). */
 export function townPages(g: Game, town: Town): TownPage[] {
+  // An outpost holds its quartermaster's page alone (Gorn One Eye is a vendor too, but there is no street to sell on).
+  if (town.kind === 'quartermaster') return quartermastersAmong(g, town.people).length ? ['emissary'] : [];
   const who = town.people.filter((p) => usablePerson(g, p));
   const role = (r: Person['roles'][number]): boolean => who.some((p) => has(p, r));
   const open = (page: TownPage): boolean => {
@@ -180,7 +218,8 @@ export function townPages(g: Game, town: Town): TownPage[] {
       case 'forge': return role('repair');
       case 'merchant': return role('vendor');
       case 'guild': return role('guild');
-      case 'emissary': return factionOfZone(g, g.content.zones.find((z) => z.id === town.zone)) !== null;
+      // The faction quartermaster's page (#516): where one stands, and the zone's towns for a zone faction no quartermaster serves (and for the battlegrounds' goods, sold in such a zone).
+      case 'emissary': return quartermastersAmong(g, town.people).length > 0 || zoneFactionWithoutQuartermaster(g, town.zone) !== null || bgFactionOfZone(g, town.zone) !== null;
       case 'quartermaster': return town.kind === 'city';
       case 'stables': return role('stable');
       case 'trainer': return who.some((p) => { const t = trainsOf(p); return !!t && typeof t === 'object' && 'class' in t && t.class === g.player.cls; });
@@ -198,10 +237,15 @@ type Pt = readonly [number, number];
  * `from` is a point of the zone `zoneId`'s own continent.
  */
 export function nearestTown(g: Game, from: Pt, zoneId: string, need: TownPage | null): Town | null {
+  // (An outpost is never the nearest town: only the player's order goes to one.)
+  return nearestAmong(g, from, zoneId, buildTowns(g.content).filter((t) => t.kind !== 'quartermaster' && usableTown(g, t) && (need === null || townPages(g, t).includes(need))));
+}
+
+/** The nearest of `pool` from `from`: first in the zone, then in the zones of the same continent, then anywhere. */
+export function nearestAmong(g: Game, from: Pt, zoneId: string, pool: Town[]): Town | null {
   const zones = g.content.zones;
   const mapOf = (id: string) => zones.find((z) => z.id === id)?.extent?.map;
   const map = mapOf(zoneId);
-  const pool = buildTowns(g.content).filter((t) => usableTown(g, t) && (need === null || townPages(g, t).includes(need)));
   const pick = (list: Town[]): Town | null => {
     let best: Town | null = null;
     let bestD = Infinity;

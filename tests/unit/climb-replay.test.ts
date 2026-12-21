@@ -15,7 +15,8 @@ import { CONTENT, game, saveWith } from './helpers/content.ts';
 // Three levels over the band since #481 caught up with the towns of #502 (at the band's top the hero still has kills that pay in Durotar and stays there to level 13, past any
 // horizon a test can play; over the band nothing pays him there and he leaves within five hours). 6 game hours since #481 (on the route the hero, who has no quest in Durotar and grinds there, leaves it in his fifth hour with « Sacs pleins » on by default; by the eighth someone else has killed the rare again). Seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
 // Seed 6 since #514 (1 before): this Alliance healer in the Horde's Durotar leaves it in 2 seeds of 8, before and after the path skirts every camp, and seed 1 is no longer one of them.
-const SEED = 6;
+// Seed 8 since #545 (6 before): the real chests move the walk, and of seeds 1 to 10 only 8 still leaves Durotar within the 6 hours.
+const SEED = 8;
 const START = 'zone:14';
 const HOURS = 6;
 const RARE_LEFT_MS = 5 * 60_000;
@@ -39,6 +40,7 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
+    // Re-recorded on 2026-12-21 on the zones' real chests in place of the rolled one (issue #545), seed 8 instead of 6, the old record being: 21c19ecf0e602acba7c81e34a861e6afb4ce344c.
     // Re-recorded on 2026-12-21 on the path that skirts every camp that attacks on sight (issue #514), the ground across a border cached by the ends' zones (#541) and the spells bought before the potions (#522), seed 6 instead of 1, the old record being: d42356ae3ccf15591b35e3cbdae175fc7173f3c3.
     // Re-recorded on 2026-12-21 on the trip to the trainer (issue #522: only when the gold covers every rank waiting, or a rank of a line on the bar), the old record being: 0b6e95dc6956f1a291bbe78d7fed06d8f83cdf70.
     // Re-recorded on 2026-12-19 on the road moments (issue #482 step 4: the pilot takes each frame's default the tick it opens, a rare, a node, an elite met or a camp being passed unplayed), the old record being: 9f4df6be19bf2ced7b63ddfdeaac28a8f39b5e27.
@@ -73,7 +75,7 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-19 on #481 caught up with the towns of #502 (the night's town, the trips to a class trainer) and the hero three levels over the band, the old record being: 0053e32785f3b7faefe5074a7540d7030c4bdc9d.
     // Re-recorded on 2026-12-19, step 3 of #499: the pools' limits keep only their standing members up (and draw them on the spawn stream), the old record being: 499f16190561091560d735aff2536573b18b66f9.
     // Re-recorded on 2026-12-20, #499 with the factions of #535: a walk meets only what attacks the hero on sight, a pack is one faction's call for help, a pack the group would not pull and what killed him are gone around, the old record being: 060b04fd691194fac97f9377b9d17f2987ce830f.
-    expect(hash(g)).toBe('21c19ecf0e602acba7c81e34a861e6afb4ce344c');
+    expect(hash(g)).toBe('3fa54589d238a5195629385096646cdff03011d9');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

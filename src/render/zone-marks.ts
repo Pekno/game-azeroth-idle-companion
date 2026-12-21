@@ -3,7 +3,8 @@ import type { Game } from '../sim/game.ts';
 import { sideNodes } from '../sim/flights.ts';
 import { roadK } from '../sim/mount.ts';
 import { ghostRoute, ghostRunMs, graveyardSpot, HEARTH_JUMP, heroAt, heroGhost, heroNow, legLeft, legOf, questMarks, routeNow, routeCut, routeMs, usableMark, type LegLeft, type Route, type RouteSeg } from '../sim/zone.ts';
-import { townPages, zoneTowns } from '../sim/towns.ts';
+import { quartermastersAmong, townPages, zoneTowns } from '../sim/towns.ts';
+import { factionById, factionClosed, ofName } from '../sim/reputation.ts';
 import { homeMs } from '../sim/zone/trip.ts';
 import type { TownPage } from '../sim/zone/types.ts';
 import { sideOf } from '../sim/zone/walk.ts';
@@ -148,7 +149,7 @@ export function heroPlace(g: Game): HeroPlace | null {
 }
 
 /** What a mark is: a landmark of the zone or a place of the log's quests. */
-export type MarkKind = 'inn' | 'flight' | 'vendor' | 'graveyard' | 'giver' | 'ender' | 'incomplete' | 'objective' | 'dock' | 'met' | 'moment';
+export type MarkKind = 'inn' | 'flight' | 'vendor' | 'graveyard' | 'giver' | 'ender' | 'incomplete' | 'objective' | 'dock' | 'met' | 'moment' | 'emissary';
 
 export interface MapMark {
   kind: MarkKind;
@@ -178,9 +179,10 @@ export const MARK_NAME: Record<MarkKind, string> = {
   dock: 'Quai',
   met: 'Combat sur le chemin',
   moment: 'Moment sur la route',
+  emissary: 'Émissaire',
 };
 
-const KIND_IC: Record<MarkKind, string | null> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal', graveyard: null, giver: 'questAvailable', ender: 'questComplete', incomplete: 'questIncomplete', objective: null, dock: null, met: 'objPack', moment: 'raidStar' };
+const KIND_IC: Record<MarkKind, string | null> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal', graveyard: null, giver: 'questAvailable', ender: 'questComplete', incomplete: 'questIncomplete', objective: null, dock: null, met: 'objPack', moment: 'raidStar', emissary: 'townEmissary' };
 
 /** The icon of an objective's line, by the kind of goal (the same pictures as the tracker's and the log's). */
 const GOAL_IC: Record<QuestGoalKind, string> = {
@@ -225,7 +227,7 @@ function merge(raws: readonly Raw[]): MapMark[] {
     kind: raw.kind,
     ic: raw.ic,
     at: raw.at,
-    title: lines.length > 1 && raw.kind !== 'inn' && raw.kind !== 'flight' && raw.kind !== 'vendor' && raw.kind !== 'graveyard' ? `${MARK_NAME[raw.kind]} (${lines.length})` : raw.kind === 'inn' || raw.kind === 'flight' ? titles.join(' · ') : raw.title,
+    title: lines.length > 1 && raw.kind !== 'inn' && raw.kind !== 'flight' && raw.kind !== 'vendor' && raw.kind !== 'graveyard' && raw.kind !== 'emissary' ? `${MARK_NAME[raw.kind]} (${lines.length})` : raw.kind === 'inn' || raw.kind === 'flight' || raw.kind === 'emissary' ? titles.join(' · ') : raw.title,
     lines: lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES), `… et ${lines.length - MAX_LINES} autres`] : lines,
     ...(quests.length ? { quests } : {}),
     ...(raw.town ? { town: raw.town } : {}),
@@ -245,6 +247,15 @@ function build(g: Game, zoneId: string = g.player.zone): MapMark[] {
   // One mark per town of the hero's side (an inn, a flight master's camp, a repairer's camp, a capital on its neighbour's map): its name, then its open pages.
   for (const t of zoneTowns(g.content, zd.id)) {
     if (t.side && t.side !== sideOf(g)) continue;
+    // A quartermaster's outpost (#516): his own mark, whom he serves and what he does; a click orders the trip to him.
+    if (t.kind === 'quartermaster') {
+      for (const p of quartermastersAmong(g, t.people)) {
+        const names = [...new Set([...(p.sells ?? []), ...(p.takes ?? [])])].flatMap((id) => (factionById(g, id) && !factionClosed(g, id) ? [factionById(g, id)!.name] : []));
+        const does = [p.sells?.length ? 'vend ses biens' : '', p.takes?.length ? 'prend ses remises' : ''].filter(Boolean).join(', ');
+        raws.push({ kind: 'emissary', ic: KIND_IC.emissary, at: [p.at[0], p.at[1]], title: p.name, line: `Émissaire ${names.length ? names.map(ofName).join(' et ') : ''} : ${does}`.replace('  ', ' '), town: t.id });
+      }
+      continue;
+    }
     const pages = townPages(g, t).map((p) => PAGE_NAME[p]);
     const kind: MarkKind = t.kind === 'flight' ? 'flight' : 'inn';
     const lines = [...(t.kind === 'city' ? ['Capitale'] : []), pages.length ? pages.join(' · ') : 'Rien ici'];

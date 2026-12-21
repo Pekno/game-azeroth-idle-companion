@@ -111,7 +111,7 @@ describe('the goals', () => {
   it('the emissary: the attunement before a turn-in before the tabard', () => {
     const door = hero({ zone: WPL, mount: 2, reputations: { [DAWN]: 10_000 } });
     expect(goal(door, 'emissary')!.text).toContain('harmonisation de Naxxramas');
-    expect(goal(door, 'emissary')!.to).toEqual({ kind: 'town', tab: 'emissary' });
+    expect(goal(door, 'emissary')!.to).toEqual({ kind: 'town', tab: 'emissary', town: 'town:flight:12596' });
     door.player.attuned.push(NAXX);
     expect(goal(door, 'emissary')?.text ?? '').not.toContain('harmonisation');
 

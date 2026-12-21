@@ -9,7 +9,7 @@ import { goodRankId, lotsFit } from './goods.ts';
 import { addBag, addLoot, isUp, ME, itemCount, removeItems, times } from './player.ts';
 import { pricedFor } from './rep.ts';
 import { diplomacyK } from './racial-world.ts';
-import { factionById, factionClosed, factionPoints, gainReputation, ofName, reached, type FactionRankId } from './reputation.ts';
+import { bgFactionOfZone, factionById, factionClosed, factionPoints, gainReputation, ofName, reached, type FactionRankId } from './reputation.ts';
 import { bagRoom } from './road.ts';
 import { money, msg, thousands } from './text.ts';
 import type { Item } from './types.ts';
@@ -188,14 +188,7 @@ export const marksHeld = (g: Game): number => (g.content.pvp?.battlegrounds ?? [
 /* ---------- the battleground factions' goods at the emissary ---------- */
 
 /** The battleground faction of the hero's side whose goods the emissary of this zone sells (CONFIG.bg.officers), or null. */
-export function bgFactionHere(g: Game): PvpFactionDef | null {
-  const side = heroSide(g);
-  const zone = g.zoneDef().id;
-  for (const f of Object.values(g.content.pvp?.factions ?? {})) {
-    if (f.side === side && CONFIG.bg.officers[f.id] === zone && f.goods.length) return f;
-  }
-  return null;
-}
+export const bgFactionHere = (g: Game): PvpFactionDef | null => bgFactionOfZone(g, g.zoneDef().id);
 
 /** One of a battleground faction's goods: the dump's row, its item, its rank, a lot and the price the hero pays for it. */
 export interface BgGood {

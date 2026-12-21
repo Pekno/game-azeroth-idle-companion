@@ -135,7 +135,7 @@ function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
 }
 
 /** Each kind's height on the picture (screen pixels; an icon is drawn at a whole multiple of its own side, so the 10-px star is drawn at 20: at 14 it came out 10 and was lost on the green map, #531). */
-const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 16, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14, dock: 16, met: 12, moment: 20 };
+const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 16, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14, dock: 16, met: 12, moment: 20, emissary: 16 };
 /** The destination's icon, a little bigger than the marks it may sit on. */
 const DEST_PX = 18;
 

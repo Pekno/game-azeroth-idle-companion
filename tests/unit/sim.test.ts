@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { trainedSave } from './helpers/content.ts';
 // This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
 import { NO_POSITIONS as CONTENT, cloneFlat as cloneContent, djFlat as djOf } from './helpers/no-positions.ts';
@@ -1097,7 +1097,7 @@ describe('hero', () => {
   });
 
   // The solo styles are tuned so no class levels much faster or slower than the druid.
-  it('every class levels solo at about the druid pace', () => {
+  describe('every class levels solo at about the druid pace', () => {
     // Over twelve seeds: three alone can be an unlucky run for a style (the hunter's pet comes late; the resource nodes, free steps for a hero with no profession, shift every seed's draws).
     const climb = (cls: ClassId) =>
       Array.from({ length: 12 }, (_, i) => i + 1).reduce((sum, seed) => {
@@ -1107,15 +1107,16 @@ describe('hero', () => {
         simulate(g, 10 * MIN);
         return sum + levels(g) - l0;
       }, 0);
-    const druid = climb('Druide');
+    let druid = 0;
+    beforeAll(() => { druid = climb('Druide'); }, 20_000);
     // Human heroes in Elwynn Forest: every class within 1 % of the druid but the warrior, +8.6 %.
-    for (const cls of playableClasses(CONTENT)) {
+    it.each(playableClasses(CONTENT).filter((cls) => cls !== 'Druide'))('%s', (cls) => {
       const k = climb(cls) / druid;
       // (The engine's classes are Classic's own: the hunter and the warlock, whose pets are slow to come, 0.85; the mage and the shaman, 1.2.)
       expect(k, cls).toBeGreaterThan(0.8);
       expect(k, cls).toBeLessThan(1.3);
-    }
-  }, 20_000);
+    }, 20_000);
+  });
 
   it('racial traits: Regeneration rests quicker; no race is tougher, hits harder or richer any more', () => {
     // Same zone for every race, so only the trait differs.

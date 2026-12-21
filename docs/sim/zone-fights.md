@@ -13,7 +13,6 @@ Part of the simulation's docs (docs/sim.md).
   `effects` lines are display only.
 - **Who you meet:** each fight picks a non-elite monster by `encounterWeight` (its `weight` × `CONFIG.levels.near` per level between the hero and the levels it is met at, their mean: a wide zone's middle meets its own level more than its bottom; quest targets and chest drops too), among those whose level range meets the hero's window (`CONFIG.levels.window`, else the closest levels), then rolls its level in that range.
   A zone gray to the hero (its `maxLevel` at their `grayLevel` or under: come back down to farm) is met whole, every ordinary monster up to the window's top by its spawn weight alone (`encounterWeight` weighs a monster out of the window that way), not the zone's odd high-level creature alone;
-  its road chests are at the zone's top level at most.
 - **The level gap** (`levels.ts`: gray level, `conOf`, `xpFactor`) scales XP (0 for gray).
   It no longer scales the fights: a monster of another level has the dump's numbers for that level (`creatureUnit` lerps its life between its lowest and highest level), and the engine's hit table does the rest (`weaponSkill` / `defense` by level, the crushing blows of a +3).
 - **Foreseeing the pack and the stranger** (#252): the render places what comes to the group out of sight before its walk, so the sim can say it early without drawing.

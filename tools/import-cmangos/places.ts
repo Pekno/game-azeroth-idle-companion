@@ -810,7 +810,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
       report.mobs.placed++;
       report.mobs.spots += camps.length;
     }
-    /* the zones' treasure chests (#545): one def for each (name, model, size, loot, lock) the zone holds, the points of every template merged into it */
+    /* the zones' treasure chests (#545): one def for each (name, model, size, loot, coins, lock) the zone holds, the points of every template merged into it */
     const chestAt = new Map<PlaceSpawn, Standing>();
     const allHere = input.chests?.size ? grouped([...input.chests.keys()], 'object').get(`z${zid}`) : undefined;
     // A negative respawn (spawntimesecs) is an object the dump's scripts spawn (CMaNGOS: not spawned by default): not a chest of the road.
@@ -818,7 +818,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
     report.chests.scripted += (allHere?.spawns.length ?? 0) - (upHere?.length ?? 0);
     const chestsHere = allHere && upHere?.length ? { ...allHere, spawns: upHere.map((k) => allHere.spawns[k]), pts: upHere.map((k) => allHere.pts[k]) } : undefined;
     if (chestsHere) {
-      const keyOf = (t: ChestTemplate): string => [t.name, t.display, t.size, t.loot, t.lock?.pick ?? '', t.lock?.key ?? ''].join('|');
+      const keyOf = (t: ChestTemplate): string => [t.name, t.display, t.size, t.loot, t.coins?.join('-') ?? '', t.lock?.pick ?? '', t.lock?.key ?? ''].join('|');
       const defs = new Map<string, { tpl: ChestTemplate; entries: number[]; points: number }>();
       for (const s of chestsHere.spawns) {
         for (const [e, chance] of s.entries) {
@@ -831,7 +831,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
         }
       }
       const sorted = [...defs.values()].sort((a, b) => b.points - a.points || a.tpl.entry - b.tpl.entry);
-      z.chests = sorted.map((d): ChestDef => ({ id: `chest:${d.tpl.entry}@${zid}`, name: d.tpl.name, display: d.tpl.display, size: d.tpl.size, loot: `gobject:${d.tpl.loot}`, ...(d.tpl.lock ? { lock: d.tpl.lock } : {}) }));
+      z.chests = sorted.map((d): ChestDef => ({ id: `chest:${d.tpl.entry}@${zid}`, name: d.tpl.name, display: d.tpl.display, size: d.tpl.size, loot: `gobject:${d.tpl.loot}`, ...(d.tpl.coins ? { coins: d.tpl.coins } : {}), ...(d.tpl.lock ? { lock: d.tpl.lock } : {}) }));
       const pts = roundedOf(chestsHere);
       chestsHere.spawns.forEach((s, k) => {
         for (const [j, d] of sorted.entries()) if (s.entries.some(([e]) => d.entries.includes(e))) stand(chestAt, s, pts[k], j, new Set(d.entries));

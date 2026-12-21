@@ -306,7 +306,8 @@ describe('a druid pays for their form', () => {
   });
 
   it('a partner who drinks pays at the end of the rest, and the group walks on', () => {
-    const g = hero();
+    // Seed 8 since #545 (7 before): the step under way when the rest was asked could now be a walk to a chest, longer than the minute the test gives it.
+    const g = hero(40, 'Guerrier', 'orc', {}, 8);
     const m = mate('Griffe', 'Druide', 'tauren', 40);
     g.group.push(m);
     const rogue = mate('Dague', 'Voleur', 'orc', 40);

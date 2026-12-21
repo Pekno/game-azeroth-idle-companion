@@ -1,6 +1,7 @@
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
-import { factionById, factionOfZone, factionPoints, ofName, rankIndex, reached, reputationRank, type FactionRankId } from './reputation.ts';
+import { pageOpen, servedHere } from './emissary.ts';
+import { factionById, factionPoints, ofName, rankIndex, reached, reputationRank, type FactionRankId } from './reputation.ts';
 import { money } from './text.ts';
 
 /*
@@ -90,7 +91,7 @@ export function doorBlock(g: Game, raidId: string): string | null {
 
 /** Why the attunement can't be bought now (null: it can): what it asks, then the Town. */
 export function attuneBlock(g: Game, raidId: string): string | null {
-  return attuneNeed(g, raidId) ?? (g.zone.shop ? null : 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.');
+  return attuneNeed(g, raidId) ?? (pageOpen(g) ? null : 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.');
 }
 
 /** What the attunement still asks, the Town aside (null: nothing): the emissary of the door's faction, the rank, bought already, the gold. */
@@ -99,7 +100,7 @@ export function attuneNeed(g: Game, raidId: string): string | null {
   if (!d) return 'Ce raid n’a pas d’harmonisation.';
   const f = factionById(g, d.faction);
   if (!f) return 'Cette faction n’existe pas ici.';
-  if (factionOfZone(g)?.id !== d.faction) return `Seul l’émissaire ${ofName(f.name)} la donne.`;
+  if (!servedHere(g, d.faction)) return `Seul l’émissaire ${ofName(f.name)} la donne.`;
   if (g.player.attuned.includes(raidId)) return 'Tu es déjà harmonisé.';
   if (!reached(g, d.faction, d.rank)) return `Il faut être ${R.ranks[rankIndex(d.rank)].name} auprès ${ofName(f.name)}.`;
   const price = attunePrice(g, raidId) ?? 0;

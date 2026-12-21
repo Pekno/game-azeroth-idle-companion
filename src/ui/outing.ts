@@ -110,7 +110,7 @@ export function nodeTitle(n: OutingNode, content?: Content, mode: { ahead?: bool
   const what =
     n.kind === 'quest' ? (mode.ahead || !p ? 'Un donneur de quête' : `Quête « ${p.name} »`)
       : n.kind === 'objective' ? (mode.ahead || !p ? 'Un objectif de ton journal' : `${objOf(p).n} : ${objectiveText(p)}`)
-        : n.kind === 'chest' ? 'Un coffre au bord du chemin'
+        : n.kind === 'chest' ? (n.chest ? `Un coffre : ${n.chest.name}` : 'Un coffre au bord du chemin')
           : n.kind === 'adventurer' ? 'Un aventurier sur la route'
             : n.kind === 'rare' ? `Un monstre rare${n.mob ? ` : ${n.mob.name}` : ''}`
               : n.kind === 'pvp' ? pvpTitle(n, content)
@@ -312,7 +312,7 @@ export function stepTip(g: Game, i: number): string {
       if (counts.length) h += line(counts.map(esc).join(' · '));
     }
     h += line(`${Z.quest.maxTries} morts sur l’objectif et la quête est abandonnée.`, TONE.dim);
-  } else if (node.kind === 'chest') h += line('Des pièces, parfois un objet.');
+  } else if (node.kind === 'chest') h += line(node.chest ? 'Une fois ouvert, il met un moment à revenir.' : 'Un coffre au bord du chemin.');
   else if (node.kind === 'node' && node.node) h += nodeTip(g, node.node);
   else if (node.kind === 'adventurer') h += line('Il peut te proposer de faire équipe (selon tes règles d’invitation).');
   else if (node.kind === 'pvp' && node.pvp) h += pvpTip(g, node);

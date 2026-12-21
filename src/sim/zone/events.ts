@@ -1,6 +1,5 @@
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
-import { chestCoins } from '../scale.ts';
 import { instantiate, rollLoot } from '../loot-table.ts';
 import { heroLooter, lootRound, noteDrop } from '../loot-conditions.ts';
 import { openLoot } from '../loot-window.ts';
@@ -8,13 +7,13 @@ import { newMember } from '../members.ts';
 import { questsFor } from '../quests.ts';
 import { rewardBlock, takeBlock, wantsQuestItem } from '../quest-items.ts';
 import { Rng } from '../rng.ts';
-import type { Mate } from '../types.ts';
+import type { Item, Mate } from '../types.ts';
 import { stepDone, markStep, afterStep } from './step.ts';
 import { acceptInvite } from './invite.ts';
-import { eligibleMobs, encounterWeight } from './mobs.ts';
 import { putOff, putOffTask, questDone, objectDone, takeQuest } from './quests.ts';
 import { finishObjective, hubNext, logDrop, logTask } from './log.ts';
-import { corpseLoot, coinShare, heroDrop, mobDrops } from './loot.ts';
+import { coinShare, corpseLoot, heroDrop } from './loot.ts';
+import { openChestPoint } from './spawns.ts';
 import type { EventKind, Pickup } from './types.ts';
 
 const Z = CONFIG.zone;
@@ -114,24 +113,26 @@ export function eventEnd(g: Game): void {
       }
       return hubNext(g);
     }
+    // A real chest of the zone (#545), walked to: its own loot table rolls and its coins between the dump's least and most, the point is away until its respawn.
     case 'chest': {
-      const C = Z.chest;
-      const L = g.player.level;
-      const lr = g.rng.loot;
-      // The zone's chest: at the hero's level, never over the zone's top (a 60 back in Elwynn finds Elwynn's chests).
-      const at = Math.min(L, g.zoneDef().maxLevel);
-      const copper = coinShare(g, Math.max(1, Math.round(chestCoins(at) * (1 - C.spread / 2 + lr.next() * C.spread))));
-      g.say('Tu ouvres un coffre au bord du chemin.', 'gold', 'loot');
+      const at = z.track[z.outing];
+      if (!at?.chest) return stepDone(g);
+      const def = at.chest;
+      g.say(`Tu ouvres : ${def.name}.`, 'gold', 'loot');
       const pickup: Pickup = [];
-      if (lr.chance(C.item)) {
-        // One kill's worth of the table of a monster of the zone the hero could meet.
-        const mob = lr.weighted(eligibleMobs(g.zoneDef(), L, false), (m) => encounterWeight(m, L));
-        corpseLoot(g, mobDrops(g, { mob }), pickup);
+      const drops: Array<{ it: Item; count: number }> = [];
+      for (const d of rollLoot(g.rng.loot, g.content, def.loot, heroLooter(g))) {
+        const it = instantiate(g.content, d.id, g.rng.loot);
+        if (it) drops.push({ it, count: d.count });
       }
+      corpseLoot(g, drops, pickup);
+      const [min, max] = def.coins ?? [0, 0];
+      const copper = max > 0 ? coinShare(g, min + g.rng.loot.int(max - min + 1)) : 0;
+      if (at.point !== undefined) openChestPoint(g, g.player.zone, at.point);
       g.touch('hud');
       markStep(g);
-      // Its coins and its item wait in the loot window, the open chest left on the road.
-      if (openLoot(g, 'Coffre', 'chest', copper, pickup)) {
+      // Its coins and items wait in the loot window, the open chest left on the road.
+      if (openLoot(g, def.name, 'chest', copper, pickup)) {
         z.phase = 'loot';
         z.t = 0;
         return;
