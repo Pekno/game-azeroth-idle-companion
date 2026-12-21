@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { ROAD_TIPS } from '../../../src/save/sanitize/tips.ts';
 import { isRareRank } from '../../../src/sim/rares.ts';
+import { chestPoints } from '../../../src/sim/zone/spawns.ts';
 import { CONTENT } from '../../unit/helpers/content.ts';
 import { heroSave } from '../playthrough/fixture.ts';
 import { ga, type Staging } from './kit.ts';
@@ -43,9 +44,12 @@ export const ROAD_STAGING: Record<(typeof ROAD_TIPS)[number], Staging> = {
     stage: async (page) => {
       await ga(page, (g) => g.setSpeed(8));
       await page.waitForFunction(() => document.querySelectorAll('#trip i.tk').length >= 1, null, { timeout: 120_000, polling: 100 });
-      await page.evaluate((id) => {
+      await page.evaluate(({ id, chests }) => {
         const g = (window as any).__ga.game;
         const z = g.zone;
+        // The zone's real chests are all opened (#545): one on the way would be walked to first, and the moment never asked (as road-moments.spec.ts does).
+        const back = (g.player.spawnBack[g.player.zone] ??= { m: {}, n: {}, c: {} });
+        for (let i = 0; i < chests; i++) back.c[i] = [g.time + 1e9, 0];
         z.track.splice(z.outing, 0, { kind: 'rare', mob: g.zoneDef().mobs.find((m: any) => m.id === id) });
         z.leg = null;
         z.phase = 'wait';
@@ -53,7 +57,7 @@ export const ROAD_STAGING: Record<(typeof ROAD_TIPS)[number], Staging> = {
         z.sum.t = g.time - 120_000;
         z.roads.lastAt = -Infinity;
         z.roads.raised = 0;
-      }, rare.id);
+      }, { id: rare.id, chests: chestPoints(CONTENT.zones.find((z) => z.id === 'zone:12')!).length });
       await page.waitForFunction(() => {
         const ga = (window as any).__ga;
         const m = ga.game.zone.moment;
