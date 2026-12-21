@@ -142,8 +142,8 @@ export interface OutingGoal {
 }
 
 /** A road moment's kind (sim/zone/moments.ts, issue #482) and the picks its options carry. */
-export type RoadKind = 'rare' | 'camp' | 'pack' | 'node';
-export type RoadPick = 'skip' | 'go' | 'around' | 'fight' | 'wait';
+export type RoadKind = 'rare' | 'camp' | 'pack' | 'node' | 'giver' | 'help' | 'hurt';
+export type RoadPick = 'skip' | 'go' | 'around' | 'fight' | 'wait' | 'on' | 'take' | 'help' | 'rest' | 'push';
 
 /** One option of the « Sur la route » frame: its time added, risk (pips), XP and reward line, as the frame shows them. */
 export interface RoadOption {
@@ -166,6 +166,10 @@ export interface RoadMoment {
   t: number;
   dur: number;
   waitUntil?: number;
+  /** A giver moment's quest, by its dump entry id (wave 2, issue #532). */
+  quest?: string;
+  /** A help moment's attacker, by monster id (wave 2, issue #532). */
+  mob?: string;
 }
 
 /** What a click on a mark of the zone map orders (issue #500): a giver's quests to take, a hand-in, a quest's objective, a camp of the route, a rare, a town. */
@@ -213,6 +217,10 @@ export interface OutingNode {
   grind?: true;
   /** A fight on the way that was gone around, not fought (a road moment's « Contourner », a pack the group would not pull): the outing's summary does not count it. Runtime. */
   around?: true;
+  /** A giver's stop spliced in by a road moment's « Prendre la quête » (wave 2, issue #532). Runtime. */
+  passing?: true;
+  /** A stranger's attackers spliced in by a road moment's « Aider » (wave 2, issue #532). Runtime. */
+  help?: true;
   /** The spawn point (an index into the zone's points, sim/zone/spawns.ts) a fight on the way was met at. */
   point?: number;
   /** The monsters that stand together and fight as one (a fight on the way): each is its own foe, and each of its points goes down on the win. Without it, the fight is one monster's. */
@@ -371,7 +379,7 @@ export interface ZoneState {
   /** The time (ms) a « Contourner » pick adds to the next leg planned; ensureLeg moves it onto the leg. Runtime. */
   aroundMs: number;
   /** This outing's moments: raised, the game clock of the last, the next id. Runtime. */
-  roads: { raised: number; lastAt: number; seq: number };
+  roads: { raised: number; lastAt: number; seq: number; givers: Set<string> };
   /** The game clock of the last XP gained and of the last stop reached: the stuck rule's two clocks (stops.ts `checkStuck`). Runtime. */
   lastGainAt: number;
   lastStopAt: number;

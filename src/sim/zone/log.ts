@@ -195,7 +195,7 @@ export function nextOffer(g: Game, hub: OutingNode | undefined): QuestPlan | nul
  * zone far below him, met long ago and worth next to nothing now, that no hand-in is worth the trip for: a trace showed 15 to 18 of them filling the log of a level-40 hero, so that no offer could be taken and
  * he made 1.3 quests an hour for main's 2.4). It is put off, its progress kept: offered again when he is back in its zone, met at once and handed in.
  */
-function roomMaker(g: Game): ZoneTask | undefined {
+export function roomMaker(g: Game): ZoneTask | undefined {
   const open = g.zone.log.find((x) => !x.done && !here(g, x) && !groupedFor(g, x.plan.quest));
   if (open) return open;
   const met = g.zone.log.filter((x) => x.done && !enderHere(g, x.plan.def, x.zone));

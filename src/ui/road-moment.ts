@@ -29,7 +29,7 @@ export function syncRoadMoment(app: App): void {
   const z = g.zone;
   let el = document.getElementById('roadMoment');
   const leg = z.leg;
-  const v = roadMomentView(z.moment, leg && leg.step === z.moment?.step ? metresOf(leg.yd) : null);
+  const v = roadMomentView(z.moment, leg && leg.step === z.moment?.step ? metresOf(leg.yd) : null, { hp: g.group[0].hp, mana: g.group[0].mana });
   if (!v) {
     if (el && !el.hidden) {
       el.hidden = true;

@@ -145,6 +145,72 @@ for (const w of [1152, 1512]) {
     expect(errors).toEqual([]);
   });
 
+  test(`the frame of a hero arriving hurt, at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': save() });
+    await onRoute(page);
+    // A pack ahead, the hero at a third of his life: « Se reposer » (the default) and « Continuer ».
+    await page.evaluate(() => {
+      const ga = (window as any).__ga;
+      const g = ga.game, z = g.zone;
+      const mob = g.zoneDef().mobs.find((m: any) => !m.rank || m.rank === 'normal') ?? g.zoneDef().mobs[0];
+      g.group[0].hp = 30;
+      z.track.splice(z.outing, 0, { kind: 'fight', mob, met: true });
+      z.leg = null; z.phase = 'wait'; z.t = 0;
+      z.sum.t = g.time - 120_000;
+      z.roads.lastAt = -Infinity;
+      z.roads.raised = 0;
+      ga.setSpeed(8);
+    });
+    const f = page.locator('#roadMoment');
+    await expect(f).toBeVisible({ timeout: 90_000 });
+    await page.evaluate(() => (window as any).__ga.setSpeed(0));
+    await expect(f).toContainText('blessé');
+    await expect(f).toContainText('de repos');
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${SHOTS}/road-moments-hurt-${w}.png` });
+    expect(errors).toEqual([]);
+  });
+
+  test(`the frame of a giver moment, at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': save() });
+    await onRoute(page);
+    // A planted giver moment (the sim raises it from a real giver or stranger; here only the frame is looked at).
+    await page.evaluate(() => {
+      const g = (window as any).__ga.game, z = g.zone;
+      z.moment = { id: ++z.roads.seq, kind: 'giver', step: z.outing, name: 'Marshal McBride', t: g.time, dur: 600_000, defaultPick: 'on', options: [{ pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' }, { pick: 'take', label: 'Prendre la quête', addMs: 9000, risk: 0, xp: 250, reward: '250 XP, « Kobold Camp Cleanup »' }] };
+      g.touch('tracker');
+    });
+    const f = page.locator('#roadMoment');
+    await expect(f).toBeVisible();
+    await expect(f).toContainText('Marshal McBride');
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${SHOTS}/road-moments-giver-${w}.png` });
+    expect(errors).toEqual([]);
+  });
+
+  test(`the frame of a help moment, at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': save() });
+    await onRoute(page);
+    // A planted help moment (the sim raises it from a real giver or stranger; here only the frame is looked at).
+    await page.evaluate(() => {
+      const g = (window as any).__ga.game, z = g.zone;
+      z.moment = { id: ++z.roads.seq, kind: 'help', step: z.outing, name: 'Defias Thug', t: g.time, dur: 600_000, defaultPick: 'on', options: [{ pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' }, { pick: 'help', label: 'Aider', addMs: 20000, risk: 1, xp: 90, reward: 'monstre, 90 XP' }] };
+      g.touch('tracker');
+    });
+    const f = page.locator('#roadMoment');
+    await expect(f).toBeVisible();
+    await expect(f).toContainText('Defias Thug');
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${SHOTS}/road-moments-help-${w}.png` });
+    expect(errors).toEqual([]);
+  });
+
   test(`the zone map's ★ on a rare ahead, at ${w} wide`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: w, height: 648 });

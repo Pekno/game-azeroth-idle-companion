@@ -37,7 +37,20 @@ export interface RoadMomentView {
 const pips = (r: number): string => '▮'.repeat(r) + '▯'.repeat(3 - r);
 const seconds = (ms: number): string => `${Math.round(ms / 1000)} s`;
 
-function lineOf(m: RoadMoment, metres: number | null): string {
+/** The hero's life and mana, in percent, when a `hurt` moment names them. */
+export interface HeroShares {
+  hp: number;
+  mana: number;
+}
+
+function lineOf(m: RoadMoment, metres: number | null, hero: HeroShares | null): string {
+  if (m.kind === 'help') return `Un aventurier se bat contre ${m.name}.`;
+  if (m.kind === 'giver') return `${m.name} a une quête pour toi.`;
+  if (m.kind === 'hurt') {
+    const mana = m.name === 'à court de mana';
+    if (!hero) return mana ? 'Tu arrives à court de mana.' : 'Tu arrives blessé.';
+    return mana ? `Tu arrives à court de mana (${Math.round(hero.mana)} %).` : `Tu arrives blessé (${Math.round(hero.hp)} % de vie).`;
+  }
   if (m.kind === 'camp') return 'Des joueurs ennemis campent sur ta route.';
   // (A pack's name lists its monsters, « 2 × Bloodsail Raider, Bloodsail Mage »: several bar the way.)
   if (m.kind === 'pack') return `${m.name} ${/ × |, /.test(m.name) ? 'barrent' : 'barre'} le chemin.`;
@@ -58,7 +71,7 @@ function optionView(o: RoadOption, defaultPick: RoadPick): RoadOptionView {
 }
 
 /** The view of the open moment (`metres`: how far the walk's next stop lies, when known), null for none. */
-export function roadMomentView(m: RoadMoment | null, metres: number | null = null): RoadMomentView | null {
+export function roadMomentView(m: RoadMoment | null, metres: number | null = null, hero: HeroShares | null = null): RoadMomentView | null {
   if (!m) return null;
   const def = m.options.find((o) => o.pick === m.defaultPick) ?? m.options[0];
   // The default sits last, on the right: the other picks come first.
@@ -67,7 +80,7 @@ export function roadMomentView(m: RoadMoment | null, metres: number | null = nul
   const left = Math.max(0, m.dur - m.t);
   return {
     title: 'Sur la route',
-    line: lineOf(m, metres),
+    line: lineOf(m, metres, hero),
     options: ordered.map((o) => optionView(o, m.defaultPick)),
     pct: waiting ? 0 : Math.min(100, Math.max(0, (left / m.dur) * 100)),
     countdown: waiting ? 'Les joueurs attendent…' : `${def.label} dans ${Math.ceil(left / 1000)} s`,

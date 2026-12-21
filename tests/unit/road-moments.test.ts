@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Game } from '../../src/sim/game.ts';
 import { CONTENT, game, saveWith } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
@@ -8,16 +9,21 @@ import { foeSeconds } from '../../src/sim/road.ts';
 import { restOrWait } from '../../src/sim/zone/cast.ts';
 import { wouldPull } from '../../src/sim/zone/fight.ts';
 import { meetLevel } from '../../src/sim/zone/mobs.ts';
-import { answerWell, budgetLeft, momentsAhead, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
+import { answerWell, budgetLeft, hurtNow, restMs, momentsAhead, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
 import { beginSum, xpTotal } from '../../src/sim/zone/summary.ts';
 import { ensureLeg, heroAt } from '../../src/sim/zone/walk.ts';
+import { workable } from '../../src/sim/zone/danger.ts';
+import { giverSpots } from '../../src/sim/zone/log.ts';
+import { listedZone, offersAt } from '../../src/sim/zone/where.ts';
+import { takeBlock } from '../../src/sim/quest-items.ts';
 import type { OutingNode, RoadMoment } from '../../src/sim/zone/types.ts';
 
 describe('road moments: config and state', () => {
   it('a fresh game has no moment and a clean tally', () => {
     const g = game(1);
     expect(g.zone.moment).toBeNull();
-    expect(g.zone.roads).toEqual({ raised: 0, lastAt: -Infinity, seq: 0 });
+    expect(g.zone.roads).toEqual({ raised: 0, lastAt: -Infinity, seq: 0, givers: new Set() });
+    expect(g.zone.roads.givers.size).toBe(0);
   });
 
   it('the config holds the documented values', () => {
@@ -26,7 +32,9 @@ describe('road moments: config and state', () => {
       everyMs: 360_000,
       max: 3,
       gapMs: 90_000,
-      timerMs: { rare: 8000, node: 8000, camp: 10_000, pack: 10_000 },
+      timerMs: { rare: 8000, node: 8000, camp: 10_000, pack: 10_000, help: 10_000, giver: 8000, hurt: 8000 },
+      giverYd: 60,
+      hurt: { life: 0.6, mana: 0.5 },
       pvpAroundMs: 40_000,
       pvpWaitMs: 30_000,
       pvpLeave: 0.5,
@@ -450,7 +458,7 @@ describe('road moments: the pilots', () => {
       if (g.zone.moment) simulate(g, CONFIG.tickMs, OFFLINE_PILOT);
       expect(g.zone.moment).toBeNull();
     }
-    for (const j of g.journal) if (j.cmd.type === 'roadChoice') expect(['skip', 'around']).toContain(j.cmd.pick);
+    for (const j of g.journal) if (j.cmd.type === 'roadChoice') expect(['skip', 'around', 'on', 'rest']).toContain(j.cmd.pick);
   });
 
   it('a replay of a session with moments answered gives the live fingerprint', () => {
@@ -526,5 +534,260 @@ describe('road moments: the ★ on the zone map', () => {
     z.roads.lastAt = g.time - 1000;
     expect(budgetLeft(g)).toBe(0);
     expect(momentsAhead(g)).toHaveLength(1);
+  });
+});
+
+describe('road moments wave 2: a giver passed by (#532)', () => {
+  /** A hero whose walk to a goal's rare crosses a quest giver's spot of his zone; the outing is 61 s old, in the wait phase. */
+  function giverGame(seed = 4) {
+    const g = game(seed);
+    const z = g.zone;
+    const zd = g.zoneDef();
+    const def = offersAt(g, zd).find((q) => workable(g, q, zd) && !takeBlock(g, q) && giverSpots(g, q, listedZone(g, q)?.id).length);
+    if (!def) throw new Error('no giver in the zone');
+    const spot = giverSpots(g, def, listedZone(g, def)?.id)[0];
+    const mob = [...zd.mobs].filter((m) => !m.rank)[0];
+    z.at = [spot[0], spot[1] - 150];
+    z.atZone = g.player.zone;
+    z.track = z.routeTrack = [{ kind: 'rare', goal: true, mob, at: [spot[0], spot[1] + 150] }, { kind: 'quest', at: [spot[0] + 900, spot[1] + 900] }];
+    z.outing = 0;
+    z.phase = 'wait';
+    z.t = 0;
+    z.leg = null;
+    z.log = z.log.filter((t) => t.plan.def !== def);
+    beginSum(g);
+    g.time = z.sum!.t + 61_000;
+    return { g, z, def, spot };
+  }
+
+  it('a leg near an offerable giver raises « giver », the default « Continuer » first, and the quest in the log does not', () => {
+    const { g, z, def } = giverGame();
+    expect(roadKindOf(g, z.track[0])).toBeNull(); // no leg planned yet
+    ensureLeg(g);
+    expect(roadKindOf(g, z.track[0])).toBe('giver');
+    g.advance(100);
+    const m = z.moment!;
+    expect(m).toMatchObject({ kind: 'giver', defaultPick: 'on' });
+    expect(m.options.map((o) => o.pick)).toEqual(['on', 'take']);
+    expect(m.options[1].reward).toMatch(/^\d+ XP, « /); // the XP leads, so a long quest name is what the cell cuts
+    expect(m.options[1].xp).toBeGreaterThan(0);
+    expect(m.options[1].addMs).toBeGreaterThan(0);
+    expect(z.roads.givers.size).toBe(1);
+
+    const held = giverGame();
+    ensureLeg(held.g);
+    held.z.log.push({ plan: { def: held.def, name: held.def.name, quest: -1 }, zone: held.g.player.zone, done: false } as never);
+    expect(roadKindOf(held.g, held.z.track[0])).not.toBe('giver');
+    expect(def).toBeDefined();
+  });
+
+  it('« Continuer » leaves the track alone; the same giver is not raised twice', () => {
+    const { g, z } = giverGame();
+    g.advance(100);
+    const n = z.track.length;
+    g.dispatch({ type: 'roadChoice', id: z.moment!.id, pick: 'on' });
+    expect(z.moment).toBeNull();
+    expect(z.track).toHaveLength(n);
+    expect(z.track[0].done).toBeUndefined();
+    const second = z.track[0];
+    second.asked = undefined;
+    expect(roadKindOf(g, second)).not.toBe('giver');
+  });
+
+  it('« Prendre la quête » stops at the giver and reaches its offer', () => {
+    const { g, z, def } = giverGame();
+    g.advance(100);
+    g.dispatch({ type: 'roadChoice', id: z.moment!.id, pick: 'take' });
+    expect(z.track[0]).toMatchObject({ kind: 'quest', passing: true });
+    expect(z.track[1].kind).toBe('rare');
+    for (let i = 0; i < 2000 && !z.offer && !z.event; i++) g.advance(200);
+    for (let i = 0; i < 2000 && !(z.event?.plan?.def === def); i++) g.advance(200);
+    expect(z.event?.plan?.def).toBe(def);
+  });
+
+  it('the bot takes the quest when its XP per second beats the ratio', () => {
+    const { g, z } = giverGame();
+    g.advance(100);
+    const m = z.moment!;
+    expect(answerWell(g, m)).toBe('take');
+    m.options[1].xp = 0;
+    expect(answerWell(g, m)).toBe('on');
+  });
+});
+
+describe('road moments wave 2: a stranger under attack (#532)', () => {
+  /** A routed game whose step under way is a stranger (an adventurer), the outing 61 s old, in the wait phase. */
+  function helpGame(seed = 4, moments = true) {
+    const g = game(seed);
+    const z = g.zone;
+    const here = heroAt(g);
+    z.track = z.routeTrack = [{ kind: 'adventurer' }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
+    z.outing = 0;
+    z.phase = 'wait';
+    z.t = 0;
+    z.leg = null;
+    beginSum(g);
+    g.time = z.sum!.t + (moments ? 61_000 : 1000);
+    return { g, z };
+  }
+
+  it('a route reaching an adventurer raises « help »: « Continuer » first, the attacker named, an ordinary monster', () => {
+    const { g, z } = helpGame();
+    g.advance(100);
+    const m = z.moment!;
+    expect(m).toMatchObject({ kind: 'help', defaultPick: 'on', dur: CONFIG.zone.roadMoments.timerMs.help });
+    expect(m.options.map((o) => o.pick)).toEqual(['on', 'help']);
+    expect(m.options[1].xp).toBeGreaterThan(0);
+    const mob = g.zoneDef().mobs.find((x) => x.id === m.mob)!;
+    expect(mob.name).toBe(m.name);
+    expect(mob.rank === 'elite' || mob.rank === 'rare' || mob.rank === 'rareElite').toBe(false);
+  });
+
+  it('« Continuer » plays the greeting with the stranger of a run with no moment, and the pick is not counted', () => {
+    const a = helpGame(4, false);
+    a.g.advance(100);
+    expect(a.z.moment).toBeNull();
+    const withMoment = helpGame(4);
+    withMoment.g.advance(100);
+    withMoment.g.dispatch({ type: 'roadChoice', id: withMoment.z.moment!.id, pick: 'on' });
+    for (let i = 0; i < 200 && a.z.event?.kind !== 'adventurer'; i++) a.g.advance(100);
+    for (let i = 0; i < 200 && withMoment.z.event?.kind !== 'adventurer'; i++) withMoment.g.advance(100);
+    expect(withMoment.z.event?.mate?.name).toBe(a.z.event?.mate?.name);
+    expect(withMoment.z.sum!.roads.n).toBe(0);
+  });
+
+  it('« Aider » plays one fight against the named monster, then the greeting; the summary counts the pick', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const { g, z } = helpGame(seed);
+      g.advance(100);
+      const m = z.moment!;
+      // Another attacker than the pull's own draw would make it show.
+      m.mob = g.zoneDef().mobs.filter((x) => !x.rank).at(-1)!.id;
+      m.name = g.zoneDef().mobs.find((x) => x.id === m.mob)!.name;
+      g.dispatch({ type: 'roadChoice', id: m.id, pick: 'help' });
+      expect(z.track[0]).toMatchObject({ kind: 'fight', help: true, met: true });
+      expect(z.track[1].kind).toBe('adventurer');
+      let foes: string[] | null = null;
+      for (let i = 0; i < 4000 && z.event?.kind !== 'adventurer'; i++) {
+        g.advance(100);
+        if (z.fight && !foes) foes = z.fight.combat.foes.map((f) => f.name);
+      }
+      expect(foes).toEqual([m.name]);
+      expect(z.event?.kind).toBe('adventurer');
+      expect(z.sum!.roads.n).toBe(1);
+    }
+  });
+
+  it('the bot helps when the XP per second beats the ratio and the risk is within reach', () => {
+    const { g, z } = helpGame();
+    g.advance(100);
+    const m = z.moment!;
+    m.options[1].risk = 1;
+    m.options[1].xp = 1000;
+    expect(answerWell(g, m)).toBe('help');
+    m.options[1].risk = 3;
+    expect(answerWell(g, m)).toBe('on');
+  });
+});
+
+describe('road moments wave 2: arriving hurt (#532)', () => {
+  /** A routed game whose step under way is a pack met 150 yards off, the outing 61 s old, the hero at `hp` % of his life, in the wait phase. */
+  function hurtGame(hp: number, seed = 4) {
+    const g = game(seed);
+    const z = g.zone;
+    const zd = g.zoneDef();
+    const mob = [...zd.mobs].filter((m) => !m.rank)[0];
+    const here = heroAt(g);
+    z.track = z.routeTrack = [{ kind: 'fight', met: true, mob, point: 0, at: [here[0], here[1] + 150], pack: [{ mob, point: 0, zone: zd.id }] }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
+    z.outing = 0;
+    z.phase = 'wait';
+    z.t = 0;
+    z.leg = null;
+    g.group[0].hp = hp;
+    beginSum(g);
+    g.time = z.sum!.t + 61_000;
+    return { g, z };
+  }
+
+  it('is raised under hurt.life with no healer, «Se reposer» first, and not when healthy or with a healer', () => {
+    const { g, z } = hurtGame(40);
+    expect(hurtNow(g)).toBe(true);
+    g.advance(100);
+    const m = z.moment!;
+    expect(m).toMatchObject({ kind: 'hurt', defaultPick: 'rest', name: 'blessé', dur: CONFIG.zone.roadMoments.timerMs.hurt });
+    expect(m.options.map((o) => o.pick)).toEqual(['rest', 'push']);
+    expect(m.options[0].addMs).toBeGreaterThan(0);
+    expect(m.options[1].addMs).toBe(0);
+    const ok = hurtGame(95);
+    ok.g.group[0].mana = 100;
+    ok.g.advance(100);
+    expect(ok.z.moment?.kind).not.toBe('hurt');
+    const healed = hurtGame(40);
+    healed.g.group.push({ ...healed.g.group[0], me: false, role: 'heal', hp: 100 } as never);
+    expect(hurtNow(healed.g)).toBe(false);
+  });
+
+  it('« Se reposer » sits down (phase rest), « Continuer » reaches the fight with no rest', () => {
+    const a = hurtGame(40);
+    a.g.advance(100);
+    a.g.dispatch({ type: 'roadChoice', id: a.z.moment!.id, pick: 'rest' });
+    expect(a.z.phase).toBe('rest');
+    expect(a.z.moment).toBeNull();
+    const b = hurtGame(40);
+    b.g.advance(100);
+    b.g.dispatch({ type: 'roadChoice', id: b.z.moment!.id, pick: 'push' });
+    expect(b.z.phase).toBe('wait');
+    expect(b.z.track[0].asked).toBe(true);
+    let rested = false;
+    for (let i = 0; i < 4000 && !b.z.fight; i++) {
+      b.g.advance(100);
+      if (b.z.phase === 'rest') rested = true;
+    }
+    expect(b.z.fight).not.toBeNull();
+    expect(rested).toBe(false);
+  });
+
+  it('the bot always rests, and the rest estimate is the natural rest alone with nothing to eat', () => {
+    const { g, z } = hurtGame(40);
+    g.advance(100);
+    expect(answerWell(g, z.moment!)).toBe('rest');
+    const full = restMs(g);
+    g.player.supplies.food = 0;
+    g.player.supplies.drink = 0;
+    expect(restMs(g)).toBeGreaterThan(full);
+  });
+
+  it('a journal with a push pick replays to the same state', () => {
+    // The same set-up (a pack ahead, the hero at 40 %) on a live game and on a fresh one; the live game's journal, fed tick by tick to the fresh one, gives its state.
+    const init = { seed: 4, content: CONTENT, save: saveWith() };
+    const setup = (g: Game) => {
+      const z = g.zone;
+      const zd = g.zoneDef();
+      const mob = [...zd.mobs].filter((m) => !m.rank)[0];
+      const here = heroAt(g);
+      z.track = z.routeTrack = [{ kind: 'fight', met: true, mob, point: 0, at: [here[0], here[1] + 150], pack: [{ mob, point: 0, zone: zd.id }] }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
+      z.outing = 0;
+      z.phase = 'wait';
+      z.t = 0;
+      z.leg = null;
+      g.group[0].hp = 40;
+      beginSum(g);
+      g.time = z.sum!.t + 61_000;
+    };
+    const live = new Game(init);
+    setup(live);
+    live.advance(100);
+    expect(live.zone.moment?.kind).toBe('hurt');
+    live.dispatch({ type: 'roadChoice', id: live.zone.moment!.id, pick: 'push' });
+    for (let i = 0; i < 100; i++) live.advance(100);
+    expect(live.journal.some((j) => j.cmd.type === 'roadChoice' && j.cmd.pick === 'push')).toBe(true);
+    const again = new Game(init);
+    setup(again);
+    let k = 0;
+    for (let t = 0; t < live.tick; t++) {
+      while (k < live.journal.length && live.journal[k].tick === again.tick) again.dispatch(live.journal[k++].cmd);
+      again.step(CONFIG.tickMs);
+    }
+    expect(fingerprint(again)).toBe(fingerprint(live));
   });
 });
