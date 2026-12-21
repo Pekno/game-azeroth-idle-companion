@@ -269,7 +269,7 @@ The rolled track of the first bullets is gone (`rollNodes`, `rollTrack`, `stretc
 
 ## Road moments (issue #482)
 
-A route (`routed(g)`) can stop the walk with a **road moment**: a timed choice raised when the walk to a node is planned (`raiseMoment`, called from the zone step's `wait` phase; `sim/zone/moments.ts`). One at a time, never while an invite, an offer, a loot window, the night's shop, a trip, the release popup or a finder proposal is open. The state is runtime (`ZoneState.moment`, `roads`, `aroundMs`), never saved: an open moment is lost on reload and its node plays as it did before; an outing resumed from a save has no summary (`z.sum` null) and raises none until the next.
+A route (`routed(g)`) can stop the walk with a **road moment**: a timed choice raised when the walk to a node is planned (`raiseMoment`, called from the zone step's `wait` phase; `sim/zone/moments.ts`), on the walk's first tick, which after a loot window comes past the time the window already took off it (`WalkLeg.skipMs`, #555). One at a time, never while an invite, an offer, a loot window, the night's shop, a trip, the release popup or a finder proposal is open. The state is runtime (`ZoneState.moment`, `roads`, `aroundMs`), never saved: an open moment is lost on reload and its node plays as it did before; an outing resumed from a save has no summary (`z.sum` null) and raises none until the next.
 
 | The node | The moment | Options (the default first) | Read from |
 |---|---|---|---|

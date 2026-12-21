@@ -76,6 +76,7 @@ export function restOrWait(g: Game, stood = 0, chain = 0): void {
   else {
     z.phase = 'wait';
     z.t = walkSkipped(g, stood);
+    if (z.t > 0) ensureLeg(g).skipMs = z.t;
     // The road the loot window stood for is road walked all the same (the way home walks it back).
     z.walked += z.t * roadK(g);
   }
