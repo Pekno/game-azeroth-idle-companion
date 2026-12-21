@@ -14,8 +14,9 @@ import { CONTENT, game, saveWith } from './helpers/content.ts';
 
 // Three levels over the band since #481 caught up with the towns of #502 (at the band's top the hero still has kills that pay in Durotar and stays there to level 13, past any
 // horizon a test can play; over the band nothing pays him there and he leaves within five hours). 6 game hours since #481 (on the route the hero, who has no quest in Durotar and grinds there, leaves it in his fifth hour with « Sacs pleins » on by default; by the eighth someone else has killed the rare again). Seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
+// Seed 1 since #532 (6 before: at seed 6 the stranger's moments kept this healer in Durotar; seeds 2, 4, 5, 7 and 8 did too).
 // Seed 6 since #514 (1 before): this Alliance healer in the Horde's Durotar leaves it in 2 seeds of 8, before and after the path skirts every camp, and seed 1 is no longer one of them.
-const SEED = 6;
+const SEED = 1;
 const START = 'zone:14';
 const HOURS = 6;
 const RARE_LEFT_MS = 5 * 60_000;
@@ -73,7 +74,8 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-19 on #481 caught up with the towns of #502 (the night's town, the trips to a class trainer) and the hero three levels over the band, the old record being: 0053e32785f3b7faefe5074a7540d7030c4bdc9d.
     // Re-recorded on 2026-12-19, step 3 of #499: the pools' limits keep only their standing members up (and draw them on the spawn stream), the old record being: 499f16190561091560d735aff2536573b18b66f9.
     // Re-recorded on 2026-12-20, #499 with the factions of #535: a walk meets only what attacks the hero on sight, a pack is one faction's call for help, a pack the group would not pull and what killed him are gone around, the old record being: 060b04fd691194fac97f9377b9d17f2987ce830f.
-    expect(hash(g)).toBe('21c19ecf0e602acba7c81e34a861e6afb4ce344c');
+    // Re-recorded on 2026-12-21, step 3 of #532: a stranger under attack raises a road moment (the pilot lets it time out to « Continuer »), the old record being: 21c19ecf0e602acba7c81e34a861e6afb4ce344c.
+    expect(hash(g)).toBe('3f322ee55357043245128c43fe04093eeb3db429');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

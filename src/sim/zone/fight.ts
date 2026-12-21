@@ -113,9 +113,11 @@ export function packRoll(g: Game, r: Rng): PackRoll {
   const pick = hunted.length ? r.weighted(hunted, (m) => m.weight ?? 1) : rareNode ? node.mob! : r.weighted(pullPool(g), (m) => encounterWeight(m, L));
   // A pack the walk met (monsters that stand together): each of them is a foe, whole and at its own level; it is never cut by the pull's cost nor joined by a leeroy.
   const pack = !hunted.length && !rareNode && node?.kind === 'fight' && node.pack && node.pack.length > (held(g) ? 0 : 1) ? node.pack : null;
-  const pickMob = pack ? pack[0].mob : walked ?? pick;
+  // The stranger's attacker (a road moment's « Aider », issue #532): that monster alone (the draw above is made either way).
+  const helped = !hunted.length && !rareNode && !pack && node?.kind === 'fight' && node.help && node.mob ? node.mob : null;
+  const pickMob = pack ? pack[0].mob : helped ?? walked ?? pick;
   const elite = pack ? pack.some((m) => isEliteRank(m.mob.rank)) : isEliteRank(pickMob.rank);
-  let mobs = pack ? pack.length : elite ? 1 : obj === 'escort' || obj === 'gather' ? 1 : tankLike ? zonePull(g) : 1;
+  let mobs = pack ? pack.length : elite || helped ? 1 : obj === 'escort' || obj === 'gather' ? 1 : tankLike ? zonePull(g) : 1;
   const label = obj === 'escort' || obj === 'gather' ? 'Embuscade' : '';
   let inc: ZoneFight['inc'] = null;
   let who: Mate | null = null;

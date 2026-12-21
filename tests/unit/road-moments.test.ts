@@ -601,3 +601,78 @@ describe('road moments wave 2: a giver passed by (#532)', () => {
     expect(answerWell(g, m)).toBe('on');
   });
 });
+
+describe('road moments wave 2: a stranger under attack (#532)', () => {
+  /** A routed game whose step under way is a stranger (an adventurer), the outing 61 s old, in the wait phase. */
+  function helpGame(seed = 4, moments = true) {
+    const g = game(seed);
+    const z = g.zone;
+    const here = heroAt(g);
+    z.track = z.routeTrack = [{ kind: 'adventurer' }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
+    z.outing = 0;
+    z.phase = 'wait';
+    z.t = 0;
+    z.leg = null;
+    beginSum(g);
+    g.time = z.sum!.t + (moments ? 61_000 : 1000);
+    return { g, z };
+  }
+
+  it('a route reaching an adventurer raises « help »: « Continuer » first, the attacker named, an ordinary monster', () => {
+    const { g, z } = helpGame();
+    g.advance(100);
+    const m = z.moment!;
+    expect(m).toMatchObject({ kind: 'help', defaultPick: 'on', dur: CONFIG.zone.roadMoments.timerMs.help });
+    expect(m.options.map((o) => o.pick)).toEqual(['on', 'help']);
+    expect(m.options[1].xp).toBeGreaterThan(0);
+    const mob = g.zoneDef().mobs.find((x) => x.id === m.mob)!;
+    expect(mob.name).toBe(m.name);
+    expect(mob.rank === 'elite' || mob.rank === 'rare' || mob.rank === 'rareElite').toBe(false);
+  });
+
+  it('« Continuer » plays the greeting with the stranger of a run with no moment, and the pick is not counted', () => {
+    const a = helpGame(4, false);
+    a.g.advance(100);
+    expect(a.z.moment).toBeNull();
+    const withMoment = helpGame(4);
+    withMoment.g.advance(100);
+    withMoment.g.dispatch({ type: 'roadChoice', id: withMoment.z.moment!.id, pick: 'on' });
+    for (let i = 0; i < 200 && a.z.event?.kind !== 'adventurer'; i++) a.g.advance(100);
+    for (let i = 0; i < 200 && withMoment.z.event?.kind !== 'adventurer'; i++) withMoment.g.advance(100);
+    expect(withMoment.z.event?.mate?.name).toBe(a.z.event?.mate?.name);
+    expect(withMoment.z.sum!.roads.n).toBe(0);
+  });
+
+  it('« Aider » plays one fight against the named monster, then the greeting; the summary counts the pick', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const { g, z } = helpGame(seed);
+      g.advance(100);
+      const m = z.moment!;
+      // Another attacker than the pull's own draw would make it show.
+      m.mob = g.zoneDef().mobs.filter((x) => !x.rank).at(-1)!.id;
+      m.name = g.zoneDef().mobs.find((x) => x.id === m.mob)!.name;
+      g.dispatch({ type: 'roadChoice', id: m.id, pick: 'help' });
+      expect(z.track[0]).toMatchObject({ kind: 'fight', help: true, met: true });
+      expect(z.track[1].kind).toBe('adventurer');
+      let foes: string[] | null = null;
+      for (let i = 0; i < 4000 && z.event?.kind !== 'adventurer'; i++) {
+        g.advance(100);
+        if (z.fight && !foes) foes = z.fight.combat.foes.map((f) => f.name);
+      }
+      expect(foes).toEqual([m.name]);
+      expect(z.event?.kind).toBe('adventurer');
+      expect(z.sum!.roads.n).toBe(1);
+    }
+  });
+
+  it('the bot helps when the XP per second beats the ratio and the risk is within reach', () => {
+    const { g, z } = helpGame();
+    g.advance(100);
+    const m = z.moment!;
+    m.options[1].risk = 1;
+    m.options[1].xp = 1000;
+    expect(answerWell(g, m)).toBe('help');
+    m.options[1].risk = 3;
+    expect(answerWell(g, m)).toBe('on');
+  });
+});
