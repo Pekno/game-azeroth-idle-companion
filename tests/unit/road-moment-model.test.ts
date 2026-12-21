@@ -48,7 +48,7 @@ describe('road moment view', () => {
     expect(v.line).toBe('Un aventurier se bat contre Defias Thug.');
     expect(v.options.map((o) => o.label)).toEqual(['Aider', 'Continuer']);
     expect(v.options[0].pips).toBe('▮▮▯');
-    const giver: RoadMoment = { id: 5, kind: 'giver', step: 1, name: 'Marshal McBride', defaultPick: 'on', t: 0, dur: 8000, options: [opt('on', 'Continuer', 0, 0), opt('take', 'Prendre la quête', 9000, 0, '« Kobold Camp » 250 XP')] };
+    const giver: RoadMoment = { id: 5, kind: 'giver', step: 1, name: 'Marshal McBride', defaultPick: 'on', t: 0, dur: 8000, options: [opt('on', 'Continuer', 0, 0), opt('take', 'Prendre la quête', 9000, 0, '250 XP, « Kobold Camp »')] };
     const g = roadMomentView(giver)!;
     expect(g.line).toBe('Marshal McBride a une quête pour toi.');
     expect(g.options[1]).toMatchObject({ label: 'Continuer', isDefault: true });

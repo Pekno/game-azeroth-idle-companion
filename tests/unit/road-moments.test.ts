@@ -558,6 +558,7 @@ describe('road moments wave 2: a giver passed by (#532)', () => {
     const m = z.moment!;
     expect(m).toMatchObject({ kind: 'giver', defaultPick: 'on' });
     expect(m.options.map((o) => o.pick)).toEqual(['on', 'take']);
+    expect(m.options[1].reward).toMatch(/^\d+ XP, « /); // the XP leads, so a long quest name is what the cell cuts
     expect(m.options[1].xp).toBeGreaterThan(0);
     expect(m.options[1].addMs).toBeGreaterThan(0);
     expect(z.roads.givers.size).toBe(1);

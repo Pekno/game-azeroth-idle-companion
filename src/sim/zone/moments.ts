@@ -374,7 +374,7 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
       ...base, name, quest: giverKey(f.def), defaultPick: 'on',
       options: [
         { pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' },
-        { pick: 'take', label: 'Prendre la quête', addMs: sec(2 * f.d / ypms + CONFIG.zone.eventMs.quest + CONFIG.zone.eventMs.offer), risk: 0, xp, reward: `« ${f.def.name} » ${xp} XP` },
+        { pick: 'take', label: 'Prendre la quête', addMs: sec(2 * f.d / ypms + CONFIG.zone.eventMs.quest + CONFIG.zone.eventMs.offer), risk: 0, xp, reward: `${xp} XP, « ${f.def.name} »` },
       ],
     };
   }
