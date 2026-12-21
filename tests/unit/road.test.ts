@@ -11,7 +11,7 @@ import { bagPut, isJunk, xpPoints } from '../../src/sim/player.ts';
 import { heroShown } from '../../src/sim/mate-gear.ts';
 import { picksOfBuild, talentsByName } from './helpers/talents.ts';
 import { Rng } from '../../src/sim/rng.ts';
-import { bagRoom, carriedTier, fightDamage, mealBill, mealKinds, mealSeconds, pickedSale, pickedTier, potionReserve, restock, roadCells, safeSteps, sellable, soloPull, supplyCost, supplyKinds, supplyName, supplyNews, supplyPoints, supplyPrice, supplyRate, supplyShare, tierAt } from '../../src/sim/road.ts';
+import { bagRoom, carriedTier, fightDamage, mealBill, mealKinds, mealSeconds, pickedSale, pickedTier, potionReserve, restock, roadCells, sellable, soloPull, supplyCost, supplyKinds, supplyName, supplyNews, supplyPoints, supplyPrice, supplyRate, supplyShare, tierAt } from '../../src/sim/road.ts';
 import type { SimEvent } from '../../src/sim/events.ts';
 import { blowHook, blowWear, CLASSIC_SLOTS, repairBill, wornItems, type RepairResult } from '../../src/sim/forge.ts';
 import { fitScore, isUpgrade, itemScore, score, type GearQuality } from '../../src/sim/items.ts';
@@ -19,7 +19,7 @@ import { durPoints, hasDurability, heroSheet, tierHeal, tierSeconds, wornOut } f
 import { money, thousands } from '../../src/sim/text.ts';
 import { DEFAULT_SETTINGS, DOLL_SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
 import type { Unit } from '../../src/sim/combat/index.ts';
-import { currentQuest, questGold, farDamage, homeWorn, planQuest, typicalFoe, questXp, townErrands } from '../../src/sim/zone.ts';
+import { currentQuest, questGold, homeWorn, planQuest, typicalFoe, questXp, townErrands } from '../../src/sim/zone.ts';
 import { holdTask, killPlan, normalMob, taskOf } from './helpers/quests.ts';
 import { creatureUnitOf, fightCost } from '../../src/sim/combat/index.ts';
 import { foeId, heroUnitOf } from '../../src/sim/combat-party.ts';
@@ -77,36 +77,27 @@ describe('the bag', () => {
 });
 
 describe('distance from the inn', () => {
-  it('the monsters\' blows grow with every step (the XP does not)', () => {
-    expect(Z.far).not.toHaveProperty('xp');
-    expect(Z.far.damageFrom).toBe(0);
-    const g = heroGame(1);
-    expect(farDamage(g.zone, 0)).toBe(1);
-    expect(farDamage(g.zone, 10)).toBeCloseTo(1.15, 9);
-    expect(farDamage(g.zone, 30)).toBeCloseTo(1.45, 9);
-  });
-
   /** The first fight of a track forced to plain fights, `at` steps from the inn: its damage, and the XP of its kill. */
   const fightAt = (at: number) => {
     const g = heroGame(5, 'Guerrier', 'zone:40', {});
     g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.outing = at;
     runUntil(g, () => g.zone.phase === 'fight');
-    // The monsters' blows grow by the distance: a damage-done modifier on each foe (CONFIG.zone.far.damage).
+    // No damage-done modifier on a foe, wherever it stands.
     const dmg = 1 + (g.zone.fight!.combat.units.get(g.zone.fight!.foeIds[0])!.base.damageDone.all ?? 0) / 100;
     const xp0 = xpPoints(g.player);
     runUntil(g, () => g.zone.phase !== 'fight' && g.zone.phase !== 'die');
     return { dmg, xp: xpPoints(g.player) - xp0 };
   };
 
-  it('the same fight further out: the same XP, and harder blows from the first step', () => {
+  it('the same fight further out: the same XP and the same blows (nothing is added per step)', () => {
     const near = fightAt(0);
     const mid = fightAt(6);
     const far = fightAt(25);
     expect(mid.xp).toBe(near.xp);
     expect(far.xp).toBe(near.xp);
-    expect(mid.dmg).toBeCloseTo(near.dmg * (1 + 6 * Z.far.damage), 9);
-    expect(far.dmg).toBeCloseTo(near.dmg * (1 + 25 * Z.far.damage), 9);
+    expect(mid.dmg).toBe(1);
+    expect(far.dmg).toBe(1);
     expect(near.dmg).toBe(1);
   });
 
@@ -129,40 +120,17 @@ describe('distance from the inn', () => {
   });
 });
 
-describe('how far the gear holds', () => {
-  it('the most steps whose ordinary fight costs at most two thirds of what a meal brings back; gear pushes it out', () => {
-    const margin = Z.far.safe.share * Z.rest.eatBelow;
-    const holds = (cls: ClassId, quality: GearQuality | null, level: number) => {
-      const g = heroGame(1, cls, 'zone:40', { level });
-      g.player.equipment = quality ? dollOf(CONTENT, cls, level, quality, g.hero.role) : {};
-      const n = safeSteps(g);
-      // The last fight of the outing within the margin, the next one over it.
-      const k = g.hero.style === 'heal' ? Z.far.safe.selfHeal : 1;
-      if (n > 0) expect(fightDamage(g, n - 1) * k).toBeLessThanOrEqual(margin + 1e-9);
-      if (n < Z.far.safe.cap) expect(fightDamage(g, n) * k).toBeGreaterThan(margin);
-      return n;
-    };
-    // The estimate is the engine's (combat/estimate.ts fightCost): a hero in better gear holds at least as far, a bare one
-    // the least, and a hunter or a rogue in purples at 18 holds the whole road. (The numbers are Phase 5's: they were
-    // 0, 14, 25 and 40 steps for a mage at 30; a warrior pulling two holds 0 steps whatever he wears, and the mage with no
-    // spell power on a procedural doll never wins by the estimate.)
-    for (const cls of ['Chasseur', 'Voleur'] as const) {
-      const row = [null, 'green', 'blue', 'purple'].map((q) => holds(cls, q as GearQuality | null, 18));
-      expect(row, cls).toEqual([...row].sort((a, b) => a - b));
-      expect(row[0], cls).toBe(0);
-      expect(row[3], cls).toBe(Z.far.safe.cap);
-    }
-    // (A rogue in greens already holds the whole road since the estimate prices a flee and a caster's mana: the gear still lowers the fight's cost.)
+describe('what a fight costs', () => {
+  it('gear lowers what an ordinary fight costs', () => {
     const cost = (quality: GearQuality) => {
       const g = heroGame(1, 'Voleur', 'zone:40', { level: 18 });
       g.player.equipment = dollOf(CONTENT, 'Voleur', 18, quality, g.hero.role);
-      return fightDamage(g, 0);
+      return fightDamage(g);
     };
-    expect(holds('Voleur', 'blue', 18)).toBeGreaterThanOrEqual(holds('Voleur', 'green', 18));
     expect(cost('blue')).toBeLessThan(cost('green'));
   });
 
-  it('the estimate is the engine’s: one solo fight against the zone’s commonest monster, × the distance', () => {
+  it('the estimate is the engine’s: one solo fight against the zone’s commonest monster', () => {
     const g = heroGame(4, 'Guerrier', 'zone:45', { level: 30 });
     g.player.equipment = dollOf(CONTENT, 'Guerrier', 30, 'green', g.hero.role);
     // A tank pulls two (CONFIG.combat.pull.tank); the foe is the zone's commonest at the hero's level.
@@ -170,15 +138,12 @@ describe('how far the gear holds', () => {
     const { mob, level } = typicalFoe(g);
     const foes = Array.from({ length: soloPull(g) }, (_, i) => creatureUnitOf(CONTENT, mob.id, level, { id: foeId(i), name: mob.name }));
     const hero = heroUnitOf(g);
-    expect(fightDamage(g, 0)).toBeCloseTo(100 * fightCost([hero], foes, hero.id), 9);
-    expect(fightDamage(g, 12)).toBeCloseTo(fightDamage(g, 0) * farDamage(g.zone, 12), 9);
+    expect(fightDamage(g)).toBeCloseTo(100 * fightCost([hero], foes, hero.id), 9);
     // The first fight of the outing really pulls that many.
     g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
     g.zone.outing = 12;
     runUntil(g, () => g.zone.phase === 'fight');
     expect(g.zone.fight!.mobs).toBe(CONFIG.combat.pull.tank);
-    // And its monsters hit that much harder (the distance's factor on each one).
-    expect(1 + (g.zone.fight!.combat.units.get('foe0')!.base.damageDone.all ?? 0) / 100).toBeCloseTo(farDamage(g.zone, 12), 9);
   });
 
   it('the estimate counts the hero’s own pet: a hunter at 10 fights behind his beast, a warlock with his demon', () => {
@@ -189,8 +154,8 @@ describe('how far the gear holds', () => {
       const foes = Array.from({ length: soloPull(g) }, (_, i) => creatureUnitOf(CONTENT, mob.id, foeLevel, { id: foeId(i), name: mob.name }));
       const hero = heroUnitOf(g);
       const alone = 100 * fightCost([hero], foes, hero.id);
-      if (pet) expect(fightDamage(g, 0), `${cls} ${level}`).toBeLessThan(alone);
-      else expect(fightDamage(g, 0), `${cls} ${level}`).toBeCloseTo(alone, 9);
+      if (pet) expect(fightDamage(g), `${cls} ${level}`).toBeLessThan(alone);
+      else expect(fightDamage(g), `${cls} ${level}`).toBeCloseTo(alone, 9);
     }
   });
 });
@@ -932,8 +897,7 @@ describe('the potions at the merchant', () => {
   it('the balance estimate ignores the potions: a fight costs the same with or without them', () => {
     const a = heroGame(1, 'Guerrier', 'zone:12', { supplies: { food: 5, drink: 0, potion: 0, mana: 0 } });
     const b = heroGame(1, 'Guerrier', 'zone:12', { supplies: { food: 5, drink: 0, potion: 3, mana: 0 } });
-    expect(fightDamage(b, 0)).toBe(fightDamage(a, 0));
-    expect(safeSteps(b)).toBe(safeSteps(a));
+    expect(fightDamage(b)).toBe(fightDamage(a));
   });
 });
 
@@ -1098,14 +1062,12 @@ describe('durability and the Forge', () => {
     const chest = g.player.equipment.chest!;
     const gs = g.gearScore();
     const gk = g.gearK();
-    const safe = safeSteps(g);
     const sheet = heroSheet(g.content, g.player);
     chest.dur = 0;
     expect(score(chest)).toBe(0);
     expect(itemScore(chest)).toBeGreaterThan(0);
     expect(g.gearScore()).toBe(gs - fitScore(chest, g.content, g.player.cls, g.player.role, g.player.level));
     expect(g.gearK()).toBeLessThan(gk);
-    expect(safeSteps(g)).toBeLessThanOrEqual(safe);
     const broke = heroSheet(g.content, g.player);
     expect(broke.armor).toBe(sheet.armor - 100);
     expect(broke.stats.sta).toBe(sheet.stats.sta - 10);

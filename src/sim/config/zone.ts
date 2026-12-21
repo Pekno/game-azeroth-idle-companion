@@ -32,17 +32,6 @@ export const zone = {
     trackYd: 392, ahead: 3, grindPulls: 8, trackWaitMs: 300_000, gatherCount: 10, gatherMs: 6000, stuckMs: 1_200_000,
     slotYd: 72, wornOptions: [0, 0.1, 0.25, 0.4] as readonly number[], wornBelow: 0.25 },
   /**
-   * How far from the inn: from the first step past `damageFrom` the damage monsters deal grows by `damage` per step (step 10 ≈ +15 %,
-   * step 30 ≈ +45 %). Distance pays no XP (v121): the cost of going back on foot, with the hearthstone on its cooldown, is the price of a
-   * short outing (zone.ts innLeg).
-   * `safe`: the hero's gear « holds » as long as an ordinary same-level fight costs at most `share` of the meal's
-   * top (rest.eatBelow, what a meal brings back) on average, so that a bad one (the jitter's top, ×1.2) from where the hero sits down to eat
-   * still leaves them standing; a hero who heals themselves counts `selfHeal` of it (road.ts safeSteps, measured); `cap`: the most steps it says (30, what the old outing's longest length was).
-   * `rare`: past step `from`, each fight has `perStep` per step beyond it (at most `max`) of being the zone's rare,
-   * met alone, after the group got ready; it drops its table once, like any monster.
-   */
-  far: { damage: 0.015, damageFrom: 0, safe: { share: 0.65, selfHeal: 0.83, cap: 30 }, rare: { from: 10, perStep: 0.02, max: 0.15 } },
-  /**
    * Events on the track (things come to the group): quest giver, chest, stranger, gathering. `offer` and `turnin`: the
    * giver's frame and the reward frame wait for the player (« Accepter », « Terminer la quête »), or this long.
    * `deliver`: the ender of a quest with nothing to do but be seen walks onto the road (the same length as the giver's `quest`: the same

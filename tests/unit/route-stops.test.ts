@@ -81,7 +81,7 @@ describe('the extras of a walk', () => {
   it('give today’s per-slot shares over 200,000 yards', () => {
     const g = game(7, { level: 30, zone: 'zone:12' });
     const slots = 200_000 / R.slotYd;
-    const got = extrasFor(g, 200_000, 0);
+    const got = extrasFor(g, 200_000);
     const count = (k: string) => got.filter((n) => n.kind === k).length;
     expect(count('chest')).toBeGreaterThan((T.chest / T.per) * slots * 0.97);
     expect(count('chest')).toBeLessThan((T.chest / T.per) * slots * 1.03);
@@ -98,8 +98,8 @@ describe('the extras of a walk', () => {
 
   it('draw nothing for no walk, and are the same for the same game', () => {
     expect(extrasFor(game(8), 0)).toEqual([]);
-    const a = extrasFor(game(9), 5_000, 100);
-    const b = extrasFor(game(9), 5_000, 100);
+    const a = extrasFor(game(9), 5_000);
+    const b = extrasFor(game(9), 5_000);
     expect(a.map((n) => n.kind)).toEqual(b.map((n) => n.kind));
   });
 });

@@ -31,7 +31,7 @@ import { extraSeats, isLocked } from '../../src/sim/queue.ts';
 import { defaultSave, isJunk, ME, newSave, worth } from '../../src/sim/player.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { repairBill } from '../../src/sim/forge.ts';
-import { safeSteps, soloPull } from '../../src/sim/road.ts';
+import { soloPull } from '../../src/sim/road.ts';
 import { buildParty, enemyUnits, foeId } from '../../src/sim/combat-party.ts';
 import type { PvpSide } from '../../src/content/types.ts';
 import { rollTeams } from '../../src/sim/bg/roster.ts';
@@ -3053,13 +3053,13 @@ export function gearHero(c: Ctx, level: number, cls: ClassId) {
   });
 }
 
-/** What a doll of quality `q` gives the hero: gear score, gearK, steps the gear holds, and what a death costs at the Forge. */
+/** What a doll of quality `q` gives the hero: gear score, gearK, and what a death costs at the Forge. */
 export function gearProbe(c: Ctx, level: number, cls: ClassId, q: GearQuality | 'empty') {
   const { save } = gearHero(c, level, cls);
   const doll = q === 'empty' ? {} : makeDoll(c, cls, level, q);
   const probe = heroGame({ seed: 0, content: c.content, save });
   probe.player.equipment = { ...doll };
-  return { gs: probe.gearScore(), k: probe.gearK(), safe: safeSteps(probe), death: deathPrice(probe) };
+  return { gs: probe.gearScore(), k: probe.gearK(), death: deathPrice(probe) };
 }
 
 /**

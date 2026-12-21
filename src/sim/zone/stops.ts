@@ -8,7 +8,7 @@ import { pvpChance, rollPvp } from '../pvp.ts';
 import { foeSeconds } from '../road.ts';
 import { mobXp } from '../scale.ts';
 import { enderSpots, hubSpots, hubWork, logReady, logWorkable, taskSpots } from './log.ts';
-import { encounterWeight, meetLevel, pullPool, rareMobs } from './mobs.ts';
+import { meetLevel, pullPool } from './mobs.ts';
 import { nodeShare } from './track.ts';
 import { heroAt, heroNow, homeSpot, nearestSpot, realWalks, type Pt } from './walk.ts';
 import { routeCut } from './path.ts';
@@ -200,26 +200,18 @@ function rolls(c: number, chance: (p: number) => boolean): number {
 }
 
 /**
- * What a walk of `yd` yards meets besides the fights, `absYd` being the yards already walked this outing: the draws the rolled track made per slot,
+ * What a walk of `yd` yards meets besides the fights: the draws the rolled track made per slot,
  * scaled to the yards (`yd / slotYd` slots), on the same streams and in the same order. A chance above 1 is several rolls. A place is not a slot: the
  * extras are per yard walked, not per fight met, so the aggro rule moves none of their rates.
  */
-export function extrasFor(g: Game, yd: number, absYd = 0): OutingNode[] {
+export function extrasFor(g: Game, yd: number): OutingNode[] {
   const out: OutingNode[] = [];
   if (!(yd > 0) || !(R.slotYd > 0)) return out;
   const slots = yd / R.slotYd;
   const r = g.rng.zone;
   const zd = g.zoneDef();
-  const L = g.player.level;
   for (const [kind, chance] of [['chest', T.chest], ['adventurer', T.adventurer]] as const) {
     for (let k = rolls((chance / T.per) * slots, (p) => r.chance(p)); k > 0; k--) out.push({ kind });
-  }
-  const rare = CONFIG.zone.far.rare;
-  const abs = absYd / R.slotYd;
-  const rares = abs + slots > rare.from + 1 && !zonePoints(zd).length ? rareMobs(zd, L, g.player) : [];
-  if (rares.length) {
-    const per = Math.min(rare.max, rare.perStep * Math.max(0, abs + slots / 2 - rare.from));
-    for (let k = rolls(per * slots, (p) => r.chance(p)); k > 0; k--) out.push({ kind: 'rare', mob: r.weighted(rares, (m) => encounterWeight(m, L)) });
   }
   const share = nodeShare(zd);
   // A zone with node points has its nodes where they grow (walkLeg splices them): no node is rolled for the scenery or the gatherer.

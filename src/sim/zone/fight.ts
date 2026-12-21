@@ -35,7 +35,7 @@ import { type Mate, type Role } from '../types.ts';
 import { markStep } from './step.ts';
 import { creatureName, nextLine, giveUp, creditKills, cap } from './quests.ts';
 import { logWork, refreshLog } from './log.ts';
-import { stepSeen, farDamage, rezzer } from './trip.ts';
+import { stepSeen, rezzer } from './trip.ts';
 import { killPoint } from './spawns.ts';
 import { meetLevel, rollLevel, encounterWeight, questTargets, pullPool, skullFoe } from './mobs.ts';
 import { noteOutingDeath } from './danger.ts';
@@ -185,8 +185,6 @@ export function fightStart(g: Game): void {
     learn(g, who!, 'gear');
     g.say(fill(b.gearShame, { who: who!.name }), 'gold');
   }
-  // The further from the inn, the harder they hit (CONFIG.zone.far.damage).
-  const farK = (farDamage(z) - 1) * 100;
   const foes: Unit[] = [];
   const foeMob = pack ? new Map<string, MobDef>() : undefined;
   const foeLevel = pack ? new Map<string, number>() : undefined;
@@ -194,7 +192,6 @@ export function fightStart(g: Game): void {
     const m = pack ? pack[i].mob : mob;
     const lv = levels ? levels[i] : level;
     const u = creatureUnitOf(g.content, m.id, lv, { id: foeId(i), name: m.name });
-    if (farK) u.base.damageDone.all = (u.base.damageDone.all ?? 0) + farK;
     foes.push(u);
     foeMob?.set(u.id, m);
     foeLevel?.set(u.id, lv);
@@ -223,7 +220,6 @@ export function fightStart(g: Game): void {
         const u = creatureUnitOf(g.content, kin.id, fleer.level, { id: foeId(zf.foeIds.length), name: kin.name });
         zf.foeMob?.set(u.id, kin);
         zf.foeLevel?.set(u.id, fleer.level);
-        if (farK) u.base.damageDone.all = (u.base.damageDone.all ?? 0) + farK;
         zf.combat.addFoe(u);
         zf.foeIds.push(u.id);
         g.combat.names.set(u.id, u.name);

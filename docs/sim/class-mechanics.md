@@ -110,7 +110,7 @@ Part of the simulation's docs (docs/sim.md).
   `apply` adds the spell's `n` units at its tier (`supplyLevel` = the tier's level, at most `supplies.max`).
   `road.ts`: a conjured kind is carried as the conjured tier (`carriedTier` → `carriedConjure`; `conjuredTiers(g, kind)`, `conjures(g, kind)` in `uses.ts`);
   `restock()` buys nothing of it (the receipt entry is `{ n: 0, name, conjured: true }`, the Town window says « invoquée ») and `supplyBlock` / `buySupply` refuse it.
-  **Life Tap:** holds while the mana is under `restFloor(g, outing).mana` and the life over `CONFIG.combat.utility.lifeTapHpFloor` (0.5);
+  **Life Tap:** holds while the mana is under `restFloor(g).mana` and the life over `CONFIG.combat.utility.lifeTapHpFloor` (0.5);
   `holdMs` the GCD;
   `apply` takes the spell's points at the level (and its spell power) off the life above the floor and puts them in the mana (in percent of the hero's unit).
   A hero who knows it needs no drink: `supplyKinds(g)` is food only (`tapsMana`), so the bag, the restock and the meals follow (he taps, then eats).

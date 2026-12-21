@@ -33,13 +33,6 @@ const S = CONFIG.supplies;
 /** A supply count: whole, 0..max. */
 export const supplyCount = (n: number): number => clamp(Math.round(n), 0, S.max);
 
-/* ---------- how far from the inn ---------- */
-
-const F = CONFIG.zone.far;
-
-/** The monsters' blows `at` steps from the inn: +far.damage per step done (past far.damageFrom). */
-export const farDamageAt = (at: number): number => 1 + F.damage * Math.max(0, at - F.damageFrom);
-
 /**
  * Monsters to an ordinary fight: a tank in front (a partner of role tank, or a tank-style hero) pulls CONFIG.combat.pull.tank,
  * two (`tankWithHealer`) when a healer (a partner of role heal, or a heal-style hero) is in the group.
@@ -166,42 +159,24 @@ function soloCost(g: Game): { cost: number; mana: number } {
 }
 
 /**
- * What an ordinary fight against monsters of the hero's level costs them alone (one, or a tank's pull), `at` steps
- * from the inn, in percent of their life, on average: the engine's estimate (combat/estimate.ts fightCost: the foes'
- * damage per second on the hero over the time their rotation takes to kill them, over their life) × the distance's damage
- * (farDamageAt). The hero's gear, level, spells, bar and racials are all in it, and their own pet (a hunter's beast, a warlock's demon: a hunter behind a tank beast shoots, alone he fights in melee); a partner is not.
+ * What an ordinary fight against monsters of the hero's level costs them alone (one, or a tank's pull), in percent of their life, on average: the engine's estimate (combat/estimate.ts fightCost: the foes'
+ * damage per second on the hero over the time their rotation takes to kill them, over their life). The hero's gear, level, spells, bar and racials are all in it, and their own pet (a hunter's beast, a warlock's demon: a hunter behind a tank beast shoots, alone he fights in melee); a partner is not.
  */
-export const fightDamage = (g: Game, at: number): number => 100 * soloCost(g).cost * farDamageAt(at);
+export const fightDamage = (g: Game): number => 100 * soloCost(g).cost;
 
 /**
  * The life and the mana (percent) under which the hero sits down before the next fight: what an ordinary fight costs them
- * (fightDamage at `at` steps from the inn, and the mana the rotation burns) times CONFIG.zone.rest.margin, never under the
+ * (fightDamage, and the mana the rotation burns) times CONFIG.zone.rest.margin, never under the
  * meal's floors (rest.hpBelow, rest.manaBelow) and never over what a meal brings them back to (rest.eatBelow): nobody pulls
  * with less than the next fight costs.
  */
-export function restFloor(g: Game, at: number): { hp: number; mana: number } {
+export function restFloor(g: Game): { hp: number; mana: number } {
   const R = CONFIG.zone.rest;
   const c = soloCost(g);
   return {
-    hp: clamp(100 * c.cost * farDamageAt(at) * R.margin, R.hpBelow, R.eatBelow),
+    hp: clamp(100 * c.cost * R.margin, R.hpBelow, R.eatBelow),
     mana: clamp(100 * c.mana * R.margin, R.manaBelow, R.eatBelow),
   };
-}
-
-/**
- * How far the hero's gear holds (« Ton équipement tient ≈ 14 étapes »): the most steps of an outing whose every
- * ordinary fight costs at most far.safe.share (two thirds) of the meal's threshold (rest.hpBelow) on average, so that
- * a bad one from where the hero sits down to eat still leaves them standing (a self-healer's counted at far.safe.selfHeal).
- * Past it, the deaths come: on the waves, the packs and the elites first. 0 when even the first fight costs more,
- * far.safe.cap at most.
- */
-export function safeSteps(g: Game): number {
-  const margin = F.safe.share * CONFIG.zone.rest.eatBelow;
-  const first = fightDamage(g, 0) * (g.hero.style === 'heal' ? F.safe.selfHeal : 1);
-  if (first > margin) return 0;
-  // The last fight of N steps is at step N − 1 (steps done before it).
-  const last = F.damage > 0 ? Math.floor((margin / first - 1) / F.damage + 1e-9) + F.damageFrom : F.safe.cap;
-  return Math.min(F.safe.cap, last + 1);
 }
 
 /** The hero spends mana in the zone, and so drinks: every class with a mana pool (the others fight on rage or energy). */

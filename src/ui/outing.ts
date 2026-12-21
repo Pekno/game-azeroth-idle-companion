@@ -12,7 +12,6 @@ import { deSide, isSkull } from '../sim/pvp.ts';
 import type { Content } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
 import { gathererFor, heroShort, profName } from '../sim/professions.ts';
-import { farDamageAt, safeSteps } from '../sim/road.ts';
 import { routed } from '../sim/zone/stops.ts';
 import { routeBar, routeCaption, type RouteBar } from './outing-route.ts';
 import {
@@ -22,7 +21,7 @@ import {
 import { $, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
 import { fareText, stageTime, tripView, type TripView } from './route-text.ts';
-import { distanceText, HOLDS_WHY, holdsText } from './town.ts';
+import { distanceText } from './town.ts';
 import { hideTip, placeTip } from './tooltip.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
@@ -31,8 +30,7 @@ import { onLifeEnd } from './life.ts';
  * The outing bar over the XP bar's right half (Poke'Catch's step track), drawn as a road: the inn at
  * each end, the whole outing to scale between them, gold as far as the group went. A small dot per
  * fight, a pin per quest (its giver and its objective), chest, stranger and rare monster, the client's food
- * and drink marker per meal taken on the way (before its step); a red mark where the hero's gear stops
- * holding (safeSteps), when that is before the end; the world map's arrow
+ * and drink marker per meal taken on the way (before its step); the world map's arrow
  * rides above the road, pointing down at the group's spot, ghost-tinted after a death. A quest is a stretch of road (a tick at the
  * giver's end, the pin at the objective's): while its objective is worked the arrow stands at the quest's count (stretchFraction), never back. Under it, a
  * caption: steps done and what is going on. The markers are rebuilt only when the state changes; the
@@ -234,8 +232,6 @@ function tipFor(app: App, e: Event): void {
   if (stepEl) return hover(stepTip(g, hoverStep!), stepEl);
   const mealEl = t?.closest<HTMLElement>('[data-meal]');
   if (mealEl) return hover(mealTip(g, Number(mealEl.dataset.meal)), mealEl);
-  const safeEl = t?.closest('[data-safe]');
-  if (safeEl) return hover(line(esc(`${holdsText(g)}.`), TONE.gold) + line(esc(HOLDS_WHY), TONE.dim), safeEl);
   const goalBtn = t?.closest('.tgoal');
   if (goalBtn) return hover('Objectif de la sortie : Quêtes, Chasser, Récolter ou Traquer.', goalBtn);
   const gear = t?.closest('.tgear');
@@ -323,10 +319,6 @@ export function stepTip(g: Game, i: number): string {
   else if (node.kind === 'rare') {
     h += line(`${node.mob ? `${esc(node.mob.name)} : ` : ''}plus coriace ; le groupe mange avant s’il le faut.`);
   }
-  // (None on a route, whose steps are no distance: sim/zone/trip.ts farSteps.)
-  const dmg = z.routeTrack !== null && z.track === z.routeTrack ? 0 : Math.round((farDamageAt(i) - 1) * 100);
-  // A PvP step has none (the players' own numbers).
-  if (dmg && node.kind !== 'pvp') h += line(`Éloignement : monstres +${dmg} %`, TONE.dim);
   const now = (i === z.outing || last === z.outing) && z.phase !== 'inn' && z.phase !== 'travel';
   if (lastNode.failed) h += line('Abandonnée.', TONE.red);
   else if (passed) h += line('Faite.', TONE.green);
@@ -403,9 +395,7 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number,
   const seen = (i: number) => (rb ? rb.seen[i] : stepSeen(z, i));
   let lastTick = -Infinity;
   const cur = (i: number, n = 1) => !trip && k >= i && k < i + n;
-  // Where the gear stops holding: between its last safe step and the next.
-  const safe = rb ? N : safeSteps(g);
-  let dots = safe < N ? `<i class="tsafe" data-safe style="left:${Math.round((safe * W) / N)}px" aria-label="${esc(holdsText(g))}"></i>` : '';
+  let dots = '';
   const pins: Mark[] = [];
   const pairs: { tick: Mark; pin: Mark; cls: string }[] = [];
   for (let i = 0; i < N; i++) {
@@ -611,7 +601,7 @@ export function renderOuting(app: App, time: number): void {
   const mourn = z.phase === 'mourn' ? 'Tu es mort' : '';
   const fighting = z.phase === 'come' || z.phase === 'fight' || z.phase === 'die';
   const p = g.player;
-  const next = `${k}|${trip?.leg ?? ''}|${z.phase === 'fallen' ? fallen : ''}|${mourn}|${dead}${dead && g.deathRecap ? 'r' : ''}|${fighting}|${stateKey(z)}|${p.zone}|${z.hearth}|${z.shop ? 1 : 0}|${safeSteps(g)}|${routeKey(g)}`;
+  const next = `${k}|${trip?.leg ?? ''}|${z.phase === 'fallen' ? fallen : ''}|${mourn}|${dead}${dead && g.deathRecap ? 'r' : ''}|${fighting}|${stateKey(z)}|${p.zone}|${z.hearth}|${z.shop ? 1 : 0}|${routeKey(g)}`;
   if (next !== key || z.track !== shownTrack) {
     T.hidden = false;
     parts ??= build(app, T);
@@ -639,7 +629,7 @@ export function renderOuting(app: App, time: number): void {
       : dead ? `Ton fantôme revient de ${inn}`
         : mourn ? `${mourn}. Libère ton esprit pour partir en fantôme`
         : `${fallen ? `${rezzer(g) ? 'Résurrection en cours' : 'Le groupe attend un fantôme'}. ` : ''}Encore ${left} étape${left > 1 ? 's' : ''} avant ${inn}. Maintenant : ${z.track[k] ? nodeTitle(z.track[k], g.content, { worked: workedAt(z, k) }) : ''}` +
-        (dist ? `. Éloignement : ${dist}` : '') + (meals ? `. Pauses : ${meals}` : '') + (z.hearth ? '. Pierre de foyer : retour après ce combat' : '') + `. ${holdsText(g)}`;
+        (dist ? `. Éloignement : ${dist}` : '') + (meals ? `. Pauses : ${meals}` : '') + (z.hearth ? '. Pierre de foyer : retour après ce combat' : '');
     const now = trip
       ? trip.leg === 'hearth' ? 'Pierre de foyer' : trip.leg === 'walk' ? walkText(g) : trip.leg === 'train' ? `${inn === night ? 'Trajet' : 'Entraînement'} : ${night}` : trip.leg === 'stay' ? (z.shop ? 'En ville' : `Une nuit à ${night}`) : 'Retour à la chasse'
       : dead ? 'Ton fantôme revient'

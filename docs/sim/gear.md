@@ -81,7 +81,7 @@ Part of the simulation's docs (docs/sim.md).
   never a gray (vendor trash is the tables' own).
   Procedural items are few, made from `base.json`'s `itemBases`: the group's bonus when no boss's table has an item left to give (`primeItem`), the faction's blue (`factionItem`), and the balance script's dolls (`makeDoll`).
 - **What gear is for, the v17 targets** (from the old note, 2026-10-23, the plan's phase B; measured then with `--classLevel` dolls, 12 seeds of 10 min, auto-equip off, at level 29 in Ashenvale and level 45 in Stranglethorn, before v121 changed the XP): in a full green doll the hero should die about never up to 10-12 steps from the Town, in blues up to about 20 and in purples up to 30, while a naked hero dies from 8-10 steps.
-  Measured at 29: a naked druid 0.8 deaths / 10 min at 10 steps and 2.3 at 30, `safeSteps` 0 against 13 in greens, 25 in blues, 30 in purples (a mage: 17, 29, 30).
+  Measured at 29: a naked druid 0.8 deaths / 10 min at 10 steps and 2.3 at 30. (The « steps the gear holds » it once measured went with the distance damage, #514.)
   **Pushing further still paid with deaths** (a green druid at 29: +19 % XP from 10 to 30 steps; a naked one gained nothing), each death costing its repairs (10 % of durability) and each fight 1.5 %.
   At 45 the zone's elites (the Mosh'Ogg Butcher, a frequent rare elite) kill a little from 10 steps even in greens and blues: it is the zone, not the distance.
   Item stat budgets are unchanged by all this (`scale.item`): a level-60 chest carries about 17 points in green, 27 in blue and 40 in purple, which still reads like Classic.

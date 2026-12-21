@@ -17,7 +17,7 @@ The cardinal rule (the owner, 2026-11-07, « as the cardinal rule we try to alig
   - the level reached at half the hours: 42–44.
   - No source gives the pace band by band, so only the total and the halfway level are compared.
 - The earlier targets (« 53–60 h, front-loaded », the 21 % XP share, ×2 speed at most) belong to the 23 Oct. audit and v16; v121 replaced them. The note's older sections still quote them; read them as history.
-- Soft gates only where Classic has them: the recommended gear on the world map, the `safeSteps` shown on the hearthstone, social refusals in the finder; hard gates only for access quests and the lockouts.
+- Soft gates only where Classic has them: the recommended gear on the world map, social refusals in the finder; hard gates only for access quests and the lockouts.
 
 ## Reference measurements (newest ref: v124, 2026-11-12)
 
