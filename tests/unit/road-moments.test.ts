@@ -10,6 +10,10 @@ import { meetLevel } from '../../src/sim/zone/mobs.ts';
 import { answerWell, budgetLeft, momentsAhead, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
 import { beginSum, xpTotal } from '../../src/sim/zone/summary.ts';
 import { ensureLeg, heroAt } from '../../src/sim/zone/walk.ts';
+import { workable } from '../../src/sim/zone/danger.ts';
+import { giverSpots } from '../../src/sim/zone/log.ts';
+import { listedZone, offersAt } from '../../src/sim/zone/where.ts';
+import { takeBlock } from '../../src/sim/quest-items.ts';
 import type { OutingNode, RoadMoment } from '../../src/sim/zone/types.ts';
 
 describe('road moments: config and state', () => {
@@ -442,7 +446,7 @@ describe('road moments: the pilots', () => {
       if (g.zone.moment) simulate(g, CONFIG.tickMs, OFFLINE_PILOT);
       expect(g.zone.moment).toBeNull();
     }
-    for (const j of g.journal) if (j.cmd.type === 'roadChoice') expect(['skip', 'around']).toContain(j.cmd.pick);
+    for (const j of g.journal) if (j.cmd.type === 'roadChoice') expect(['skip', 'around', 'on']).toContain(j.cmd.pick);
   });
 
   it('a replay of a session with moments answered gives the live fingerprint', () => {
@@ -518,5 +522,82 @@ describe('road moments: the ★ on the zone map', () => {
     z.roads.lastAt = g.time - 1000;
     expect(budgetLeft(g)).toBe(0);
     expect(momentsAhead(g)).toHaveLength(1);
+  });
+});
+
+describe('road moments wave 2: a giver passed by (#532)', () => {
+  /** A hero whose walk to a goal's rare crosses a quest giver's spot of his zone; the outing is 61 s old, in the wait phase. */
+  function giverGame(seed = 4) {
+    const g = game(seed);
+    const z = g.zone;
+    const zd = g.zoneDef();
+    const def = offersAt(g, zd).find((q) => workable(g, q, zd) && !takeBlock(g, q) && giverSpots(g, q, listedZone(g, q)?.id).length);
+    if (!def) throw new Error('no giver in the zone');
+    const spot = giverSpots(g, def, listedZone(g, def)?.id)[0];
+    const mob = [...zd.mobs].filter((m) => !m.rank)[0];
+    z.at = [spot[0], spot[1] - 150];
+    z.atZone = g.player.zone;
+    z.track = z.routeTrack = [{ kind: 'rare', goal: true, mob, at: [spot[0], spot[1] + 150] }, { kind: 'quest', at: [spot[0] + 900, spot[1] + 900] }];
+    z.outing = 0;
+    z.phase = 'wait';
+    z.t = 0;
+    z.leg = null;
+    z.log = z.log.filter((t) => t.plan.def !== def);
+    beginSum(g);
+    g.time = z.sum!.t + 61_000;
+    return { g, z, def, spot };
+  }
+
+  it('a leg near an offerable giver raises « giver », the default « Continuer » first, and the quest in the log does not', () => {
+    const { g, z, def } = giverGame();
+    expect(roadKindOf(g, z.track[0])).toBeNull(); // no leg planned yet
+    ensureLeg(g);
+    expect(roadKindOf(g, z.track[0])).toBe('giver');
+    g.advance(100);
+    const m = z.moment!;
+    expect(m).toMatchObject({ kind: 'giver', defaultPick: 'on' });
+    expect(m.options.map((o) => o.pick)).toEqual(['on', 'take']);
+    expect(m.options[1].xp).toBeGreaterThan(0);
+    expect(m.options[1].addMs).toBeGreaterThan(0);
+    expect(z.roads.givers.size).toBe(1);
+
+    const held = giverGame();
+    ensureLeg(held.g);
+    held.z.log.push({ plan: { def: held.def, name: held.def.name, quest: -1 }, zone: held.g.player.zone, done: false } as never);
+    expect(roadKindOf(held.g, held.z.track[0])).not.toBe('giver');
+    expect(def).toBeDefined();
+  });
+
+  it('« Continuer » leaves the track alone; the same giver is not raised twice', () => {
+    const { g, z } = giverGame();
+    g.advance(100);
+    const n = z.track.length;
+    g.dispatch({ type: 'roadChoice', id: z.moment!.id, pick: 'on' });
+    expect(z.moment).toBeNull();
+    expect(z.track).toHaveLength(n);
+    expect(z.track[0].done).toBeUndefined();
+    const second = z.track[0];
+    second.asked = undefined;
+    expect(roadKindOf(g, second)).not.toBe('giver');
+  });
+
+  it('« Prendre la quête » stops at the giver and reaches its offer', () => {
+    const { g, z, def } = giverGame();
+    g.advance(100);
+    g.dispatch({ type: 'roadChoice', id: z.moment!.id, pick: 'take' });
+    expect(z.track[0]).toMatchObject({ kind: 'quest', passing: true });
+    expect(z.track[1].kind).toBe('rare');
+    for (let i = 0; i < 2000 && !z.offer && !z.event; i++) g.advance(200);
+    for (let i = 0; i < 2000 && !(z.event?.plan?.def === def); i++) g.advance(200);
+    expect(z.event?.plan?.def).toBe(def);
+  });
+
+  it('the bot takes the quest when its XP per second beats the ratio', () => {
+    const { g, z } = giverGame();
+    g.advance(100);
+    const m = z.moment!;
+    expect(answerWell(g, m)).toBe('take');
+    m.options[1].xp = 0;
+    expect(answerWell(g, m)).toBe('on');
   });
 });

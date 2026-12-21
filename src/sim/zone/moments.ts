@@ -1,4 +1,4 @@
-import { isEliteRank, type MobDef } from '../../content/types.ts';
+import { isEliteRank, type MobDef, type QuestDef, type Spot } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { roadK } from '../mount.ts';
@@ -10,6 +10,12 @@ import { mobXp } from '../scale.ts';
 import { meetLevel, pullPool } from './mobs.ts';
 import { wouldPull } from './fight.ts';
 import { legMs } from './path.ts';
+import { logFull, giverSpots, roomMaker } from './log.ts';
+import { workable } from './danger.ts';
+import { listedZone, offersAt } from './where.ts';
+import { questXpOf } from './quests.ts';
+import { takeBlock } from '../quest-items.ts';
+import { questEntry, questLogged } from '../quests.ts';
 import { aggroYd } from './spawns.ts';
 import { routeAhead, routed } from './stops.ts';
 import type { OutingNode, RoadKind, RoadMoment, RoadOption, RoadPick, WalkLeg } from './types.ts';
@@ -57,6 +63,7 @@ export function raiseMoment(g: Game): boolean {
   if (!m) return false;
   node.asked = true;
   z.moment = m;
+  if (m.quest) z.roads.givers.add(m.quest);
   z.roads.raised++;
   z.roads.lastAt = g.time;
   z.roads.seq++;
@@ -118,6 +125,9 @@ function resolve(g: Game, pick: RoadPick, line?: string): void {
   const node = z.track[z.outing];
   z.moment = null;
   g.touch('pops', 'tracker');
+  // A giver passed by: « Continuer » closes the frame and skips nothing; « Prendre la quête » puts the giver's stop ahead of the node (the hub plays it).
+  if (pick === 'on') return;
+  if (pick === 'take') return takeGiver(g, m);
   if (pick === 'go' || pick === 'fight') {
     if (node && z.sum) node.roadPick = { xp0: xpTotal(g.player.level, g.player.xp), gathers0: z.sum.gathers };
     g.say(pick === 'go' ? `Tu vas vers ${subject(m)}.` : `Tu engages ${subject(m)}.`, 'faint');
@@ -134,6 +144,62 @@ function resolve(g: Game, pick: RoadPick, line?: string): void {
   afterStep(g);
 }
 
+/** « Prendre la quête »: the giver's stop is spliced at the step under way, as an order's is (order.ts `applyOrder`), and the walk to the node is dropped. */
+function takeGiver(g: Game, m: RoadMoment): void {
+  const z = g.zone;
+  const found = m.quest !== undefined && z.leg ? passingGiver(g, z.leg, m.quest) : null;
+  const at = found?.at;
+  if (!at || !z.sum) return;
+  const here = heroAt(g);
+  z.at = [here[0], here[1]];
+  z.atZone = g.player.zone;
+  z.track.splice(z.outing, 0, { kind: 'quest', at: [at[0], at[1]], passing: true, roadPick: { xp0: xpTotal(g.player.level, g.player.xp), gathers0: z.sum.gathers } });
+  g.say(`Tu t'arrêtes voir ${found.def.giver ?? m.name}.`, 'faint');
+  z.leg = null;
+  z.t = 0;
+}
+
+/** A quest's key in the outing's offered givers: its dump id, else its name. */
+const giverKey = (def: QuestDef): string => def.id ?? def.name;
+
+/** The distance from `p` to the segment a → b. */
+function toSegment(p: Pt, a: Pt, b: Pt): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len2 = dx * dx + dy * dy;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2)) : 0;
+  return dist(p, [a[0] + t * dx, a[1] + t * dy]);
+}
+
+/**
+ * The quest giver the walk `leg` passes within `giverYd` of, that the hero does not hold and the planner has not put on the track near its giver: the nearest
+ * one, with where he stands and what the quest pays in XP. Read-only, no draw. Null: none (or a giver this outing already offered).
+ */
+export function passingGiver(g: Game, leg: WalkLeg, again?: string): { def: QuestDef; at: Spot; xp: number; d: number } | null {
+  const z = g.zone;
+  const zd = g.zoneDef();
+  const full = logFull(g);
+  if (full && !roomMaker(g)) return null;
+  const hubs = z.track.slice(z.outing).filter((n) => n.kind === 'quest' && n.at);
+  let best: { def: QuestDef; at: Spot; xp: number; d: number } | null = null;
+  for (const def of offersAt(g, zd)) {
+    const entry = questEntry(def);
+    if (questLogged(g, entry) || z.log.some((t) => t.plan.def === def) || (z.roads.givers.has(giverKey(def)) && giverKey(def) !== again)) continue;
+    if (!workable(g, def, zd) || takeBlock(g, def)) continue;
+    const spots = giverSpots(g, def, listedZone(g, def)?.id);
+    let hit: { at: Spot; d: number } | null = null;
+    for (const s of spots) {
+      const d = toSegment([s[0], s[1]], leg.from, leg.to);
+      if (d <= M.giverYd && (!hit || d < hit.d)) hit = { at: s, d };
+    }
+    if (!hit) continue;
+    const spot = hit.at;
+    if (hubs.some((n) => dist(n.at!, [spot[0], spot[1]]) <= CONFIG.zone.walk.hubRadius)) continue;
+    if (!best || hit.d < best.d) best = { def, at: spot, xp: questXpOf(g, def, listedZone(g, def) ?? zd), d: hit.d };
+  }
+  return best;
+}
+
 /**
  * What kind of moment a node of the route can raise, else null: the one predicate of the rule (#482). A rare or a node the player's goal did not make, a camp of
  * enemy players, an elite or a pack the group would not pull (fight.ts `wouldPull`) met on the path. Never a goal's stop, a node an order placed (#500: an order is already a choice, and the default would skip what
@@ -141,13 +207,21 @@ function resolve(g: Game, pick: RoadPick, line?: string): void {
  */
 export function roadKindOf(g: Game, node: OutingNode): RoadKind | null {
   if (node.failed || node.done || node.asked || node.order || !routed(g)) return null;
-  switch (node.kind) {
-    case 'rare': return node.goal ? null : 'rare';
-    case 'node': return node.goal ? null : 'node';
-    case 'pvp': return node.pvp?.length ? 'camp' : null;
-    case 'fight': return node.met && node.mob && (isEliteRank(node.mob.rank) || (node.pack && !wouldPull(g, node.pack))) ? 'pack' : null;
-    default: return null;
-  }
+  const first = ((): RoadKind | null => {
+    switch (node.kind) {
+      case 'rare': return node.goal ? null : 'rare';
+      case 'node': return node.goal ? null : 'node';
+      case 'pvp': return node.pvp?.length ? 'camp' : null;
+      case 'fight': return node.met && node.mob && (isEliteRank(node.mob.rank) || (node.pack && !wouldPull(g, node.pack))) ? 'pack' : null;
+      default: return null;
+    }
+  })();
+  if (first) return first;
+  // Wave 2 (issue #532): a quest giver near the walk to the node under way.
+  const z = g.zone;
+  const leg = z.leg;
+  if (node.kind === 'quest' || node.kind === 'town' || node !== z.track[z.outing] || !leg || leg.done || leg.step !== z.outing || !realWalks(g)) return null;
+  return passingGiver(g, leg) ? 'giver' : null;
 }
 
 /**
@@ -220,11 +294,26 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
   const kind = roadKindOf(g, node);
   if (!kind) return null;
   // Wave 2's kinds are priced by the steps that raise them (issue #532).
-  if (kind === 'giver' || kind === 'help' || kind === 'hurt') return null;
+  if (kind === 'help' || kind === 'hurt') return null;
   const z = g.zone;
   const L = g.player.level;
   const base = { id: z.roads.seq + 1, kind, step: z.outing, t: 0, dur: M.timerMs[kind] };
   const skip = (label: string, addMs = 0): RoadOption => ({ pick: 'skip', label, addMs, risk: 0, xp: 0, reward: '' });
+  if (kind === 'giver') {
+    const f = passingGiver(g, leg);
+    if (!f) return null;
+    const there = legMs(leg, roadK(g));
+    const ypms = there > 0 && leg.yd > 0 ? leg.yd / there : CONFIG.zone.pace.runYps / 1000 / roadK(g);
+    const xp = Math.round(f.xp);
+    const name = f.def.giver ?? f.def.name;
+    return {
+      ...base, name, quest: giverKey(f.def), defaultPick: 'on',
+      options: [
+        { pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' },
+        { pick: 'take', label: 'Prendre la quête', addMs: sec(2 * f.d / ypms + CONFIG.zone.eventMs.quest + CONFIG.zone.eventMs.offer), risk: 0, xp, reward: `« ${f.def.name} » ${xp} XP` },
+      ],
+    };
+  }
   if (kind === 'rare' && node.mob) {
     const f = foe(g, node.mob);
     const xp = Math.round(f.xp);
