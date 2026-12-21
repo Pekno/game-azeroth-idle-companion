@@ -54,8 +54,8 @@ export const zone = {
    * and mana below which he arrives hurt (starting values, no healer in the group).
    * Camp: `pvpAroundMs` the way around costs, `pvpWaitMs` « Attendre » waits, `pvpLeave` the chance the players left by then.
    * `risk`: the pips, as fractions of `objectives.maxCost` (up to `low` is 1 pip, up to `mid` is 2, above is 3).
-   * `bot`: the balance bot that answers well takes a pick whose XP per second added is `ratio` times the hero's own rate, at `maxRisk` pips or less,
-   * and a node detour of `nodeMaxMs` or less.
+   * `bot`: the balance bot that answers well takes a pick at `maxRisk` pips or less whose XP per second added (a node: its copper per second) is `ratio`
+   * times the hero's own rate this outing, and no fight with enemy players (#562).
    */
   roadMoments: {
     leadMs: 60_000,
@@ -69,7 +69,7 @@ export const zone = {
     pvpWaitMs: 30_000,
     pvpLeave: 0.5,
     risk: { low: 0.5, mid: 1 },
-    bot: { ratio: 1.2, maxRisk: 2, nodeMaxMs: 30_000 },
+    bot: { ratio: 1.2, maxRisk: 2 },
   },
   /**
    * An objective is given up after `maxDeaths` deaths on it, or `maxTries` turns at a line whose targets are all away (a rare killed, not

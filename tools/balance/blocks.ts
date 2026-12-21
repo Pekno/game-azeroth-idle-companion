@@ -1733,7 +1733,11 @@ export const BLOCKS: BlockDef[] = [
       const simMoments = aggregate<ClimbResult>(c, 'climb:moments', raws);
       {
         // The same seeds, a race each: the XP an hour of one arm over the other's (#530).
-        const margin = sim.hours.map((_, i) => momentsMargin({ hours: sim.hours[i]!, reached: sim.reached[i]!, xpEnd: sim.xpEnd[i]! }, { hours: simMoments.hours[i]!, reached: simMoments.reached[i]!, xpEnd: simMoments.xpEnd[i]! }));
+        // The same margin in gold earned and in quests done (#562): `momentsMargin` with that total in the XP's place.
+        const marginOf = (got: (r: ClimbResult, i: number) => number) => sim.hours.map((_, i) => momentsMargin({ hours: sim.hours[i]!, reached: sim.reached[i]!, xpEnd: got(sim, i) }, { hours: simMoments.hours[i]!, reached: simMoments.reached[i]!, xpEnd: got(simMoments, i) }));
+        const margin = marginOf((r, i) => r.xpEnd[i]!);
+        const goldMargin = marginOf((r, i) => r.earned[i]!.reduce((s, v) => s + v, 0));
+        const questsMargin = marginOf((r, i) => r.quests[i]!.reduce((s, b) => s + b.done, 0));
         const short = sim.reached.filter((r, i) => r < MAX || simMoments.reached[i]! < MAX).length;
         // The moments raised an hour and the share of them answered with the non-default pick, per arm.
         const arm = (r: ClimbResult) => ({ raisedH: r.roads.map((x, i) => x.raised / Math.max(1e-9, r.hours[i]!)), picked: r.roads.map((x) => (x.raised > 0 ? x.picked / x.raised : 0)) });
@@ -1741,12 +1745,14 @@ export const BLOCKS: BlockDef[] = [
         out.group('Road moments', () => {
           out.metric('climb.moments.hours', 'The simulated climb whose pilot answers the road moments well: hours', simMoments.hours, { unit: 'h', col: 'climb hours, moments answered well' });
           out.metric('climb.moments.margin', 'Road moments: XP per hour of the pilot who answers well over the plain climb, minus 1 (an arm short of 60 is counted over the cap\'s hours)', margin, { unit: 'share', col: 'active margin' });
+          out.metric('climb.moments.goldMargin', 'Road moments: gold earned per hour of the pilot who answers well over the plain climb, minus 1 (counted as the XP margin)', goldMargin, { unit: 'share', col: 'active margin, gold' });
+          out.metric('climb.moments.questsMargin', 'Road moments: quests done per hour of the pilot who answers well over the plain climb, minus 1 (counted as the XP margin)', questsMargin, { unit: 'share', col: 'active margin, quests' });
           out.metric('climb.moments.plain.raisedH', 'Road moments raised an hour, the plain climb', ap.raisedH, { unit: 'moments/h', col: 'raised/h, plain' });
           out.metric('climb.moments.well.raisedH', 'Road moments raised an hour, the pilot who answers well', aw.raisedH, { unit: 'moments/h', col: 'raised/h, well' });
           out.metric('climb.moments.plain.picked', 'Share of the road moments answered with the non-default pick, the plain climb', ap.picked, { unit: 'share', col: 'picked, plain' });
           out.metric('climb.moments.well.picked', 'Share of the road moments answered with the non-default pick, the pilot who answers well', aw.picked, { unit: 'share', col: 'picked, well' });
         });
-        out.line(`The road moments, answered well: ${range(simMoments.hours, n)} h against ${range(sim.hours, n)} h by default, an active margin of ${pct(avg(margin))} (the spec's target: +5 to +10 % XP an hour); an arm stopped short of 60 on ${short}/${margin.length} seeds`);
+        out.line(`The road moments, answered well: ${range(simMoments.hours, n)} h against ${range(sim.hours, n)} h by default, an active margin of ${pct(avg(margin))} in XP, ${pct(avg(goldMargin))} in gold, ${pct(avg(questsMargin))} in quests an hour (the band is the owner's, #562); an arm stopped short of 60 on ${short}/${margin.length} seeds`);
         out.line(`  raised an hour: ${n(avg(ap.raisedH))} plain, ${n(avg(aw.raisedH))} well; non-default pick: ${pct(avg(ap.picked))} plain, ${pct(avg(aw.picked))} well`);
       }
     },

@@ -153,6 +153,8 @@ export interface RoadOption {
   risk: 0 | 1 | 2 | 3;
   xp: number;
   reward: string;
+  /** A node detour's worth in copper, its loot at the vendor's price (#562): read by the balance pilot only, never shown. */
+  copper?: number;
 }
 
 /** The open moment: `step` the outing index it was raised for, `t` the time waited, `dur` the timer, `waitUntil` the game clock « Attendre » waits to. Runtime, never saved. */
