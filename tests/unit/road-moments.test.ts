@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Game } from '../../src/sim/game.ts';
 import { CONTENT, game, saveWith } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
@@ -756,23 +757,36 @@ describe('road moments wave 2: arriving hurt (#532)', () => {
   });
 
   it('a journal with a push pick replays to the same state', () => {
-    const g = game(4);
-    const z = g.zone;
-    const zd = g.zoneDef();
-    const mob = [...zd.mobs].filter((m) => !m.rank)[0];
-    const here = heroAt(g);
-    z.track = z.routeTrack = [{ kind: 'fight', met: true, mob, point: 0, at: [here[0], here[1] + 150], pack: [{ mob, point: 0, zone: zd.id }] }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
-    z.outing = 0;
-    z.phase = 'wait';
-    z.t = 0;
-    z.leg = null;
-    g.group[0].hp = 40;
-    beginSum(g);
-    g.time = z.sum!.t + 61_000;
-    g.advance(100);
-    expect(z.moment?.kind).toBe('hurt');
-    g.dispatch({ type: 'roadChoice', id: z.moment!.id, pick: 'push' });
-    for (let i = 0; i < 100; i++) g.advance(100);
-    expect(g.journal.some((j) => j.cmd.type === 'roadChoice' && j.cmd.pick === 'push')).toBe(true);
+    // The same set-up (a pack ahead, the hero at 40 %) on a live game and on a fresh one; the live game's journal, fed tick by tick to the fresh one, gives its state.
+    const init = { seed: 4, content: CONTENT, save: saveWith() };
+    const setup = (g: Game) => {
+      const z = g.zone;
+      const zd = g.zoneDef();
+      const mob = [...zd.mobs].filter((m) => !m.rank)[0];
+      const here = heroAt(g);
+      z.track = z.routeTrack = [{ kind: 'fight', met: true, mob, point: 0, at: [here[0], here[1] + 150], pack: [{ mob, point: 0, zone: zd.id }] }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
+      z.outing = 0;
+      z.phase = 'wait';
+      z.t = 0;
+      z.leg = null;
+      g.group[0].hp = 40;
+      beginSum(g);
+      g.time = z.sum!.t + 61_000;
+    };
+    const live = new Game(init);
+    setup(live);
+    live.advance(100);
+    expect(live.zone.moment?.kind).toBe('hurt');
+    live.dispatch({ type: 'roadChoice', id: live.zone.moment!.id, pick: 'push' });
+    for (let i = 0; i < 100; i++) live.advance(100);
+    expect(live.journal.some((j) => j.cmd.type === 'roadChoice' && j.cmd.pick === 'push')).toBe(true);
+    const again = new Game(init);
+    setup(again);
+    let k = 0;
+    for (let t = 0; t < live.tick; t++) {
+      while (k < live.journal.length && live.journal[k].tick === again.tick) again.dispatch(live.journal[k++].cmd);
+      again.step(CONFIG.tickMs);
+    }
+    expect(fingerprint(again)).toBe(fingerprint(live));
   });
 });

@@ -179,7 +179,7 @@ function takeGiver(g: Game, m: RoadMoment): void {
   z.at = [here[0], here[1]];
   z.atZone = g.player.zone;
   z.track.splice(z.outing, 0, { kind: 'quest', at: [at[0], at[1]], passing: true, roadPick: { xp0: xpTotal(g.player.level, g.player.xp), gathers0: z.sum.gathers } });
-  g.say(`Tu t'arrêtes voir ${found.def.giver ?? m.name}.`, 'faint');
+  g.say(`Tu t’arrêtes voir ${found.def.giver ?? m.name}.`, 'faint');
   z.leg = null;
   z.t = 0;
 }
@@ -456,9 +456,9 @@ export function answerWell(g: Game, m: RoadMoment): RoadPick {
   const B = M.bot;
   const elapsed = z.sum ? (g.time - z.sum.t) / 1000 : 0;
   const rate = z.sum && elapsed > 0 ? (xpTotal(g.player.level, g.player.xp) - z.sum.xp) / elapsed : 0;
+  if (m.kind === 'hurt') return m.defaultPick;
   for (const o of m.options) {
     if (o.pick === m.defaultPick || o.pick === 'wait' || o.risk > B.maxRisk) continue;
-    if (m.kind === 'hurt') return m.defaultPick;
     if (m.kind === 'node') { if (o.addMs <= B.nodeMaxMs) return o.pick; continue; }
     if (m.kind === 'camp') return o.pick;
     if (o.xp <= 0) continue;

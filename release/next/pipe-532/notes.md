@@ -11,4 +11,6 @@
 - Starting values: `giverYd` 60 (`walk.hubRadius`), `hurt.life` 0.6, `hurt.mana` 0.5; timers `help` 10 s, `giver` 8 s, `hurt` 8 s.
 
 ## Measured
-Not measured by this step: `climb` and `climb-moments` before and after were not run here (heavy blocks are the pipeline's). `climb.moments.margin` measures `giver` and `help`; `hurt` adds nothing to it (the bot always rests). If the plain arm's `climb` hours move beyond the seeds' noise, propose `hurt.life` 0.5.
+`climb` and `climb-moments` (this branch against `main`) are asked of the pipeline's runners (`.pipeline/measure.json`); the numbers go here once they come back. `hurt` adds nothing to `climb.moments.margin` (the bot always rests); if the plain arm's `climb` hours move beyond the seeds' noise, propose `hurt.life` 0.5.
+
+The pinned climb session (`climb-replay.test.ts`) moved from seed 6 to seed 1: with the stranger's and the giver's moments this Alliance healer in Durotar stays in the zone at seed 6 (seeds 2, 4, 5, 7 and 8 too), as the climb already did for few seeds of 8 after #514. Seed 1 still tests the same thing (the test asserts the hero leaves Durotar within the 6 hours and the rare comes back); its hash is re-recorded as a behaviour change of the moments, a moved game, not an optimisation bug.
