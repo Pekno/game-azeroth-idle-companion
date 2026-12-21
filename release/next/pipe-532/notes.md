@@ -15,9 +15,8 @@ Measure 1 on the pipeline's runners, this branch (`7f75fc0`) against its base `5
 - `climb`: 1146 metrics compared, 1 moved beyond the noise (`climb.mount.gain` -0.07 → -0.03 share); the plain arm's hours to 60 and deaths did not move beyond the seeds' noise, so `hurt`'s rest costs nothing measurable and `hurt.life` stays 0.6.
 - `climb-moments`: 6 metrics compared, 2 moved: `plain.raisedH` 1.84 → 2.86 moments/h (+55.6 %) and `well.raisedH` 1.83 → 2.68 moments/h (+46.0 %), the three new kinds being raised as intended; the margin (`climb.moments.margin`) did not move beyond the noise.
 
-The pinned climb session (`climb-replay.test.ts`) moved from seed 6 to seed 1: with the stranger's and the giver's moments this Alliance healer in Durotar stays in the zone at seed 6 (seeds 2, 4, 5, 7 and 8 too), as the climb already did for few seeds of 8 after #514. Seed 1 still tests the same thing (the test asserts the hero leaves Durotar within the 6 hours and the rare comes back); its hash is re-recorded as a behaviour change of the moments, a moved game, not an optimisation bug.
+Rebased on the real chests, the skirted camps and the onboarding, the pinned climb session keeps `main`'s seed 8 and only its fingerprint is re-recorded. The night-bag replay (`bags.test.ts`) waited for a dropped bag, which seed 33 now finds after 351 minutes: the rule « buy a bag at night » is switched on there, and the test asks for a merchant's sale.
 
 ## Open
-- The pinned `climb-replay` session moved from seed 6 to seed 1 (the hero stays in the zone at 8 of 8 seeds' worth of moments, see above): a moved game by the new kinds, not a bug; the owner may want to look at it.
 - Raised moments per hour rose about +50 % (`plain.raisedH` 1.84 → 2.86): the three new kinds, as intended. The share per kind in `z.sum.roads` was not measured.
 - `climb-moments` is not in the gate's scope, so its numbers above come from the builder's own run, not from `gates.log`.

@@ -526,10 +526,11 @@ describe('the night buys a bigger bag by itself (issue #27)', () => {
     const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Guerrier' }), startBind: null, gold: 300_000, settings: { ...defaultSave(CONTENT).settings, innShop: false } };
     const live = new Game({ content: CONTENT, seed: 33, save });
     live.dispatch({ type: 'setInvitePolicy', policy: 'none' });
-    // (Issue #10: a fleer is off screen for 7 s of its run, so the first night, and the bag bought in it, comes later than in 30 min.)
-    // (Issue #298: the quest trips shift this hero's quest order, and the bag, the reward of the level 7 « Carry Your Weight » in Durotar, which the hero worn at its hand-in, comes at about 250 min instead of 70: the window is 300 min, the loop stops at the first bag.)
-    for (let t = 0; t < 300 * MIN && live.player.bags.every((b) => b === null); t += CONFIG.tickMs) live.step();
-    expect(live.player.bags.some((b) => b !== null)).toBe(true);
+    // (#532: the rule on, off by default: without it the bag this test waited for was a drop or a quest's reward, which some seeds get after six hours, and no night bought one.)
+    live.dispatch({ type: 'setAutoBag', on: true });
+    const bought = () => live.lootLog.some((l) => l.how === 'Marchand' && live.player.bags.some((b) => b?.name === l.item.name));
+    for (let t = 0; t < 300 * MIN && !bought(); t += CONFIG.tickMs) live.step();
+    expect(bought()).toBe(true);
     simulate(live, 2 * MIN);
     const again = replay({ seed: 33, content: CONTENT, save }, live.journal, live.tick);
     expect(fingerprint(again)).toBe(fingerprint(live));

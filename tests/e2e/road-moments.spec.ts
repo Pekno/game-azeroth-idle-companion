@@ -181,7 +181,7 @@ for (const w of [1152, 1512]) {
     // A planted giver moment (the sim raises it from a real giver or stranger; here only the frame is looked at).
     await page.evaluate(() => {
       const g = (window as any).__ga.game, z = g.zone;
-      z.moment = { id: ++z.roads.seq, kind: 'giver', step: z.outing, name: 'Marshal McBride', t: g.time, dur: 600_000, defaultPick: 'on', options: [{ pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' }, { pick: 'take', label: 'Prendre la quête', addMs: 9000, risk: 0, xp: 250, reward: '« Kobold Camp Cleanup » 250 XP' }] };
+      z.moment = { id: ++z.roads.seq, kind: 'giver', step: z.outing, name: 'Marshal McBride', t: g.time, dur: 600_000, defaultPick: 'on', options: [{ pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' }, { pick: 'take', label: 'Prendre la quête', addMs: 9000, risk: 0, xp: 250, reward: '250 XP, « Kobold Camp Cleanup »' }] };
       g.touch('tracker');
     });
     const f = page.locator('#roadMoment');
