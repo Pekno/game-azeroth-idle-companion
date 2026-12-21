@@ -99,8 +99,8 @@ export function crossGround(g: Game, from: Place, to: Place, k: number): Crossin
   if (!grids || !from.zone || !to.zone || from.zone === to.zone) return null;
   let cache = caches.get(g);
   if (!cache) caches.set(g, (cache = new Map()));
-  // The camps to go around depend on the hero's level, so it is part of the key; the pace only prices the paths.
-  const key = `${from.at[0]},${from.at[1]}|${to.at[0]},${to.at[1]}|${g.player.level}`;
+  // The camps to go around depend on the hero's level, so it is part of the key; the pace only prices the paths. The ends' zones are too: a master and a Town can stand on one spot yet be of two zones, and the line is laid from the ends' own (#541: the price of a trip must not depend on which was priced first).
+  const key = `${from.zone}@${from.at[0]},${from.at[1]}|${to.zone}@${to.at[0]},${to.at[1]}|${g.player.level}`;
   let laid = cache.get(key);
   if (laid === undefined) {
     laid = lay(g, grids, from, to);

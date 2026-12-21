@@ -18,15 +18,19 @@ import type { TravelRoute } from '../../src/sim/zone/types.ts';
 
 /* Step 8 of #499: a trip knows what its walks will meet (nothing is played yet). */
 
-const BARRENS = 'zone:17';
+/**
+ * Where the trips go. Every camp that attacks him on sight is skirted (#514), so a way out of Durotar meets nothing on the Barrens' road at any level: a level-10 hero's way to Silverpine Forest
+ * crosses one pack (59 s of fights), a level-60 hero's to Stranglethorn Vale crosses one too (68 s).
+ */
+const dest = (level: number): string => (level >= 40 ? 'zone:51' : 'zone:130');
 
 /** An orc of Durotar with a trip to the Barrens, on foot (no gold for a flight): the route planned from his Town. */
-const setup = (level: number): { g: Game; route: TravelRoute } => {
+const setup = (level: number, to = dest(level)): { g: Game; route: TravelRoute } => {
   const g = new Game({ seed: 3, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Voleur' }), gold: 0 } });
   g.settings.invitePolicy = 'none';
   g.player.level = level;
-  g.zone.travel = { to: BARRENS };
-  const t = tripTo(g, zoneById(CONTENT, BARRENS)!)!;
+  g.zone.travel = { to };
+  const t = tripTo(g, zoneById(CONTENT, to)!)!;
   return { g, route: { ms: t.ms, fare: t.fare, legs: t.legs } };
 };
 
@@ -49,7 +53,8 @@ describe('tripMeets', () => {
   });
 
   it('a level-60 hero’s trip meets packs only in zones the low hero meets in (his aggro range is shorter and his path bends less, so not the same points)', () => {
-    const a = setup(10);
+    // (The same way, to Stranglethorn Vale: the level-10 hero's crosses skulls, which tripMeets lists all the same.)
+    const a = setup(10, dest(60));
     const b = setup(60);
     const zones = (ms: ReturnType<typeof tripMeets>): string[] => [...new Set(ms.map((m) => m.zone))].sort();
     const low = tripMeets(a.g, a.route);
@@ -86,7 +91,7 @@ const play = (g: Game, max: number): { ms: number; fights: number; deaths: numbe
     if (p === 'come' && last !== 'come') fights++;
     if (p === 'mourn' && last !== 'mourn') deaths++;
     last = p;
-    if (!g.zone.travel && g.zone.phase !== 'travel' && g.player.zone === BARRENS) return { ms: g.time - start, fights, deaths, phases };
+    if (!g.zone.travel && g.zone.phase !== 'travel' && g.player.zone === dest(g.player.level)) return { ms: g.time - start, fights, deaths, phases };
   }
   return { ms: -1, fights, deaths, phases };
 };
@@ -96,7 +101,7 @@ const walker = (level: number): Game => {
   g.settings.invitePolicy = 'none';
   g.player.level = level;
   if (level >= 40) g.player.equipment = dollOf(CONTENT, 'Voleur', level, 'purple');
-  g.zone.travel = { to: BARRENS };
+  g.zone.travel = { to: dest(level) };
   return g;
 };
 
@@ -105,7 +110,7 @@ describe('a trip that fights', () => {
     const g = walker(60);
     const r = play(g, 3 * 3_600_000);
     expect(r.ms).toBeGreaterThan(0);
-    expect(g.player.zone).toBe(BARRENS);
+    expect(g.player.zone).toBe(dest(60));
     expect(r.fights).toBeGreaterThan(0);
     // Each fight of the way is one `tripFight` event, won here.
     const ev = g.takeEvents().filter((e) => e.type === 'tripFight');
@@ -115,10 +120,10 @@ describe('a trip that fights', () => {
     expect(g.zone.travel).toBeNull();
   });
 
-  // A level-1 or level-5 hero's trip meets nothing: the path goes round every camp (`route.avoid`), so the case is a level-10 hero's.
+  // (A level-10 hero's way to Silverpine: the path goes round every camp it can, `route.avoid`, and one pack is left.)
   it('a low hero’s trip fights what it crosses: longer than the bare walk, or ended by deaths', () => {
     const g = walker(10);
-    const bare = tripTo(g, zoneById(CONTENT, BARRENS)!)!.ms;
+    const bare = tripTo(g, zoneById(CONTENT, dest(10))!)!.ms;
     const r = play(g, 6 * 3_600_000);
     expect(r.fights).toBeGreaterThan(0);
     expect(r.ms < 0 || r.ms > bare || r.deaths > 0).toBe(true);
@@ -147,7 +152,7 @@ describe('a trip that fights', () => {
     const at = g.zone.travel!.paused!;
     const save = sanitizeV4(JSON.parse(JSON.stringify(toSave(g.player, outingSave(g)))), defaultSave(CONTENT), CONTENT);
     const h = new Game({ seed: 3, content: CONTENT, save });
-    expect(h.zone.travel?.to).toBe(BARRENS);
+    expect(h.zone.travel?.to).toBe(dest(60));
     expect(h.zone.phase).toBe('travel');
     expect(h.zone.t).toBe(at);
   });
@@ -181,7 +186,7 @@ describe('a death on a trip', () => {
       // The pack that killed him is passed for this trip: once back on his feet he goes around it.
       expect(g.zone.travel?.passed?.has(point)).toBe(true);
       // Below the cap the trip is kept (held at the pack, resumed after the ghost run), nobody hearths.
-      expect(g.zone.travel?.to).toBe(BARRENS);
+      expect(g.zone.travel?.to).toBe(dest(60));
       expect(g.zone.hearth).toBeFalsy();
       expect(lines).not.toContain('Tu abandonnes le voyage.');
     }
@@ -201,7 +206,7 @@ describe('a death on a trip', () => {
     g.takeEvents();
     death(g);
     for (let t = 0; t < 3_600_000 && g.zone.travel?.paused !== undefined; t += 100) g.advance(100);
-    expect(g.zone.travel?.to).toBe(BARRENS);
+    expect(g.zone.travel?.to).toBe(dest(60));
     expect(g.zone.travel?.paused).toBeUndefined();
     expect(g.takeEvents().filter((e) => e.type === 'tripFight')).toEqual([{ type: 'tripFight', died: true, gaveUp: false }]);
   });
@@ -216,7 +221,7 @@ describe('back from a dungeon', () => {
     const at = g.zone.t;
     expect(at).toBeGreaterThan(0);
     zoneReset(g);
-    expect(g.zone.travel?.to).toBe(BARRENS);
+    expect(g.zone.travel?.to).toBe(dest(60));
     expect(g.zone.phase).toBe('travel');
     expect(g.zone.t).toBe(at);
     expect(g.player.zone).toBe(from);
