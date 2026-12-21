@@ -50,7 +50,7 @@ export const bg = {
   pick: { everyMs: 15_000 },
   stranger: { healer: 0.2, levelWeight: [1, 4] as readonly [number, number], rankGs: 0.05 },
   twink: { gs: 2, share: [0.15, 0.15, 0.1, 0.05, 0, 0] as readonly number[] },
-  queue: { waitMs: [60_000, 300_000] as readonly [number, number], proposalMs: 12_000 },
+  queue: { waitMs: [60_000, 300_000] as readonly [number, number], proposalMs: 40_000 },
   deserterMs: 900_000,
   honor: { everyScore: 330, sameVictimK: 0.9 },
   marks: { win: 3, loss: 1 },

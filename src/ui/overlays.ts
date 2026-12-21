@@ -76,7 +76,7 @@ export function renderPops(app: App): void {
   let h = '';
   if (v) {
     const m = v.mate;
-    h += `<div class="pop"><div class="h" style="font-size:15px">Invitation de groupe</div><div><b style="color:${classColor(g.content, m.cls)}">${esc(m.name)}</b>${m.rivalGuild ? ` ${esc(`<${m.rivalGuild}>`)}` : ''} (${esc(className(g.content, m.cls, m.gender))}, ${ROLE_NOUN[m.role]}) t’invite à faire « ${esc(v.quest)} ».</div><div style="font-size:12px;color:var(--muted)">Un ${ROLE_NOUN[m.role]} ${ROLE_BENEFIT[m.role]}. L’XP des monstres est partagée, celle des quêtes non.${m.rivalGuild ? ' Déjà en guilde : pas de recrutement.' : ''}</div><div class="bar" style="height:4px"><i id="zinvbar" style="width:100%;background:#e8b84a;transition:width .1s linear"></i></div><div class="row" style="justify-content:center"><button class="btn red" id="zacc">Accepter</button><button class="btn" id="zdec">Refuser</button></div><label class="row" style="justify-content:center;font-size:12px;color:var(--muted)" for="zinv">Ensuite : ${dropdown({ id: 'zinv', value: g.settings.invitePolicy, ariaLabel: 'Ensuite', options: INVITE_POLICIES.map((k) => ({ value: k, label: INVITE_POLICY[k].n })) })}</label></div>`;
+    h += `<div class="pop"><div class="h" style="font-size:15px">Invitation de groupe</div><div><b style="color:${classColor(g.content, m.cls)}">${esc(m.name)}</b>${m.rivalGuild ? ` ${esc(`<${m.rivalGuild}>`)}` : ''} (${esc(className(g.content, m.cls, m.gender))}, ${ROLE_NOUN[m.role]}) t’invite à faire « ${esc(v.quest)} ».</div><div style="font-size:12px;color:var(--muted)">Un ${ROLE_NOUN[m.role]} ${ROLE_BENEFIT[m.role]}. L’XP des monstres est partagée, celle des quêtes non.${m.rivalGuild ? ' Déjà en guilde : pas de recrutement.' : ''}</div><div class="bar" style="height:6px"><i id="zinvbar" style="width:100%;background:#e8b84a;transition:width .1s linear"></i></div><div id="zinvsec" style="text-align:center;font-size:12px;color:#e8b84a"></div><div class="row" style="justify-content:center"><button class="btn red" id="zacc">Accepter</button><button class="btn" id="zdec">Refuser</button></div><div class="row" style="justify-content:center;font-size:12px;color:var(--muted)">Ensuite : ${dropdown({ id: 'zinv', value: g.settings.invitePolicy, ariaLabel: 'Ensuite', options: INVITE_POLICIES.map((k) => ({ value: k, label: INVITE_POLICY[k].n })) })}</div></div>`;
   }
   if (o) {
     const known = traitTags(g, o.known);
@@ -125,6 +125,7 @@ export function renderPops(app: App): void {
   if (v) {
     $('zacc').onclick = () => app.send({ type: 'acceptInvite' });
     $('zdec').onclick = () => app.send({ type: 'declineInvite' });
+    // (The rule's row is no label any more: a click beside the buttons opened its list over them; only the dropdown itself opens it.)
     onPick($('zinv'), (v) => app.send({ type: 'setInvitePolicy', policy: v as InvitePolicy }));
     holdOver($('zinvbar').closest<HTMLElement>('.pop')!, () => app.game.mode === 'zone' && !!app.game.zone.invite);
     updateInviteBar(app);
@@ -143,6 +144,8 @@ export function updateInviteBar(app: App): void {
   const v = app.game.zone.invite;
   const b = document.getElementById('zinvbar');
   if (v && b) b.style.width = `${Math.max(0, 100 - (v.t / v.dur) * 100)}%`;
+  const n = document.getElementById('zinvsec');
+  if (v && n) n.textContent = `${Math.max(0, Math.ceil((v.dur - v.t) / 1000))} s pour répondre`;
 }
 
 /* ---------- loot rolls: one frame per roll, synced with the sim ---------- */

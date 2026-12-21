@@ -269,22 +269,17 @@ test('closing the window drops the points waiting; an active talent comes to the
 async function lockedCheck(page: Page, shotName: string): Promise<void> {
   const btn = page.locator('#micro .mbtn[data-w="wTalent"]');
   const win = page.locator('#wTalent');
-  await expect(btn).toHaveClass(/locked/);
-  await expect(btn.locator('.mbadge')).toHaveCount(0);
-  await expect(btn).toHaveAttribute('title', 'Talents (N) : débloqués au niveau 10');
+  // Below the talents' level the button is not on the bar at all (ui/unlocks.ts: hidden, not greyed); its key keeps the window shut and says why.
+  await expect(btn).toHaveCount(0);
   await page.keyboard.press('n');
-  await expect(win).toBeHidden();
-  // aria-disabled: Playwright would wait for it to enable, so the press is forced.
-  await btn.click({ force: true });
   await expect(win).toBeHidden();
   await page.evaluate(() => (window as any).__ga.toggleWin('wTalent'));
   await expect(win).toBeHidden();
   await expect(page.locator('#chatbox')).toContainText('Talents : débloqués au niveau 10.');
-  await btn.hover();
   await shot(page, shotName);
 }
 
-test('below level 10 the Talents button is locked; it unlocks at the level-up; the character sheet names the spec and the split', async ({ page }) => {
+test('below level 10 the Talents button is not on the bar; it comes at the level-up; the character sheet names the spec and the split', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -308,7 +303,7 @@ test('below level 10 the Talents button is locked; it unlocks at the level-up; t
   expect(errors).toEqual([]);
 });
 
-test('the locked Talents button at 1512 wide', async ({ page }) => {
+test('no Talents button below level 10 at 1512 wide', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

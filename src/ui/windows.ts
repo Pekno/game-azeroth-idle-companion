@@ -28,7 +28,7 @@ import { closeItemCard, refreshItemCard, replaceQuestion, rightClickCommand } fr
 import { bagCooldowns } from './sweep.ts';
 import { $, artImg, at, bagMoney, esc, FRAME_K, frameImg, QC, wearCls } from './kit.ts';
 import { onPick } from './dropdown.ts';
-import { microDots, renderBagStrip, renderBar } from './menubar.ts';
+import { microDots, renderBagStrip, renderBar, renderMicro } from './menubar.ts';
 import { renderQueueIndicator } from './queue-indicator.ts';
 import { renderQuestLog } from './quests.ts';
 import { calForm, formPlan, shownMonth } from './calendar.ts';
@@ -43,7 +43,7 @@ import { bindTrade, tradeClick, tradeFramed } from './trade.ts';
 import { openGuildTab } from './trade-orders.ts';
 import type { CraftId } from '../content/types.ts';
 import { hideTip, placeTip, showTip } from './tooltip.ts';
-import { hideHint, refreshHint, showHint } from './tip-hints.ts';
+import { winShown, winWhy } from './unlocks.ts';
 import { nextSort } from './sort.ts';
 import type { AdvTab, App, GuildSortCol, RecruitSortCol, WinId } from './types.ts';
 import { bindGoal, goalWin, openGoal } from './goal.ts';
@@ -91,11 +91,13 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab, opts?: { mapZone?: 
     uiSay(`Talents : débloqués au niveau ${talentStart(app.game.content)}.`);
     return;
   }
-  const was = ui.win;
-  if (was) {
-    $(was).hidden = true;
-    hideHint(true);
+  // A window that is not unlocked yet keeps its key shut too (ui/unlocks.ts).
+  if (ui.win !== id && !winShown(app.game, id, app.tips)) {
+    uiSay(`${id === 'wAch' ? 'Hauts faits' : id === 'wGuild' ? 'Guilde' : 'Recherche de groupe'} : ${winWhy(app.game, id).toLowerCase()}.`);
+    return;
   }
+  const was = ui.win;
+  if (was) $(was).hidden = true;
   // The talent points chosen and not validated are the window's: gone with it.
   if (was === 'wTalent') dropPending(app);
   ui.win = was === id ? null : id;
@@ -112,7 +114,6 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab, opts?: { mapZone?: 
     if (ui.win === 'wAdv') ui.advTab = tab ?? (app.game.mode === 'dungeon' ? 'loot' : ui.advTab);
     $(ui.win).hidden = false;
     renderWin(app, ui.win);
-    showHint(app, ui.win);
   }
   markMicro(app);
 }
@@ -128,7 +129,6 @@ export function closeWin(app: App, id: WinId): void {
     return;
   }
   $(id).hidden = true;
-  hideHint(true);
   if (id === 'wTalent') dropPending(app);
   if (app.ui.win === id) app.ui.win = null;
   markMicro(app);
@@ -137,7 +137,6 @@ export function closeWin(app: App, id: WinId): void {
 export function closeAll(app: App): void {
   if (app.ui.win === 'wTalent') dropPending(app);
   if (app.ui.win) $(app.ui.win).hidden = true;
-  hideHint(true);
   // The quest giver's frame too (a teleport); the game runs on (its own time ends it, or the return: sim zoneReset).
   $('wGiver').hidden = true;
   letGo();
@@ -156,6 +155,8 @@ export function closeAll(app: App): void {
 
 export function markMicro(app: App): void {
   markTradeButtons(app);
+  // A button that glowed for its window glows no more once that one opens.
+  renderMicro(app);
   document.querySelectorAll<HTMLElement>('[data-w]').forEach((b) =>
     b.classList.toggle('on', b.dataset.w === app.ui.win || (b.dataset.w === 'wBag' && app.ui.bag)),
   );
@@ -350,7 +351,6 @@ export function showWin(app: App, id: WinId): void {
 
 export function renderWin(app: App, id: WinId): void {
   renderWinBody(app, id);
-  refreshHint();
 }
 
 function renderWinBody(app: App, id: WinId): void {
@@ -421,7 +421,12 @@ function renderWinBody(app: App, id: WinId): void {
   bindBars(el);
   syncBars(el);
   if (id === 'wLfg') bindLfg(app);
-  if (id === 'wHelp') bindHelp(app, el, () => renderWin(app, 'wHelp'));
+  if (id === 'wHelp')
+    bindHelp(app, el, () => renderWin(app, 'wHelp'), (lesson) => {
+      // Aide gives the screen to the lesson and comes back when it is over.
+      closeWin(app, 'wHelp');
+      if (!app.lesson(lesson, { replay: true, after: () => toggleWin(app, 'wHelp') })) toggleWin(app, 'wHelp');
+    });
   if (id === 'wTrade') {
     bindTrade(app, el, () => renderWin(app, 'wTrade'));
     markTradeButtons(app);

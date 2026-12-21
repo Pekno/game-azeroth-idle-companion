@@ -64,8 +64,8 @@ describe('the battleground proposal', () => {
     const g = sixty(13);
     toProposal(g);
     g.takeEvents();
-    expect(B.queue.proposalMs).toBe(12_000);
-    for (let t = 0; t < 11_000; t += 20) g.advance(20);
+    expect(B.queue.proposalMs).toBe(CONFIG.queue.proposalMs);
+    for (let t = 0; t < B.queue.proposalMs - 1000; t += 20) g.advance(20);
     expect(g.bgQueue).not.toBeNull();
     for (let t = 0; t < 2000 && g.bgQueue; t += 20) g.advance(20);
     expect(g.bgQueue).toBeNull();

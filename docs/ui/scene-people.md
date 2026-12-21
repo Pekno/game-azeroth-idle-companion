@@ -126,7 +126,7 @@ Part of the UI and rendering docs (docs/ui.md).
   A druid's bear or cat is one too (`drawFoe` with `right`, `lit`).
   `npcPortrait` frames a character's face for the quest giver's ring.
 - **Dungeon fights** (`render/arena.ts`, `drawArena`): while the group walks, the dungeon is its map;
-  during a fight or a wipe (and `ARENA_OUT` after a win, while the last one falls) the map's frame steps aside (`arenaView` in `ui/app.ts`, a fade in, both faster at higher speeds) and `#sc` shows the fight in side view, in the instance's own scene (`drawScene(g, place, now, road, zone)`: its set of `flora.json`, under the sky of the zone outside, or indoors before the client's wall, on the road's ground in its floor's colours;
+  during a fight or a wipe (and `ARENA_OUT` after a win, while the last one falls, or for as long as the hero's share of the fight waits in the loot window: the fallen sparkle there, `docs/ui/windows.md`) the map's frame steps aside (`arenaView` in `ui/app.ts`, a fade in, both faster at higher speeds) and `#sc` shows the fight in side view, in the instance's own scene (`drawScene(g, place, now, road, zone)`: its set of `flora.json`, under the sky of the zone outside, or indoors before the client's wall, on the road's ground in its floor's colours;
   `road` is a hash of the fight's node, so each pack and boss stands before its own stretch of the 640 px layers) with its small animated details (`render/instance-ambient.ts`).
   The theme's colours are the walking map's alone.
   Up to 5 in slots, the tank in front and the healer behind;

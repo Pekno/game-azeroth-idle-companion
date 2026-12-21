@@ -22,14 +22,13 @@ import { DING_MS } from '../render/ding-fx.ts';
 import { closeOutingSummary, showOutingSummary } from './outing-summary.ts';
 import { showDing } from './ding.ts';
 import { POP_MS } from '../render/events.ts';
-import { dungeonBackdrop, drawZone, hideFlightMap } from '../render/zone-scene.ts';
-import { markTipsSeen, setTips, storedTips, clearSaveLost, onSaveLost, ownsSave, writeSave } from '../save/storage.ts';
+import { dungeonBackdrop, drawZone, hideFlightMap, lootSpotsNow } from '../render/zone-scene.ts';
+import { markTipsSeen, storedTips, clearSaveLost, onSaveLost, ownsSave, writeSave } from '../save/storage.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Change, SimEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import { beginCatchUp, catchUpBlock, endCatchUp, type OfflineReport } from '../sim/offline.ts';
 import { thisWeek } from './raid.ts';
-import { bagFull } from '../sim/player.ts';
 import { money } from '../sim/text.ts';
 import { toastAch } from './ach-toast.ts';
 import { recordsSince } from '../sim/combat-log.ts';
@@ -46,7 +45,7 @@ import { $, esc } from './kit.ts';
 import { bindLoot, hideLoot, renderLoot, updateLootBar } from './loot-window.ts';
 import { ROTATION_SLOTS } from '../sim/bar.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
-import { abilityPress, barFrame, dropPick, flashSlot, initMenuBar, microDots, placeChat, renderRestCount, WINDOWS } from './menubar.ts';
+import { abilityPress, barFrame, dropPick, flashSlot, initMenuBar, MICRO, microDots, placeChat, renderRestCount, revealNext, WINDOWS } from './menubar.ts';
 import { aspectOfLine } from '../render/spell-fx.ts';
 import { initStanceBar, stanceFrame } from './stancebar.ts';
 import { initMinimapTips, renderMapLive } from './map-marks.ts';
@@ -55,11 +54,12 @@ import { bindGiver, giverGo, renderGiver, updateGiverBar } from './giver.ts';
 import { notesOpen } from './notes.ts';
 import { closeGameMenu, gameMenuOpen, initGameMenu, toggleGameMenu } from './game-menu.ts';
 import { holdOver, readingHold } from './hold.ts';
-import { closeTipModal, showTipModal, tipModalOpen } from './tip-modal.ts';
-import { hideHint } from './tip-hints.ts';
-import { LINE_TIPS, MODAL_TIPS, provenTips, talentStart, type TipId } from '../save/sanitize/tips.ts';
-import { afterAbsence, closeModal, meet, newTipState, stepModal, TIP_IDLE_CLOSE_MS, TIP_PRESENT_MS, tipsFromEvent, tipsFromState } from './tips-model.ts';
-import { tipTexts } from './tip-text.ts';
+import { closeTour, tourOpen } from './tour.ts';
+import { LESSONS } from './lessons/index.ts';
+import { playLesson } from './lessons/play.ts';
+import { winShown } from './unlocks.ts';
+import { TIP_IDS, type TipId } from '../save/sanitize/tips.ts';
+import { closeLesson, newTipState, revealDue, stepTips, TIP_IDLE_CLOSE_MS, TIP_PRESENT_MS, TIP_QUIET_MS, TIP_STILL_MS } from './tips-model.ts';
 import { offlineChat, playWithProgress, showOfflineSummary } from './offline.ts';
 import { renderPops, showSummary, syncNightPop, syncRolls, updateInviteBar } from './overlays.ts';
 import { bindQueueIndicator, renderQueueIndicator, showBgProposal, showProposal, updateBgProposal, updateProposal } from './queue-indicator.ts';
@@ -185,10 +185,18 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     tips,
     send: (c) => {
       const result = game.dispatch(c);
+      // A gesture the player made unaided needs no lesson: it counts as seen.
+      const known = knownBy.get(c.type)?.filter((id) => !tips.seen.has(id) && tips.open !== id) ?? [];
+      for (const id of known) tips.seen.add(id);
+      saveTips(known);
       flush();
       return result;
     },
+    lesson: (id, opts) => lesson(id, opts),
   };
+  /** The lessons a command proves known (ui/lessons/kit.ts `knownBy`). */
+  const knownBy = new Map<string, TipId[]>();
+  for (const id of TIP_IDS) for (const type of LESSONS[id].knownBy ?? []) knownBy.set(type, [...(knownBy.get(type) ?? []), id]);
   const sc = ctx('sc');
   const mapc = ctx('mapc');
   const mapfl = $('mapfl');
@@ -232,93 +240,82 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   /** The last catch-up's report (the debug hook's `offline`). */
   let lastOffline: OfflineReport | null = offline;
 
-  /* ---------- the tutorial tips (ui/tips-model.ts, ui/tip-modal.ts) ---------- */
+  /* ---------- the lessons (ui/lessons/, ui/tips-model.ts, ui/tour.ts) ---------- */
 
-  /** Chat lines met during an absence wait for its summary to close. */
-  let heldLines: TipId[] = [];
+  /** An absence's catch-up and its summary: no lesson meanwhile. */
   let absence = false;
-  /** A logout or another tab: the modal closes without saving. */
+  /** A logout or another tab: the lesson closes without being saved. */
   let tipDiscard = false;
-  /** The player's last input (performance.now): a modal opens only for a present player. */
+  /** The player's last input and last click (performance.now): a lesson opens by itself only for a present player, and never under a click. */
   let lastInputAt = performance.now();
+  let lastDownAt = 0;
+  /** The pointer's last move or press: no lesson opens under a pointer on its way somewhere. */
+  let lastPointerAt = 0;
+  /** Real ms since the lessons' moments were last read: a few times a second, not every frame. */
+  let tipsWait = 0;
+  const TIPS_EVERY_MS = 150;
 
-  /** Saves the tips met (never in a session whose tips are off by the URL or the browser). */
+  /** Saves the lessons seen (never in a session whose lessons are off by the URL or the browser). */
   function saveTips(ids: readonly TipId[]): void {
     if (!sessionOff && ids.length) markTipsSeen(ids, game.content);
   }
-  /** Prints each tip as a gold « Conseil » line and saves it; during an absence the lines wait for the summary. */
-  function printTips(ids: readonly TipId[]): void {
-    if (!ids.length) return;
-    if (busy || absence) {
-      heldLines.push(...ids);
-      return;
-    }
-    const texts = tipTexts(game.content);
-    for (const id of ids) appendChat([`Conseil — ${texts[id].title} : ${texts[id].body.replace(/\n/g, ' ')} (Aide › Conseils)`], 'gold');
-    saveTips(ids);
-  }
-  function metTips(ids: readonly TipId[]): void {
-    printTips(meet(tips, ids).lines);
-  }
-  /** The state shows tips too: an invite, a full bag, a profession, the cap. */
-  function tipsOfState(): void {
-    metTips(tipsFromState(game.player, { bagFull: bagFull(game), invited: !!game.zone.invite }, game.content));
-  }
-  /** What the absence made the hero meet (its events went to the report): proven by the hero's record. */
-  function tipsOfAbsence(): void {
-    absence = true;
-    const proven = provenTips(game.player, game.content).filter((id) => (MODAL_TIPS as readonly string[]).includes(id) || (LINE_TIPS as readonly string[]).includes(id));
-    metTips(proven);
-    tipsOfState();
-  }
-  /** The summary closed: at most one modal (the others stay in Aide), then the lines met meanwhile. */
-  function afterSummary(): void {
-    if (!absence) return;
-    absence = false;
-    afterAbsence(tips);
-    const lines = heldLines;
-    heldLines = [];
-    printTips(lines);
-    saveTips([...tips.seen]);
+  /** Plays a lesson (ui/lessons/play.ts): by itself the first time, or again from Aide (`replay`). Once over, read or skipped, it is seen. */
+  function lesson(id: TipId, opts: { replay?: boolean; after?: () => void } = {}): boolean {
+    if (tourOpen()) return false;
+    const ok = playLesson(app, id, !!opts.replay, () => {
+      if (tipDiscard) return;
+      const done = closeLesson(tips);
+      if (done) saveTips([done]);
+      opts.after?.();
+    });
+    if (ok) tips.open = id;
+    return ok;
   }
   function closeTipsDialog(discard: boolean): void {
-    if (!tipModalOpen()) return;
+    if (!tourOpen()) return;
     tipDiscard = discard;
-    closeTipModal();
+    closeTour();
     tipDiscard = false;
+    if (discard) tips.open = null;
   }
-  function openTipModal(ids: TipId[]): void {
-    hideHint(false);
-    showTipModal($('screen'), app, ids, (off) => {
-      if (tipDiscard) return;
-      closeModal(tips);
-      if (off) tips.off = true;
-      if (!sessionOff) setTips([...tips.seen], tips.off, game.content);
-    });
-  }
-  /** Is anything holding the game's attention (a fight, the loot, a window, a proposal, an absence)? A modal waits for none of them. */
+  /** Is anything holding the game's attention (a fight, the loot, a window, a proposal, an absence)? A lesson that waits for a calm moment waits for none of them. */
   function tipsCalm(): boolean {
     return !(
-      busy || document.visibilityState === 'hidden' || ui.win || ui.bag || inspectOpen() || game.zone.shop || !$('lootw').hidden ||
-      game.rolls.length || !$('veil').hidden || notesOpen() || gameMenuOpen() || game.mode !== 'zone' || game.zone.phase === 'fight' || !!mourning(game)
+      busy || document.visibilityState === 'hidden' || ui.win || ui.bag || inspectOpen() || game.zone.shop || game.zone.moment || game.zone.invite || game.queue?.phase === 'prop' || game.bgQueue?.phase === 'prop' || !$('lootw').hidden || !$('wGiver').hidden ||
+      game.rolls.length || !$('veil').hidden || notesOpen() || gameMenuOpen() || game.mode !== 'zone' || ['come', 'fight', 'die', 'loot'].includes(game.zone.phase) || !!mourning(game)
     );
   }
-  /** The tips' step of a frame: the downgraded ones print, a modal opens, an idle one closes. */
+  /**
+   * The lessons' step of a frame. One whose subject is on screen plays at once (the player is looking at it); one whose moment
+   * has come waits for a calm moment; then a control unlocked appears, one at a time. An idle one closes.
+   */
   function tipsFrame(now: number, rdt: number): void {
-    if (tipModalOpen() && now - lastInputAt > TIP_IDLE_CLOSE_MS) closeTipsDialog(false);
-    const r = stepModal(tips, rdt, { calm: tipsCalm(), present: now - lastInputAt < TIP_PRESENT_MS });
-    if (r.downgraded.length) printTips(r.downgraded);
-    if (r.openNow) openTipModal(r.openNow);
+    if (tourOpen() && now - lastInputAt > TIP_IDLE_CLOSE_MS) closeTipsDialog(false);
+    tipsWait += rdt;
+    if (tipsWait < TIPS_EVERY_MS) return;
+    const ms = tipsWait;
+    tipsWait = 0;
+    const idle = busy || absence || stopped || document.visibilityState === 'hidden' || tourOpen() || notesOpen() || gameMenuOpen();
+    const present = now - lastInputAt < TIP_PRESENT_MS;
+    // (A lesson that came up as a tester reached for « Accepter » took the click: the pointer rests first.)
+    const still = now - lastPointerAt > TIP_STILL_MS;
+    const calm = !idle && tipsCalm() && still && now - lastDownAt > TIP_QUIET_MS;
+    const unseen = tips.off || idle ? [] : TIP_IDS.filter((id) => !tips.seen.has(id));
+    if (present && still && unseen.some((id) => !!LESSONS[id].on?.(app) && lesson(id))) return;
+    if (stepTips(tips, ms, { calm, present, due: unseen.length > 0 }) && unseen.some((id) => !!LESSONS[id].due?.(app) && lesson(id))) return;
+    // With the lessons off a control unlocked is simply there; else it appears glowing and named, away from a lesson.
+    if (idle) return;
+    if (tips.off) while (revealNext(app, null));
+    else if (revealDue(tips, { calm, present })) revealNext(app, () => (tips.sinceReveal = 0));
   }
 
   /** The summary of an absence, and its one gold line in the chat. */
   function offlineDone(r: OfflineReport): void {
     lastOffline = r;
     appendChat(offlineChat(r, game.content), 'gold');
-    tipsOfAbsence();
     showOfflineSummary(app, r, () => {
       hideVeil();
-      afterSummary();
+      absence = false;
     });
     veil = 'offline';
   }
@@ -337,7 +334,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (!run) return null;
     const zoneWas = game.player.zone;
     busy = true;
-    // The tips met meanwhile wait for the summary to close (afterSummary).
+    // No lesson until the summary closes.
     absence = true;
     hideTip();
     try {
@@ -412,7 +409,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       microDots(app);
       if (ui.win === 'wTalent') renderWin(app, 'wTalent');
     }
-    // The loot window and the purse: a pile opened, a row taken, the pile closed.
+    // The loot window: a pile opened, a row taken, the pile closed.
     if (ch.has('loot')) renderLoot(app);
     if (ch.has('tracker')) {
       renderTracker(app);
@@ -426,7 +423,6 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   }
 
   function handle(e: SimEvent): void {
-    metTips(tipsFromEvent(e, talentStart(game.content)));
     switch (e.type) {
       case 'chat':
         appendChat(e.segs, e.tone, e.cat);
@@ -628,7 +624,6 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     const events = game.takeEvents();
     applyChanges(changes);
     events.forEach(handle);
-    if (!busy && !absence) tipsOfState();
   }
 
   function syncProposal(): void {
@@ -683,6 +678,9 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       else if ((view.prevRunMode === 'fight' || view.prevRunMode === 'rest') && r.mode !== 'dead' && r.mode !== 'rest' && r.mode !== 'fight') view.arenaOut = now + arenaMs(ARENA_OUT);
       view.prevRunMode = r.mode;
     }
+    // The hero's share of the fight waits in the loot window: its fallen stay on screen (they sparkle, and a right click on one
+    // opens the window again: ui/loot-window.ts); the map comes back once the pile is closed.
+    if (r.mode === 'loot' && r.fight && game.loot) view.arenaOut = now + arenaMs(ARENA_OUT);
     // Between two pulls of a raid's pack the fight stays on screen: the map comes back when the node is cleared.
     const pulls = !!r.raid && (r.mode === 'wait' || r.mode === 'loot') && r.fight?.node.t === 'pack' && !r.fight.node.cleared;
     const on = !!r.fight && (r.mode === 'fight' || r.mode === 'dead' || r.mode === 'rest' || pulls || now < view.arenaOut);
@@ -784,8 +782,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     // The pointer moving over a window whose time runs (ui/hold.ts): the player reads, the game holds (« lecture » on the speed line).
     const reading = readingHold();
     if ($('reading').hidden === reading) $('reading').hidden = !reading;
-    // A tip's modal holds the game the same way (ui/tip-modal.ts): the time is dropped, never caught up.
-    const tipHeld = tipModalOpen();
+    // A lesson holds the game the same way (ui/tour.ts): the time is dropped, never caught up.
+    const tipHeld = tourOpen();
     if ($('tipHold').hidden === tipHeld) $('tipHold').hidden = !tipHeld;
     const dt = play(now, reading || tipHeld);
     tipsFrame(now, rdt);
@@ -939,7 +937,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   onScreenResize(() => reflowBag(app, true));
   initChat();
   initMeter(app);
-  initMenuBar(app);
+  initMenuBar(app, offline?.level.from ?? null);
   bindTradeButtons(app);
   renderTradeButtons(app);
   initStanceBar(app);
@@ -976,10 +974,15 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   const present = (): void => {
     lastInputAt = performance.now();
   };
-  addEventListener('pointerdown', present, { signal, capture: true });
+  addEventListener('pointerdown', () => {
+    present();
+    lastDownAt = lastPointerAt = performance.now();
+  }, { signal, capture: true });
   addEventListener('keydown', present, { signal, capture: true });
   addEventListener('pointermove', (e) => {
-    if (e.movementX || e.movementY) present();
+    if (!e.movementX && !e.movementY) return;
+    present();
+    lastPointerAt = performance.now();
   }, { signal, capture: true });
   document.addEventListener('keydown', (e) => {
     if (busy) return;
@@ -1003,7 +1006,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         if ($('veil').hidden) toggleGameMenu();
         return;
       }
-      // Escape leaves the Town too, and hides the loot window (the purse brings it back); the quest giver's frame
+      // Escape leaves the Town too, and hides the loot window (a right click on what sparkles brings it back); the quest giver's frame
       // accepts, or completes (its only way forward).
       if (game.zone.shop) app.send({ type: 'closeShop' });
       giverGo(app);
@@ -1063,7 +1066,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       app.send({ type: 'enterDungeon' });
     }
     if (mourning(game)?.kind === 'release') app.send({ type: 'releaseSpirit' });
-    play(performance.now(), tipModalOpen());
+    play(performance.now(), tourOpen());
     // A night's match that ended in a hidden tab starts the absence: the rest of the window is caught up on return.
     if (nightRun && !inRun()) hiddenAt = Date.now();
   }, 1000));
@@ -1101,7 +1104,9 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   } else appendChat([p.runs ? `Bon retour, ${p.name} ! Tu reprends tes quêtes : ${zone.name}.` : `${who}, en quête : ${zone.name}.`], 'faint');
   const reload = bgReloadLine(game);
   if (reload) appendChat([reload], 'gold');
-  appendChat(['Le menu à droite de la barre d’action ouvre tes fenêtres : Personnage (C), Livre de sorts (K), Talents (N), Hauts faits (Y), Quêtes (L), Guilde (O), Recherche de groupe (I) et Carte du monde (M), pour changer de zone ; le sac (B) est tout à droite ; Aventure (A) règle tes sorties et garde l’historique de ton butin. Le bouton Aide explique le reste.'], 'faint');
+  // The line names only the buttons that are there (ui/unlocks.ts).
+  const menu = MICRO.filter(([id, , key]) => id !== 'menu' && key && winShown(game, id, tips)).map(([, label, key]) => `${label} (${key})`);
+  appendChat([`Le menu à droite de la barre d’action ouvre tes fenêtres : ${menu.join(', ')} ; le sac (B) est tout à droite. Le bouton Aide explique le reste.`], 'faint');
 
   // Debug hook, same surface as the prototype's plus the game object.
   (window as unknown as { __ga: unknown }).__ga = {
@@ -1130,8 +1135,13 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     },
     /** Catches up `ms` of absence on the live game, as a hidden tab coming back does. */
     catchUp: (ms: number) => catchUpNow(ms),
-    /** Opens the tips' modal on demand (the e2e). */
-    tip: (ids: TipId[]) => openTipModal(ids),
+    /** Plays a lesson on demand, as Aide replays it (the e2e). */
+    lesson: (id: TipId, replay = true) => lesson(id, { replay }),
+    /** The lessons' scheduler, and whether it finds the game calm and the player present. */
+    tips,
+    tipsWhy: () => ({ calm: tipsCalm(), present: performance.now() - lastInputAt < TIP_PRESENT_MS }),
+    /** What sparkles on the road this frame, in the scene's pixels (the e2e's right click on a body). */
+    lootSpots: lootSpotsNow,
     /** Dev only (the native-resolution UI trial, assets/native.ts): stores the look and reloads into it; a build ignores it. */
     ...debug,
   };

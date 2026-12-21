@@ -181,7 +181,7 @@ Open decisions have a GitHub issue on `Pekno/game-azeroth-idle-companion` (label
 - **The raid presence of the guild is not organised around a night** (≈ 60 % online on average); issue #32.
 - **The Town's people, names and outfits** are still being tuned (issue #35).
 - **The 40-man raid screen and its automatic composition** are not final (issue #21).
-- **The loot window takes clicks only**: no right-click or Shift pickup and no auto-loot on a click on the corpse (`ui/loot-window.ts` has one click handler for a row, « Tout ramasser » and the purse); the client's name plate on a reward is CSS (33 % black, it would vanish pixelized).
+- **The loot window takes clicks only**: no right-click or Shift pickup of a row and no auto-loot on a click on the corpse (`ui/loot-window.ts` has one click handler for a row and « Tout ramasser »; a right click on what sparkles only shows a hidden window again); the client's name plate on a reward is CSS (33 % black, it would vanish pixelized).
 - **The boss chest is not animated** (the dungeon's end chest opens as a pile): on the roadmap's « never done, not planned soon » list.
 - **The dungeon map keeps its ×1.8 scale** (a 320×200 grid shown at 576×360, uneven pixels: ×2 does not fit between the party frames and the tracker; `docs/ui/screen-and-boot.md`).
 - **The class trainer's title is not the client's**: the dump has no French sub-title, so the Town's people wear « Maître des guerriers » and the like (`render/inn-scene.ts`). The Town has no names either (no zone sets `town`): the title card says « L'auberge ».

@@ -27,8 +27,8 @@ export async function dungeonQueue(ctx: Ctx): Promise<void> {
   await closeOpen(page);
   await setSpeed(page, 8);
 
-  // Proposal (a stranger may refuse once: accept again until the map shows). It lasts 12 s of game, 1.5 s at x8: the game
-  // is frozen in the page on the frame it shows, since a loaded runner took longer than that to see it, shoot it and click
+  // Proposal (a stranger may refuse once: accept again until the map shows). It lasts 40 s of game, 5 s at x8: the game
+  // is frozen in the page on the frame it shows, since a loaded runner can take longer than that to see it, shoot it and click
   // (the queue was lost unanswered, and the map never came).
   const pin = page.locator('#pin');
   const dmap = page.locator('#mapf');

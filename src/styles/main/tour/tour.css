@@ -1,0 +1,37 @@
+/* the animated tour (ui/tour.ts): the screen dimmed round one or two lit controls, a bubble, the fake cursor; over everything */
+.tourveil{position:absolute;inset:0;z-index:95;overflow:hidden}
+.tourdim{position:absolute;inset:0;display:block}
+.tourdim>rect{fill:rgba(3,5,10,.7)}
+.tourhole{fill:#000;transition:x .42s cubic-bezier(.3,.7,.2,1),y .42s cubic-bezier(.3,.7,.2,1),width .42s cubic-bezier(.3,.7,.2,1),height .42s cubic-bezier(.3,.7,.2,1)}
+.tourring{position:absolute;box-sizing:border-box;border:1px solid #ffd85a;border-radius:5px;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.55),0 0 16px 2px rgba(255,216,90,.32),inset 0 0 12px rgba(255,216,90,.14);transition:left .42s cubic-bezier(.3,.7,.2,1),top .42s cubic-bezier(.3,.7,.2,1),width .42s cubic-bezier(.3,.7,.2,1),height .42s cubic-bezier(.3,.7,.2,1),opacity .2s;animation:tourbreathe 2s ease-in-out infinite}
+@keyframes tourbreathe{50%{box-shadow:0 0 0 1px rgba(0,0,0,.55),0 0 24px 4px rgba(255,216,90,.5),inset 0 0 14px rgba(255,216,90,.24)}}
+
+/* the bubble: the client's gold dialog border, a tail toward the control it speaks of */
+.tourbub{position:absolute;width:320px;box-sizing:border-box;gap:8px;padding:10px 12px 8px;font-size:14px;line-height:1.35;color:#e8dcc0;text-shadow:0 1px 0 #000;border:var(--gdlg-in) solid transparent;border-image:var(--gdlg) var(--gdlg-sl) / var(--gdlg-w) round;background:rgba(24,15,4,.97) padding-box;filter:drop-shadow(0 8px 16px rgba(0,0,0,.65))}
+.tourbub::before{content:"";position:absolute;width:0;height:0;border:8px solid transparent}
+.tourbub[data-side="right"]::before{left:calc(-15px - var(--gdlg-in,9px));top:calc(var(--tail,24px) - var(--gdlg-in,9px));margin-top:-8px;border-right-color:#ffd85a}
+.tourbub[data-side="left"]::before{right:calc(-15px - var(--gdlg-in,9px));top:calc(var(--tail,24px) - var(--gdlg-in,9px));margin-top:-8px;border-left-color:#ffd85a}
+.tourbub[data-side="above"]::before{bottom:calc(-15px - var(--gdlg-in,9px));left:calc(var(--tail,24px) - var(--gdlg-in,9px));margin-left:-8px;border-top-color:#ffd85a}
+.tourbub[data-side="below"]::before{top:calc(-15px - var(--gdlg-in,9px));left:calc(var(--tail,24px) - var(--gdlg-in,9px));margin-left:-8px;border-bottom-color:#ffd85a}
+.tourhd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tourtitle{color:var(--gold);font-size:15px}
+.tourdots{display:flex;gap:5px}
+.tourdots i{width:6px;height:6px;border-radius:50%;background:#5a4a2a}
+.tourdots i.on{background:#ffd85a;box-shadow:0 0 6px rgba(255,216,90,.8)}
+.tourtxt{margin:0;min-height:38px}
+.tourbub .tgold{color:var(--gold)}
+.tourft{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px;border-top:1px solid #4a3a1a}
+.tourskip{background:none;border:0;padding:2px 0;color:var(--muted);font:inherit;font-size:13px;text-shadow:inherit;cursor:pointer}
+.tourskip:hover{color:#e8dcc0}
+.tourft .btn{min-width:96px}
+
+/* the fake cursor: the client's gauntlet in a gold halo, the icon it drags, the ring of its click */
+.tourcur{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;will-change:transform}
+.tourhand{position:absolute;left:0;top:0;display:block;max-width:none;transform-origin:0 0;filter:drop-shadow(0 0 3px rgba(255,216,90,.95)) drop-shadow(0 2px 2px rgba(0,0,0,.8))}
+.tourghost{position:absolute;left:0;top:0;display:block;max-width:none;transform:translate(-50%,-50%);opacity:.92;image-rendering:pixelated;box-shadow:0 0 0 1px #ffd85a,0 0 10px rgba(255,216,90,.6)}
+.tourpulse{position:absolute;width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:2px solid #ffd85a;box-shadow:0 0 10px rgba(255,216,90,.7);pointer-events:none;transform:translate(-50%,-50%) scale(.2)}
+.tourdrop{box-shadow:inset 0 0 0 2px #ffd85a;filter:brightness(1.45)}
+
+/* something new on the screen (ui/menubar.ts revealNext): the new control glows until it is opened */
+.mbtn.fresh>img.bpic,.cat.ftab.fresh{animation:tourfresh 1.2s ease-in-out infinite}
+@keyframes tourfresh{50%{filter:brightness(1.9) drop-shadow(0 0 6px #ffd85a)}}

@@ -17,7 +17,5 @@
 .lootw .lbar>i{transition:width .1s linear}
 .lootw .lsub{display:flex;align-items:center;justify-content:center;font-size:12px;color:#e8e8e8;text-shadow:0 1px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .lootw .lmore{color:var(--muted);margin-left:3px}
-/* The purse (ui/loot-window.ts renderPurse): near the micro menu while a pile is open, like the durability figure. */
-.purse{position:absolute;right:200px;bottom:calc(var(--hud-bottom, 58px) + 6px + var(--trip-up, 0px));z-index:11;padding:0;background:none;border:0;cursor:pointer;line-height:0;filter:drop-shadow(0 0 4px rgba(255,211,107,.55))}
-.purse img{image-rendering:pixelated}
-.purse:hover{filter:drop-shadow(0 0 6px rgba(255,211,107,.9)) brightness(1.15)}
+/* The pointer over what sparkles on the road (ui/loot-window.ts updateLootBar): the client's loot purse (ui/cursor.ts), over the gauntlet's rule of common/base.css. */
+.wrap.cur #sc.loot{cursor:var(--cur-loot)!important}

@@ -5,7 +5,8 @@ export const queue = {
   /** clamp(1 + (pivot - rep) / div, min, max) */
   repFactor: { pivot: 60, div: 80, min: 0.75, max: 1.6 },
   fillPauseMs: 500,
-  proposalMs: 12000,
+  /** The client's ready check gives 40 s; at the game's ×2 a real player needs the time to answer (playtest, 2026-12-20). */
+  proposalMs: 40000,
   declineChance: 0.22,
   /**
    * A stranger's refusal grows with the hero's shortfall against the dungeon's recommended gear score (« gs ? »):

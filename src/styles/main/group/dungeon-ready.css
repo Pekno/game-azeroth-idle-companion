@@ -16,7 +16,8 @@
 .lfgdring{position:relative;width:39px;height:39px}
 .lfgdring img{position:absolute;left:0;top:0}
 .lfgdring .lfgdcoin{left:5px;top:5px;width:29px;height:29px;border-radius:50%}
-.lfgdtime{position:absolute;left:0;bottom:0;height:2px;width:100%;background:#ffd100;box-shadow:0 0 3px rgba(255,209,0,.7);transition:width .1s linear}
+.lfgdtime{position:absolute;left:0;bottom:0;height:6px;width:100%;background:#ffd100;box-shadow:0 0 3px rgba(255,209,0,.7);transition:width .1s linear}
+.lfgdsecs{position:absolute;right:6px;bottom:9px;color:#ffd100;font-size:15px;text-shadow:0 0 3px #000,0 0 3px #000}
 .lfgdfoot{display:flex;align-items:center;justify-content:center;gap:28px;height:46px}
 .lfgdfoot .btn{width:150px;font-size:15px}
 .lfgdfoot:has(.lfgdmate){gap:10px}

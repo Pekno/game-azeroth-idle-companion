@@ -20,6 +20,7 @@ import { markMicro, renderWin } from './windows.ts';
 import { capLine, starOf, wishLines } from './wishlist.ts';
 import { raidList } from './raid.ts';
 import { nightOn } from '../sim/bg/night.ts';
+import { bgQueueBlock } from '../sim/bg/queue.ts';
 import { bgBracketText, bgButton, bgGuildText, bgRows, type BgRow } from './bg-model.ts';
 
 /*
@@ -78,7 +79,8 @@ const bandText = (d: { minLevel: number; maxLevel: number }): string => `(${d.mi
 const zoneName = (app: App, d: { zone?: string }): string | null => (d.zone ? (zoneById(app.game.content, d.zone)?.name ?? null) : null);
 
 /** The battlegrounds' rows, the selected one lit, each with its bracket and its wait on a dimmed line. */
-const bgSelected = (app: App, rows: BgRow[]): BgRow | undefined => rows.find((r) => r.id === app.ui.bgSel) ?? rows[0];
+const bgSelected = (app: App, rows: BgRow[]): BgRow | undefined =>
+  rows.find((r) => r.id === app.ui.bgSel) ?? rows.find((r) => bgQueueBlock(app.game, r.id) !== 'level') ?? rows[0];
 
 function bgPanel(app: App): string {
   const rows = bgRows(app.game);
@@ -112,7 +114,8 @@ function panel(app: App): string {
           const wished = wishLines(g, d);
           const tip = `${d.name}${zn ? ` · entrée : ${zn}` : ''} · ${foughtBosses(d)} boss${d.size && d.size !== 5 ? ` · ${d.size} joueurs` : ''}${wished.length ? ` · ta liste de souhaits : ${wished.join(' ; ')}` : ''}`;
           const base = d.wing && d.name.endsWith(` – ${d.wing}`) ? d.name.slice(0, -(d.wing.length + 3)) : d.name;
-          const sub = [d.wing, zn].filter(Boolean).join(' · ');
+          // (A locked one says why there too: a lock alone left a tester asking.)
+          const sub = [lk ? `Niveau ${d.minLevel - CONFIG.queue.lockMargin} requis` : '', d.wing, zn].filter(Boolean).join(' · ');
           return `<div class="dr${lk ? ' lk' : ''}" data-i="${i}" role="checkbox" aria-checked="${ui.sel.has(d.id)}" style="padding-left:24px" title="${esc(tip)}">${lk ? `<span class="cbx lk">${imPx('lfgLock')}</span>` : cbx(ui.sel.has(d.id))}<span style="width:12px">${starOf(g, d) ? imPx('raidStar') : ''}</span><span class="dnm" style="color:${c}">${esc(base)}${sub ? `<span class="dzn">${esc(sub)}</span>` : ''}</span><span style="color:${c};font-variant-numeric:tabular-nums">${bandText(d)}</span>${gsTag(app, d)}</div>`;
         })
         .join('');

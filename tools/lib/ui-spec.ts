@@ -845,7 +845,7 @@ export const DEFAULT_UI: UiSpec = {
     // road's PvP steps and the target frame of an enemy player): the opaque emblem of each 64×64 texture, in its upper left.
     pvpAlliance: glyph('targetingframe/ui-pvp-alliance.png', [7, 2, 26, 39], 16, 12),
     pvpHorde: glyph('targetingframe/ui-pvp-horde.png', [1, 1, 38, 38], 16, 12),
-    // The loot window's purse (the HUD's: the bodies being looted sparkle instead, render/zone-scene.ts): the brown sack the client's cursor
+    // The loot purse the pointer becomes over what sparkles on the road (ui/cursor.ts, ui/loot-window.ts): the brown sack the client's cursor
     // shows over a body to loot. At 12 pixels it still reads as a sack (at 8, a blot).
     purse: { file: 'cursor/pickup.png', rect: [0, 0, 32, 32], size: 12, colors: 10, crop: 0, transparent: true },
     // The minimap's day and night (ui/hud.ts renderClock): the client's sun and moon in their gold rings, the 50×50

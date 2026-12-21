@@ -365,7 +365,16 @@ export function autoTrain(g: Game): TrainResult {
 
 /** « Nouveaux sorts chez le maître des mages » once a level-up opens ranks. */
 export function trainerNews(g: Game): void {
-  if (learnable(g).length) g.say(`Nouveaux sorts chez le ${trainerName(g.player.cls)}.`, 'gold');
+  const open = learnable(g);
+  if (!open.length) return;
+  const at = `Nouveaux sorts chez le ${trainerName(g.player.cls)}`;
+  // What happens next: the night's training (zone/inn.ts) when the setting is on and the purse pays; an order to a town (zone/step.ts) learns from a master within reach there.
+  const then = !g.settings.autoTrain
+    ? 'à apprendre en ville, à l’onglet « Entraîneur » (ou coche « Apprendre les sorts automatiquement » dans Aventure).'
+    : trainWaits(g)
+      ? 'ton héros les apprend à son prochain passage en ville (pour l’y envoyer : un clic sur une auberge de la carte).'
+      : `il te faut ${money(Math.min(...open.map((l) => l.price)))} ; ton héros les apprend en ville dès que l’or suffit.`;
+  g.say(`${at} : ${then}`, 'gold');
 }
 
 export function setAutoTrain(g: Game, on: boolean): void {

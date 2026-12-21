@@ -23,13 +23,13 @@ import { LYING_HELD, type Pose } from './body.ts';
 import type { FightIn, Fighter } from './combat.ts';
 import { fightTotems, handOf } from './slots.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
-import { corpseAlpha, drawFoe, foeBox, foeDress, foeHeight, foeKey, foePose, type FoeSpec } from './monsters.ts';
+import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDress, foeHeight, foeKey, foePose, foeSprite, type FoeSpec } from './monsters.ts';
 import { dither, H, W, type Ctx2D } from './pixel.ts';
 import { ARENA_BOSS_X, ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, ARENA_HOME, ARENA_PACK_X, ARENA_PATROL_X, ARENA_PULLED_X, PATROL_APPROACH_PX, patrolWalkMs, patrolX } from './stage.ts';
 import { drawScene, LW, nearDrawables } from './scene.ts';
 import { monsterClip } from './sheet.ts';
 import { drawPlanted } from './totem-fx.ts';
-import { FORM_POSE, foeShadow, formDeadFrame, formFrame, frameOf, formTop, morphLook, nameOf, petFrame, petTop, reachOf, shadow, type ZoneView } from './zone-scene.ts';
+import { clearLootSpots, FORM_POSE, foeShadow, formDeadFrame, formFrame, frameOf, formTop, lootSparkle, morphLook, nameOf, petFrame, petTop, reachOf, shadow, type ZoneView } from './zone-scene.ts';
 
 /*
  * A dungeon fight in side view: while the group walks, the dungeon is its map; when it engages a
@@ -122,7 +122,15 @@ export function comingIdsOf(def: PatrolDef): string[] {
 }
 
 /** Draws the run's fight (or its wipe) and fills `v.plates` and `v.impacts`, like the zone scene. */
+/** When the hero's share of a fight was last waiting in the loot window (`now`): the fallen fade from there, not under the window. */
+let lootAt = -Infinity;
+
 export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView, o: ArenaOpts): void {
+  clearLootSpots();
+  // The hero's share of the fight waits in the loot window (sim/run.ts, the run's `loot` mode): its fallen stay and sparkle, as
+  // the road's bodies do (the pointer's purse and its right click: ui/loot-window.ts).
+  const looting = game.loot?.src === 'run';
+  if (looting) lootAt = now;
   v.plates.length = 0;
   v.impacts.length = 0;
   v.presses.length = 0;
@@ -333,8 +341,8 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
     const join = isPatrol && !walking && f.t < after + 700 && (firstSeen.get(f) ?? 0) > walkStart ? Math.max(0, Math.min(1, (f.t - after) / 700)) : 1;
     const feet = places[i][1];
     const x = walking ? Math.round(patrolX(f.t, placeX, after)) : Math.round(fa.x + PATROL_APPROACH_PX * (1 - join));
-    // A body plays its fall, lies a while, then fades out (monsters.ts corpseAlpha).
-    const alpha = fa.alive ? Math.min(1, join / 0.4) : corpseAlpha(fa.since);
+    // A body plays its fall, lies a while, then fades out (monsters.ts corpseAlpha); one being looted waits for its window to close.
+    const alpha = fa.alive ? Math.min(1, join / 0.4) : Math.max(corpseAlpha(fa.since), corpseAlpha(CORPSE_MS + now - lootAt));
     if (alpha <= 0) return;
     // A patrol joining walks in over the ground it covers (time for a clip with no stride); otherwise the shared pose: dead, running,
     // casting, shooting, a blow, the pack's walk to its victim, standing (monsters.ts foePose).
@@ -354,8 +362,11 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
         if (!foeBox(spec)) return;
         g.globalAlpha = alpha;
         shadow(g, x + fa.dx, feet, foeShadow(spec));
-        const top = drawFoe(g, spec, pose, fr, x + fa.dx, feet, { tint: fa.hit && fa.alive ? 'white' : 'none', right: !walking && join >= 1 && fa.right })!;
+        const right = !walking && join >= 1 && fa.right;
+        const top = drawFoe(g, spec, pose, fr, x + fa.dx, feet, { tint: fa.hit && fa.alive ? 'white' : 'none', right })!;
         g.globalAlpha = 1;
+        const body = looting && !fa.alive ? foeSprite(spec, pose, fr, 'none', right) : null;
+        if (body) lootSparkle(g, { x: Math.round(x + fa.dx - body.ax), y: top, w: body.c.width, h: body.c.height }, now, i + 1);
         if (fa.alive && alpha > 0.6) v.plates.push({ key: `foe:${i}`, name: i === Math.max(0, front) ? foeNameAt(r, i) : '', col: '#ff6a5a', kind: 'foe', x: x + fa.dx, y: Math.max(8, top), hp: fa.hp, elite: foe.boss, skull: foe.boss });
       },
     });

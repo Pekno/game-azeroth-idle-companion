@@ -68,6 +68,7 @@ import { SHADE_COLOR } from './trade.ts';
 import { bindTip, bindTipOf, hideTip, placeTip } from './tooltip.ts';
 import { GOAL_NAMES } from './goal-model.ts';
 import type { App, TownTab } from './types.ts';
+import { townTabLevel, townTabShown, type Taught } from './unlocks.ts';
 
 /*
  * The road in the UI: the bag's first slots (the hearthstone, then the food, drink and potions carried) and the box a click
@@ -308,14 +309,19 @@ const TOWN_TABS: ReadonlyArray<readonly [TownTab, string]> = [
 ];
 
 /** The tabs the night's town opens, in the window's fixed order (every tab in a content with no towns). */
-export function openTabs(g: Game): ReadonlyArray<readonly [TownTab, string]> {
+export function openTabs(g: Game, tips?: Taught): ReadonlyArray<readonly [TownTab, string]> {
   // In a run, a quartermaster's page alone (#516).
   if (g.mode === 'dungeon') return TOWN_TABS.filter(([t]) => t === 'emissary');
   const town = nightTown(g);
   if (!town) return buildTowns(g.content).length ? [] : TOWN_TABS;
   const pages = townPages(g, town);
-  return TOWN_TABS.filter(([t]) => pages.includes(t));
+  // A tab comes at its level (ui/unlocks.ts); one with news tonight is there whatever the level, and so is an outpost's only one (#516): the window never opens on nothing.
+  return TOWN_TABS.filter(([t]) => pages.includes(t) && (pages.length === 1 || townTabShown(g, t, tips) || tabNews(g, t)));
 }
+
+/** The hero's level when the tabs were last drawn, and the tabs that came since: they glow until clicked. */
+let tabsLevel: number | null = null;
+const freshTabs = new Set<TownTab>();
 
 /** The window's title: the town's name, cut with « … » (and the full name in its tooltip) when it is long. */
 function townTitle(g: Game): string {
@@ -1655,9 +1661,11 @@ function townFramed(app: App, f: Art): string {
   const tab = app.ui.townTab;
   const dots = tabDots(g);
   // Each tab's tooltip: what its service has for the hero tonight (hovered, the band previews it too).
-  const tabs = openTabs(g).map(
+  if (tabsLevel !== null) for (const [t] of TOWN_TABS) if (townTabLevel(g, t) > tabsLevel && townTabLevel(g, t) <= p.level) freshTabs.add(t);
+  tabsLevel = p.level;
+  const tabs = openTabs(g, app.tips).map(
     ([t, label]) =>
-      `<button class="cat ftab${tab === t ? ' on' : ''}" data-act="townTab" data-tab="${t}" role="tab" aria-selected="${tab === t}" title="${esc(doorText(doorStatus(g, t)))}">${label}${dots[t]}</button>`,
+      `<button class="cat ftab${tab === t ? ' on' : ''}${freshTabs.has(t) && tab !== t ? ' fresh' : ''}" data-act="townTab" data-tab="${t}" role="tab" aria-selected="${tab === t}" title="${esc(doorText(doorStatus(g, t)))}">${label}${dots[t]}</button>`,
   );
   // A capital's ten tabs do not fit one row at 1152 wide: past seven they go on two rows (the half of them each), never a shortened label.
   const rows = tabs.length > 7 ? [tabs.slice(0, Math.ceil(tabs.length / 2)), tabs.slice(Math.ceil(tabs.length / 2))] : [tabs];
@@ -1726,7 +1734,7 @@ export function renderTown(app: App): void {
     app.ui.townTab = s.asked ? s.asked : s.short || s.supplies?.length ? 'inn' : s.repairShort ? 'forge' : s.registrar ? 'guild' : s.stables ? 'stables' : s.emissary ? 'emissary' : s.quartermaster ? 'quartermaster' : s.merchant ? 'merchant' : s.crafting ? 'professions' : 'inn';
   }
   // A tab the town does not open falls back to its first open one.
-  const open = openTabs(g);
+  const open = openTabs(g, app.tips);
   if (open.length && !open.some(([t]) => t === app.ui.townTab)) app.ui.townTab = open[0]![0];
   el.hidden = false;
   const f = frameArt('merchantFrame');
@@ -1888,6 +1896,7 @@ export function roadAct(app: App, a: HTMLElement): boolean {
       app.send({ type: 'shopTouch' });
       const t = a.dataset.tab;
       app.ui.townTab = t === 'forge' || t === 'merchant' || t === 'guild' || t === 'emissary' || t === 'quartermaster' || t === 'stables' || t === 'trainer' || t === 'professions' || t === 'dummy' ? t : 'inn';
+      freshTabs.delete(app.ui.townTab);
       renderTown(app);
       break;
     }

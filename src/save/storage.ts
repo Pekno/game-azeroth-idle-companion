@@ -152,7 +152,7 @@ export function markTipsSeen(ids: readonly TipId[], content: Content): boolean {
   return writeRoster({ ...roster, tipsSeen: TIP_IDS.filter((id) => have.has(id) || ids.includes(id)) });
 }
 
-/** Sets the tips met and the off switch together (Aide › Conseils). */
+/** Sets the lessons seen and the off switch together (Aide). */
 export function setTips(seen: readonly TipId[], off: boolean, content: Content): boolean {
   const { roster } = readRoster(content);
   return writeRoster({ ...roster, tipsSeen: TIP_IDS.filter((id) => seen.includes(id)), tipsOff: off });

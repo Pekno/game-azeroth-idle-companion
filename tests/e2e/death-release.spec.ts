@@ -4,7 +4,8 @@ import { boot, heroSave, inZone, setSpeed, watchErrors, SHOTS } from './playthro
 /*
  * The « Libérer l'esprit » popup (issue #224): a zone wipe holds the hero dead, the popup opens with its countdown, the recap pane
  * lists the last hits, the button sends the ghost; a death left alone releases by itself; a won fight with a partner healer shows
- * the resurrection's cast. Screenshots (death-release*) land in test-results/screens/. Any page error fails the test.
+ * the resurrection's cast. (The death's lesson, played on the popup, is tests/e2e/lessons.spec.ts's.) Screenshots (death-release*) land in
+ * test-results/screens/. Any page error fails the test.
  */
 
 const Q = '?seed=42';
@@ -41,12 +42,10 @@ async function fell(page: Page, healer: boolean): Promise<void> {
   });
 }
 
-const TIPS_Q = '?seed=42&tips=1';
-
 test('a zone wipe opens the release popup and its recap, the button sends the ghost', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = watchErrors(page);
-  await boot(page, { 'groupe-aleatoire-v4': hero() }, TIPS_Q);
+  await boot(page, { 'groupe-aleatoire-v4': hero() }, Q);
   await inZone(page);
   await setSpeed(page, 1);
   await fell(page, false);
@@ -57,9 +56,6 @@ test('a zone wipe opens the release popup and its recap, the button sends the gh
   await pop.getByText('Récapitulatif').click();
   await expect(page.locator('#recapPop')).toBeVisible();
   await expect(page.locator('#recapPop tbody tr').first()).toBeVisible();
-  // The first-death tip waits for the release: it stays shut while the popup counts down.
-  await page.waitForTimeout(1500);
-  await expect(page.locator('#tipDialog')).toHaveCount(0);
   for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
     await page.setViewportSize({ width: w, height: 720 });
     await page.waitForTimeout(400);
@@ -75,10 +71,6 @@ test('a zone wipe opens the release popup and its recap, the button sends the gh
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${SHOTS}/death-release-ghost-${label}.png` });
   }
-  // The death tip comes once the release is made: as its modal, or as a chat line when the first-fight modal is still inside the gap.
-  await expect
-    .poll(async () => (await page.locator('#tipDialog').count()) > 0 || (await page.locator('#chat').innerText()).includes('Conseil — La mort'), { timeout: 30_000 })
-    .toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -95,10 +87,10 @@ test('a death left alone releases by itself', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('a hidden tab releases the spirit at once, and the death tip follows', async ({ page }) => {
+test('a hidden tab releases the spirit at once', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = watchErrors(page);
-  await boot(page, { 'groupe-aleatoire-v4': hero() }, TIPS_Q);
+  await boot(page, { 'groupe-aleatoire-v4': hero() }, Q);
   await inZone(page);
   await setSpeed(page, 1);
   await fell(page, false);
@@ -114,11 +106,6 @@ test('a hidden tab releases the spirit at once, and the death tip follows', asyn
     delete (document as any).visibilityState;
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  // (Back on the tab, the player clicks: a modal tip waits for someone present, and a route's walks last longer than its minute.)
-  await page.mouse.click(5, 5);
-  await expect
-    .poll(async () => (await page.locator('#tipDialog').count()) > 0 || (await page.locator('#chat').innerText()).includes('Conseil — La mort'), { timeout: 30_000 })
-    .toBe(true);
   expect(errors).toEqual([]);
 });
 

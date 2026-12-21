@@ -2,7 +2,7 @@
    border: the road from inn to inn, gold as far as the group went, a dot per fight, a pin per quest, chest and
    stranger, the world map's arrow above the road; the caption above it, with the +/- and the gear at its right */
 .trip{right:var(--xp-right,84px);bottom:calc(var(--hud-bottom,66px) + 2px);width:calc(var(--xp-w,792px) / 2);padding:0 5px 2px;border:var(--tip-in) solid transparent;border-radius:0;border-image:var(--tip) var(--tip-sl) / var(--tip-w) round;background:rgba(9,9,26,.8) padding-box;image-rendering:pixelated}
-/* while it shows, what sits over the bar's right end (the bag, the purse, the durability figure) rises above it: its
+/* while it shows, what sits over the bar's right end (the bag, the durability figure) rises above it: its
    bottom offset (2) + the road (38) + the header row (16) + its padding (2) + its border, 6 px apart as over the XP bar
    (the header row took the caption's 13 px and the top padding: the bar's footprint is what it was) */
 .screen:has(#trip:not([hidden])){--trip-up:calc(58px + 2 * var(--tip-in))}

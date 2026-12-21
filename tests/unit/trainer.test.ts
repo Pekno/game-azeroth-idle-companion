@@ -92,7 +92,7 @@ describe('what the trainer can teach', () => {
     const g = mage(5);
     gainXP(g, xpToLevel(5) * 1.1);
     expect(g.player.level).toBe(6);
-    expect(said(g)).toContain('Nouveaux sorts chez le maître des mages.');
+    expect(said(g).some((l) => l.startsWith('Nouveaux sorts chez le maître des mages : '))).toBe(true);
     // Everything learned: nothing to say.
     for (const l of learnable(g)) g.player.spells.push(l.rank.id);
     for (let i = 0; i < 4; i++) for (const l of learnable(g)) g.player.spells.push(l.rank.id);

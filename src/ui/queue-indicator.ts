@@ -60,7 +60,9 @@ export function renderQueueIndicator(app: App): void {
   }
   if (!eye.innerHTML) eye.innerHTML = im('lfgEye', 16);
   const bgPill = bg ? `<span class="qpbgn">${esc(bg.pill)}</span>` : '';
-  pill.innerHTML = (dj ? pips(app) : '') + (dj && bg ? ' ' : '') + bgPill;
+  // Both queues running: each says which it is (the pips alone read as the dungeon's, the name as the battleground's).
+  const both = dj && bg;
+  pill.innerHTML = (both ? '<span class="qpbgn">Donjon</span> ' : '') + (dj ? pips(app) : '') + (both ? ' <span class="qpbgn">· CB</span> ' : '') + bgPill;
   if (tipOn) placeTip(queueTipHTML(app), tipOn);
 }
 
@@ -112,6 +114,14 @@ const bgOf = (dungeonId: string, random: boolean): string => `lfgd:bg:${random ?
 
 let footKey = '';
 
+/** The proposal's countdown, from the sim's own timer: the bar empties and the seconds left count down. */
+function countdown(pt: number, total: number): void {
+  const bar = document.getElementById('ptbar');
+  if (bar) bar.style.width = `${Math.max(0, 100 - (pt / total) * 100)}%`;
+  const n = document.getElementById('pcount');
+  if (n) n.textContent = `${Math.max(0, Math.ceil((total - pt) / 1000))} s`;
+}
+
 /**
  * Wrath's dungeon ready dialog (LFGDungeonReadyDialog) on the client's dialog border: the dungeon's picture (the random
  * dungeon's door), the title on it, the hero's role and its icon, the rewards in their ring, « Entrer » and « Quitter la
@@ -129,7 +139,7 @@ export function showProposal(app: App): void {
   v.innerHTML = `<div class="prop pready lfgd"><div class="lfgdart">${artImg(art(bgOf(d.id, random)), 'lfgdbg')}
 <div class="lfgdt">${title}</div>
 <div class="lfgdrow"><div class="lfgdrole"><span>Ton rôle</span><b>${ROLE_NAME[q.myRole]}</b></div>${artImg(art(`lfgd:role:${q.myRole}`), 'lfgdic')}<div class="lfgdrew"><span class="lfgdring">${artImg(art('lfgd:coin'), 'lfgdcoin')}${artImg(art('lfgd:ring'))}</span><b>Récompenses</b></div></div>
-<i class="lfgdtime" id="ptbar"></i></div><div class="lfgdfoot" id="pfoot"></div></div>`;
+<span class="lfgdsecs" id="pcount"></span><i class="lfgdtime" id="ptbar"></i></div><div class="lfgdfoot" id="pfoot"></div></div>`;
   v.hidden = false;
   footKey = '';
   updateProposal(app);
@@ -141,8 +151,7 @@ export function showProposal(app: App): void {
 export function updateProposal(app: App): void {
   const q = app.game.queue;
   if (!q) return;
-  const bar = document.getElementById('ptbar');
-  if (bar) bar.style.width = `${Math.max(0, 100 - q.pt / 120)}%`;
+  countdown(q.pt, CONFIG.queue.proposalMs);
   const foot = document.getElementById('pfoot');
   if (!foot) return;
   const ready = q.slots.map((s) => (s.who?.me ? q.meReady : !!q.plan.find((p) => p.slot === s)?.ok));
@@ -169,7 +178,7 @@ export function showBgProposal(app: App): void {
   const v = $('veil');
   v.innerHTML = `<div class="prop pready lfgd"><div class="lfgdart">${artImg(art(`zoneMap:${def.area}`), 'lfgdbg lfgdbgm')}
 <div class="lfgdt">${bgProposalTitle(esc(def.name))}</div>
-<i class="lfgdtime" id="ptbar"></i></div><div class="lfgdfoot" id="pfoot"><button class="btn red" id="pin">Entrer</button><button class="btn red" id="pout">Quitter la file</button></div></div>`;
+<span class="lfgdsecs" id="pcount"></span><i class="lfgdtime" id="ptbar"></i></div><div class="lfgdfoot" id="pfoot"><button class="btn red" id="pin">Entrer</button><button class="btn red" id="pout">Quitter la file</button></div></div>`;
   v.hidden = false;
   $('pin').onclick = () => app.send({ type: 'bgAccept' });
   $('pout').onclick = () => app.send({ type: 'bgLeave' });
@@ -180,8 +189,7 @@ export function showBgProposal(app: App): void {
 /** Per frame: the countdown along the picture's edge. */
 export function updateBgProposal(app: App): void {
   const q = app.game.bgQueue;
-  const bar = document.getElementById('ptbar');
-  if (q && bar) bar.style.width = `${Math.max(0, 100 - (q.pt / CONFIG.bg.queue.proposalMs) * 100)}%`;
+  if (q) countdown(q.pt, CONFIG.bg.queue.proposalMs);
 }
 
 /** A logout tears the screen down (ui/life.ts): the next game starts from a fresh page's state. */

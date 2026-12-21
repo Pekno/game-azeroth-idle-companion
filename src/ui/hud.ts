@@ -55,6 +55,7 @@ import { hourText } from '../sim/calendar.ts';
 import { hideTip, placeTip } from './tooltip.ts';
 import { distanceText, supplyImg } from './town.ts';
 import type { App } from './types.ts';
+import { trackerFull } from './unlocks.ts';
 import { onLifeEnd } from './life.ts';
 
 /* ---------- player frame ---------- */
@@ -943,7 +944,7 @@ export function renderTracker(app: App): void {
     const waiting = questsWaiting(g);
     if (waiting.length && z.phase !== 'travel') {
       const grp = waiting.filter((w) => w.def.group).length;
-      quest += `<div class="ob" style="padding-left:0;color:#c8ccd8">En attente : ${waiting.length} quête${waiting.length > 1 ? 's' : ''}${grp ? ` (dont ${grp} de groupe)` : ''} · Quêtes (L)</div>`;
+      quest += `<div class="ob" style="padding-left:0;color:#c8ccd8">En attente : ${waiting.length} quête${waiting.length > 1 ? 's' : ''}${grp ? ` (dont ${grp} de groupe)` : ''}${waiting.length === 1 ? ` : ${esc(waiting[0].why)}` : ''} · Quêtes (L), « En attente »</div>`;
     }
     // The next PvP step in view, as a red line: the « see it coming » hook (the pin on the outing bar pulses the same way).
     const pj = z.track.findIndex((n, j) => j >= z.outing && n.kind === 'pvp' && !n.done && !n.failed && stepSeen(z, j));
@@ -968,7 +969,8 @@ export function renderTracker(app: App): void {
       // The walk under way, in words and metres (the real walks; the outing bar says the time left too).
       (walkNow ? `<div class="ob tkwalk" style="padding-left:0;color:#ffd36b">${esc(walkLine(walkNow, false))}</div>` : '') +
       // On a trip the box keeps to the trip (its stages are long and the outing bar stands under it).
-      (z.phase === 'travel' && road
+      // (Its foot comes at its level, ui/unlocks.ts: a new hero's tracker holds the quests alone.)
+      (!trackerFull(g, app.tips) || (z.phase === 'travel' && road)
         ? ''
         : `<div class="ob" style="margin-top:3px;padding-left:0">${esc(zd.name)} · ${done}/${all} quêtes ${deSide(g.hero.race.faction)}</div>` +
       factionTrack(app) +
