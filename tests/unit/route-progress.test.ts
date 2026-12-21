@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/sim/config.ts';
 import { autopilot, simulate } from '../../src/sim/headless.ts';
+import { statOf } from '../../src/sim/stats.ts';
 import { suggestZone } from '../../src/sim/zone/track.ts';
 import { checkStuck, refreshRoute } from '../../src/sim/zone/stops.ts';
 import { fightable, noteOutingDeath } from '../../src/sim/zone/danger.ts';
@@ -32,7 +33,10 @@ describe('the route keeps the hero going', () => {
         let last = g.player.xp + g.player.level;
         const win = windowAt(level);
         for (let w = 0; w < (HOURS * 3_600_000) / win; w++) {
+          const trips = statOf(g, 'trainTrips');
           simulate(g, win, {});
+          // (A trip to the trainer's town is no stall of the route: 9 minutes from Dun Morogh to Stormwind and as many back, when the purse pays the spells (#522). The window that holds one is given another.)
+          if (statOf(g, 'trainTrips') > trips) simulate(g, win, {});
           const now = g.player.xp + g.player.level;
           expect(now, `seed ${seed}, window ${w}`).toBeGreaterThan(last);
           last = now;

@@ -157,6 +157,23 @@ describe('the trip to a class trainer', () => {
       expect(trainWaits(g)).toBe(false);
     });
 
+    it('spends on the spells before the potions: a purse that covered the list learns it all in one trip', () => {
+      // (What the whole list costs, the ranks a rank opens included: a hero with gold to spare learns it all.)
+      const rich = warrior();
+      const all = autoTrain(rich).spent;
+      const g = warrior();
+      g.player.supplies.potion = 0;
+      startInn(g, 'end');
+      // (The fare is paid at the departure; the meal comes before the spells: none asked here.)
+      g.player.restock.food = 0;
+      g.player.restock.drink = 0;
+      g.player.gold = all;
+      for (let i = 0; i < 20_000 && !g.zone.shopDone; i++) g.advance(20);
+      expect(g.zone.shopDone).toBe(true);
+      expect(g.player.supplies.potion).toBe(0);
+      expect(learnable(g)).toHaveLength(0);
+    });
+
     it('buys the bar\'s rank first when the purse is short, so the trip is not wasted', () => {
       const { g, on, off } = split();
       const bar = playedBar(g);

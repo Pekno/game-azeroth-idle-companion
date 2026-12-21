@@ -120,7 +120,8 @@ describe('drinkPotion', () => {
 });
 
 describe('drinkPotion, the mana potion (issue #27)', () => {
-  const manaKit = { supplies: { food: 5, drink: 5, potion: 3, mana: 3 }, restock: { food: 5, drink: 5, potion: 3, mana: 3 } };
+  // (Hunting, as `kit`: on « Quêtes » his first stop is a giver 2,000 yards off, and since #514 he meets no camp on the way.)
+  const manaKit = { outingGoal: { kind: 'hunt' as const }, supplies: { food: 5, drink: 5, potion: 3, mana: 3 }, restock: { food: 5, drink: 5, potion: 3, mana: 3 } };
 
   function mage(over: object = {}, seed = 5): Game {
     const g = new Game({ content: CONTENT, seed, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'gnome', cls: 'Mage' }), level: 20, equipment: dollOf(CONTENT, 'Mage', 20, 'blue'), ...manaKit, ...over } });

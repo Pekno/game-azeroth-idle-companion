@@ -147,9 +147,9 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
  * lower tier sold back: road.ts adoptPotions); the loot sold (what it sells for pays for the supplies, then for the repairs); the
  * food and the drink (what it bought, `bought`, for `spent`); the Forge with « Réparer automatiquement » (before the food and the
  * drink when the gold can't pay both its bill and theirs, road.ts mealBill: the food took a poor hero's last copper and the gear
- * went unpaid for dozens of nights, issue #187); the potions, healing and
- * mana, with what is left over a reserve (road.ts potionReserve: a luxury next to the gear, bought after the repairs: the potions
- * of the 50s ate the Forge's gold and the gear broke); the trainer; and last the bag, « Acheter chaque nuit un plus grand sac »
+ * went unpaid for dozens of nights, issue #187); the trainer; the potions, healing and
+ * mana, with what is left over a reserve (road.ts potionReserve: a luxury next to the gear and the spells, bought after them: the potions
+ * of the 50s ate the Forge's gold and the gear broke); and last the bag, « Acheter chaque nuit un plus grand sac »
  * (bags.ts autoBuyBag), with what the potions' reserve leaves. A potion short of gold doesn't open the Town window.
  */
 function errands(g: Game): { sold: InnSale; short: boolean; bought: SupplyBought; spent: number; fix: RepairResult | false | null; train: TrainResult } {
@@ -166,9 +166,9 @@ function errands(g: Game): { sold: InnSale; short: boolean; bought: SupplyBought
   const early = forgeFirst ? repairGear(g, true) : null;
   const meals = has('inn', 'merchant') ? restock(g, mealKinds(g)) : { short: false, bought: {} as SupplyBought, spent: 0 };
   const fix = forgeFirst ? early : repairs ? repairGear(g, true) : null;
-  const potions = has('merchant') ? restock(g, supplyKinds(g).filter(isPotionKind), potionReserve(g)) : { short: false, bought: {} as SupplyBought, spent: 0 };
-  // The trainer, then the bag: what is left of the gold buys the new ranks (trainer.ts autoTrain), then the biggest bag it can pay.
+  // The trainer before the potions: a trip made for the spells the purse covered must not lose the last of them to a potion (the hero walked the 9 minutes again for it, #522).
   const train = has('trainer') ? autoTrain(g) : { trained: [], spent: 0, short: false };
+  const potions = has('merchant') ? restock(g, supplyKinds(g).filter(isPotionKind), potionReserve(g)) : { short: false, bought: {} as SupplyBought, spent: 0 };
   if (has('merchant')) autoBuyBag(g, potionReserve(g));
   return { sold, short: meals.short, bought: { ...meals.bought, ...potions.bought }, spent: meals.spent + potions.spent, fix, train };
 }
