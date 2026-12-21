@@ -9,7 +9,7 @@ import { foeSeconds } from '../../src/sim/road.ts';
 import { restOrWait } from '../../src/sim/zone/cast.ts';
 import { wouldPull } from '../../src/sim/zone/fight.ts';
 import { meetLevel } from '../../src/sim/zone/mobs.ts';
-import { answerWell, budgetLeft, hurtNow, restMs, momentsAhead, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
+import { answerWell, nodeWorth, budgetLeft, hurtNow, restMs, momentsAhead, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
 import { beginSum, xpTotal } from '../../src/sim/zone/summary.ts';
 import { ensureLeg, heroAt } from '../../src/sim/zone/walk.ts';
 import { workable } from '../../src/sim/zone/danger.ts';
@@ -39,7 +39,7 @@ describe('road moments: config and state', () => {
       pvpWaitMs: 30_000,
       pvpLeave: 0.5,
       risk: { low: 0.5, mid: 1 },
-      bot: { ratio: 1.2, maxRisk: 2, nodeMaxMs: 30_000 },
+      bot: { ratio: 1.2, maxRisk: 2 },
     });
   });
 
@@ -392,15 +392,32 @@ describe('road moments: the pilots', () => {
     expect(answerWell(g, rare(1, 30_000, Math.floor(need * 30 * 0.9)))).toBe('skip');
   });
 
-  it('answerWell takes a short node detour, goes around a ▮▮▮ camp and fights a lighter one', () => {
+  it('answerWell takes a node detour when its copper a second beats the hero\'s own rate, and never fights a camp (#562)', () => {
     const g = longGame(4);
     beginSum(g);
-    const node = (ms: number): RoadMoment => ({ id: 1, kind: 'node', step: 0, name: 'Copper Vein', t: 0, dur: 8000, defaultPick: 'skip', options: [opt('skip', 'Continuer', 0, 0, 0), opt('go', 'Détour', ms, 0, 0)] });
-    expect(answerWell(g, node(25_000))).toBe('go');
-    expect(answerWell(g, node(45_000))).toBe('skip');
+    g.time = g.zone.sum!.t + 120_000;
+    const node = (ms: number, copper: number): RoadMoment => ({ id: 1, kind: 'node', step: 0, name: 'Copper Vein', t: 0, dur: 8000, defaultPick: 'skip', options: [opt('skip', 'Continuer', 0, 0, 0), { ...opt('go', 'Détour', ms, 0, 0), copper }] });
+    // No gold earned this outing: any worth pays, nothing does not.
+    expect(answerWell(g, node(45_000, 1))).toBe('go');
+    expect(answerWell(g, node(10_000, 0))).toBe('skip');
+    // 1,200 copper in two minutes: 10 copper a second, so a pick must add 12 a second.
+    g.player.gold += 1200;
+    const need = CONFIG.zone.roadMoments.bot.ratio * 10;
+    expect(answerWell(g, node(30_000, Math.ceil(need * 30 * 1.1)))).toBe('go');
+    expect(answerWell(g, node(30_000, Math.floor(need * 30 * 0.9)))).toBe('skip');
     const camp = (risk: 1 | 2 | 3): RoadMoment => ({ id: 1, kind: 'camp', step: 0, name: 'Joueurs ennemis', t: 0, dur: 10_000, defaultPick: 'around', options: [opt('around', 'Contourner', 40_000, 0, 0), opt('fight', 'Combattre', 20_000, risk, 0), opt('wait', 'Attendre', 30_000, 1, 0)] });
-    expect(answerWell(g, camp(2))).toBe('fight');
+    expect(answerWell(g, camp(1))).toBe('around');
     expect(answerWell(g, camp(3))).toBe('around');
+  });
+
+  it('a node is worth its loot at the vendor\'s price, the same each time, with no game stream drawn (#562)', () => {
+    const g = longGame(4);
+    const node = Object.values(CONTENT.zones).flatMap((z) => z.nodes).find((n) => n.prof === 'mining')!;
+    const before = fingerprint(g);
+    const worth = nodeWorth(g, node);
+    expect(worth).toBeGreaterThan(0);
+    expect(nodeWorth(g, node)).toBe(worth);
+    expect(fingerprint(g)).toBe(before);
   });
 
   it('the default pilot answers a moment the tick it opens, with a journaled default and no open frame over a tick', () => {

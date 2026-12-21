@@ -1,4 +1,4 @@
-import { isEliteRank, type MobDef, type QuestDef, type Spot } from '../../content/types.ts';
+import { isEliteRank, type MobDef, type NodeDef, type QuestDef, type Spot } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { roadK } from '../mount.ts';
@@ -20,6 +20,8 @@ import { questXpOf } from './quests.ts';
 import { takeBlock } from '../quest-items.ts';
 import { questEntry, questLogged } from '../quests.ts';
 import { aggroYd } from './spawns.ts';
+import { rollLoot } from '../loot-table.ts';
+import { fnv1a, Rng } from '../rng.ts';
 import { routeAhead, routed } from './stops.ts';
 import type { OutingNode, RoadKind, RoadMoment, RoadOption, RoadPick, WalkLeg } from './types.ts';
 import { heroAt, homeSpot, nearestSpot, realWalks, type Pt } from './walk.ts';
@@ -335,6 +337,20 @@ function detourMs(g: Game, leg: WalkLeg): number {
 }
 
 /** The monster of a rare or an elite pack, priced: the level the hero meets it at, the XP of its kill, the fight's time and its risk. */
+/** The rolls a node's worth averages over (#562). */
+const WORTH_ROLLS = 8;
+
+/**
+ * One gathering of a node, in copper at the vendor's price (#562): the mean of `WORTH_ROLLS` rolls of its loot table on a stream of its own, seeded by
+ * its id, so no game stream is drawn and the same node is always worth the same. No looter: quest and conditioned rows count for nothing.
+ */
+export function nodeWorth(g: Game, node: NodeDef): number {
+  const rng = new Rng(fnv1a(node.id));
+  let copper = 0;
+  for (let i = 0; i < WORTH_ROLLS; i++) for (const d of rollLoot(rng, g.content, node.loot)) copper += (g.content.items[d.id]?.price ?? 0) * d.count;
+  return copper / WORTH_ROLLS;
+}
+
 function foe(g: Game, mob: MobDef, n = 1): { level: number; xp: number; ms: number; risk: 1 | 2 | 3 } {
   const L = g.player.level;
   const level = meetLevel(mob, L);
@@ -416,7 +432,7 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
   if (kind === 'node' && node.node) {
     return {
       ...base, name: node.node.name, defaultPick: 'skip',
-      options: [skip('Continuer'), { pick: 'go', label: 'Détour', addMs: sec(detourMs(g, leg) + CONFIG.zone.route.gatherMs), risk: 0, xp: 0, reward: `1 récolte : ${node.node.name}` }],
+      options: [skip('Continuer'), { pick: 'go', label: 'Détour', addMs: sec(detourMs(g, leg) + CONFIG.zone.route.gatherMs), risk: 0, xp: 0, reward: `1 récolte : ${node.node.name}`, copper: nodeWorth(g, node.node) }],
     };
   }
   if (kind === 'pack' && node.mob) {
@@ -448,21 +464,20 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
 
 /**
  * The pick of the bot that answers well (the climb's moments arm, #482), by the frame's own numbers: the first option that is not the default, no riskier than
- * `bot.maxRisk`, and that pays: a monster when its XP per second of time added is at least `bot.ratio` times the hero's XP per second this outing (any reward
- * when that is not above 0), a node when it adds `bot.nodeMaxMs` or less, a camp's fight at that risk. Else the default.
+ * `bot.maxRisk`, and that pays (#562): a monster when its XP per second of time added is at least `bot.ratio` times the hero's XP per second this outing,
+ * a node when its worth in copper per second added is at least `bot.ratio` times the hero's copper per second this outing (either: any reward when the
+ * hero's rate is not above 0), and never a fight with enemy players (it pays honor, which neither rate counts). Else the default.
  */
 export function answerWell(g: Game, m: RoadMoment): RoadPick {
   const z = g.zone;
   const B = M.bot;
   const elapsed = z.sum ? (g.time - z.sum.t) / 1000 : 0;
-  const rate = z.sum && elapsed > 0 ? (xpTotal(g.player.level, g.player.xp) - z.sum.xp) / elapsed : 0;
-  if (m.kind === 'hurt') return m.defaultPick;
+  const per = (now: number, then: number): number => (z.sum && elapsed > 0 ? (now - then) / elapsed : 0);
+  const pays = (got: number, rate: number, addMs: number): boolean => got > 0 && (rate <= 0 || got / Math.max(1, addMs / 1000) >= B.ratio * rate);
+  if (m.kind === 'hurt' || m.kind === 'camp') return m.defaultPick;
   for (const o of m.options) {
     if (o.pick === m.defaultPick || o.pick === 'wait' || o.risk > B.maxRisk) continue;
-    if (m.kind === 'node') { if (o.addMs <= B.nodeMaxMs) return o.pick; continue; }
-    if (m.kind === 'camp') return o.pick;
-    if (o.xp <= 0) continue;
-    if (rate <= 0 || o.xp / Math.max(1, o.addMs / 1000) >= B.ratio * rate) return o.pick;
+    if (m.kind === 'node' ? pays(o.copper ?? 0, per(g.player.gold, z.sum?.gold ?? 0), o.addMs) : pays(o.xp, per(xpTotal(g.player.level, g.player.xp), z.sum?.xp ?? 0), o.addMs)) return o.pick;
   }
   return m.defaultPick;
 }
