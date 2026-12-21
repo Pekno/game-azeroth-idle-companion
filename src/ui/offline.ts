@@ -10,6 +10,8 @@ import { beginCatchUp, endCatchUp, offlineSeed, playCatchUp, type CatchUpRun, ty
 import { nextGoals, type Goal } from '../sim/goals.ts';
 import { recipeById } from '../sim/crafting.ts';
 import { ofName } from '../sim/reputation.ts';
+import { townById } from '../sim/towns.ts';
+import { nightTown } from '../sim/zone/walk.ts';
 import { outingSave } from '../sim/resume.ts';
 import { durationText, money, thousands, type Seg } from '../sim/text.ts';
 import type { Item, Quality } from '../sim/types.ts';
@@ -356,9 +358,14 @@ function greyLine(app: App, r: OfflineReport): string {
 function goToGoal(app: App, goal: Goal): void {
   const to = goal.to;
   if (to.kind === 'town') {
-    if (app.game.zone.shop) {
+    const at = to.town ? townById(app.game.content, to.town) : null;
+    if (app.game.zone.shop && (!at || nightTown(app.game)?.id === at.id)) {
       app.ui.townTab = to.tab;
       renderTown(app);
+    } else if (at) {
+      // The quartermaster's page is not home's (#516): the player's click is the order to his town or outpost; the page opens on arrival.
+      app.ui.townTab = to.tab;
+      app.send({ type: 'mapOrder', order: { kind: 'town', zone: at.zone, at: [at.at[0], at.at[1]], town: at.id } });
     } else app.send({ type: 'goTown', tab: to.tab });
   } else if (to.kind === 'guild') {
     app.ui.guildTab = to.tab;

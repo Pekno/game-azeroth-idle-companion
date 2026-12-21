@@ -92,7 +92,7 @@ export function homeSpot(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDe
  * Null only in a content with no towns (no `ZoneDef.people`).
  */
 export function homeTown(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDef()): Town | null {
-  const mine = zoneTowns(g.content, zd.id).filter((t) => usableTown(g, t));
+  const mine = zoneTowns(g.content, zd.id).filter((t) => t.kind !== 'quartermaster' && usableTown(g, t));
   const pick = (list: Town[]): Town | null => {
     let best: Town | null = null;
     let bd = Infinity;

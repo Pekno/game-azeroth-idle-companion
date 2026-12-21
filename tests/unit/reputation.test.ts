@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { dj, trainedSave } from './helpers/content.ts';
+import { CONTENT as REAL, dj, trainedSave } from './helpers/content.ts';
 // This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
 import { NO_POSITIONS as CONTENT, cloneFlat as cloneContent } from './helpers/no-positions.ts';
 import { dollOf } from './helpers/gear.ts';
+import { quartermasterTown } from '../../src/sim/emissary.ts';
+import { atQuartermaster } from './helpers/quartermaster.ts';
 import { validateContent } from '../../src/content/index.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -38,11 +40,11 @@ const NONE = ['zone:16', 'zone:4', 'zone:490', 'zone:41'];
 const THUNDER_BLUFF = 'faction:81';
 
 /** A dwarf warrior in Dun Morogh (Ironforge's), at `level`, with `gold`. */
-function hero(level = 10, over: Record<string, unknown> = {}): Game {
+function hero(level = 10, over: Record<string, unknown> = {}, content = CONTENT): Game {
   const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'nain', gender: 'm', cls: 'Guerrier' }), level, ...over };
-  return new Game({ content: CONTENT, seed: 3, save });
+  return new Game({ content, seed: 3, save });
 }
-/** The Town window open (the emissary's and the stables' purchases only happen there, like the innkeeper's). */
+/** The Town window open (the stables' purchases only happen there, like the innkeeper's); the emissary's need his quartermaster's town (atQuartermaster, on the real world: the flat one has no people). */
 const atTown = (g: Game) => {
   g.zone.shop = { t: 0 };
 };
@@ -187,9 +189,12 @@ describe('earning it', () => {
 
 describe('the emissary', () => {
   it('its goods are gated by rank, sold at the Town only, and paid at the hero\'s reputation rank price', () => {
-    const g = hero(30, { gold: 1_000_000, rep: 95 });
+    const g = hero(30, { gold: 1_000_000, rep: 95 }, REAL);
+    // Kharanos' innkeeper takes Ironforge's turn-ins: his page; with the window shut it is « en ville ».
+    atQuartermaster(g, IRONFORGE);
     expect(goodBlock(g, 'tabard')).toMatch(/Il faut être Amical/);
     g.player.reputations[IRONFORGE] = 3_000;
+    g.zone.shop = null;
     expect(goodBlock(g, 'tabard')).toMatch(/en ville/);
     expect(g.dispatch({ type: 'buyTabard' })).toBe(false);
     atTown(g);
@@ -206,9 +211,9 @@ describe('the emissary', () => {
     expect(R.goods).not.toHaveProperty('item');
     expect(R.goods).not.toHaveProperty('potion');
     // Not enough gold: refused, with the reason.
-    const poor = hero(30, { gold: 10 });
+    const poor = hero(30, { gold: 10 }, REAL);
     poor.player.reputations[IRONFORGE] = 3_000;
-    atTown(poor);
+    atQuartermaster(poor, IRONFORGE);
     expect(goodBlock(poor, 'tabard')).toMatch(/Il te faut/);
   });
 
@@ -429,10 +434,13 @@ describe('determinism', () => {
       level: 60, gold: 20_000_000, reputations: { [THUNDER_BLUFF]: 42_000 },
       settings: { ...defaultSave(CONTENT).settings, innShop: true, autoTravel: false },
     };
-    const live = new Game({ content: CONTENT, seed: 31, save });
+    const live = new Game({ content: REAL, seed: 31, save });
+    // The page opens where Thunder Bluff's quartermaster stands: the player's order takes the hero there (#516).
+    const qm = quartermasterTown(live, THUNDER_BLUFF, 'any')!;
+    expect(live.dispatch({ type: 'mapOrder', order: { kind: 'town', zone: qm.zone, at: [qm.at[0], qm.at[1]], town: qm.id } })).toBe(true);
     let done = false;
     for (let t = 0; t < 30 * MIN && !done; t += CONFIG.tickMs) {
-      if (live.zone.shop && !done) {
+      if (live.zone.shop && live.zone.town === qm.id && !done) {
         live.dispatch({ type: 'buyTabard' });
         live.dispatch({ type: 'buyMount', tier: 2 });
         live.dispatch({ type: 'wearTabard', faction: null });
@@ -447,7 +455,7 @@ describe('determinism', () => {
     expect(live.player.tabards).toEqual([THUNDER_BLUFF]);
     // The Exalté discount at Thunder Bluff's own Town.
     expect(live.journal.some((j) => j.cmd.type === 'buyMount')).toBe(true);
-    const again = replay({ seed: 31, content: CONTENT, save }, live.journal, live.tick);
+    const again = replay({ seed: 31, content: REAL, save }, live.journal, live.tick);
     expect(fingerprint(again)).toBe(fingerprint(live));
   });
 });

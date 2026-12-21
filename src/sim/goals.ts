@@ -5,12 +5,13 @@ import { craftDef, craftLearnNeed, craftName, craftNextRank, learnableCrafts } f
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { charterPrice, nextTier, placePrice, registrarNews } from './guild.ts';
-import { recipeNews } from './goods.ts';
+import { recipesWaiting } from './goods.ts';
+import { quartermasterTown } from './emissary.ts';
 import { mountName, mountPrice, stablesNews } from './mount.ts';
 import { learnNeed, nextRank, professionOf, profName } from './professions.ts';
 import { lockFor, nextRaid, raidBlock } from './raid.ts';
 import { markAsk, rankOffers, turnInOffers } from './quartermaster.ts';
-import { emissaryNews, factionOfZone, ofName } from './reputation.ts';
+import { factionOfZone, ofName, tabardWaiting } from './reputation.ts';
 import { gameWish, showsSet, wishCount } from './sets.ts';
 import { money } from './text.ts';
 import { learnable } from './trainer.ts';
@@ -25,7 +26,7 @@ import type { ProfessionId } from '../content/types.ts';
  */
 
 /** Where a goal's button leads: a tab of the Town (the group goes home for it: zone.ts goTown), of the guild window, or the character window. */
-export type GoalTarget = { kind: 'town'; tab: TownPage } | { kind: 'guild'; tab: 'roster' | 'calendar' } | { kind: 'character' } | { kind: 'finder' };
+export type GoalTarget = { kind: 'town'; tab: TownPage; /** The town (an outpost too) that holds the page, when home does not: the button gives the player's order to it (#516). */ town?: string } | { kind: 'guild'; tab: 'roster' | 'calendar' } | { kind: 'character' } | { kind: 'finder' };
 
 export interface Goal {
   id: 'raid' | 'door' | 'mount' | 'spells' | 'registrar' | 'trial' | 'rank' | 'emissary' | 'quartermaster' | 'bag' | 'set';
@@ -39,7 +40,7 @@ export interface Goal {
 /** The lines a summary shows at most. */
 const MAX_GOALS = 4;
 
-const town = (id: Goal['id'], text: string, label: string, tab: TownPage): Goal => ({ id, text, label, to: { kind: 'town', tab } });
+const town = (id: Goal['id'], text: string, label: string, tab: TownPage, at?: string): Goal => ({ id, text, label, to: { kind: 'town', tab, ...(at ? { town: at } : {}) } });
 
 /** A raid the guild can start now: this week's lock is free, or a started attempt can go on. */
 function raidGoal(g: Game, weekId: string): Goal | null {
@@ -113,21 +114,27 @@ function rankGoal(g: Game): Goal | null {
   return null;
 }
 
-/** One line for the zone faction's emissary: an attunement first, then a turn-in the bags can pay, then its goods. */
+/**
+ * One line for the zone faction's emissary: an attunement first, then a turn-in the bags can pay, then its goods. The button leads to the quartermaster who really holds it (#516): the player's order to his
+ * town or outpost, the nearest one; no line when none stands in a town (Lokhtos stands in a dungeon).
+ */
 function emissaryGoal(g: Game): Goal | null {
   const f = factionOfZone(g);
   if (!f) return null;
-  const line = (text: string): Goal => town('emissary', text, 'Aller à l’émissaire', 'emissary');
+  const line = (text: string, what: 'sells' | 'takes' | 'any'): Goal | null => {
+    const at = quartermasterTown(g, f.id, what);
+    return at ? town('emissary', text, 'Aller à l’émissaire', 'emissary', at.id) : null;
+  };
   for (const raid of g.content.raids) {
     if (doorOf(raid.id)?.faction !== f.id || attuneNeed(g, raid.id)) continue;
     const price = attunePrice(g, raid.id) ?? 0;
-    return line(`Émissaire : l’harmonisation de ${raid.name} est à ta portée (${price > 0 ? money(price) : 'gratuite'}).`);
+    return line(`Émissaire : l’harmonisation de ${raid.name} est à ta portée (${price > 0 ? money(price) : 'gratuite'}).`, 'any');
   }
   // Materials only: a turn-in of food or drink (Refreshing Spring Water, Thunder Ale) is met by what the hero carries to eat, and is no goal.
   const turnIn = turnInsOf(g, f.id).find((t) => !turnInNeed(g, t) && t.items.every((i) => g.content.items[i.item]?.kind !== 'potion'));
-  if (turnIn) return line(`Faveur : tu as de quoi remettre ${turnInAsk(g, turnIn)} à ${f.name}.`);
-  if (emissaryNews(g)) return line(`Émissaire : le tabard ${ofName(f.name)} est à ta portée.`);
-  if (recipeNews(g)) return line(`Émissaire : de nouvelles recettes ${ofName(f.name)} sont à ta portée.`);
+  if (turnIn) return line(`Faveur : tu as de quoi remettre ${turnInAsk(g, turnIn)} à ${f.name}.`, 'takes');
+  if (tabardWaiting(g, f.id)) return line(`Émissaire : le tabard ${ofName(f.name)} est à ta portée.`, 'any');
+  if (recipesWaiting(g, f.id).length) return line(`Émissaire : de nouvelles recettes ${ofName(f.name)} sont à ta portée.`, 'sells');
   return null;
 }
 

@@ -19,6 +19,7 @@ import { heroLooter, lootRound, noteDrop, type LootRound } from './loot-conditio
 import { gatherSkillUp, profName, skinReq } from './professions.ts';
 import { openLoot, settleLoot, type LootDrop } from './loot-window.ts';
 import { drawnOut } from './draws.ts';
+import { arrivedAtQuartermaster } from './emissary.ts';
 import { layoutOf, type MapLayout, type RouteNode, type Spot } from './map.ts';
 import { learnFromBoss, mateMastery } from './mastery.ts';
 import { know, newMember, strangerLevel } from './members.ts';
@@ -1787,6 +1788,7 @@ export function runStep(g: Game, dt: number): void {
       const n = r.map.route[r.i + 1];
       if (n && moveTo(r, n, (D.speed.move * dt) / 1000)) {
         r.i++;
+        arrivedAtQuartermaster(g);
         // (A pack with no monster — some of the raids' — is walked through.)
         if (n.t === 'pack' && !n.cleared && !(n.def as PackDef).mobs.length) n.cleared = true;
         else if ((n.t === 'pack' || n.t === 'boss') && !n.cleared) startFight(g, n);

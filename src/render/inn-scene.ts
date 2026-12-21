@@ -336,7 +336,7 @@ function street(game: Game, zoneId: string, sc: ZoneScene, L: TownLayout): Stree
   if (!TOWN_BANNERS_NONE.has(L.style)) {
     const [bc, bb] = canvas(L.width, H);
     for (const [spot, mark] of Object.entries(L.banners) as Array<[keyof typeof TOWN_BANNER_PIECES, { x: number; y: number } | null]>) {
-      if (!mark || (spot === 'emissary' && !rep)) continue;
+      if (!mark || (spot === 'emissary' && !rep && !L.open.has('emissary'))) continue;
       const img = townSheet(pieceKey(L.style, TOWN_BANNER_PIECES[spot]));
       bb.drawImage(img, Math.round(mark.x - img.width / 2), mark.y);
     }
@@ -560,7 +560,7 @@ export function townPeople(
   const masters = flyerMasters(game);
   for (const spot of SPOT_ORDER) {
     // A zone without a faction (a reputation's, or a battleground's: sim/quartermaster.ts) has no emissary.
-    if (spot === 'emissary' && !rep) continue;
+    if (spot === 'emissary' && !rep && !L.open.has('emissary')) continue;
     // The dummy is nobody's (the yard draws it: render/dummy-yard.ts).
     if (spot === 'dummy') continue;
     const at = L.spots[spot];

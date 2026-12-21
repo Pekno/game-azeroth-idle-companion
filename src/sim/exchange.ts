@@ -2,7 +2,8 @@ import type { ExchangeDef } from '../content/types.ts';
 import type { Game } from './game.ts';
 import { instantiate } from './loot-table.ts';
 import { addBag, addLoot, itemCount, ME, removeItems } from './player.ts';
-import { factionOfZone, factionPoints, ofName } from './reputation.ts';
+import { factionPoints, ofName } from './reputation.ts';
+import { factionsHere, pageOpen } from './emissary.ts';
 import { lotsFit } from './goods.ts';
 import { atUniqueLimit, UNIQUE_WHY } from './loot-conditions.ts';
 import { money, msg, thousands } from './text.ts';
@@ -46,10 +47,10 @@ export function exchangeNeed(g: Game, x: ExchangeDef): string | null {
 export function exchangeBlock(g: Game, id: string): string | null {
   const x = g.content.exchanges.find((e) => e.id === id);
   if (!x || x.cls !== g.player.cls) return 'Cet émissaire ne prend pas cela.';
-  const f = factionOfZone(g);
-  if (!f) return 'Aucune faction n’a d’émissaire ici.';
-  if (f.id !== x.faction) return `L’émissaire ${ofName(f.name)} ne prend pas cela.`;
-  if (!g.zone.shop) return 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
+  const here = factionsHere(g);
+  if (!here.length) return 'Aucune faction n’a d’émissaire ici.';
+  if (!here.some((f) => f.id === x.faction)) return `L’émissaire d’ici ne prend pas cela.`;
+  if (!pageOpen(g)) return 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
   return exchangeNeed(g, x);
 }
 
@@ -64,7 +65,7 @@ export function exchange(g: Game, id: string): boolean {
     return false;
   }
   const x = g.content.exchanges.find((e) => e.id === id)!;
-  const f = factionOfZone(g)!;
+  const f = factionsHere(g).find((y) => y.id === x.faction)!;
   for (const i of x.items) removeItems(g.player, i.item, i.count);
   if (x.cost) g.player.gold -= x.cost;
   const it = instantiate(g.content, x.reward, g.rng.loot)!;

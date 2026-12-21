@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
+import { atLokhtos, inTown } from './helpers/quartermaster.ts';
 import { loadRoster, sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import {
@@ -612,7 +613,7 @@ describe('what a crafter keeps from the nightly sale', () => {
 describe('the emissary’s recipes', () => {
   const tb = (rep: number, over: Record<string, unknown> = {}): Game => {
     const g = hero({ reputations: { [THORIUM]: rep }, ...over });
-    atTown(g);
+    atLokhtos(g, CONTENT);
     return g;
   };
 
@@ -638,7 +639,7 @@ describe('the emissary’s recipes', () => {
     g.player.reputations[THORIUM] = 42_000;
     // No craft: greyed with the reason.
     expect(emissaryRecipeBlock(g, id)).toMatch(/Il te faut Couture/);
-    learnCraft(g, 'tailoring');
+    inTown(g, () => learnCraft(g, 'tailoring'));
     expect(emissaryRecipeBlock(g, id)).toBeNull();
     const gold = g.player.gold;
     expect(buyEmissaryRecipe(g, id)).toBe(true);
@@ -652,13 +653,13 @@ describe('the emissary’s recipes', () => {
     // Learned: no second one either.
     g.player.crafts.tailoring!.skill = plan.recipe.skill;
     g.player.crafts.tailoring!.max = 300;
-    expect(learnRecipe(g, g.player.bag.findIndex((i) => i.id === id))).toBe(true);
+    expect(inTown(g, () => learnRecipe(g, g.player.bag.findIndex((i) => i.id === id)))).toBe(true);
     expect(emissaryRecipeBlock(g, id)).toMatch(/connais déjà/);
   });
 
   it('a specialization the hero did not choose greys it, with the name', () => {
     const g = tb(42_000);
-    learnCraft(g, 'blacksmithing');
+    inTown(g, () => learnCraft(g, 'blacksmithing'));
     g.player.crafts.blacksmithing = { skill: 250, max: 300, spec: WEAPONSMITH };
     const armor = emissaryRecipes(g, THORIUM).find((x) => x.recipe.spec === ARMORSMITH)!;
     expect(emissaryRecipeBlock(g, armor.good.item)).toMatch(/Armorsmith/);
@@ -666,8 +667,8 @@ describe('the emissary’s recipes', () => {
 
   it('is news once a rank opens one the hero can use and pay, and not before', () => {
     const g = hero({ zone: GORGE, reputations: { [THORIUM]: 0 } });
-    atTown(g);
-    learnCraft(g, 'tailoring');
+    atLokhtos(g, CONTENT);
+    inTown(g, () => learnCraft(g, 'tailoring'));
     expect(recipeNews(g)).toBeNull();
     g.player.reputations[THORIUM] = 42_000;
     const key = recipeNews(g);

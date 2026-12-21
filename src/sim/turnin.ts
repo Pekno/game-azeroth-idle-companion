@@ -2,7 +2,8 @@ import type { Content, TurnInDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { diplomacyK } from './racial-world.ts';
-import { factionById, factionClosed, factionOfZone, factionPoints, gainReputation, ofName } from './reputation.ts';
+import { factionById, factionClosed, factionPoints, gainReputation, ofName } from './reputation.ts';
+import { factionsHere, pageOpen, takingHere } from './emissary.ts';
 import { itemCount, removeItems } from './player.ts';
 import { thousands } from './text.ts';
 import type { Item } from './types.ts';
@@ -66,10 +67,10 @@ export const turnInAsk = (g: Game, t: TurnInDef): string => t.items.map((i) => `
 export function turnInBlock(g: Game, id: string): string | null {
   const t = g.content.turnIns.find((x) => x.id === id);
   if (!t || !usable(g, t)) return 'Cet émissaire ne prend pas cela.';
-  const f = factionOfZone(g);
-  if (!f) return 'Aucune faction n’a d’émissaire ici.';
-  if (!t.rep.some((r) => r.faction === f.id)) return `L’émissaire ${ofName(f.name)} ne prend pas cela.`;
-  if (!g.zone.shop) return 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
+  const here = takingHere(g);
+  if (!here.length) return factionsHere(g).length ? 'L’émissaire d’ici ne prend aucune remise.' : 'Aucune faction n’a d’émissaire ici.';
+  if (!t.rep.some((r) => here.some((f) => f.id === r.faction))) return 'L’émissaire d’ici ne prend pas cela.';
+  if (!pageOpen(g)) return 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
   return turnInNeed(g, t);
 }
 

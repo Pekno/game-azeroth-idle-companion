@@ -216,8 +216,8 @@ describe('the emissary’s « Champs de bataille »', () => {
     expect(Object.keys(CONFIG.bg.officers)).not.toContain('faction:890');
   });
 
-  it('leaves the zone’s own faction at the door, the section being added to its page', () => {
+  it('leaves the zone’s own faction at the door where no quartermaster of it stands (#516: his page is his place’s), the section alone on the page', () => {
     const g = at(HIGHLANDS);
-    expect(doorStatus(g, 'emissary').lines[0]).toBe('Stormwind');
+    expect(doorStatus(g, 'emissary').lines[0]).toBe('League of Arathor');
   });
 });

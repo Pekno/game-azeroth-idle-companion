@@ -192,7 +192,7 @@ export type Command =
    * The zone's faction's emissary (only while the Town window is open): its tabard, its potion; a tabard
    * bought is worn anywhere (null: none). The stables (at the Town too): the first mount (1) or the epic one (2).
    */
-  | { type: 'buyTabard' }
+  | { type: 'buyTabard'; faction?: string }
   | { type: 'wearTabard'; faction: string | null }
   | { type: 'buyMount'; tier: 1 | 2 }
   /**
@@ -442,7 +442,7 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'wish': return wish(g, c.item);
     case 'unwish': return unwish(g, c.item);
     case 'setWishFirst': return setWishFirst(g, c.on);
-    case 'buyTabard': return buyTabard(g);
+    case 'buyTabard': return buyTabard(g, typeof c.faction === 'string' ? c.faction : undefined);
     case 'wearTabard': return wearTabard(g, c.faction);
     case 'buyMount': return buyMount(g, c.tier === 2 ? 2 : 1);
     case 'turnIn': return turnIn(g, c.id, c.n);

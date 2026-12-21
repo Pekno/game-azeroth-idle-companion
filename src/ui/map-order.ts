@@ -43,7 +43,7 @@ function askOf(app: App, zd: ZoneDef, m: OrderMark): MapOrderAsk | null {
       return open === undefined ? null : { kind: 'objective', zone: zd.id, at, quest: open };
     }
     case 'met': return m.mob ? { kind: 'camp', zone: zd.id, at, mob: m.mob, ...(m.point !== undefined ? { point: m.point } : {}) } : null;
-    case 'inn': return m.town ? { kind: 'town', zone: zd.id, at, town: m.town } : null;
+    case 'inn': case 'emissary': return m.town ? { kind: 'town', zone: zd.id, at, town: m.town } : null;
     case 'flight': {
       const t = m.town ? { id: m.town } : masterTown(app, zd, m);
       return t ? { kind: 'town', zone: zd.id, at, town: t.id } : null;
@@ -59,6 +59,7 @@ const DOES: Partial<Record<OrderMark['kind'], string>> = {
   objective: 'Clic : remplir cet objectif',
   met: 'Clic : chasser ici',
   inn: 'Clic : y aller',
+  emissary: 'Clic : y aller, sa page s’ouvre tant que tu y es',
 };
 
 /**

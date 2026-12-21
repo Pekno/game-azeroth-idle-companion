@@ -12,6 +12,7 @@ import { itemCount } from './player.ts';
 import { mourning } from './zone.ts';
 import { answerWell } from './zone/moments.ts';
 import { factionOfZone } from './reputation.ts';
+import { sellingHere, takingHere } from './emissary.ts';
 import { markBlock, markHeld, rankBlock, rankOffers, turnInOffers } from './quartermaster.ts';
 import { turnInBlock, turnInHeld, turnInsOf } from './turnin.ts';
 import { canMake, craftLearnBlock, craftsOf, knownRecipes, learnRecipeBlock, shadeOf, skillUpChance, specBlock, trainable, trainRecipeBlock, craftDef } from './crafting.ts';
@@ -176,14 +177,17 @@ function forceStrangers(g: Game, mastery: number | undefined, traits: Trait[] | 
   for (const m of g.run?.raid?.others ?? g.run?.others ?? []) set(m);
 }
 
-/** The first turn-in the zone faction's emissary takes now (the turn-ins option): the whole of what the bags hold of it, one a tick. */
+/**
+ * The first turn-in the quartermaster the hero stands at takes now (the turn-ins option): the whole of what the bags hold of it, one a tick. The pilot never gives the order to a
+ * quartermaster's outpost (#516): it hands in where its nights are, as it always did; a player's trip is the player's.
+ */
 function turnInPilot(g: Game, send: (c: Command) => unknown): void {
-  const f = factionOfZone(g);
-  if (!f) return;
-  for (const t of turnInsOf(g, f.id)) {
-    if (turnInBlock(g, t.id)) continue;
-    send({ type: 'turnIn', id: t.id, n: turnInHeld(g, t) });
-    return;
+  for (const f of takingHere(g)) {
+    for (const t of turnInsOf(g, f.id)) {
+      if (turnInBlock(g, t.id)) continue;
+      send({ type: 'turnIn', id: t.id, n: turnInHeld(g, t) });
+      return;
+    }
   }
 }
 
@@ -303,9 +307,7 @@ function trainLowest(g: Game, reserve: number, send: (c: Command) => unknown): v
 
 /** The buffs option at the emissary's: a lot of each food the standing allows and the hero carries none of. */
 function foodBuyer(g: Game, send: (c: Command) => unknown): void {
-  const f = factionOfZone(g);
-  if (!f) return;
-  for (const x of emissaryFood(g, f.id)) if (itemCount(g.player, x.good.item) === 0 && !emissaryFoodBlock(g, x.good.item)) send({ type: 'buyFood', item: x.good.item, n: 1 });
+  for (const f of sellingHere(g)) for (const x of emissaryFood(g, f.id)) if (itemCount(g.player, x.good.item) === 0 && !emissaryFoodBlock(g, x.good.item)) send({ type: 'buyFood', item: x.good.item, n: 1 });
 }
 
 /**

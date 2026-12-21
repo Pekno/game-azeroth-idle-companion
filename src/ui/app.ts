@@ -140,6 +140,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     achStat: 'perso',
     achOpen: null,
     townTab: 'inn',
+    runPage: false,
+    runPageFor: null,
     tradeCraft: null,
     tradeGuild: false,
     tradeGuildCraft: null,
@@ -381,7 +383,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       refreshWins(app);
       renderRestCount(app);
     }
-    if (ch.has('shop') || (ch.has('inventory') && game.zone.shop)) renderTown(app);
+    // (A run's quartermaster page, #516: drawn while the group stands at him, taken away once the run is over.)
+    if (ch.has('shop') || (ch.has('inventory') && (game.zone.shop || game.mode === 'dungeon')) || (ch.has('tracker') && game.mode !== 'zone' && !$('wTown').hidden)) renderTown(app);
     // Don't re-render the guild window under the player's typing.
     if (ch.has('guild') && ui.win === 'wGuild' && document.activeElement?.id !== 'gname' && !document.activeElement?.classList.contains('gnote')) renderWin(app, 'wGuild');
     // The raid tab's readiness follows who is online.

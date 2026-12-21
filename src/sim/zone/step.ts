@@ -18,7 +18,7 @@ import { rareUp } from '../rares.ts';
 import { mateBite, mealBite, noMeal } from '../road.ts';
 import { stepWaitMs, roadK } from '../mount.ts';
 import type { MealKind } from '../types.ts';
-import type { ZoneTask } from './types.ts';
+import type { ZoneState, ZoneTask } from './types.ts';
 import { nextLine, deliverOnly, objectiveText, giveUp, putOffTask } from './quests.ts';
 import { endOuting, finishObjective, hubStart, logExpire, logWork } from './log.ts';
 import { ensureLeg, finishLeg, heroAt, realWalks, tallyTime, vendorStop } from './walk.ts';
@@ -47,6 +47,9 @@ export function stepDone(g: Game): void {
   markStep(g);
   afterStep(g);
 }
+
+/** The zones whose town order opened its window on the step it was: `afterStep` waits for the window to close (runtime). */
+const afterShop = new WeakSet<ZoneState>();
 
 /** The current step is counted done (a loot window may still hold the group there: lootDone goes on). */
 export function markStep(g: Game): void {
@@ -162,6 +165,12 @@ export function nextStep(g: Game): void {
     z.town = node.town ?? null;
     if (realWalks(g)) learnAlong(g, [heroAt(g)]);
     openShop(g, true);
+    // The window holds the walk: the outing goes on from here once it closes, so the town stays the order's while its page is open (a quartermaster's outpost is no night's town).
+    if (z.shop) {
+      markStep(g);
+      afterShop.add(z);
+      return;
+    }
     return stepDone(g);
   }
   if (node.kind !== 'objective') return startEvent(g, node.kind);
@@ -251,6 +260,7 @@ export function zoneReset(g: Game): void {
   g.craftCast = null;
   stopDummy(g);
   // A trip under way is kept where it stood (a pack it held at included: that meet is not won yet, so it is met again).
+  afterShop.delete(z);
   const trip = z.travel ? { t: z.travel.paused ?? z.t, shopDone: z.shopDone } : null;
   Object.assign(z, { phase: 'wait', t: 0, walk: 0, trainMs: 0, fight: null, event: null, moment: null, aroundMs: 0, invite: null, offer: null, shop: null, town: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
   if (home) newOuting(g);
@@ -307,6 +317,11 @@ export function zoneStep(g: Game, dt: number): void {
     case 'wait':
       // A town order's window is open: the walk waits for it (neither the road nor the regeneration counts).
       if (shopping) break;
+      // A town order's window closed: the step it was is over, the outing goes on.
+      if (afterShop.delete(z)) {
+        afterStep(g);
+        break;
+      }
       // The walk to the next step: where it leads and how long it is (walk.ts).
       ensureLeg(g);
       // A moment the walk just planned raises (moments.ts): the walk waits for the answer.

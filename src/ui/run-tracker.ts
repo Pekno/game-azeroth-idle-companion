@@ -1,4 +1,5 @@
 import { foughtBosses } from '../sim/draws.ts';
+import { quartermasterNames, quartermastersHere } from '../sim/emissary.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import { ME } from '../sim/player.ts';
@@ -81,6 +82,8 @@ export function runTracker(g: Game, r: Run): { width: number; html: string } {
     r.att && r.mode !== 'done' ? line('ob', `essai ${r.att + 1}/${tries}`, tips.wipes, 'color:#ff9a7a') : '',
     rr && node?.t === 'pack' && !node.cleared ? line('ob', `${esc(node.name ?? '')} : ${packCount(node)} encore debout`, tips.pack) : '',
     r.mode === 'rest' ? line('ob', rr ? 'Le raid se repose' : 'Le groupe se repose', tips.rest, 'color:#7fe07f') : '',
+    // A faction quartermaster the group has walked to (#516): his page opens from this line until the run ends.
+    quartermastersHere(g).length ? `<div class="ob" data-act="runPage" data-stip="${esc(`${quartermasterNames(g)} : sa page (Émissaire) : ses biens, ses remises. Elle reste là jusqu’à la fin de la sortie.`)}" style="color:${GOLD};cursor:pointer">Émissaire : ${esc(quartermasterNames(g))}</div>` : '',
     line('ti', `Temps ${fmtT(r.el)}`, undefined, 'margin-top:4px'),
     line('ti', `Wipes ${r.wipes}`, tips.wipes),
     rr ? line('ti', `Préparation ${Math.round(rr.readiness.score * 100)} %`, tips.readiness) : '',

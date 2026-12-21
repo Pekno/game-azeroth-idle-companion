@@ -1,5 +1,5 @@
 import { plainEnchant } from '../content/enchants.ts';
-import type { CraftId, EnchantDef, FactionGood, RecipeDef } from '../content/types.ts';
+import type { CraftId, EnchantDef, FactionGood, RecipeDef, ReputationDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { learnersOf } from './artisans.ts';
 import { craftActive, craftEnabled, craftName, craftsOf, knows, recipeById, recipesOf, specName, specOk, specWhy } from './crafting.ts';
@@ -7,7 +7,8 @@ import type { Game } from './game.ts';
 import { instantiate } from './loot-table.ts';
 import { addBag, addLoot, countOf, itemCount, ME, times } from './player.ts';
 import { pricedFor } from './rep.ts';
-import { factionOfZone, ofName, reached, type FactionRankId } from './reputation.ts';
+import { ofName, reached, type FactionRankId } from './reputation.ts';
+import { factionsHere, pageOpen, sellingHere } from './emissary.ts';
 import { atUniqueLimit, heldCount, UNIQUE_WHY } from './loot-conditions.ts';
 import { bagRoom } from './road.ts';
 import { money, msg } from './text.ts';
@@ -56,12 +57,26 @@ const haveRecipe = (g: Game, r: RecipeDef, itemId: string): boolean => knows(g, 
 /** A bag cell is free for a recipe item (they don't stack). */
 const hasRoom = (g: Game): boolean => g.player.bag.length < bagRoom(g);
 
+/** The refusals of a quartermaster's page (#516): none stands here, or the one here does not sell it. */
+const NO_QUARTERMASTER = 'Aucune faction n’a d’émissaire ici.';
+const NOT_SOLD = 'L’émissaire ne vend pas cela.';
+const IN_TOWN = 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
+
+/** The good (of `list`'s kind) of a faction the quartermaster here sells, with its faction: the first faction in his order that has it. */
+function soldHere<T>(g: Game, list: (g: Game, factionId: string) => T[], is: (x: T) => boolean): { f: ReputationDef; x: T } | null {
+  for (const f of sellingHere(g)) {
+    const x = list(g, f.id).find(is);
+    if (x) return { f, x };
+  }
+  return null;
+}
+
 /** Why an emissary's recipe can't be bought now (null: it can): the faction here, its rank, the craft and the specialization, once each, the gold, the room, the Town. */
 export function emissaryRecipeBlock(g: Game, itemId: string): string | null {
-  const f = factionOfZone(g);
-  if (!f) return 'Aucune faction n’a d’émissaire ici.';
-  const rg = emissaryRecipes(g, f.id).find((x) => x.good.item === itemId);
-  if (!rg) return 'L’émissaire ne vend pas cela.';
+  if (!factionsHere(g).length) return NO_QUARTERMASTER;
+  const sold = soldHere(g, emissaryRecipes, (x) => x.good.item === itemId);
+  if (!sold) return NOT_SOLD;
+  const { f, x: rg } = sold;
   if (!reached(g, f.id, rg.rank)) return `Il faut être ${R.ranks.find((r) => r.id === rg.rank)!.name} auprès ${ofName(f.name)}.`;
   // A guild member who can learn it makes the hero's own craft and specialization no reason to refuse (the plans are handed over: sim/artisans.ts giveRecipe).
   if (!learnersOf(g, rg.recipe, itemId).length) {
@@ -73,7 +88,7 @@ export function emissaryRecipeBlock(g: Game, itemId: string): string | null {
   if (g.player.gold < rg.price) return `Il te faut ${money(rg.price)}.`;
   if (atUniqueLimit(g, itemId)) return UNIQUE_WHY;
   if (!hasRoom(g)) return 'Ton sac est plein.';
-  if (!g.zone.shop) return 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
+  if (!pageOpen(g)) return IN_TOWN;
   return null;
 }
 
@@ -84,8 +99,7 @@ export function buyEmissaryRecipe(g: Game, itemId: string): boolean {
     g.say(why, 'red');
     return false;
   }
-  const f = factionOfZone(g)!;
-  const rg = emissaryRecipes(g, f.id).find((x) => x.good.item === itemId)!;
+  const { f, x: rg } = soldHere(g, emissaryRecipes, (x) => x.good.item === itemId)!;
   const it = instantiate(g.content, itemId)!;
   g.player.gold -= rg.price;
   g.say(msg`Tu achètes ${it} à l’émissaire ${ofName(f.name)} (${money(rg.price)}).`, 'gold', 'loot');
@@ -101,13 +115,18 @@ export function buyEmissaryRecipe(g: Game, itemId: string): boolean {
  * one is news again. Null: nothing.
  */
 export function recipeNews(g: Game): string | null {
-  const f = factionOfZone(g);
-  if (!f) return null;
-  const ids = emissaryRecipes(g, f.id)
-    .filter((x) => craftActive(g, x.recipe.craft) && reached(g, f.id, x.rank) && !haveRecipe(g, x.recipe, x.good.item) && (!x.recipe.spec || specOk(g, x.recipe)) && g.player.gold >= x.price)
-    .map((x) => x.good.item);
-  return ids.length ? `recipes:${f.id}:${ids.join(',')}` : null;
+  for (const f of sellingHere(g)) {
+    const ids = recipesWaiting(g, f.id);
+    if (ids.length) return `recipes:${f.id}:${ids.join(',')}`;
+  }
+  return null;
 }
+
+/** The faction's recipe items in reach (see `recipeNews`), wherever the hero stands: the goals read them away from the quartermaster. */
+export const recipesWaiting = (g: Game, factionId: string): string[] =>
+  emissaryRecipes(g, factionId)
+    .filter((x) => craftActive(g, x.recipe.craft) && reached(g, factionId, x.rank) && !haveRecipe(g, x.recipe, x.good.item) && (!x.recipe.spec || specOk(g, x.recipe)) && g.player.gold >= x.price)
+    .map((x) => x.good.item);
 
 /* ---------- the emissary's food ---------- */
 
@@ -136,12 +155,12 @@ export function emissaryFood(g: Game, factionId: string): FoodGood[] {
 
 /** Why a lot of the emissary's food can't be bought now (null: it can): the faction here, its rank, the Town, the gold, the room for the lot. */
 export function emissaryFoodBlock(g: Game, itemId: string): string | null {
-  const f = factionOfZone(g);
-  if (!f) return 'Aucune faction n’a d’émissaire ici.';
-  const fg = emissaryFood(g, f.id).find((x) => x.good.item === itemId);
-  if (!fg) return 'L’émissaire ne vend pas cela.';
+  if (!factionsHere(g).length) return NO_QUARTERMASTER;
+  const sold = soldHere(g, emissaryFood, (x) => x.good.item === itemId);
+  if (!sold) return NOT_SOLD;
+  const { f, x: fg } = sold;
   if (!reached(g, f.id, fg.rank)) return `Il faut être ${R.ranks.find((r) => r.id === fg.rank)!.name} auprès ${ofName(f.name)}.`;
-  if (!g.zone.shop) return 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
+  if (!pageOpen(g)) return IN_TOWN;
   if (g.player.gold < fg.price) return `Il te faut ${money(fg.price)}.`;
   if (atUniqueLimit(g, itemId, fg.lot)) return UNIQUE_WHY;
   if (lotsFit(g, itemId, fg.lot) < 1) return 'Ton sac est plein.';
@@ -155,8 +174,7 @@ export function buyEmissaryFood(g: Game, itemId: string, n: number): boolean {
     g.say(why, 'red');
     return false;
   }
-  const f = factionOfZone(g)!;
-  const fg = emissaryFood(g, f.id).find((x) => x.good.item === itemId)!;
+  const { f, x: fg } = soldHere(g, emissaryFood, (x) => x.good.item === itemId)!;
   const want = Math.max(1, Math.floor(Number.isFinite(n) ? n : 1));
   const room = fg.item.unique;
   const left = room === undefined ? Infinity : Math.floor(Math.max(0, room - heldCount(g.player, itemId)) / fg.lot);
@@ -195,12 +213,12 @@ export function emissaryMantles(g: Game, factionId: string): MantleGood[] {
 
 /** Why an emissary's mantle can't be bought now (null: it can): the faction here, its rank, the Town, the gold, a free cell. */
 export function emissaryMantleBlock(g: Game, itemId: string): string | null {
-  const f = factionOfZone(g);
-  if (!f) return 'Aucune faction n’a d’émissaire ici.';
-  const mg = emissaryMantles(g, f.id).find((x) => x.good.item === itemId);
-  if (!mg) return 'L’émissaire ne vend pas cela.';
+  if (!factionsHere(g).length) return NO_QUARTERMASTER;
+  const sold = soldHere(g, emissaryMantles, (x) => x.good.item === itemId);
+  if (!sold) return NOT_SOLD;
+  const { f, x: mg } = sold;
   if (!reached(g, f.id, mg.rank)) return `Il faut être ${R.ranks.find((r) => r.id === mg.rank)!.name} auprès ${ofName(f.name)}.`;
-  if (!g.zone.shop) return 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
+  if (!pageOpen(g)) return IN_TOWN;
   if (g.player.gold < mg.price) return `Il te faut ${money(mg.price)}.`;
   if (atUniqueLimit(g, itemId)) return UNIQUE_WHY;
   if (lotsFit(g, itemId, 1) < 1) return 'Ton sac est plein.';
@@ -214,8 +232,7 @@ export function buyEmissaryMantle(g: Game, itemId: string): boolean {
     g.say(why, 'red');
     return false;
   }
-  const f = factionOfZone(g)!;
-  const mg = emissaryMantles(g, f.id).find((x) => x.good.item === itemId)!;
+  const { f, x: mg } = soldHere(g, emissaryMantles, (x) => x.good.item === itemId)!;
   const it = instantiate(g.content, itemId)!;
   g.player.gold -= mg.price;
   g.say(msg`Tu achètes ${it} à l’émissaire ${ofName(f.name)} (${money(mg.price)}).`, 'gold', 'loot');
