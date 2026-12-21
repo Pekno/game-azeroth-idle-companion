@@ -124,6 +124,8 @@ export interface WalkLeg {
   done?: true;
   /** A « Contourner » pick's time (ms) added to this leg's walk. Runtime. */
   aroundMs?: number;
+  /** What a loot window took off the start of this walk (ms, cast.ts restOrWait): its first tick comes after it. Runtime. */
+  skipMs?: number;
 }
 
 

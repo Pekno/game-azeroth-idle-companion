@@ -325,7 +325,7 @@ export function zoneStep(g: Game, dt: number): void {
       // The walk to the next step: where it leads and how long it is (walk.ts).
       ensureLeg(g);
       // A moment the walk just planned raises (moments.ts): the walk waits for the answer.
-      if (z.t <= dt && raiseMoment(g)) break;
+      if (z.t <= dt + (z.leg?.skipMs ?? 0) && raiseMoment(g)) break;
       // A cast waiting (a posture picked, a partner's posture on joining, a demon to summon again, a utility) begins before the walk goes on (beginCast);
       // then the hero's road shift for the walk, once (queueShift).
       if (z.cast || queueMateCast(g) || queueShift(g)) {

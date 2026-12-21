@@ -5,6 +5,7 @@ import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { OFFLINE_PILOT } from '../../src/sim/offline.ts';
 import { stepWaitMs } from '../../src/sim/mount.ts';
 import { foeSeconds } from '../../src/sim/road.ts';
+import { restOrWait } from '../../src/sim/zone/cast.ts';
 import { wouldPull } from '../../src/sim/zone/fight.ts';
 import { meetLevel } from '../../src/sim/zone/mobs.ts';
 import { answerWell, budgetLeft, momentsAhead, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
@@ -186,6 +187,16 @@ describe('road moments: raising and resolving', () => {
     expect(late.z.moment).toMatchObject({ kind: 'rare', id: 1, step: 0 });
     expect(late.z.track[0].asked).toBe(true);
     expect(late.z.roads.raised).toBe(1);
+  });
+
+  it('raises on a walk a loot window took the start of (#555)', () => {
+    const { g, z } = rareGame(61_000);
+    restOrWait(g, 5000);
+    expect(z.phase).toBe('wait');
+    expect(z.t).toBe(5000);
+    g.advance(100);
+    expect(z.moment).toMatchObject({ kind: 'rare', step: 0 });
+    expect(z.t).toBeLessThan(5100); // on the walk's first tick: it stands still from there
   });
 
   it('times out to its default: the node is skipped, not fought', () => {
