@@ -1655,6 +1655,10 @@ export interface ClimbSeed {
   walks: Array<{ ms: Record<string, number>; legs: Record<string, WalkSum>; homes: Record<string, WalkSum>; zones: Record<string, { yd: number; water: number }>; ferry: { n: number; ms: number; waitMs: number }; travel: TravelTally }>;
   /** Stopped for want of a level in --stuckH hours (Ctx.stuckH), short of 60 and of the cap. */
   stuck: boolean;
+  /** The total XP at the end (`totalXp`): what the seed earned, whatever stopped it. */
+  xpEnd: number;
+  /** The road moments (#482) raised over the climb, and the non-default picks played to the end of their node (the outings' `roads.n`). */
+  roads: { raised: number; picked: number };
 }
 
 /** The levels the report looks at the hero's doll: the first dungeons, then along the climb. */
@@ -1779,6 +1783,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   let xpAt = g.time;
   const idleMs = BRACKETS.map(() => 0);
   let stuck = false;
+  const roads = { raised: 0, picked: 0 };
   while (g.player.level < goal && g.time < capH * 60 * MIN) {
     if (g.time - levelAt >= stuckMs) {
       stuck = true;
@@ -1865,7 +1870,8 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       else if (e.type === 'tripFight') {
         if (e.died) quests[bi].tripDeaths++;
         if (e.gaveUp) quests[bi].tripGaveUp++;
-      }
+      } else if (e.type === 'roadMoment') roads.raised++;
+      else if (e.type === 'outingEnd') roads.picked += e.roads.n;
     }
     g.takeChanges();
     const now = money0();
@@ -1928,7 +1934,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       e.water += v.water;
     }
   }
-  return { levelMin, reached: g.player.level, hours: g.time / 60 / MIN, sinks, saved: Array.from(saved), bought, roster: g.members.map((x) => x.level), pvp, pvpMastery: g.player.pvpMastery, doll, skills, nodes, side: g.hero.race.faction, xp, quests, log: logs, homes, left, runs, walks, stuck, brokeNights };
+  return { levelMin, reached: g.player.level, hours: g.time / 60 / MIN, sinks, saved: Array.from(saved), bought, roster: g.members.map((x) => x.level), pvp, pvpMastery: g.player.pvpMastery, doll, skills, nodes, side: g.hero.race.faction, xp, quests, log: logs, homes, left, runs, walks, stuck, brokeNights, xpEnd: totalXp(g.player.level, g.player.xp), roads };
 }
 
 /**
@@ -1945,6 +1951,16 @@ export function halfwayLevel(perLevel: ReadonlyArray<number | undefined>): numbe
     cum += t;
   }
   return perLevel.length;
+}
+
+/**
+ * The road moments' active margin of one seed (#530): the XP an hour of the arm that answers well over the plain arm's, minus 1. An arm at 60 earned
+ * its XP in its own hours; one stopped short of it (the cap, or stuck: it would have earned nothing more) in the cap's. So two arms at 60 compare
+ * their hours, two stopped short their XP. NaN when the plain arm earned nothing.
+ */
+export function momentsMargin(plain: { hours: number; reached: number; xpEnd: number }, well: { hours: number; reached: number; xpEnd: number }): number {
+  const rate = (a: typeof plain): number => a.xpEnd / Math.max(1e-9, a.reached >= MAX ? a.hours : CLIMB_CAP_H);
+  return plain.xpEnd > 0 ? rate(well) / rate(plain) - 1 : NaN;
 }
 
 /** The professions of the climb's gathering arm (`climb:gather`, the block `professions`). */
@@ -1987,6 +2003,8 @@ export function climbAgg(seeds: ClimbSeed[]) {
     runs: seeds.map((x) => x.runs),
     walks: seeds.map((x) => x.walks),
     stuck: seeds.map((x) => x.stuck),
+    xpEnd: seeds.map((x) => x.xpEnd),
+    roads: seeds.map((x) => x.roads),
     brokeNights: seeds.map((x) => x.brokeNights),
     doll: Object.fromEntries(DOLL_LEVELS.map((l) => [l, seeds.flatMap((x) => (x.doll[l] ? [x.doll[l]] : []))])) as Record<number, DollAt[]>,
   };
@@ -4140,7 +4158,7 @@ export const BG_SWAP_LEVELS = [25, 60] as const;
 /** The game minutes of road a CPU comparison is made over. */
 const BG_ROAD_MIN = 20;
 /** A seed ends here whatever its matches (a safety: a match is ~20 game minutes, a queue 1-5). */
-const BG_CAP_H = 6;
+export const BG_CAP_H = 6;
 
 /** What the CPU of a match is read against. */
 export const BG_ROAD_NOTE = `${BG_ROAD_MIN} game minutes of the same hero's road`;
@@ -4173,6 +4191,8 @@ export interface BgMatchRaw {
   hordeWon: boolean;
   marshals: number;
   wipes: number;
+  /** The match was still going when the seed's cap came (#537): no general had died, so it has no winner and no length; `bgAgg` counts it apart. */
+  cut: boolean;
 }
 
 export interface BgSeed {
@@ -4223,7 +4243,7 @@ function bgRoadZone(c: Ctx, level: number): ZoneDef {
  * One seed: a hero of `cls` at `level`, in the green doll the pvp block builds, plays with the pilot `{ bg }` until `n` matches ended; what each
  * match was from the events and the match; then 20 game minutes of the same hero's road (no queue) for the CPU to compare with.
  */
-export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number, bgId = BG_ID, pvpMastery?: number, guild?: BgGuildKind, race?: string): BgSeed {
+export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number, bgId = BG_ID, pvpMastery?: number, guild?: BgGuildKind, race?: string, capH?: number): BgSeed {
   const zone = bgRoadZone(c, level);
   const make = (seed: number): Game => {
     const base = { ...heroSave(c, cls, race ?? raceFor(c, cls), zone.id), level, xp: 0, equipment: JSON.parse(JSON.stringify(pvpDoll(c, cls, level))) as Player['equipment'] };
@@ -4238,7 +4258,7 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
   const g = make(s);
   const capMs = bgId === WSG_ID ? CONFIG.bg.warsong.capMs : Infinity;
   // A seed's own cap: n matches at the rules' cap and a queue each, never under the safety hours.
-  const capT = Math.max(BG_CAP_H * 60 * MIN, n * (Math.min(capMs, 4 * 3600_000) + 15 * MIN));
+  const capT = capH !== undefined ? capH * 60 * MIN : Math.max(BG_CAP_H * 60 * MIN, n * (Math.min(capMs, 4 * 3600_000) + 15 * MIN));
   const matches: BgMatchRaw[] = [];
   const h0 = g.player.honor.points;
   const renown0 = g.player.guild.renown;
@@ -4312,6 +4332,7 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
           hordeWon: heroSide === 'horde' ? e.won : !e.won,
           marshals: e.view.av ? e.view.av.sides[e.won ? otherSide2(heroSide) : (heroSide as PvpSide)].marshals : 0,
           wipes: Math.max(0, generals - 1),
+          cut: false,
         });
         rn = g.player.guild.renown;
         me = undefined;
@@ -4319,6 +4340,10 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
       }
     }
     g.takeChanges();
+  }
+  // A match still going at the cap is reported as cut there, not dropped (#537): Classic's rule ends it only when a general dies, so it can last hours.
+  if (g.match && matches.length < n) {
+    matches.push({ won: false, lengthMin: last.time / MIN, margin: 0, deaths, guildIn, kills: statOf(g, 'honorKills') - k0, fightShare: sec ? inFight / sec : 0, stalemates: last.stalemates, captures, returns, capped: false, draw: false, renown: g.player.guild.renown - rn, cpuMs: cpu, hordeWon: false, marshals: 0, wipes: Math.max(0, generals - 1), cut: true });
   }
   const honorH = (g.player.honor.points - h0) / Math.max(1 / 60, t / (60 * MIN));
   const hours = Math.max(1 / 60, t / (60 * MIN));
@@ -4347,11 +4372,15 @@ const quantile = (xs: number[], q: number): number => {
 
 /** The seeds put together: one number or list a metric. */
 export function bgAgg(raws: BgSeed[]) {
-  const all = raws.flatMap((r) => r.matches);
+  const cut = raws.flatMap((r) => r.matches).filter((m) => m.cut);
+  // A match cut at the cap (#537) has no winner and no length: it is counted as `cut`, apart from every average over the matches that ended.
+  const all = raws.flatMap((r) => r.matches).filter((m) => !m.cut);
   const per = (f: (m: BgMatchRaw) => number) => all.map(f);
   const lengths = per((m) => m.lengthMin);
   return {
     matches: all.length,
+    cut: cut.length,
+    cutMin: cut.map((m) => m.lengthMin),
     win: avg(per((m) => Number(m.won))),
     lengthMin: median(lengths),
     lengthP10: quantile(lengths, 0.1),
@@ -4414,13 +4443,13 @@ export type BgSwapResult = ReturnType<typeof bgSwapAgg>;
 
 
 /** Alterac Valley's seed: `bgSeed` on `bg:1`, the hero of the Horde when asked (its first race that plays the class), `av.bossSeats` set for the seed and put back. */
-export function avSeed(c: Ctx, cls: ClassId, n: number, s: number, o: { horde?: boolean; bossSeats?: number; guild?: BgGuildKind } = {}): BgSeed {
+export function avSeed(c: Ctx, cls: ClassId, n: number, s: number, o: { horde?: boolean; bossSeats?: number; guild?: BgGuildKind; capH?: number } = {}): BgSeed {
   const race = o.horde ? (racesOfSide(c.content, 'horde').find((r) => canPlay(c.content, r.id, cls))?.id ?? raceFor(c, cls)) : undefined;
   const V = CONFIG.bg.av as { bossSeats: number };
   const old = V.bossSeats;
   if (o.bossSeats !== undefined) V.bossSeats = o.bossSeats;
   try {
-    return bgSeed(c, AV_LEVEL, cls, n, s, AV_ID, undefined, o.guild, race);
+    return bgSeed(c, AV_LEVEL, cls, n, s, AV_ID, undefined, o.guild, race, o.capH);
   } finally {
     V.bossSeats = old;
   }

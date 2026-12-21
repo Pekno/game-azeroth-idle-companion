@@ -86,7 +86,7 @@ describe('the bg block', () => {
   }, 600_000);
 
   it('aggregates the Alterac Valley rows: the Horde wins, the longest match, the marshals and the wipes', () => {
-    const m = (o: Partial<BgMatchRaw>): BgMatchRaw => ({ won: false, lengthMin: 10, margin: 0, deaths: 0, guildIn: 0, kills: 0, fightShare: 0, stalemates: 0, captures: 0, returns: 0, capped: false, draw: false, renown: 0, cpuMs: 600, hordeWon: false, marshals: 0, wipes: 0, ...o });
+    const m = (o: Partial<BgMatchRaw>): BgMatchRaw => ({ won: false, lengthMin: 10, margin: 0, deaths: 0, guildIn: 0, kills: 0, fightShare: 0, stalemates: 0, captures: 0, returns: 0, capped: false, draw: false, renown: 0, cpuMs: 600, hordeWon: false, marshals: 0, wipes: 0, cut: false, ...o });
     const r = bgAgg([{ hours: 3, matches: [m({ lengthMin: 80, hordeWon: true, marshals: 3, wipes: 2 }), m({ lengthMin: 200, marshals: 1 })], honorH: 1, captureHonorH: 0, marksH: 1, repH: 1, renownH: 0, roadCpuMs: 1 }]);
     expect(r.hordeWin).toBe(0.5);
     expect(r.lengthMax).toBe(200);
@@ -113,28 +113,62 @@ describe('the bg block', () => {
     const col = collector();
     full.render(c, raws, col.out);
     const keys = col.metrics.map((m) => m.key);
-    for (const k of AV_BOSS_SEATS) for (const side of ['alliance', 'horde']) for (const m of ['win', 'hordeWin', 'lengthMax', 'marshals', 'wipes', 'cpuPerSec', 'nightCpuS']) expect(keys).toContain(`bg.av.${side}.seats${k}.${m}`);
+    for (const k of AV_BOSS_SEATS) for (const side of ['alliance', 'horde']) for (const m of ['win', 'cut', 'hordeWin', 'lengthMax', 'marshals', 'wipes', 'cpuPerSec', 'nightCpuS']) expect(keys).toContain(`bg.av.${side}.seats${k}.${m}`);
     for (const k of AV_GUILD_KINDS) {
       expect(keys).toContain(`bg.av.guild.${k}.renownH`);
-      for (const side of ['alliance', 'horde']) for (const m of ['win', 'lengthMin', 'renownH', 'renownPaid', 'guildIn', 'repH', 'marksH']) expect(keys).toContain(`bg.av.guild.${k}.${side}.${m}`);
+      for (const side of ['alliance', 'horde']) for (const m of ['win', 'cut', 'lengthMin', 'renownH', 'renownPaid', 'guildIn', 'repH', 'marksH']) expect(keys).toContain(`bg.av.guild.${k}.${side}.${m}`);
     }
   }, 120_000);
 
   it('plays Alterac Valley as the Horde with the seat limit set for the seed and put back', () => {
     const cls = c.content.hero.defaultClass;
     const old = CONFIG.bg.av.bossSeats;
-    // (Seed 2: since #499 the road before the queue draws differently, and seed 1's match is a stalemate that outlasts the block's 6 hours, 18 stalemates and no general down: issue #537.)
-    const seed = avSeed(c, cls, 1, 2, { horde: true, bossSeats: 20 });
+    const seed = avSeed(c, cls, 1, 1, { horde: true, bossSeats: 20 });
     expect(CONFIG.bg.av.bossSeats).toBe(old);
+    // Seed 1's match is still going at the block's 6 hours (no general down, Classic's rule: #537): it is reported as cut at the cap, with no win and no length.
     expect(seed.matches).toHaveLength(1);
+    expect(seed.matches[0]!.cut).toBe(true);
+    expect(seed.hours).toBeGreaterThanOrEqual(6);
     const r = bgAgg([seed]);
-    for (const [k, v] of Object.entries(r)) for (const x of Array.isArray(v) ? v : [v]) expect(Number.isFinite(x), `${k}`).toBe(true);
-    expect(r.lengthMin).toBeGreaterThan(5);
-    expect(r.cpuPerSec[0]).toBeGreaterThan(0);
+    expect(r.cut).toBe(1);
+    expect(r.matches).toBe(0);
+    expect(r.cutMin[0]).toBeGreaterThan(300);
+    expect(r.win).toBe(0);
+    expect(r.cpuPerSec).toEqual([]);
+    expect(r.honorH[0]).toBeGreaterThan(0);
   }, 900_000);
 
+  it('plays an Alterac Valley match to its end when the cap leaves room, and cuts it at a low cap', () => {
+    const cls = c.content.hero.defaultClass;
+    const cutAt = avSeed(c, cls, 1, 2, { horde: true, bossSeats: 20, capH: 0.1 });
+    expect(cutAt.matches).toHaveLength(1);
+    expect(cutAt.matches[0]!.cut).toBe(true);
+    expect(cutAt.hours).toBeCloseTo(0.1, 1);
+    const done = avSeed(c, cls, 1, 2, { horde: true, bossSeats: 20 });
+    expect(done.matches).toHaveLength(1);
+    expect(done.matches[0]!.cut).toBe(false);
+    const r = bgAgg([done]);
+    expect(r.cut).toBe(0);
+    expect(r.lengthMin).toBeGreaterThan(5);
+    expect(r.cpuPerSec[0]).toBeGreaterThan(0);
+    for (const [k, v] of Object.entries(r)) for (const x of Array.isArray(v) ? v : [v]) expect(Number.isFinite(x), `${k}`).toBe(true);
+  }, 900_000);
+
+  it('counts a match cut at the cap apart: not a win, a loss or a length', () => {
+    const m = (o: Partial<BgMatchRaw>): BgMatchRaw => ({ won: false, lengthMin: 10, margin: 0, deaths: 0, guildIn: 0, kills: 0, fightShare: 0, stalemates: 0, captures: 0, returns: 0, capped: false, draw: false, renown: 0, cpuMs: 600, hordeWon: false, marshals: 0, wipes: 0, cut: false, ...o });
+    const r = bgAgg([{ hours: 6, matches: [m({ won: true, hordeWon: true, lengthMin: 40 }), m({ lengthMin: 360, cut: true })], honorH: 1, captureHonorH: 0, marksH: 1, repH: 1, renownH: 0, roadCpuMs: 1 }]);
+    expect(r.matches).toBe(1);
+    expect(r.cut).toBe(1);
+    expect(r.cutMin).toEqual([360]);
+    expect(r.win).toBe(1);
+    expect(r.hordeWin).toBe(1);
+    expect(r.lengthMin).toBe(40);
+    expect(r.lengthMax).toBe(40);
+    expect(r.deaths).toHaveLength(1);
+  });
+
   it('aggregates hand-made Warsong matches', () => {
-    const m = (o: Partial<BgMatchRaw>): BgMatchRaw => ({ won: false, lengthMin: 10, margin: 0, deaths: 0, guildIn: 0, kills: 0, fightShare: 0, stalemates: 0, captures: 0, returns: 0, capped: false, draw: false, renown: 0, cpuMs: 1, hordeWon: false, marshals: 0, wipes: 0, ...o });
+    const m = (o: Partial<BgMatchRaw>): BgMatchRaw => ({ won: false, lengthMin: 10, margin: 0, deaths: 0, guildIn: 0, kills: 0, fightShare: 0, stalemates: 0, captures: 0, returns: 0, capped: false, draw: false, renown: 0, cpuMs: 1, hordeWon: false, marshals: 0, wipes: 0, cut: false, ...o });
     const r = bgAgg([{ hours: 3, matches: [m({ lengthMin: 20, captures: 3, returns: 2, won: true, renown: 10 }), m({ lengthMin: 40 }), m({ lengthMin: 120, capped: true, draw: true }), m({ lengthMin: 70 })], honorH: 1, captureHonorH: 0.5, marksH: 1, repH: 1, renownH: 2, roadCpuMs: 1 }]);
     expect(r.lengthOver30).toBe(0.75);
     expect(r.lengthOver60).toBe(0.5);
