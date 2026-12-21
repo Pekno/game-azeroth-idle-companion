@@ -140,6 +140,34 @@ for (const w of [1152, 1512]) {
     expect(errors).toEqual([]);
   });
 
+  test(`the frame of a hero arriving hurt, at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': save() });
+    await onRoute(page);
+    // A pack ahead, the hero at a third of his life: « Se reposer » (the default) and « Continuer ».
+    await page.evaluate(() => {
+      const ga = (window as any).__ga;
+      const g = ga.game, z = g.zone;
+      const mob = g.zoneDef().mobs.find((m: any) => !m.rank || m.rank === 'normal') ?? g.zoneDef().mobs[0];
+      g.group[0].hp = 30;
+      z.track.splice(z.outing, 0, { kind: 'fight', mob, met: true });
+      z.leg = null; z.phase = 'wait'; z.t = 0;
+      z.sum.t = g.time - 120_000;
+      z.roads.lastAt = -Infinity;
+      z.roads.raised = 0;
+      ga.setSpeed(8);
+    });
+    const f = page.locator('#roadMoment');
+    await expect(f).toBeVisible({ timeout: 90_000 });
+    await page.evaluate(() => (window as any).__ga.setSpeed(0));
+    await expect(f).toContainText('blessé');
+    await expect(f).toContainText('de repos');
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${SHOTS}/road-moments-hurt-${w}.png` });
+    expect(errors).toEqual([]);
+  });
+
   test(`the zone map's ★ on a rare ahead, at ${w} wide`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: w, height: 648 });
