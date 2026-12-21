@@ -164,6 +164,7 @@ Part of the design docs (docs/design.md).
   Why: items carried their resistances only as tooltip text and the engine read none, so Classic's answers did nothing (frost for Sapphiron, nature for Huhuran and Viscidus, fire for Ragnaros) and Sapphiron's Frost Aura wiped every raid in 30 s.
   25 Nov 2026 (the raid walls, fifth round, in session).
   « Play them all ».
+  Sapphiron stays a wall for now (issue #41, the owner, 27 Nov 2026, kept parked on 21 Dec 2026 with the guild's crafters built): the raid's crafted frost resistance pieces will come from the guild's real crafters, never from a flat owned share, when Naxxramas is next worked on.
 - Loatheb stays as CMaNGOS plays him: Corrupted Mind lets each healer cast one heal a minute, and a raid keeps its 6 / 10 / 24 seats for him (Classic raids brought 15 or more healers).
   25 Nov 2026 (the raid walls, fifth round, in session).
   « Keep it faithful ».
