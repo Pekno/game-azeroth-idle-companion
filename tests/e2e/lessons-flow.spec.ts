@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TIP_IDS } from '../../src/save/sanitize/tips.ts';
 import { STAGING } from './lessons/index.ts';
+import { TIP_STILL_MS } from '../../src/ui/tips-model.ts';
 import { boot, heroSave, inZone, setSpeed, watchErrors, SHOTS } from './playthrough/fixture.ts';
 
 /*
@@ -139,13 +140,25 @@ test('a window’s lesson plays the first time the window opens, on the window, 
   await inZone(page);
   await setSpeed(page, 0);
   await only(page, /^wSpell$/);
-  await page.mouse.move(300, 300);
+  // No lesson opens under a pointer on its way somewhere (a click about to land would be taken): it waits for the pointer to rest.
+  // Timed in the page, since a slow round trip is a rest: how long the pointer had been still when the lesson came up.
+  await page.evaluate(() => {
+    let moved = -Infinity;
+    // (A layout that changes under a still pointer sends a move of nothing: the game does not count it either.)
+    window.addEventListener('pointermove', (e) => { if (e.movementX || e.movementY) moved = performance.now(); }, true);
+    new MutationObserver((_, o) => {
+      if (!document.getElementById('tourVeil')) return;
+      (window as any).__still = performance.now() - moved;
+      o.disconnect();
+    }).observe(document.getElementById('screen')!, { childList: true, subtree: true });
+  });
+  // (Several moves before the key: a page's first one has no movement, and the pointer would count as never moved.)
+  await page.mouse.move(300, 300, { steps: 5 });
   await page.keyboard.press('k');
   await expect(page.locator('#wSpell')).toBeVisible();
-  // No lesson opens under a pointer on its way somewhere (a click about to land would be taken): it waits for the pointer to rest.
   await page.mouse.move(700, 300, { steps: 60 });
-  await expect(page.locator('#tourVeil')).toHaveCount(0);
   await lessonUp(page, 10_000);
+  expect(await page.evaluate(() => (window as any).__still as number)).toBeGreaterThanOrEqual(TIP_STILL_MS);
   expect(await open(page)).toBe('wSpell');
   // Escape closes the lesson, not the window the player opened.
   await page.keyboard.press('Escape');
