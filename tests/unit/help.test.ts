@@ -1,23 +1,24 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { CONFIG } from '../../src/sim/config.ts';
-import { HELP_NOTE, helpSections } from '../../src/ui/help-text.ts';
-import { tipsPage } from '../../src/ui/help.ts';
+import { pageHTML } from '../../src/ui/help.ts';
+import { LESSONS, THEMES } from '../../src/ui/lessons/index.ts';
 import { MICRO } from '../../src/ui/menubar.ts';
-import { MODAL_TIPS, TIP_IDS, HINT_TIPS, LINE_TIPS } from '../../src/save/sanitize/tips.ts';
-import { tipTexts } from '../../src/ui/tip-text.ts';
+import { TIP_IDS } from '../../src/save/sanitize/tips.ts';
+import { newTipState } from '../../src/ui/tips-model.ts';
 import type { App } from '../../src/ui/types.ts';
-import { CLIENT, CONTENT, game } from './helpers/content.ts';
+import { GROUP_LEVEL } from '../../src/ui/unlocks.ts';
+import { game } from './helpers/content.ts';
 
-// The pictures are drawn on canvases the node run has none of: the icons' ids are what is checked, against the client's own data.
+// The pictures are drawn on canvases the node run has none of.
 vi.mock('../../src/assets/index.ts', () => ({
   spellIcon: (s: { icon: string }) => `spell:${s.icon}`,
   art: (id: string) => ({ url: `art:${id}` }),
+  artTinted: (id: string) => `art:${id}`,
 }));
 
 /*
- * The Aide window's text (ui/help-text.ts, issue #110): twelve sections, each a page with an example, and no number typed in it: every figure
- * is read from CONFIG or the world, so a retuned game keeps its help true.
+ * The lessons' words (ui/lessons/<theme>.ts) and Aide's page (ui/help.ts). No number is typed in a lesson: every figure is read
+ * from CONFIG or the world, so a retuned game keeps its lessons true.
  */
 
 /**
@@ -76,170 +77,64 @@ function literals(src: string): string[] {
   return out;
 }
 
-const SOURCE = readFileSync(new URL('../../src/ui/help-text.ts', import.meta.url), 'utf8');
-const TITLES = ['Débuter', 'Les sorties', 'La ville', 'Le combat', 'Les quêtes', 'Butin et sacs', 'Groupes et donjons', 'La guilde', 'Métiers', `Le niveau ${CONFIG.levels.max}`, 'Ton absence', 'Où trouver quoi', 'Conseils'];
-const textOf = (title: string): string => {
-  const s = helpSections(CONTENT).find((x) => x.title === title);
-  // The figures keep their spaces in one piece (no-break spaces): read as plain ones here.
-  return s ? s.parts.map((p) => `${p.head}\n${p.body}`).join('\n').replace(/ /g, ' ') : '';
-};
 
-describe('the Aide window’s sections', () => {
-  it('are the thirteen, in order, each a page of sub-titled paragraphs with an example', () => {
-    const sections = helpSections(CONTENT);
-    expect(sections.map((s) => s.title)).toEqual(TITLES);
-    for (const s of sections.filter((x) => x.kind !== 'tips')) {
-      expect(s.parts.length, s.title).toBeGreaterThanOrEqual(2);
-      expect(s.parts.some((p) => p.head), `${s.title}: a sub-title`).toBe(true);
-      expect(s.parts.some((p) => p.body.startsWith('Exemple : ')), `${s.title}: an example`).toBe(true);
-      for (const p of s.parts) {
-        expect(p.body.trim().length, `${s.title} / ${p.head}`).toBeGreaterThan(0);
-        // Plain text, drawn through esc(): no markup, no leftover of a failed interpolation.
-        expect(`${p.head}${p.body}`, `${s.title} / ${p.head}`).not.toMatch(/[<>]|undefined|NaN|\[object/);
-      }
+const LANES = new URL('../../src/ui/lessons/', import.meta.url);
+const SOURCES = readdirSync(LANES).filter((f) => f.endsWith('.ts')).map((f) => [f, readFileSync(new URL(f, LANES), 'utf8')] as const);
+const plain = (s: string): string => s.replace(/\u00a0/g, ' ');
+
+describe('the lessons’ words (ui/lessons/)', () => {
+  it('are none typed: no digit in any string or template text of a lessons file', () => {
+    for (const [file, src] of SOURCES) {
+      const found = literals(src);
+      // A selector may hold a digit (`[data-slot="1"]`); a sentence may not: a text is a literal with a space and a letter.
+      const words = found.filter((t) => / /.test(t) && /[a-zà-ÿ]{3}/i.test(t) && !/^[#.\[]/.test(t.trim()));
+      expect(words.filter((t) => /\d/.test(t)), file).toEqual([]);
     }
   });
 
-  it('end on « Conseils », a page of the tutorial tips', () => {
-    const sections = helpSections(CONTENT);
-    const last = sections[sections.length - 1];
-    expect(last.title).toBe('Conseils');
-    expect(last.kind).toBe('tips');
-  });
-
-  it('close on the prototype’s note, and open on its intro', () => {
-    const sections = helpSections(CONTENT);
-    expect(sections[sections.length - 2].parts.some((p) => p.body === HELP_NOTE)).toBe(true);
-    expect(sections[0].parts[0].body).toContain('Prototype d’idle MMO');
-  });
-
-  it('name each key of the micro menu as the bar has it', () => {
-    const text = textOf('Débuter');
-    for (const [, label, key] of MICRO) if (key) expect(text, label).toContain(`${label} (${key})`);
-    // The windows beside the menu: the bag, Aventure and Fabrication on their own keys.
-    for (const w of ['sac à dos s’ouvre avec B', 'Aventure avec A', 'Fabrication avec T']) expect(text).toContain(w);
-  });
-
-  it('keep the facts the window had wrong: the role is changed for free, the outing follows a route', () => {
-    expect(textOf('Débuter')).toContain('gratuitement chez l’entraîneur');
-    expect(textOf('Débuter')).not.toContain('contre de l’or');
-    // (#481: the outing is a route on the zone's real places, and the length, with its step-by-step distance damage, is gone from the window.)
-    expect(textOf('Les sorties')).toContain('l’objectif choisi');
-    expect(textOf('Les sorties')).not.toContain('Rentrer après');
-  });
-});
-
-describe('the Aide window’s numbers', () => {
-  it('are none typed: no digit in any string or template text of help-text.ts (a figure is a `${…}` of CONFIG or the world)', () => {
-    const found = literals(SOURCE);
-    // The reader finds the file's texts (a broken reader would find none and pass).
-    expect(found.length).toBeGreaterThan(100);
-    expect(found.filter((t) => /\d/.test(t))).toEqual([]);
-  });
-
-  it('are read by the checker itself: a digit in a string, in a template or inside an interpolation is found, one in a comment or in code is not', () => {
-    const src = ['const a = \'x 1\'; // 2', '/* 3 */ const b = `y 4 ${n + 5} ${`z 6`}`; const c = n * 7 + `${\'8\'}`;'].join('\n');
-    expect(literals(src).filter((t) => /\d/.test(t)).sort()).toEqual(['8', 'x 1', 'y 4  ', 'z 6']);
-  });
-
-  it('follow CONFIG: a retuned game keeps its help true', () => {
-    const roster = CONFIG.roster as { max: number };
-    const was = roster.max;
-    try {
-      roster.max = was + 3;
-      expect(textOf('Débuter')).toContain(`jusqu’à ${was + 3} héros`);
-    } finally {
-      roster.max = was;
+  it('give every lesson a title of at most 32 characters and what it teaches in at most 220', () => {
+    expect(Object.keys(LESSONS).sort()).toEqual([...TIP_IDS].sort());
+    for (const id of TIP_IDS) {
+      const l = LESSONS[id];
+      expect(l.title.length, id).toBeGreaterThan(2);
+      expect(l.title.length, id).toBeLessThanOrEqual(32);
+      expect(plain(l.about).length, id).toBeGreaterThan(20);
+      expect(plain(l.about).length, id).toBeLessThanOrEqual(220);
     }
-    expect(textOf('Débuter')).toContain(`jusqu’à ${was} héros`);
-  });
-
-  it('read the world: the first talent point, the potions’ shared cooldown and the Hearthstone’s', () => {
-    expect(textOf('Débuter')).toContain(`s’ouvre au niveau ${CONTENT.talentPoints.findIndex((n) => n > 0)}, avec ton premier point`);
-    expect(textOf('Les sorties')).toContain('1 h à se recharger');
-    expect(textOf('Le combat')).toContain('2 min');
-  });
-
-  it('give the guild’s loyalty example from the rules: a member who loses a Need roll to the hero leaves under the limit, one just above stays', () => {
-    const lo = CONFIG.guild.leaveBelowLoyalty;
-    const took = CONFIG.loot.loyalty.tookNeeded;
-    // The two ends of the example, as the sim's rule has them (sim/loot.ts: loyalty + tookNeeded, then « under leaveBelowLoyalty » leaves).
-    expect(lo - took - 2 + took).toBeLessThan(lo);
-    expect(lo - took + took).not.toBeLessThan(lo);
-    expect(textOf('La guilde')).toContain(
-      'Exemple : un membre à 20 de loyauté fait Besoin et perd le jet contre toi : −12, il tombe à 8, sous 10 : il quitte la guilde à son prochain passage. À 22, il serait resté.',
-    );
-  });
-});
-
-describe('the tutorial tips’ texts (ui/tip-text.ts, issue #161)', () => {
-  const TIPS = tipTexts(CONTENT);
-  const SRC = readFileSync(new URL('../../src/ui/tip-text.ts', import.meta.url), 'utf8');
-  const plain = (s: string): string => s.replace(/\u00a0/g, ' ');
-
-  it('are none typed: no digit in any string or template text of tip-text.ts', () => {
-    const found = literals(SRC);
-    expect(found.length).toBeGreaterThan(20);
-    expect(found.filter((t) => /\d/.test(t))).toEqual([]);
   });
 
   it('name the keys as the micro menu has them', () => {
-    const all = TIP_IDS.map((id) => `${TIPS[id].title}\n${TIPS[id].body}`).join('\n');
+    const all = TIP_IDS.map((id) => `${LESSONS[id].title}\n${LESSONS[id].about}`).join('\n') + SOURCES.map(([, src]) => literals(src).join('\n')).join('\n');
     for (const [, label, key] of MICRO) if (key) for (const m of all.matchAll(new RegExp(`${label} \\((.)\\)`, 'g'))) expect(m[1], label).toBe(key);
-    expect(TIPS['hint.wSpell'].title).toBe('Livre de sorts (K)');
-    expect(TIPS['hint.wGuild'].title).toBe('Guilde (O)');
   });
 
-  it('give every tip a title of at most 32 characters, and a body within its kind’s cap', () => {
-    expect(Object.keys(TIPS).sort()).toEqual([...TIP_IDS].sort());
-    for (const id of TIP_IDS) expect(TIPS[id].title.length, id).toBeLessThanOrEqual(32);
-    for (const id of MODAL_TIPS) {
-      expect(plain(TIPS[id].body).length, id).toBeLessThanOrEqual(260);
-      for (const line of TIPS[id].body.split('\n')) expect(line.length, id).toBeLessThanOrEqual(130);
-    }
-    for (const id of LINE_TIPS) expect(plain(TIPS[id].body).length, id).toBeLessThanOrEqual(200);
-    for (const id of HINT_TIPS) expect(plain(TIPS[id].body).length, id).toBeLessThanOrEqual(140);
+  it('play each by itself: its subject on screen, or its moment at a calm time', () => {
+    for (const id of TIP_IDS) expect(!!LESSONS[id].on !== !!LESSONS[id].due, id).toBe(true);
   });
 
-  it('light a gold term that occurs in each modal’s body, and read the wear and the guild’s audit from CONFIG', () => {
-    for (const id of MODAL_TIPS) {
-      const gold = TIPS[id].gold;
-      expect(gold, id).toBeTruthy();
-      expect(TIPS[id].body, id).toContain(gold);
-    }
-    expect(plain(TIPS.death.body)).toContain(`${Math.round(CONFIG.wear.death * 100)} %`);
-    expect(TIPS['hint.wGuild'].body).toContain(`${CONFIG.guild.audit.slots} membres`);
-    expect(TIPS.cap.title).toBe(`Le niveau ${CONFIG.levels.max}`);
-  });
-
-  it('give each modal a client icon the game has', () => {
-    const app = { game: game(3) } as unknown as App;
-    const client = CLIENT as { art: Record<string, unknown>; spells: Record<string, unknown> };
-    for (const id of MODAL_TIPS) {
-      const url = TIPS[id].icon?.(app);
-      expect(url, id).toBeTruthy();
-      const [kind, name] = (url as string).split(':');
-      expect(kind === 'art' ? client.art[name] : client.spells[name], `${id}: ${url}`).toBeTruthy();
-    }
+  it('list each under one theme, in the roster’s order', () => {
+    expect(THEMES.flatMap(([, ids]) => ids)).toEqual([...TIP_IDS]);
   });
 });
 
-describe('the « Conseils » page', () => {
-  const texts = tipTexts(CONTENT);
-  const html = (seen: string[], off: boolean): string => tipsPage(texts, new Set(seen), off);
+describe('Aide’s page', () => {
+  const app = (level: number, seen: string[] = [], off = false): App => {
+    const g = game(3);
+    g.player.level = level;
+    return { game: g, tips: newTipState(seen as never, off) } as unknown as App;
+  };
 
-  it('lists the three kinds and every tip, dimming the unseen ones', () => {
-    const page = html([MODAL_TIPS[0]], false);
-    for (const h of ['Au moment clé', 'Dans le fil de discussion', 'Dans les fenêtres']) expect(page).toContain(h);
-    for (const id of TIP_IDS) expect(page, id).toContain(texts[id].title);
-    expect((page.match(/tipun/g) ?? []).length).toBe(TIP_IDS.length - 1);
-    expect((page.match(/pas encore vu/g) ?? []).length).toBe(TIP_IDS.length - 1);
-    expect(MODAL_TIPS.length + LINE_TIPS.length + HINT_TIPS.length).toBe(TIP_IDS.length);
+  it('says what the lesson teaches and where it stands: not seen, seen, or not open to the hero yet', () => {
+    const fresh = pageHTML(app(1), 'combat');
+    expect(fresh).toContain(LESSONS.combat.title);
+    expect(fresh).toContain('Pas encore vue');
+    expect(pageHTML(app(1, ['combat']), 'combat')).toContain('Déjà vue');
+    expect(pageHTML(app(GROUP_LEVEL - 1), 'wLfg')).toContain(`Pas encore ouverte à ton héros : au niveau ${GROUP_LEVEL}`);
+    expect(pageHTML(app(GROUP_LEVEL), 'wLfg')).not.toContain('Pas encore ouverte');
   });
 
   it('reflects the switch in its checkbox', () => {
-    expect(html([], false)).toContain('aria-checked="true"');
-    expect(html([], true)).toContain('aria-checked="false"');
-    expect(html([], true)).toContain('Réinitialiser les conseils');
+    expect(pageHTML(app(1), 'combat')).toContain('aria-checked="true"');
+    expect(pageHTML(app(1, [], true), 'combat')).toContain('aria-checked="false"');
   });
 });

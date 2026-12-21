@@ -11,6 +11,7 @@ import { join } from 'node:path';
 const ON_PURPOSE: Record<string, string> = {
   'src/ui/worldmap.ts': 'the map arrow (a sprite on the pixel #mapc) and the world map art, whose atlas twin artCanvas returns',
   'src/ui/cursor.ts': 'the cursor: its bitmap sets the size, the twin is drawn at it',
+  'src/ui/tour.ts': 'the lesson’s hand, the same cursor: its bitmap sets the size, the twin is drawn at it',
   'src/render/ach-fx.ts': 'the achievement stars, sprites of the scene canvas',
   'src/render/events.ts': 'the quest giver’s « ! » and « ? », sprites of the scene canvas',
   'src/render/minimap.ts': 'the minimap’s arrow bitmap (its native twin is drawn at its size)',

@@ -1,4 +1,5 @@
 import type { TipState } from './tips-model.ts';
+import type { TipId } from '../save/sanitize/tips.ts';
 import type { BookTab } from './spellbook-model.ts';
 import type { SortState } from './sort.ts';
 import type { CraftId, QuestDef } from '../content/types.ts';
@@ -145,7 +146,7 @@ export interface UiState {
   /** The quartermaster's page of a run (#516) is shown: opened by the group's arrival at his place and by his line on the tracker, closed by its ×; `runPageFor`: the run it was last opened for. */
   runPage: boolean;
   runPageFor: number | null;
-  /** The loot window hidden for this pile (its ×, Escape): the purse opens it again; another pile shows itself. */
+  /** The loot window hidden for this pile (its ×, Escape): a right click on what sparkles opens it again; another pile shows itself. */
   lootHidden: number | null;
   /** The DPS meter's tab, and whether it is open (else only its title bar shows). */
   meterTab: 'dmg' | 'heal';
@@ -217,8 +218,10 @@ export interface App {
   game: Game;
   ui: UiState;
   view: ViewState;
-  /** The tutorial tips' scheduler (ui/tips-model.ts). */
+  /** The lessons' scheduler (ui/tips-model.ts). */
   tips: TipState;
   /** The only way the UI changes the game. */
   send: (c: Command) => unknown;
+  /** Plays a lesson (ui/lessons/): `replay` when Aide asks for it again, `after` once it is over. False when it cannot play now. */
+  lesson: (id: TipId, opts?: { replay?: boolean; after?: () => void }) => boolean;
 }

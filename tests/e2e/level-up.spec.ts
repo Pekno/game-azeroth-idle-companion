@@ -37,5 +37,8 @@ test('the level-up banner lists the spells the trainer now teaches, hoverable', 
   await expect(page.locator('#tip')).toContainText(`Niveau ${own} requis`);
   await page.screenshot({ path: `${SHOTS}/level-up-spells.png` });
   expect(await page.evaluate(() => document.getElementById('ding')!.getAnimations().every((a) => a.playState === 'paused'))).toBe(true);
+  // Once faded the banner is empty: its rows, unseen, took the clicks meant for the window under them and played it again on a hover.
+  await page.mouse.move(5, 5);
+  await expect(rows).toHaveCount(0, { timeout: 15_000 });
   expect(errors).toEqual([]);
 });

@@ -1,7 +1,7 @@
 /* The quest giver's frames (ui/giver.ts), on the client's quest details frame: the offer and the reward at the turn-in,
    where the quest log opens, under the popups like the Town window: the face in its ring, the text on its parchment with
    the game's scroll bar, the buttons over its wells, the bar in the middle one. */
-.win.giver{z-index:14}
+.win.giver{z-index:22}
 .gvtext{padding:2px 6px 6px 4px;color:#1c1208;font-size:13px;line-height:1.4}
 .gvtext p{margin:0 0 6px}
 .giver .gvbar>i{transition:width .1s linear}

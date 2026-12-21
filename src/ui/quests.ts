@@ -194,7 +194,7 @@ function listHTML(app: App, ls: Listing, sel: Row | null): string {
     const here = zone.id === zd.id;
     const head = `<button class="qh" data-qfold="${esc(zone.id)}" aria-expanded="${!shut}" title="Zone de niveau ${zone.minLevel} à ${zone.maxLevel}${here ? ` · ${did} quêtes faites sur ${all}` : ''}">${fold(shut)}<span class="qn">${esc(zone.name)}</span>${here ? `<span class="qtag">${did}/${all} faites</span>` : ''}</button>`;
     if (shut) return head;
-    return head + (rows.length ? rows.map(row).join('') : `<div class="qnone">${here ? 'Aucune quête dans ton journal.' : ''}</div>`);
+    return head + (rows.length ? rows.map(row).join('') : `<div class="qnone">${here ? (ls.waiting.length ? 'Aucune quête dans ton journal : voir « En attente », plus bas.' : 'Aucune quête dans ton journal.') : ''}</div>`);
   });
   return zones.join('') + section('qwaithead', 'En attente', ls.waiting) + section('qdonehead', 'Terminées', ls.done) + section('qpasshead', 'Passées', ls.passed) + section('qeasyhead', 'Trop faciles', ls.easy);
 }

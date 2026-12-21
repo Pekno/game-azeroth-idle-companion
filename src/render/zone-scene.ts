@@ -1376,11 +1376,17 @@ function nodeSparkle(g: Ctx2D, display: number, x: number, now: number): void {
  * corpses do (the open chest too, for its pile).
  */
 function drawLootSparkles(g: Ctx2D, game: Game, w: WalkView, now: number): void {
+  clearLootSpots();
   const src = lootOpen(game);
   if (!src) return;
+  const spot = (box: LootSpot, seed: number): void => lootSparkle(g, box, now, seed);
   if (src === 'node') {
     const node = gatheredNode(w, game);
-    if (node) nodeSparkle(g, node.display, nodeX(w, node.gx), now);
+    if (node) {
+      const sp = nodeSheetSprite(node.display, 0, { left: true });
+      const x = nodeX(w, node.gx);
+      spot({ x: x - sp.ax, y: CHEST_FEET - sp.ay, w: sp.c.width, h: sp.c.height }, 77);
+    }
     return;
   }
   w.behind.forEach((b, i) => {
@@ -1388,13 +1394,34 @@ function drawLootSparkles(g: Ctx2D, game: Game, w: WalkView, now: number): void 
     const x = behindX(w, b);
     if (src === 'kill' && it.kind === 'corpse' && it.of === w.left) {
       const sp = foeSprite(it.spec, 'dead', foeDeadFrame(it.spec, game.time - it.fell));
-      if (sp) sparkle(g, { x: x - sp.ax, y: b.feet - sp.ay, w: sp.c.width, h: sp.c.height }, now, i + 1);
+      if (sp) spot({ x: x - sp.ax, y: b.feet - sp.ay, w: sp.c.width, h: sp.c.height }, i + 1);
     } else if (src === 'chest' && it.kind === 'chest') {
       const top = chestTop(game, b.feet);
-      sparkle(g, { x, y: top, w: 12, h: b.feet - top }, now, 99);
+      spot({ x, y: top, w: 12, h: b.feet - top }, 99);
     }
   });
 }
+
+/** A box of the scene, in its pixels. */
+type LootSpot = { x: number; y: number; w: number; h: number };
+
+/** What sparkles this frame, on the road or in a dungeon's fight: where the pointer wears the loot purse and a right click opens the window (ui/loot-window.ts). */
+let lootSpots: LootSpot[] = [];
+export const lootSpotsNow = (): readonly LootSpot[] => lootSpots;
+
+/** A scene's new frame: what sparkles is found again. */
+export function clearLootSpots(): void {
+  lootSpots = [];
+}
+
+/** The loot sparkle over a box of the scene, which counts as a loot spot (the arena's fallen monsters too: render/arena.ts). */
+export function lootSparkle(g: Ctx2D, box: LootSpot, now: number, seed: number): void {
+  lootSpots.push(box);
+  sparkle(g, box, now, seed);
+}
+
+/** Is this pixel of the scene on something that sparkles (a couple of pixels round it count: a rat's body is small)? */
+export const lootSpotAt = (x: number, y: number): boolean => lootSpots.some((b) => x >= b.x - 2 && x < b.x + b.w + 2 && y >= b.y - 2 && y < b.y + b.h + 2);
 
 /* ---------- the hero's mount ---------- */
 

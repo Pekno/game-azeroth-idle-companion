@@ -45,7 +45,7 @@ export interface RosterV5 {
    * on a roster from before the tips: sanitizeRoster seeds it from what its heroes' saves prove. Added to v5 without a version bump.
    */
   tipsSeen?: string[];
-  /** The player switched the tips off (Aide › Conseils, or « Ne plus afficher les conseils »). Added to v5 without a version bump. */
+  /** The player switched the lessons off (Aide's box). Added to v5 without a version bump. */
   tipsOff?: boolean;
 }
 

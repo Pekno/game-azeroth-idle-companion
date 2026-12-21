@@ -176,7 +176,8 @@ function markAction(app: App, zd: ZoneDef, m: LayerMark): { go: string | null; o
     const a = flightAction(app, zd, !!m.known);
     return { go: a.go, order: null, lines: a.lines, ordered: false };
   }
-  return { go: null, order: null, lines: m.lines, ordered: false };
+  // A mark that takes no order (a vendor, a graveyard, a dock, a star) says so, as it doesn't look clickable either.
+  return { go: null, order: null, lines: [...m.lines, 'Pas d’ordre sur cette icône.'], ordered: false };
 }
 
 /** The overlay's marks, as HTML (placed by fractions of the picture, centred on their point), and a signature of what they say. */
@@ -260,6 +261,19 @@ export function bindMapMarks(app: App, cv: HTMLCanvasElement): HTMLElement | nul
 export function renderMapLive(app: App): void {
   // The legend under the zone's facts: rewritten when its words change (the yards left change with each step: four times a second at most).
   const leg = document.getElementById('wmleg');
+  // « Auberge … » and « Maître de vol … » in the legend are their nearest mark's own click: the order, without hunting for an
+  // icon that a quest mark may cover (a tester gave up on the inn, 2026-12-21). On the press: the legend is rewritten as the hero walks.
+  if (leg && !leg.onpointerdown)
+    leg.onpointerdown = (e) => {
+      const kind = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-near]')?.dataset.near : undefined;
+      const here = heroPlace(app.game)?.at;
+      if (!kind || !here) return;
+      const zd = app.game.zoneDef();
+      const far = (m: LayerMark): number => Math.hypot(m.at[0] - here[0], m.at[1] - here[1]);
+      const m = layerMarks(app, zd).filter((x) => x.kind === kind).sort((a, b) => far(a) - far(b))[0];
+      const ask = m ? markAction(app, zd, m).order : null;
+      if (ask) app.send({ type: 'mapOrder', order: ask });
+    };
   const now = performance.now();
   if (leg && (!leg.dataset.h || now - legendAt > 250)) {
     legendAt = now;
@@ -419,14 +433,15 @@ export function legendHTML(app: App): string {
   if (routeLine(g).length > 1) lines.push(`<div class="mzl2 mzwrap mzroute"><span class="mzn2"><i class="mzrt"></i>itinéraire</span><span class="mzn2">${icon('objPack', 12)}combat sur le chemin</span><span class="mzn2">${icon('objPack', 12)}objectif</span><span class="mzn2">${icon('questComplete', 12)}à rendre</span>${momentsAhead(g).length ? `<span class="mzn2">${icon('raidStar', 12)}moment</span>` : ''}</div>`);
   lines.push(`<div class="mzl2">${quests.length ? quests.join('') : esc('Aucune quête à placer ici.')}</div>`);
   // The nearest of each, two to a line (the panel has room for four lines in all; the names are on the marks' tooltips).
-  const near: [string | undefined, string][] = [];
+  const near: [string | undefined, string, string][] = [];
   for (const k of ['inn', 'flight', 'vendor', 'graveyard'] as const) {
     // The flight master is drawn on the map by its taxi icon, so the legend shows that one (the nearest master's state).
     const f = k === 'flight' ? nearestFlight(app, place.at) : null;
     const t = f ? f.text : nearest(marks, k, place.at);
-    if (t) near.push([f ? f.ic : KIND_IC[k], t]);
+    // (An inn and a flight master take an order: their words are a button.)
+    if (t) near.push([f ? f.ic : KIND_IC[k], t, k === 'inn' || k === 'flight' ? k : '']);
   }
-  for (let i = 0; i < near.length; i += 2) lines.push(`<div class="mzl2">${near.slice(i, i + 2).map(([ic, t]) => `<span class="mzn2">${ic ? icon(ic, ic.startsWith('taxi') ? 16 : 12) : '<span class="mzic"></span>'}${esc(t)}</span>`).join('')}</div>`);
+  for (let i = 0; i < near.length; i += 2) lines.push(`<div class="mzl2">${near.slice(i, i + 2).map(([ic, t, go]) => `<span class="mzn2"${go ? ` data-near="${go}" title="Clic : y envoyer ton héros"` : ''}>${ic ? icon(ic, ic.startsWith('taxi') ? 16 : 12) : '<span class="mzic"></span>'}${esc(t)}</span>`).join('')}</div>`);
   const dk = dockLegend(app, place.at);
   if (dk) lines.push(row(dk.ic, dk.text).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   return lines.join('');

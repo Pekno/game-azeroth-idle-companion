@@ -1,130 +1,71 @@
-import type { Content } from '../content/types.ts';
-import { CONFIG } from '../sim/config.ts';
-import type { SimEvent } from '../sim/events.ts';
-import { HINT_TIPS, MODAL_TIPS, type TipFacts, type TipId, talentStart, talentsLocked } from '../save/sanitize/tips.ts';
-import type { WinId } from './types.ts';
+import type { TipId } from '../save/sanitize/tips.ts';
 
 /*
- * The tutorial tips' scheduler: pure, no DOM, no Game. It takes facts (events, the hero's record, whether the game is calm
- * and the player present) and says which tips to print as a chat line and when a modal opens. It never touches the sim.
+ * The lessons' scheduler: pure, no DOM, no Game. It keeps what the player has seen and says when a lesson that waits for a
+ * calm moment may open (ui/app.ts gives it the facts and plays the lesson). It never touches the sim.
  * Its timings are the UI's, not balance: they stay here and never go in sim/config.
  */
 
-/** Played ms between two modals: a modal due sooner is printed as its chat line instead (a safety net, the three come hours apart), except the KEPT_TIPS, which wait. */
-export const TIP_MODAL_GAP_MS = 120_000;
-/** Calm ms (no fight, loot, roll, frame or summary up) before a modal opens, so it fires within 3 s after a wait ends. */
-export const TIP_SETTLE_MS = 1_500;
-/** The player's last input must be this recent for a modal to open: a forgotten tab never freezes the hero. */
+/** Played ms between two lessons that open by themselves at a calm moment: the next one is never right behind the last. */
+export const TOUR_GAP_MS = 60_000;
+/** Calm ms in a row before such a lesson opens. Calm leaves out the approach, the kill and the loot: between two fights of a chain there is about a second. */
+export const TOUR_SETTLE_MS = 600;
+/** The player's last input must be this recent for a lesson to open by itself: a forgotten tab never freezes the hero. */
 export const TIP_PRESENT_MS = 60_000;
-/** No input this long while a modal is open closes it as « Compris ». */
+/** A lesson that waited for a calm moment never opens under a click: the last one must be this old. */
+export const TIP_QUIET_MS = 700;
+/** No lesson opens under a pointer that moved or pressed this recently: a player reaching for a popup's button gets their click, not a lesson over it. */
+export const TIP_STILL_MS = 350;
+/** No input this long while a lesson is open closes it as « Passer ». */
 export const TIP_IDLE_CLOSE_MS = 180_000;
-/** The order of the modals after an absence and within a merged modal. */
-export const MODAL_ORDER: readonly TipId[] = ['death', 'talents', 'combat'];
-
-/** The modals never downgraded nor dropped: the lock leaves the player no other sign that the talent tree opened. */
-export const KEPT_TIPS: readonly TipId[] = ['talents'];
+/** Played ms between two controls that appear on the screen (ui/menubar.ts revealNext), and after a lesson before one does. */
+export const REVEAL_GAP_MS = 45_000;
+export const REVEAL_AFTER_TOUR_MS = 8_000;
 
 export interface TipState {
   seen: Set<TipId>;
+  /** The lessons no longer play by themselves (Aide's box, or the session's switch); Aide still replays them. */
   off: boolean;
-  /** Modal tips met and waiting for a calm moment. */
-  due: TipId[];
-  /** The ids of the modal on screen, null when none. */
-  open: TipId[] | null;
+  /** The lesson on screen, null when none. */
+  open: TipId | null;
   /** Calm ms in a row. */
   calmFor: number;
-  /** Calm played ms since the last modal closed. */
-  sinceModal: number;
+  /** Played ms since the last lesson closed. */
+  sinceTour: number;
+  /** Played ms since a control last appeared on the screen. */
+  sinceReveal: number;
 }
 
 export function newTipState(seen: readonly TipId[] = [], off = false): TipState {
-  return { seen: new Set(seen), off, due: [], open: null, calmFor: 0, sinceModal: TIP_MODAL_GAP_MS };
+  return { seen: new Set(seen), off, open: null, calmFor: 0, sinceTour: TOUR_GAP_MS, sinceReveal: REVEAL_GAP_MS };
 }
 
-const isModal = (id: TipId): boolean => (MODAL_TIPS as readonly string[]).includes(id);
-const byOrder = (ids: readonly TipId[]): TipId[] => [...ids].sort((a, b) => MODAL_ORDER.indexOf(a) - MODAL_ORDER.indexOf(b));
-
-/** The tips an event stands for; `talentLevel` is the first level that gives a talent point. */
-export function tipsFromEvent(ev: SimEvent, talentLevel: number): TipId[] {
-  switch (ev.type) {
-    case 'fight': return ['combat'];
-    case 'death': return ['death'];
-    case 'levelUp': return ev.level >= talentLevel ? ['talents'] : [];
-    case 'questOffer': return ['quests'];
-    case 'errands': return ['town'];
-    case 'enterDungeon': return ['dungeon'];
-    default: return [];
+/**
+ * One step of `ms` played ms. `calm` is false while anything holds the screen, `present` is a recent input with the tab
+ * visible, `due` says a lesson is still unseen. True when a lesson that waits for a calm moment may open now.
+ */
+export function stepTips(s: TipState, ms: number, w: { calm: boolean; present: boolean; due: boolean }): boolean {
+  s.sinceTour += ms;
+  s.sinceReveal += ms;
+  if (!w.calm) {
+    s.calmFor = 0;
+    return false;
   }
-}
-
-/** The tips the state itself shows: an invite in the air, a full bag, a profession, the level cap. */
-export function tipsFromState(f: TipFacts, live: { bagFull: boolean; invited: boolean }, _c?: Content): TipId[] {
-  const out: TipId[] = [];
-  if (live.invited) out.push('group');
-  if (live.bagFull) out.push('bagFull');
-  if (Object.keys(f.professions).length > 0) out.push('profession');
-  if (f.level >= CONFIG.levels.max) out.push('cap');
-  return out;
-}
-
-/** A tip is met: a modal joins `due`, a line is returned to print (and marked seen). With the tips off, all are marked seen and nothing shows. */
-export function meet(s: TipState, ids: readonly TipId[]): { lines: TipId[] } {
-  const lines: TipId[] = [];
-  for (const id of ids) {
-    if (s.seen.has(id)) continue;
-    if (s.off) { s.seen.add(id); continue; }
-    if (isModal(id)) { if (!s.due.includes(id) && !s.open?.includes(id)) s.due.push(id); continue; }
-    s.seen.add(id);
-    lines.push(id);
-  }
-  return { lines };
-}
-
-/** One step of `ms` played ms: `calm` is false while any wait holds; `present` is a recent input with the tab visible. A modal due inside the gap after the last one is marked seen and downgraded to a chat line, except the `KEPT_TIPS`, which stay in `due`, unseen, until the gap has passed. */
-export function stepModal(s: TipState, ms: number, w: { calm: boolean; present: boolean }): { openNow: TipId[] | null; downgraded: TipId[] } {
-  const none = { openNow: null, downgraded: [] as TipId[] };
-  if (!w.calm) { s.calmFor = 0; return none; }
   s.calmFor += ms;
-  s.sinceModal += ms;
-  if (s.open || !s.due.length || s.calmFor < TIP_SETTLE_MS || !w.present) return none;
-  const ids = byOrder(s.due);
-  if (s.sinceModal < TIP_MODAL_GAP_MS) {
-    const down = ids.filter((id) => !KEPT_TIPS.includes(id));
-    for (const id of down) s.seen.add(id);
-    s.due = ids.filter((id) => KEPT_TIPS.includes(id));
-    return { openNow: null, downgraded: down };
-  }
-  s.due = [];
-  s.open = ids;
-  return { openNow: ids, downgraded: [] };
+  return !s.off && !s.open && w.due && w.present && s.calmFor >= TOUR_SETTLE_MS && s.sinceTour >= TOUR_GAP_MS && s.sinceReveal >= REVEAL_AFTER_TOUR_MS;
 }
 
-/** The modal is closed: its ids are seen (returned, to save), and the gap starts again. */
-export function closeModal(s: TipState): TipId[] {
-  const ids = s.open ?? [];
-  for (const id of ids) s.seen.add(id);
+/** May a control appear on the screen now (its button, glowing and named)? One at a time, away from a lesson. */
+export function revealDue(s: TipState, w: { calm: boolean; present: boolean }): boolean {
+  return w.calm && w.present && !s.open && s.calmFor >= TOUR_SETTLE_MS && s.sinceReveal >= REVEAL_GAP_MS && s.sinceTour >= REVEAL_AFTER_TOUR_MS;
+}
+
+/** The lesson on screen is over (read or skipped): it is seen, and the gap starts again. Returns it, to save. */
+export function closeLesson(s: TipState): TipId | null {
+  const id = s.open;
+  if (id) s.seen.add(id);
   s.open = null;
-  s.sinceModal = 0;
+  s.sinceTour = 0;
   s.calmFor = 0;
-  return ids;
+  return id;
 }
-
-/** After an absence's summary: keep the first of MODAL_ORDER that is due and every KEPT_TIPS id, mark the rest seen. Returns the modal ids to open now (they open as one merged dialog). */
-export function afterAbsence(s: TipState, modalIds: readonly TipId[] = s.due): TipId[] {
-  const ids = byOrder([...new Set([...modalIds, ...s.due])].filter((id) => !s.seen.has(id)));
-  s.due = [];
-  if (s.off || !ids.length) { for (const id of ids) s.seen.add(id); return []; }
-  const [first, ...rest] = ids;
-  const kept = rest.filter((id) => KEPT_TIPS.includes(id));
-  for (const id of rest) if (!kept.includes(id)) s.seen.add(id);
-  s.due = [first, ...kept];
-  return [...s.due];
-}
-
-/** The hint of a window that is due, when the tips are on: its first unseen one, in HINT_TIPS order (`hint.<win>`, then `hint.<win>.<name>`). */
-export function hintDue(s: TipState, win: WinId): TipId | null {
-  if (s.off) return null;
-  return HINT_TIPS.find((id) => (id === `hint.${win}` || id.startsWith(`hint.${win}.`)) && !s.seen.has(id)) ?? null;
-}
-
-export { talentStart, talentsLocked };

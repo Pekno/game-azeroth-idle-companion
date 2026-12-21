@@ -205,7 +205,7 @@ export function sanitizeRoster(raw: unknown, content: Content): RosterV5 {
   }
   // The version read last: `X.Y.Z`, or what a build before v0.177.0 wrote (a number, or its text): 117 is 0.117.0.
   const notesSeen = normalizeVersion(o.notesSeen) ?? undefined;
-  const tips = sanitizeTips(o, out.chars, content);
+  const tips = sanitizeTips(o, out.chars);
   return {
     ...out,
     ...tips,
@@ -235,7 +235,7 @@ export function loadRoster(read: (key: string) => string | null, nowMs: number, 
   if (!save) return { roster: emptyRoster(), from: null };
   const roster = addHero(emptyRoster(), save, 'h1', content);
   // A save from before the roster has never recorded a tip: what the hero's record proves they met is seen (a returning player is not taught again).
-  return { roster: { ...roster, ...sanitizeTips({}, roster.chars, content), last: 'h1', savedAt: save.savedAt }, from };
+  return { roster: { ...roster, ...sanitizeTips({}, roster.chars), last: 'h1', savedAt: save.savedAt }, from };
 }
 
 /** A member as saved: no presence, no own run under way, no warning said, no looks (they come from the name). */

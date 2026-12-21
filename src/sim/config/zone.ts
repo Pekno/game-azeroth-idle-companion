@@ -225,7 +225,8 @@ export const zone = {
    * where quests are left they always come first.
    */
   encounter: {
-    answerMs: 15000,
+    /** The client leaves 60 s on a party invite; 15 s were 7 s at ×2, too short to read and click (playtest, 2026-12-20). */
+    answerMs: 60000,
     roles: ['dps', 'dps', 'heal', 'tank'],
     quests: { min: 2, spread: 2 },
     questSteps: 10,

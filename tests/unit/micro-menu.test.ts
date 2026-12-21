@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { atlasTwin, CLIENT, CONTENT, game } from './helpers/content.ts';
+import { atlasTwin, CLIENT, game } from './helpers/content.ts';
 import { CAP_OVERLAP, MICRO, WINDOWS } from '../../src/ui/menubar.ts';
 import { FRAME_K } from '../../src/ui/kit.ts';
 import { tradeButtons } from '../../src/ui/trade-buttons.ts';
-import { helpSections } from '../../src/ui/help-text.ts';
 
 /*
  * The bottom bar's micro menu (ui/menubar.ts) and the minimap's profession buttons (ui/trade-buttons.ts): the tables the buttons are laid out from.
@@ -73,14 +72,6 @@ describe('the gryphons at the bar’s ends', () => {
     expect(Math.min(...chest)).toBeGreaterThanOrEqual((width - over) * n);
     expect(Math.max(...chest)).toBeLessThanOrEqual((width - over + 1) * n);
     expect(Math.max(...lastPx.slice(0, xpRows))).toBe(width - 1);
-  });
-});
-
-describe('the Aide window’s text', () => {
-  it('describes the bar as it is: the micro menu, the bag strip and the minimap’s profession buttons, not « en bas à droite »', () => {
-    const text = helpSections(CONTENT).flatMap((s) => [s.title, ...s.parts.map((p) => `${p.head} ${p.body}`)]).join(' ');
-    expect(text).not.toContain('En bas à droite');
-    for (const word of ['Talents', 'Menu du jeu', 'Aide', 'sac à dos', 'minimap', 'Fabrication']) expect(text).toContain(word);
   });
 });
 

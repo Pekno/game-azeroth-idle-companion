@@ -319,7 +319,7 @@ export function mapFramed(app: App, f: Art): string {
     // The hero on the whole-world canvas: an image over it, pixelated (the canvas is smoothed by the screen; issue #411).
     `<img id="wmpin" class="wmhero wmpin" alt="" hidden></div>` +
     // Under the frame, the zone's flight masters and the trip to it: they were the zone detail's tallest lines, which left the list four rows at 1152.
-    `<div class="wmstrip" style="left:0;top:${f.height * k + 2}px;width:${f.width * k}px;min-height:${STRIP_H - 2}px">${app.ui.mapZoom ? `${orderStripHTML(app)}<div class="mzi mzgest"><span>Molette : zoom · Glisser : déplacer</span><b id="wmzk">×1</b></div><div class="mzi mzgest"><span>Clic sur une icône : y aller</span></div>` : ''}${flightsLine(app, selected(app))}</div>` +
+    `<div class="wmstrip" style="left:0;top:${f.height * k + 2}px;width:${f.width * k}px;min-height:${STRIP_H - 2}px">${app.ui.mapZoom ? `${orderStripHTML(app)}<div class="mzi mzgest"><span>Molette : zoom · Glisser : déplacer</span><b id="wmzk">×1</b></div><div class="mzi mzgest"><span>Clic sur une icône : un ordre (quête, monstre, auberge, vol) · Clic droit : le monde</span></div>` : ''}${flightsLine(app, selected(app))}</div>` +
     `<div class="mside" style="left:${f.width * k + 6}px;top:0;height:${f.height * k + STRIP_H}px">` +
     scrollWell('mlist', zoneList(app), `<div class="fcols mcols">${columnTabs(ZONE_COLS)}</div>`) +
     `<div class="mdiv"></div>${zoneDetail(app)}</div>`

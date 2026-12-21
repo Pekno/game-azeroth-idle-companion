@@ -1,18 +1,19 @@
 import { art, itemIcon, itemIconSide, type Art } from '../assets/index.ts';
 import type { Rect } from '../assets/types.ts';
-import { pulse } from '../fx/anim.ts';
+import { lootSpotAt } from '../render/zone-scene.ts';
 import type { LootPile, LootRow } from '../sim/loot-window.ts';
 import { frameArt, frameTitle, frameX, ringImg, setFramed, wellButton } from './frame.ts';
 import { holdOver } from './hold.ts';
-import { $, at, coins, esc, frameImg, imWhole, plural, QC } from './kit.ts';
-import { bindTip, hideTip, placeTip } from './tooltip.ts';
+import { $, at, coins, esc, frameImg, imWhole, QC } from './kit.ts';
+import { bindTip, hideTip } from './tooltip.ts';
 import type { App } from './types.ts';
-import { onLifeEnd } from './life.ts';
+import { lifeSignal, onLifeEnd } from './life.ts';
 
 /*
  * The loot window (« Butin », sim/loot-window.ts): the corpse's (or the chest's) coins and the hero's drops, one row
  * each, for CONFIG.loot.window.ms of game time (the bar at the bottom); a click takes a row, « Tout ramasser » takes them
- * all, the × (or Escape) hides it for this pile, and the purse on the HUD shows it again. When the time is up, the
+ * all, the × (or Escape) hides it for this pile, and a right click on what sparkles (the road's body, chest or node, a
+ * dungeon's fallen monsters: the pointer is the client's loot purse over it) shows it again, as the client's corpses do. When the time is up, the
  * player's « Ramassage » rule takes what is left; the pointer moving over it holds the game (ui/hold.ts). On the
  * client's loot frame: the skull in its ring, the rows on its four buttons' places (more than four: the next ones take
  * the place of those taken), the bar on its bottom band.
@@ -21,7 +22,7 @@ import { onLifeEnd } from './life.ts';
 /** The rows the frame has room for. */
 const FRAME_ROWS = 4;
 
-/** A pile held while someone lies dead (sim/loot-window.ts) counts as none: the window and the purse stay shut. */
+/** A pile held while someone lies dead (sim/loot-window.ts) counts as none: the window stays shut, the pointer plain. */
 const heldOff = (pile: LootPile | null): LootPile | null => (pile && !pile.held ? pile : null);
 
 /** The pile the window shows: there, and not hidden by the player. */
@@ -80,11 +81,10 @@ function framed(f: Art, pile: LootPile): string {
   );
 }
 
-/** The window as the pile is now (the `loot` change flag), and the purse on the HUD. */
+/** The window as the pile is now (the `loot` change flag). */
 export function renderLoot(app: App): void {
   const el = $('lootw');
   const pile = shownPile(app);
-  renderPurse(app);
   hideTip();
   if (!pile) {
     el.hidden = true;
@@ -102,14 +102,15 @@ export function renderLoot(app: App): void {
   updateLootBar(app);
 }
 
-/** Each frame: the window's bar runs down with its time (game time, so ×2 halves it). */
+/** Each frame: the window's bar runs down with its time (game time, so ×2 halves it), and the pointer wears the purse over what sparkles. */
 export function updateLootBar(app: App): void {
   const pile = heldOff(app.game.loot);
   const bar = pile ? document.querySelector<HTMLElement>('#lootw .lbar>i') : null;
   if (pile && bar) bar.style.width = `${Math.max(0, 100 - (pile.t / pile.dur) * 100)}%`;
+  $('sc').classList.toggle('loot', onLoot(app));
 }
 
-/** Escape: the window hides for this pile (the purse brings it back). True when it was showing. */
+/** Escape: the window hides for this pile (a right click on what sparkles brings it back). True when it was showing. */
 export function hideLoot(app: App): boolean {
   const pile = shownPile(app);
   if (!pile) return false;
@@ -118,39 +119,15 @@ export function hideLoot(app: App): boolean {
   return true;
 }
 
-/* ---------- the purse ---------- */
+/* ---------- the pointer over what sparkles ---------- */
 
-let purseFor = 0;
+/** The pointer on the scene, in the canvas's pixels (null: off it). */
+let over: { x: number; y: number } | null = null;
 
-/** « Butin : 2 objets et 3 pc · clic pour ouvrir ». */
-function purseTip(app: App): string {
-  const pile = heldOff(app.game.loot);
-  if (!pile) return '';
-  const items = pile.rows.reduce((s, r) => s + (r.kind === 'item' ? 1 : 0), 0);
-  const copper = pile.rows.reduce((s, r) => s + (r.kind === 'coins' ? r.copper : 0), 0);
-  const what = [items ? plural(items, 'objet') : '', copper ? coins(copper) : ''].filter(Boolean).join(' et ');
-  return `<div style="color:#fff;font-weight:700">Butin : ${esc(pile.name)}</div><div>${what} · <span style="color:var(--muted)">clic pour ouvrir</span></div>`;
-}
+/** Is the pointer on what the open pile sparkles over (the road's body, chest or node, a dungeon's fallen: render/zone-scene.ts, arena.ts)? */
+const onLoot = (app: App): boolean => !!over && !!heldOff(app.game.loot) && lootSpotAt(over.x, over.y);
 
-/**
- * The purse (the client's loot bag cursor) near the micro menu while a pile is open: it pulses when one opens; a click
- * shows the window again.
- */
-export function renderPurse(app: App): void {
-  const el = $('purse');
-  const pile = heldOff(app.game.loot);
-  el.hidden = !pile;
-  if (!pile) {
-    purseFor = 0;
-    return;
-  }
-  if (purseFor !== pile.id) {
-    purseFor = pile.id;
-    pulse(el, 1.25, 320);
-  }
-}
-
-/** The window's clicks (delegated) and its hold, the purse's click, and their tooltips. */
+/** The window's clicks (delegated) and its hold; on the scene, the pointer followed and the right click that opens the window. */
 export function bindLoot(app: App): void {
   const el = $('lootw');
   el.addEventListener('click', (e) => {
@@ -167,18 +144,22 @@ export function bindLoot(app: App): void {
     if (row) app.send({ type: 'loot', i: Number(row.dataset.lr) });
   });
   holdOver(el, () => !!shownPile(app));
-  const purse = $('purse');
-  purse.addEventListener('click', () => {
-    if (!heldOff(app.game.loot)) return;
+  const sc = $('sc') as HTMLCanvasElement;
+  const signal = lifeSignal();
+  sc.addEventListener('pointermove', (e) => {
+    const r = sc.getBoundingClientRect();
+    over = { x: ((e.clientX - r.left) * sc.width) / r.width, y: ((e.clientY - r.top) * sc.height) / r.height };
+  }, { signal });
+  sc.addEventListener('pointerleave', () => (over = null), { signal });
+  sc.addEventListener('contextmenu', (e) => {
+    if (!onLoot(app)) return;
+    e.preventDefault();
     app.ui.lootHidden = null;
     renderLoot(app);
-  });
-  purse.addEventListener('pointerenter', () => placeTip(purseTip(app), purse));
-  purse.addEventListener('pointerleave', hideTip);
-  purse.innerHTML = imWhole('purse', 33);
+  }, { signal });
 }
 
 /** A logout tears the screen down (ui/life.ts): the next game starts from a fresh page's state. */
 onLifeEnd(() => {
-  purseFor = 0;
+  over = null;
 });

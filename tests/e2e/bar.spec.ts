@@ -108,7 +108,7 @@ test('the micro menu: ten buttons, each opens its window (Talents on N too), the
   await page.keyboard.press('Escape');
   await expect(page.locator('#gamemenu')).toBeHidden();
 
-  // Aide: the how-to in thirteen sections (the last, « Conseils », is tips.spec.ts's) on the client's quest log frame, the bar as it is, closed by Escape and by its ×; no key opens it.
+  // Aide: the lessons to replay (lessons-flow.spec.ts replays one) on the client's quest log frame, closed by Escape and by its ×; no key opens it.
   await page.keyboard.press('h');
   await expect(page.locator('#wHelp')).toBeHidden();
   await page.locator('#micro .mbtn[data-w="wHelp"]').click();
@@ -116,29 +116,22 @@ test('the micro menu: ten buttons, each opens its window (Talents on N too), the
   await expect(help).toBeVisible();
   await expect(help).toHaveClass(/\bfwin\b/);
   await expect(help.locator('.ftitle')).toHaveText('Aide');
-  await expect(help.locator('.qcount')).toHaveText('Rubrique 1/13');
-  await expect(help.locator('.hr')).toHaveCount(13);
-  await expect(help.locator('.hdet .qt')).toHaveText('Débuter');
-  await expect(help.locator('.hdet')).toContainText('La barre d’action');
-  await expect(help.locator('.hdet')).toContainText('Talents (N)');
-  await expect(help).not.toContainText('En bas à droite');
-  // « Précédente » is greyed on the first section; a row picks its section, « Suivante » steps on, and the window reopens on the pick.
-  await expect(help.locator('[data-hstep="-1"]')).toHaveCount(0);
+  await expect(help.locator('.qcount')).toHaveText(/^Leçon 1\/\d+$/);
+  await expect(help.locator('.hth')).toHaveText(['La route', 'Le héros', 'La carte et la ville', 'À plusieurs', 'La guilde']);
+  await expect(help.locator('.hr.on')).toHaveCount(1);
+  await expect(help.locator('.hdet .qt')).toHaveText(await help.locator('.hr.on .qn').innerText());
+  await expect(help.locator('[data-hplay]')).toHaveText('Rejouer');
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/31-aide.png` });
+  // A row picks its lesson, and the window reopens on the pick.
   await help.locator('.hr').nth(6).click();
-  await expect(help.locator('.hdet .qt')).toHaveText('Groupes et donjons');
-  await expect(help.locator('.qcount')).toHaveText('Rubrique 7/13');
+  await expect(help.locator('.qcount')).toHaveText(/^Leçon 7\/\d+$/);
   await expect(help.locator('.hr.on')).toHaveCount(1);
-  await help.locator('[data-hstep="1"]').click();
-  await expect(help.locator('.hdet .qt')).toHaveText('La guilde');
-  await expect(help.locator('.hdet')).toContainText('Exemple :');
-  await page.mouse.move(5, 5);
-  await page.screenshot({ path: `${SHOTS}/31-aide-guilde.png` });
+  const pick = await help.locator('.hdet .qt').innerText();
   await page.keyboard.press('Escape');
   await expect(help).toBeHidden();
   await page.locator('#micro .mbtn[data-w="wHelp"]').click();
-  await expect(help.locator('.hdet .qt')).toHaveText('La guilde');
+  await expect(help.locator('.hdet .qt')).toHaveText(pick);
   await help.locator('[data-close="wHelp"]').first().click();
   await expect(help).toBeHidden();
 

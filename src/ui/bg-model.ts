@@ -53,13 +53,17 @@ export function bgRows(g: Game): BgRow[] {
       name: b.name,
       levels: `niv. ${b.minLevel}-${b.maxLevel}`,
       teams: `${b.maxPlayers} contre ${b.maxPlayers}`,
-      sub: `tranche ${bgBracketRange(g, b)} · attente ${bgWaitText()}`,
+      sub: g.player.level < b.minLevel ? `niveau ${b.minLevel} requis` : `tranche ${bgBracketRange(g, b)} · attente ${bgWaitText()}`,
     }));
 }
 
 /** « Ta tranche : niveaux 20-29 », for the selected battleground `bg` (its own bracket: « niveaux 51-60 » at Alterac Valley), else the hero's. */
-export const bgBracketText = (g: Game, bg?: string): string =>
-  `Ta tranche : niveaux ${bgBracketRange(g, bg ? g.content.pvp?.battlegrounds.find((b) => b.id === bg) : undefined)}`;
+export function bgBracketText(g: Game, bg?: string): string {
+  const def = bg ? g.content.pvp?.battlegrounds.find((b) => b.id === bg) : undefined;
+  // A battleground the hero cannot enter has no bracket of his: it says its level.
+  if (def && g.player.level < def.minLevel) return `Niveau ${def.minLevel} requis`;
+  return `Ta tranche : niveaux ${bgBracketRange(g, def)}`;
+}
 
 /** The night's strip line (« Soirée JcJ · match 3 · fin 00:00 », « … · en file · … » between two matches), or null with no night on. */
 export function bgNightLine(g: Game): string | null {

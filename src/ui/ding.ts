@@ -55,7 +55,8 @@ export function showDing(level: number, gains: LevelGains, cls = '', teaches: Le
         { opacity: 0, transform: 'scale(1.35)', filter: 'brightness(2.4)' },
         { opacity: 1, transform: 'scale(.97)', filter: 'brightness(1.5)', offset: 0.07 },
         { opacity: 1, transform: 'none', filter: 'none', offset: 0.12 },
-        { opacity: 1, offset: 0.85 },
+        // (Still while it holds: without a transform here it slid up all along, its rows moving under the pointer.)
+        { opacity: 1, transform: 'none', offset: 0.85 },
         { opacity: 0, transform: 'translateY(-6px)' },
       ],
       { duration: hold, easing: 'ease-out', fill: 'forwards' },
@@ -72,8 +73,13 @@ export function showDing(level: number, gains: LevelGains, cls = '', teaches: Le
   $('xpbar').animate([{ filter: 'brightness(2.6) sepia(1) saturate(3) hue-rotate(-15deg)' }, { filter: 'none' }], { duration: 1200, easing: 'ease-out' });
 }
 
-/** The pointer over a new spell keeps the banner on screen (its animations pause) until it leaves. */
+/**
+ * The pointer over a new spell keeps the banner on screen (its animations pause) until it leaves. Once faded the banner
+ * is emptied: its rows, unseen, still took the pointer (a click meant for the window under them, their tooltip on a
+ * hover, and a leave that played the whole banner again).
+ */
 function holdUnderPointer(el: HTMLElement): void {
+  playing[0]!.onfinish = () => el.replaceChildren();
   for (const row of el.querySelectorAll('.dsp')) {
     row.addEventListener('pointerenter', () => playing.forEach((a) => a.pause()));
     row.addEventListener('pointerleave', () => playing.forEach((a) => a.play()));

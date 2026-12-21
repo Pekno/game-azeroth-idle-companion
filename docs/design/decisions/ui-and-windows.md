@@ -181,6 +181,7 @@ Part of the design docs (docs/design.md).
 - The « Aide » window is on the client's quest log frame: its 13 sections are the list (Débuter, Les sorties, La ville, Le combat, Les quêtes, Butin et sacs, Groupes et donjons, La guilde, Métiers, Le niveau 60, Ton absence, Où trouver quoi, Conseils), the picked one's page on the parchment with its sub-titles and at least one example, « Précédente », « Suivante » and « Fermer » in the wells.
   Every number it quotes is read from `CONFIG` or the world, never typed in the text (a unit test refuses a digit in its strings).
   The client's own HelpFrame (a retail-era support box, dark) and the guild frame's list and pane were set aside.
+  Superseded on 20 Dec 2026: the frame stays, the sections of text go, and the window lists the lessons to replay (below).
   15 Nov 2026 (issue #110, built).
 - A right click on a bag item equips, uses or learns it (it sells while the innkeeper's window is open); a right click on the potion drinks it.
   13 Nov 2026 (issues #101 and #104, built). The left-click box stays until the owner decides (#102).
@@ -216,14 +217,28 @@ Part of the design docs (docs/design.md).
   This departs from the client, whose tutorials never block, and reverses the spec's « a tip never pauses ». It rests on the owner's word (spike 161-3): an idle hero would otherwise fight through the lesson.
   A modal opens only with the tab visible and the player present, and closes as « Compris » when the tab hides or no input comes for 3 minutes, so a forgotten tab never freezes the hero.
   Why: the lesson is read before the hero moves on; the guards keep an idle game idle. 2 Dec 2026 (issue #161).
+  Superseded on 20 Dec 2026: every lesson is an animated tour that holds the game, with the same guards (below).
 - Window hints and chat lines never pause: the first time one of 8 windows opens, a bubble outside its frame points at one control; the other first times are one gold chat line.
   Why: only three moments are worth a stop; the rest must not interrupt the idle pace. 2 Dec 2026 (issue #161).
+  Superseded on 20 Dec 2026: the bubbles and the chat lines are gone, a window's first opening plays its lesson (below).
 - Tips are seen per player (on the roster, `tipsSeen`), not per hero, and the first hero follows the same rule as the next ones. A departure from the client, which tutors each character. They are read again, switched off and reset in Aide › « Conseils » only.
   Why: the player learns the interface once; a second hero is not taught the bars again. 2 Dec 2026 (issue #161).
 - A tip is no sim event: the UI derives the moments from the events it already drains, and the journal and replays are untouched.
   Why: the tips teach the interface and must never move a seed. 2 Dec 2026 (issue #161).
 - No « show less at the start » interface: tips only, the micro-menu stays whole (the 10 Nov 2026 decision stands).
   Why: it would go against that decision and needs the owner's word. 2 Dec 2026 (issue #161).
+  Reversed on 20 Dec 2026, on the owner's word: the screen grows with the hero (below).
+- The game is taught by lessons: an animated tour on the real controls (the screen dimmed, the control lit, a hand showing the gesture, a text bubble), seen once per player, the game held while it plays, always skippable. The three kinds of tips of issue #161 are gone, and there is a lesson for everything a player does, the guild's management, its calendar and its recruitment included.
+  The owner, 2026-12-20: « I want a text with highlights and darked background with a fake cursor animation … premium, refined … but you're allowed to skip it »; after the prototype's playtest: « there should be no questions on how to do things from the sonnet testers. Even guild management, event planning, recruitment ».
+  A lesson is a demonstration, never a command: it sends nothing to the sim, and what it opens it closes. `docs/ui/tips.md`. 20 Dec 2026 (issue #553).
+- The screen grows with the hero: a micro-menu button, a Town tab or a part of the tracker the hero has no use for yet is hidden, not greyed, and appears at its level, one at a time and named.
+  The owner, 2026-12-20: « you should introduce things step by step, even if we need to hide menues to "lighten" the load for the user. For instance in the first few levels, remove some tabs from the town »; asked hidden or greyed, he chose hidden, then revealed, with the schedule: Fournitures and Métiers at level 5; Talents, the finder, the guild, Registre, Intendant and Mannequin at 10; Émissaire at 20; Écuries at 40.
+  The UI's alone: the sim opens and plays everything as before. This reverses « no show less at the start » above and issue #161's « a tip explains and never hides or locks a mechanic ». 20 Dec 2026 (issue #553).
+- The loot purse is the pointer, not a button: over what sparkles (a body, a chest or a node on the road, a dungeon's fallen monsters) the pointer becomes the client's loot purse, and a right click there opens the loot window again; the purse button by the micro menu is gone.
+  In a dungeon the fight's side view stays while the hero's share waits in the loot window, so its fallen are there to sparkle (the owner, 2026-12-21: « add the sparkles and right click in dungeons mobs too »).
+  The owner, 2026-12-21: « remove the "bourse" button, and instead allow the user to change the cursor when hovering a dead and not yet loot mob (when the sparkles appear) to the "bourse" icon, and having right click on it be the shortcut to open the loot window ». `docs/ui/windows.md`. 21 Dec 2026 (issue #553).
+- Aide replays the lessons: on the same frame, the lessons by theme, « Rejouer » playing the picked one on the real controls and « Tout revoir » forgetting what was seen.
+  The owner, 2026-12-20: « opening the "Aide" menu should rather "replay" the onboarding than the current wall of text ». 20 Dec 2026 (issue #553).
 - Dropdowns are the client's UIDropDownMenu, never the browser's `<select>` (the owner, 2026-12-15, #418: « Dropdown UI component need to be stylized as proper WoW UI, not regular web components »); the workshop keeps its own.
   An open list stays open while its box's id, options and value hold, and closes without a pick otherwise (the Game Designer, autopilot, #418, replacing « a re-render closes it »); a list over 10 rows scrolls in a 10-row window.
   Why: windows re-render all the time, and a list that closed under the mouse would be a bug.

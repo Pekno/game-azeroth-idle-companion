@@ -1,96 +1,74 @@
 import { art, artTinted, type Art } from '../assets/index.ts';
 import { frameClose, frameTitle, ringImg, scrollPart, syncBars, wellButton } from './frame.ts';
 import { at, cbx, CON_COLOR, esc, frameImg } from './kit.ts';
-import { helpSections, type HelpSection } from './help-text.ts';
-import { HINT_TIPS, LINE_TIPS, MODAL_TIPS, TIP_IDS, type TipId } from '../save/sanitize/tips.ts';
+import { TIP_IDS, type TipId } from '../save/sanitize/tips.ts';
 import { setTips } from '../save/storage.ts';
-import { hideHint } from './tip-hints.ts';
-import { tipTexts, type TipText } from './tip-text.ts';
+import { LESSONS, THEMES } from './lessons/index.ts';
 import type { App } from './types.ts';
 
 /*
- * The « Aide » window (the micro menu's last button, no key): the game's how-to in thirteen sections, on the client's quest log frame as
- * the quest log is: the client's « ? » in the ring, « Rubriques » on the sort tab and « Rubrique n/13 » beside it, the sections as the
- * list's rows (the game's highlight on the picked one, like a quest's), the picked section's page on the parchment (its title and sub-titles in
- * the quest log's lettering, its « Exemple : … » paragraphs), « Précédente » / « Suivante » / « Fermer » in the three wells. The text is
- * ui/help-text.ts; the picked section is kept in the UI state (`helpSel`, not saved) and the window reopens on it. Escape and the × close
- * it like the other windows.
+ * The « Aide » window (the micro menu's last button, no key): the lessons again (the owner, 2026-12-20: « opening Aide should
+ * replay the onboarding rather than a wall of text »). On the client's quest log frame as the quest log is: the client's « ? »
+ * in the ring, « Leçons » on the sort tab and « Leçon n/N » beside it, the lessons as the list's rows under their theme (yellow:
+ * not seen yet; green: seen; grey: not open to this hero yet), the picked one's page on the parchment (what it teaches, in a
+ * sentence or two, and where it stands), « Rejouer » / « Tout revoir » / « Fermer » in the three wells. « Rejouer » closes the
+ * window, plays the lesson on the real controls (ui/lessons/play.ts) and opens the window again. The picked lesson is kept in
+ * the UI state (`helpSel`, not saved). Escape and the × close it like the other windows.
  */
 
-/** The rows' color: the quest log's yellow (an even match), lit white on the picked one as the quest log does. */
-const ROW_COLOR = CON_COLOR.yellow;
-
-/** The section picked (the UI state's, kept inside the list). */
-function picked(app: App, n: number): number {
-  return Math.min(Math.max(app.ui.helpSel ?? 0, 0), n - 1);
+/** The lesson picked (the UI state's, kept inside the list). */
+function picked(app: App): number {
+  return Math.min(Math.max(app.ui.helpSel ?? 0, 0), TIP_IDS.length - 1);
 }
 
-/** A section's page: its title, then each part under its sub-title; « Exemple : » is lit in the parchment's red. */
-function pageHTML(s: HelpSection, tips?: string): string {
-  if (s.kind === 'tips' && tips !== undefined) return `<div class="qt">${esc(s.title)}</div>` + tips;
-  const paras = (text: string): string =>
-    text
-      .split('\n')
-      .map((line) => (line.startsWith('Exemple : ') ? `<p class="hex"><b class="hexb">Exemple :</b> ${esc(line.slice('Exemple : '.length))}</p>` : `<p>${esc(line)}</p>`))
-      .join('');
-  return `<div class="qt">${esc(s.title)}</div>` + s.parts.map((p) => (p.head ? `<div class="qhd">${esc(p.head)}</div>` : '') + paras(p.body)).join('');
-}
+/** Why the lesson cannot be replayed for this hero now, '' when it can. */
+const lockOf = (app: App, id: TipId): string => LESSONS[id].locked?.(app) ?? '';
 
-/** The « Conseils » page: the switch and the reset, then every tip by kind, the unseen ones dimmed. */
-export function tipsPage(texts: Record<TipId, TipText>, seen: ReadonlySet<string>, off: boolean): string {
-  const group = (head: string, ids: readonly TipId[]): string =>
-    `<div class="qhd">${esc(head)}</div>` +
-    ids
-      .map((id) => {
-        const t = texts[id];
-        const un = !seen.has(id);
-        return `<div class="tipi${un ? ' tipun' : ''}"><p><b>${esc(t.title)}</b>${un ? ' (pas encore vu)' : ''}</p>` +
-          t.body.split('\n').map((l) => `<p>${esc(l)}</p>`).join('') + '</div>';
-      })
-      .join('');
+/** The picked lesson's page: its title, what it teaches, where it stands, then the box that plays the lessons at their moment. */
+export function pageHTML(app: App, id: TipId): string {
+  const l = LESSONS[id];
+  const lock = lockOf(app, id);
+  const state = lock ? `Pas encore ouverte à ton héros : ${lock.charAt(0).toLowerCase()}${lock.slice(1)}.` : app.tips.seen.has(id) ? 'Déjà vue. « Rejouer » la montre à nouveau.' : 'Pas encore vue : elle se jouera à son moment, ou tout de suite avec « Rejouer ».';
   return (
-    `<div class="rline dr tipsw" id="tipsOn" role="checkbox" aria-checked="${!off}">${cbx(!off)}<span>Afficher les conseils</span></div>` +
-    `<button class="btn tiprs" data-tipreset>Réinitialiser les conseils</button>` +
-    group('Au moment clé', MODAL_TIPS) +
-    group('Dans le fil de discussion', LINE_TIPS) +
-    group('Dans les fenêtres', HINT_TIPS)
+    `<div class="qt">${esc(l.title)}</div>` +
+    l.about.split('\n').map((p) => `<p>${esc(p)}</p>`).join('') +
+    `<p class="hst">${esc(state)}</p>` +
+    `<div class="rline dr tipsw" id="tipsOn" role="checkbox" aria-checked="${!app.tips.off}" title="Décoché : plus aucune leçon ne se joue seule, et tout l’écran est là dès le début (les boutons et les onglets ne viennent plus un à un).">${cbx(!app.tips.off)}<span>Jouer les leçons à leur moment</span></div>`
   );
 }
 
-/** The list's rows: one button a section, lit by the game's highlight when picked or under the mouse (the quest log's `.qr`). */
-function listHTML(sections: readonly HelpSection[], sel: number, seen: ReadonlySet<string>): string {
-  const hl = artTinted('questHighlight', ROW_COLOR);
-  return sections
-    .map((s, i) => {
-      const name = s.kind === 'tips' ? `${s.title} (${seen.size}/${TIP_IDS.length})` : s.title;
-      return (
-        `<button class="qr hr${i === sel ? ' on' : ''}" data-hsel="${i}" style="--c:${ROW_COLOR}" title="${esc(name)}"${i === sel ? ' aria-current="true"' : ''}>` +
-        `<img class="qhl" src="${hl}" alt=""><span class="qn">${esc(name)}</span></button>`
-      );
-    })
-    .join('');
+/** The list's rows: a header a theme, then one button a lesson, lit by the game's highlight when picked or under the mouse (the quest log's `.qr`). */
+function listHTML(app: App, sel: number): string {
+  const row = (id: TipId): string => {
+    const i = TIP_IDS.indexOf(id);
+    const color = lockOf(app, id) ? CON_COLOR.gray : app.tips.seen.has(id) ? CON_COLOR.green : CON_COLOR.yellow;
+    const name = LESSONS[id].title;
+    return (
+      `<button class="qr hr${i === sel ? ' on' : ''}" data-hsel="${i}" style="--c:${color}" title="${esc(name)}"${i === sel ? ' aria-current="true"' : ''}>` +
+      `<img class="qhl" src="${artTinted('questHighlight', color)}" alt=""><span class="qn">${esc(name)}</span></button>`
+    );
+  };
+  return THEMES.map(([title, ids]) => `<div class="qh hth">${esc(title)}</div>` + ids.map(row).join('')).join('');
 }
 
 /** The window's HTML for its frame (ui/windows.ts renderWin). */
 export function helpFramed(app: App, f: Art): string {
   const A = f.areas;
-  const sections = helpSections(app.game.content);
-  const sel = picked(app, sections.length);
+  const sel = picked(app);
+  const id = TIP_IDS[sel];
   const tab = art('questTab');
-  const first = sel === 0;
-  const last = sel === sections.length - 1;
   return (
     ringImg(art('questReward').url, A.portrait) +
     frameImg(f) +
     frameTitle(A.title, 'Aide') +
     frameClose('wHelp', A.close) +
     `<img class="qtabi" src="${tab.url}" alt="" style="${at([A.tab[0], A.tab[1], tab.width, tab.height])}">` +
-    `<div class="htab" style="${at(A.tab)}">Rubriques</div>` +
-    `<div class="qcount" style="${at(A.count)}">Rubrique ${sel + 1}/${sections.length}</div>` +
-    scrollPart('hlist', A.list, A.listBar, listHTML(sections, sel, app.tips.seen)) +
-    scrollPart('hdet', A.detail, A.detailBar, pageHTML(sections[sel], tipsPage(tipTexts(app.game.content), app.tips.seen, app.tips.off))) +
-    wellButton(A.button1, 'Précédente', 'data-hstep="-1"', first ? 'C’est la première rubrique.' : '') +
-    wellButton(A.button2, 'Suivante', 'data-hstep="1"', last ? 'C’est la dernière rubrique.' : '') +
+    `<div class="htab" style="${at(A.tab)}">Leçons</div>` +
+    `<div class="qcount" style="${at(A.count)}">Leçon ${sel + 1}/${TIP_IDS.length}</div>` +
+    scrollPart('hlist', A.list, A.listBar, listHTML(app, sel)) +
+    scrollPart('hdet', A.detail, A.detailBar, pageHTML(app, id)) +
+    wellButton(A.button1, 'Rejouer', 'data-hplay', lockOf(app, id), 'Joue cette leçon maintenant, sur les vrais boutons.') +
+    wellButton(A.button2, 'Tout revoir', 'data-tipreset', '', 'Oublie les leçons vues : chacune se rejoue à son moment.') +
     wellButton(A.button3, 'Fermer', 'data-close="wHelp"')
   );
 }
@@ -105,31 +83,35 @@ function showRow(el: HTMLElement): void {
 }
 
 /**
- * The window's clicks (ui/windows.ts renderWin, after each draw): a row picks its section, « Précédente » and « Suivante » step through them;
- * the page then starts from its top and the list brings the row into view. `redraw` draws the window again.
+ * The window's clicks (ui/windows.ts renderWin, after each draw): a row picks its lesson, a double click or « Rejouer » plays
+ * it (`replay`: the window closes for it and comes back), « Tout revoir » forgets what was seen, the box switches the lessons'
+ * own moments off. `redraw` draws the window again.
  */
-export function bindHelp(app: App, el: HTMLElement, redraw: () => void): void {
-  const n = helpSections(app.game.content).length;
+export function bindHelp(app: App, el: HTMLElement, redraw: () => void, replay: (id: TipId) => void): void {
   const pick = (i: number): void => {
-    app.ui.helpSel = Math.min(Math.max(i, 0), n - 1);
+    app.ui.helpSel = Math.min(Math.max(i, 0), TIP_IDS.length - 1);
     redraw();
     const page = el.querySelector<HTMLElement>('.qscroll.hdet');
     if (page) page.scrollTop = 0;
     showRow(el);
     syncBars(el);
   };
-  el.querySelectorAll<HTMLElement>('[data-hsel]').forEach((b) => b.addEventListener('click', () => pick(Number(b.dataset.hsel))));
-  el.querySelectorAll<HTMLElement>('[data-hstep]').forEach((b) => b.addEventListener('click', () => pick(picked(app, n) + Number(b.dataset.hstep))));
+  const play = (i: number): void => {
+    const id = TIP_IDS[i];
+    if (id && !lockOf(app, id)) replay(id);
+  };
+  el.querySelectorAll<HTMLElement>('[data-hsel]').forEach((b) => {
+    b.addEventListener('click', () => pick(Number(b.dataset.hsel)));
+    b.addEventListener('dblclick', () => play(Number(b.dataset.hsel)));
+  });
+  el.querySelector<HTMLElement>('[data-hplay]')?.addEventListener('click', () => play(picked(app)));
   el.querySelector<HTMLElement>('#tipsOn')?.addEventListener('click', () => {
-    const on = el.querySelector('#tipsOn')?.getAttribute('aria-checked') !== 'true';
-    app.tips.off = !on;
-    if (!on) hideHint();
+    app.tips.off = el.querySelector('#tipsOn')?.getAttribute('aria-checked') === 'true';
     setTips([...app.tips.seen], app.tips.off, app.game.content);
     redraw();
   });
   el.querySelector<HTMLElement>('[data-tipreset]')?.addEventListener('click', () => {
     app.tips.seen.clear();
-    app.tips.due.length = 0;
     setTips([], app.tips.off, app.game.content);
     redraw();
   });

@@ -30,9 +30,10 @@ import { onScreenResize, screenH, screenW } from './screen.ts';
 import { cooldownOf } from './spell-text.ts';
 import { bagCooldowns, sweepEl } from './sweep.ts';
 import type { App, WinId } from './types.ts';
-import { talentsLocked, talentStart } from '../save/sanitize/tips.ts';
 import { bagSlotCell, hookTips } from './windows.ts';
 import { onLifeEnd } from './life.ts';
+import { playTour } from './tour.ts';
+import { gainedAway, winShown } from './unlocks.ts';
 
 /*
  * The bottom of the screen, the client's main menu bar: the action bar's 12 slots (the hero's rotation: slots 1 to 10 show only
@@ -355,8 +356,8 @@ export const WINDOWS: Array<[id: WinId, label: string, key: string]> = [
 ];
 
 /**
- * The Talents button: locked (greyed, no badge, a title saying from which level it opens) below the world's first talent level,
- * then the free points as a gold number in its corner while there are some (and none for a world without trees).
+ * The Talents button (not on the bar below the world's first talent level, ui/unlocks.ts): the free points as a gold number in
+ * its corner while there are some (and none for a world without trees).
  */
 function talentBadge(app: App): void {
   const b = document.querySelector<HTMLElement>('.mbtn[data-w="wTalent"]');
@@ -364,14 +365,6 @@ function talentBadge(app: App): void {
   const g = app.game;
   const n = freePoints(g.content, g.player.level, g.player.talents);
   let d = b.querySelector<HTMLElement>('.mbadge');
-  const locked = talentsLocked(g.content, g.player.level);
-  b.classList.toggle('locked', locked);
-  b.setAttribute('aria-disabled', String(locked));
-  if (locked) {
-    d?.remove();
-    b.title = `Talents (N) : débloqués au niveau ${talentStart(g.content)}`;
-    return;
-  }
   if (!n) {
     d?.remove();
     b.title = 'Talents (N)';
@@ -386,8 +379,85 @@ function talentBadge(app: App): void {
   b.title = `Talents (N) : ${n} point${n > 1 ? 's' : ''} à dépenser`;
 }
 
+/** The micro menu's place on the bar (initMenuBar sets it) and the buttons drawn on it (null: none yet). */
+let microLay: { panelW: number; barH: number } | null = null;
+let microKey: string | null = null;
+/** The buttons shown so far (null before the first draw, which shows every unlocked one), and those that appeared in play and were not opened yet: they glow. */
+let revealed: Set<MicroId> | null = null;
+/** The level the hero had before the absence this page caught up (null: none). */
+let leftAt: number | null = null;
+const freshMicro = new Set<MicroId>();
+
+/** What a button says of itself when it appears, after its name. */
+const REVEAL: Partial<Record<MicroId, string>> = {
+  wTalent: 'un point à placer à chaque niveau',
+  wAch: 'ce que ton héros a accompli',
+  wLfg: 'donjons et champs de bataille, à plusieurs',
+  wGuild: 'ta guilde et ses membres',
+};
+
+/** The buttons the hero has unlocked (ui/unlocks.ts). */
+const unlocked = (app: App): typeof MICRO => MICRO.filter(([id]) => id === 'menu' || winShown(app.game, id, app.tips));
+
+/**
+ * The micro buttons that are there now, at the client's pitch from the left, the later ones closing ranks as the client's do.
+ * One unlocked in play is not drawn until its turn comes (`revealNext`): they appear one at a time.
+ */
+export function renderMicro(app: App): void {
+  if (!microLay) return;
+  const can = unlocked(app);
+  // What the hero has when the page starts is simply there, but for a window whose level came while the player was away: that one waits for its turn.
+  revealed ??= new Set(can.filter(([id]) => app.tips.off || id === 'menu' || !gainedAway(app.game, id, leftAt)).map(([id]) => id));
+  // A window opened (by its key, before its button appeared) needs no ceremony, and one opened glows no more.
+  const open = app.ui.win;
+  if (open && can.some(([id]) => id === open)) {
+    revealed.add(open);
+    freshMicro.delete(open);
+  }
+  const shown = can.filter(([id]) => revealed!.has(id));
+  const key = shown.map(([id]) => (freshMicro.has(id) ? `${id}*` : id)).join('|');
+  if (key === microKey) return;
+  microKey = key;
+  const { panelW, barH } = microLay;
+  const panel = art('microBar');
+  const w = art('micro:wChar').width * FRAME_K;
+  const pitch = Math.min(w - FRAME_K, Math.floor((panelW - 2 * 3 - w) / (MICRO.length - 1)));
+  let x = Math.floor((panelW - (w + pitch * (MICRO.length - 1))) / 2);
+  let html = pic(panel, 0, barH - panel.height * FRAME_K);
+  for (const m of shown) {
+    html += microButton(app, m, x, barH);
+    x += pitch;
+  }
+  const mi = $('micro');
+  mi.innerHTML = html;
+  for (const id of freshMicro) mi.querySelector(`[data-w="${id}"]`)?.classList.add('fresh');
+}
+
+/**
+ * A button unlocked and not shown yet appears. `named`: the screen dims round it and one bubble says what it is, the game
+ * held until « Compris » (then `named()`); it glows until its window opens (ui/app.ts spaces them: one at a time, at a
+ * calm moment, away from a lesson). Null: it is simply there. False when none waits.
+ */
+export function revealNext(app: App, named: (() => void) | null): boolean {
+  if (!microLay || !revealed) return false;
+  // In the bar's order, but the guild last: at their level the finder (the first dungeon) is the one a hero has a use for at once.
+  const waits = unlocked(app).filter(([id]) => !revealed!.has(id));
+  const next = waits.find(([id]) => id !== 'wGuild') ?? waits[0];
+  if (!next) return false;
+  const [id, label, key] = next;
+  revealed.add(id);
+  if (named) freshMicro.add(id);
+  renderMicro(app);
+  const el = $('micro').querySelector(`[data-w="${id}"]`);
+  // (A small bubble over the button, gone at the next click, went unseen by a tester: this one waits to be read.)
+  const text = `*${label}*${key ? ` (${key})` : ''}${REVEAL[id] ? ` : ${REVEAL[id]}.` : ''}`;
+  if (named && !(el && playTour($('screen'), { title: 'Nouveau', steps: [{ lit: [() => el], text }] }, named))) named();
+  return true;
+}
+
 /** Red dot on the bag when an upgrade is waiting in it. */
 export function microDots(app: App): void {
+  renderMicro(app);
   talentBadge(app);
   const b = document.querySelector('.bagpack');
   if (!b) return;
@@ -552,7 +622,8 @@ function microButton(app: App, [id, label, key]: (typeof MICRO)[number], x: numb
  * the loot rolls, the bag, the speed buttons) reads its height (chatFloor, --hud-bottom); the outing bar, the XP
  * bar's right end and width (--xp-right, --xp-w).
  */
-export function initMenuBar(app: App): void {
+export function initMenuBar(app: App, left: number | null = null): void {
+  leftAt = left;
   const bar = frameArt('actionBar');
   const panel = art('microBar');
   const strip = frameArt('bagStrip');
@@ -590,15 +661,9 @@ export function initMenuBar(app: App): void {
   // client's own pitch; a pixel more when the panel is that tight).
   const mi = $('micro');
   mi.style.cssText = `left:${barW}px;top:${xpH}px;width:${panelAll}px;height:${barH}px`;
-  const w = art('micro:wChar').width * k;
-  const pitch = Math.min(w - FRAME_K, Math.floor((panelW - 2 * 3 - w) / (MICRO.length - 1)));
-  let x = Math.floor((panelW - (w + pitch * (MICRO.length - 1))) / 2);
-  let html = pic(panel, 0, barH - panel.height * k);
-  for (const m of MICRO) {
-    html += microButton(app, m, x, barH);
-    x += pitch;
-  }
-  mi.innerHTML = html;
+  microLay = { panelW, barH };
+  microKey = null;
+  renderMicro(app);
 
   // The bag strip, at the bar's right end (renderBagStrip fills it).
   stripTop = barH - strip.height * k;
@@ -652,4 +717,9 @@ onLifeEnd(() => {
   sweeping = false;
   looks = [];
   stripKey = '';
+  microLay = null;
+  microKey = null;
+  revealed = null;
+  leftAt = null;
+  freshMicro.clear();
 });
