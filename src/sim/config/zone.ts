@@ -44,6 +44,9 @@ export const zone = {
    * of enemy players is planned; the cautious pick (skip, or go around) is taken when nobody answers. The non-default pick plays the node as before: no multiplier.
    * Budget: none in the first `leadMs`, then 1 per `everyMs` of outing (`max` at most), `gapMs` apart: moments stay events, not noise.
    * `timerMs`: game time before the default is taken (a rare or a node is a small choice, a camp or an elite pack a bigger one).
+   * Wave 2 (issue #532): `help` a stranger under attack, `giver` a quest giver near the path, `hurt` a fight reached hurt or low on mana, each with its own timer.
+   * `giverYd`: how far from the walk a giver's spot may lie to be offered (the reach of a quest hub, `walk.hubRadius`). `hurt`: the shares of the hero's max life
+   * and mana below which he arrives hurt (starting values, no healer in the group).
    * Camp: `pvpAroundMs` the way around costs, `pvpWaitMs` « Attendre » waits, `pvpLeave` the chance the players left by then.
    * `risk`: the pips, as fractions of `objectives.maxCost` (up to `low` is 1 pip, up to `mid` is 2, above is 3).
    * `bot`: the balance bot that answers well takes a pick whose XP per second added is `ratio` times the hero's own rate, at `maxRisk` pips or less,
@@ -54,7 +57,9 @@ export const zone = {
     everyMs: 360_000,
     max: 3,
     gapMs: 90_000,
-    timerMs: { rare: 8000, node: 8000, camp: 10_000, pack: 10_000 },
+    timerMs: { rare: 8000, node: 8000, camp: 10_000, pack: 10_000, help: 10_000, giver: 8000, hurt: 8000 },
+    giverYd: 60,
+    hurt: { life: 0.6, mana: 0.5 },
     pvpAroundMs: 40_000,
     pvpWaitMs: 30_000,
     pvpLeave: 0.5,
