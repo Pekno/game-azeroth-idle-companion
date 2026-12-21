@@ -307,10 +307,17 @@ export function trainSpell(g: Game, id: number): boolean {
 }
 
 /**
- * Spells wait (issue #502): « Apprendre automatiquement » is on and a rank is learnable and the purse pays it (the test `autoTrain`'s first
- * rank passes). The hero then ends his outing at the nearest town that has his class trainer. No other gate: Classic's own condition.
+ * Spells wait (issues #502, #522): « Apprendre automatiquement » is on and the purse pays every rank `learnable` lists (one rank a line:
+ * a rank opens the next of its line only once learned), or pays a rank of a line on the bar. The hero then ends his outing at the nearest
+ * town that has his class trainer; otherwise he buys at the next night spent in a town that has it.
  */
-export const trainWaits = (g: Game): boolean => g.settings.autoTrain && learnable(g).some((l) => l.price <= g.player.gold);
+export const trainWaits = (g: Game): boolean => {
+  if (!g.settings.autoTrain) return false;
+  const list = learnable(g);
+  if (list.reduce((sum, l) => sum + l.price, 0) <= g.player.gold && list.length) return true;
+  const bar = playedBar(g);
+  return list.some((l) => l.price <= g.player.gold && bar.includes(l.line.line));
+};
 
 /** What the night's training did: the ranks learned, the copper spent, and whether the gold ran out before the list did. */
 export interface TrainResult {
@@ -322,18 +329,22 @@ export interface TrainResult {
 /**
  * The night's training (« Apprendre automatiquement »): every learnable rank in level order, as far as the gold goes (a
  * rank opens the next of its line, which comes in its turn); one line names them. It stops at the first rank the gold
- * doesn't pay.
+ * doesn't pay. A purse short of the whole list buys the ranks of the bar's lines first.
  */
 export function autoTrain(g: Game): TrainResult {
   const res: TrainResult = { trained: [], spent: 0, short: false };
   if (!g.settings.autoTrain) return res;
   const learned: string[] = [];
-  let short: Learnable | null = null;
+  let shortOf: Learnable | null = null;
   for (;;) {
-    const next = learnable(g)[0];
+    // A purse short of the whole list buys the bar's ranks first (the trip was made for them); one that covers it keeps the level order.
+    const list = learnable(g);
+    const bar = playedBar(g);
+    const poor = list.reduce((sum, l) => sum + l.price, 0) > g.player.gold;
+    const next = (poor && list.find((l) => l.price <= g.player.gold && bar.includes(l.line.line))) || list[0];
     if (!next) break;
     if (next.price > g.player.gold) {
-      short = next;
+      shortOf = next;
       break;
     }
     learn(g, next);
@@ -345,9 +356,9 @@ export function autoTrain(g: Game): TrainResult {
     g.say(`Le ${trainerName(g.player.cls)} t’enseigne : ${learned.join(', ')} (${money(res.spent)}).`, 'gold', 'loot');
     g.touch('save', 'hud');
   }
-  if (short) {
+  if (shortOf) {
     res.short = true;
-    g.say(`Pas assez d’or pour apprendre ${rankText(short)} : ${money(short.price)}.`, 'orange');
+    g.say(`Pas assez d’or pour apprendre ${rankText(shortOf)} : ${money(shortOf.price)}.`, 'orange');
   }
   return res;
 }

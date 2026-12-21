@@ -38,6 +38,7 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
+    // Re-recorded on 2026-12-21 on the trip to the trainer (issue #522: only when the gold covers every rank waiting, or a rank of a line on the bar), the old record being: 0b6e95dc6956f1a291bbe78d7fed06d8f83cdf70.
     // Re-recorded on 2026-12-19 on the road moments (issue #482 step 4: the pilot takes each frame's default the tick it opens, a rare, a node, an elite met or a camp being passed unplayed), the old record being: 9f4df6be19bf2ced7b63ddfdeaac28a8f39b5e27.
     // Re-recorded on 2026-12-19 on the trip to a class trainer (issue #502: with ranks to buy and no class trainer at home, the outing ends at the nearest town that has one), the old record being: 27d1d8e5900c2c0fa3727a9943d934b917579c71.
     // Re-recorded on 2026-12-18 on the towns (issue #502: the night is spent in a town of the world, and its errands follow the town's pages), the old record being: 5fcb2c23ad5fb61cc8250f33ac8d3797371a661a.
@@ -70,7 +71,7 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-19 on #481 caught up with the towns of #502 (the night's town, the trips to a class trainer) and the hero three levels over the band, the old record being: 0053e32785f3b7faefe5074a7540d7030c4bdc9d.
     // Re-recorded on 2026-12-19, step 3 of #499: the pools' limits keep only their standing members up (and draw them on the spawn stream), the old record being: 499f16190561091560d735aff2536573b18b66f9.
     // Re-recorded on 2026-12-20, #499 with the factions of #535: a walk meets only what attacks the hero on sight, a pack is one faction's call for help, a pack the group would not pull and what killed him are gone around, the old record being: 060b04fd691194fac97f9377b9d17f2987ce830f.
-    expect(hash(g)).toBe('0b6e95dc6956f1a291bbe78d7fed06d8f83cdf70');
+    expect(hash(g)).toBe('d42356ae3ccf15591b35e3cbdae175fc7173f3c3');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

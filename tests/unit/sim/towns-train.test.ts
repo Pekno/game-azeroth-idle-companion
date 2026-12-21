@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from '../helpers/content.ts';
 import { startInn } from '../../../src/sim/zone/inn.ts';
 import { homeMs, innLeg } from '../../../src/sim/zone/trip.ts';
-import { learnable, trainSpell, trainWaits } from '../../../src/sim/trainer.ts';
+import { autoTrain, learnable, playedBar, trainSpell, trainWaits } from '../../../src/sim/trainer.ts';
 import { townById, townPages } from '../../../src/sim/towns.ts';
 import { statOf } from '../../../src/sim/stats.ts';
 import { replay } from '../../../src/sim/headless.ts';
@@ -101,5 +101,73 @@ describe('the trip to a class trainer', () => {
     startInn(g, 'end');
     expect(statOf(g, 'trainTrips')).toBe(2);
     expect(g.zone.trainMs).toBeGreaterThan(0);
+  });
+
+  describe('the purse (#522)', () => {
+    // A warrior with the ranks waiting split into the bar's and the others', priced apart so a purse can pay one side only.
+    const split = () => {
+      const g = warrior();
+      const bar = playedBar(g);
+      const list = learnable(g).filter((l) => l.price > 0);
+      const on = list.filter((l) => bar.includes(l.line.line));
+      const off = list.filter((l) => !bar.includes(l.line.line));
+      return { g, on, off, all: list.reduce((n, l) => n + l.price, 0) };
+    };
+
+    it('goes when the purse pays every rank waiting', () => {
+      const { g, all } = split();
+      g.player.gold = all;
+      g.settings.autoTrain = true;
+      expect(trainWaits(g)).toBe(true);
+    });
+
+    it('goes when the purse pays a rank of a line on the bar only', () => {
+      const { g, on, off } = split();
+      expect(on.length).toBeGreaterThan(0);
+      expect(off.length).toBeGreaterThan(0);
+      const cheap = on.reduce((a, b) => (a.price <= b.price ? a : b));
+      g.player.gold = cheap.price;
+      g.player.gold = Math.min(g.player.gold, learnable(g).reduce((n, l) => n + l.price, 0) - 1);
+      expect(trainWaits(g)).toBe(true);
+    });
+
+    it('does not go when the purse pays only ranks off the bar and not the whole list', () => {
+      const { g } = split();
+      // Buy every rank of a line on the bar (a rank opens the next), leaving the others waiting.
+      g.zone.shop = { t: 0 };
+      for (let i = 0; i < 40; i++) {
+        const bar = playedBar(g);
+        const l = learnable(g).find((x) => bar.includes(x.line.line));
+        if (!l || !trainSpell(g, l.rank.id)) break;
+      }
+      g.zone.shop = null;
+      const left = learnable(g).filter((l) => l.price > 0);
+      expect(left.length).toBeGreaterThan(1);
+      g.player.gold = Math.min(...left.map((l) => l.price));
+      expect(g.player.gold).toBeLessThan(left.reduce((n, l) => n + l.price, 0));
+      expect(trainWaits(g)).toBe(false);
+      startInn(g, 'end');
+      expect(g.zone.trainMs).toBe(0);
+    });
+
+    it('does not go with the setting off, whatever the purse', () => {
+      const { g, all } = split();
+      g.player.gold = all;
+      g.settings.autoTrain = false;
+      expect(trainWaits(g)).toBe(false);
+    });
+
+    it('buys the bar\'s rank first when the purse is short, so the trip is not wasted', () => {
+      const { g, on, off } = split();
+      const bar = playedBar(g);
+      g.player.gold = Math.min(...on.map((l) => l.price));
+      expect(g.player.gold).toBe(Math.min(...off.map((l) => l.price)));
+      const res = autoTrain(g);
+      const bought = learnable(g);
+      expect(on.map((l) => l.rank.id)).toContain(res.trained[0]);
+      // The 100 copper went to a line of the bar: the cheap off-bar rank (same price, sooner in level order) is still waiting.
+      expect(off.some((l) => bought.some((x) => x.rank.id === l.rank.id))).toBe(true);
+      expect(bar.length).toBeGreaterThan(0);
+    });
   });
 });

@@ -361,6 +361,9 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         const tripDeathsH = r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].tripDeaths / hours[k]] : []));
         out.metric(`${k}.tripDeathsH`, `Levels ${a}-${b}: the hero's deaths per hour in a fight on a trip's way (${what})`, tripDeathsH.length ? tripDeathsH : NaN, { unit: 'deaths/h', col: 'trip deaths/h' });
         out.metric(`${k}.tripGaveUp`, `Levels ${a}-${b}: trips given up at the death cap (${what})`, r.quests.map((q) => q[bi].tripGaveUp), { unit: 'trips', col: 'trips given up' });
+        // The trips to the class trainer (#522): how many an hour; the hours they took are in `.plan.share.travel` and `.plan.share.inn`.
+        const trainTripsH = r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].trainTrips / hours[k]] : []));
+        out.metric(`${k}.trainTripsH`, `Levels ${a}-${b}: trips to the class trainer per hour (${what})`, trainTripsH.length ? trainTripsH : NaN, { unit: 'trips/h', col: 'trainer trips/h' });
         // The way home (v121): the share of the bracket's outings that ended on foot, the Hearthstone being on its hour's cooldown.
         out.metric(`${k}.walksHome`, `Levels ${a}-${b}: share of the outings that walked home, the Hearthstone on its cooldown (${what})`, walks.length ? walks : NaN, { unit: 'share', col: 'walk home' });
         // The quest log (2026-12-06): how full it is, what a giver step hands in, and the kills that pay several quests at once.
