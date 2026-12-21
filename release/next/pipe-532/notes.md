@@ -15,8 +15,13 @@ Measure 1 on the pipeline's runners, this branch (`7f75fc0`) against its base `5
 - `climb`: 1146 metrics compared, 1 moved beyond the noise (`climb.mount.gain` -0.07 → -0.03 share); the plain arm's hours to 60 and deaths did not move beyond the seeds' noise, so `hurt`'s rest costs nothing measurable and `hurt.life` stays 0.6.
 - `climb-moments`: 6 metrics compared, 2 moved: `plain.raisedH` 1.84 → 2.86 moments/h (+55.6 %) and `well.raisedH` 1.83 → 2.68 moments/h (+46.0 %), the three new kinds being raised as intended; the margin (`climb.moments.margin`) did not move beyond the noise.
 
+Measure 2, the gate of `feat/road-moments-2` (rebased on `main` `38ecefb`, the real chests and the skirted camps included), on the runners, same seeds:
+- `climb` against `main` `38ecefb`: 1147 metrics, 1 moved (`climb.mount.gain` -0.05 → -0.12 share); hours and deaths did not move; solo 58.1 levels in 298.7 h, no seed stuck; with dungeons seed 7 stops at level 53 after 241 h.
+- `climb-moments` against `5ac7cc2`: `plain.raisedH` 1.84 → 3.59 and `well.raisedH` 1.83 → 3.48 moments/h; the well-answering pilot picks the non-default 62 % of the time; the active margin `climb.moments.margin` is -3.5 % (sd 9.6 %, -18 % to +10 % over 8 seeds), short of #530's +5 to +10 %.
+- `zone`, `zone-grouped`, `outing-length`: nothing moved; `zones`: 12 of 429 per-zone rates moved, Winterspring (`zone:618`) the most (gold/h 1598 → 298, XP/min 147 → 70.6) on the block's few seeds.
+
 Rebased on the real chests, the skirted camps and the onboarding, the pinned climb session keeps `main`'s seed 8 and only its fingerprint is re-recorded. The night-bag replay (`bags.test.ts`) waited for a dropped bag, which seed 33 now finds after 351 minutes: the rule « buy a bag at night » is switched on there, and the test asks for a merchant's sale.
 
 ## Open
 - Raised moments per hour rose about +50 % (`plain.raisedH` 1.84 → 2.86): the three new kinds, as intended. The share per kind in `z.sum.roads` was not measured.
-- `climb-moments` is not in the gate's scope, so its numbers above come from the builder's own run, not from `gates.log`.
+- The active margin is below the target band (#530): see the issue for the levers.
