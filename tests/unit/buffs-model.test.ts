@@ -17,6 +17,8 @@ describe('buff frame model', () => {
     expect(timeText(59_000)).toBe('59 s');
     expect(timeText(61_000)).toBe('2 m');
     expect(timeText(180_000)).toBe('3 m');
+    expect(timeText(3_599_000)).toBe('1 h');
+    expect(timeText(3_540_000)).toBe('59 m');
     expect(timeText(3_600_000)).toBe('1 h');
     expect(timeText(3_600_001)).toBe('2 h');
   });

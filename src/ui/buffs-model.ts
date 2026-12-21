@@ -16,7 +16,7 @@ export function timeText(left: number | null): string {
   if (left === null) return '';
   const s = Math.max(0, Math.ceil(left / 1000));
   if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.ceil(s / 60)} m`;
+  if (Math.ceil(s / 60) < 60) return `${Math.ceil(s / 60)} m`; // 3,599 s is « 1 h », never « 60 m »
   return `${Math.ceil(s / 3600)} h`;
 }
 

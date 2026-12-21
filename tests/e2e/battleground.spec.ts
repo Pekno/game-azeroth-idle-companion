@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { isoWeekAt } from '../../src/sim/calendar.ts';
-import { watchErrors, boot, bgSave, inZone, setSpeed, SHOTS, screenBoxes, enterWorld, closeOpen } from './playthrough/fixture.ts';
+import { watchErrors, boot, bgSave, bgProposal, inZone, playUntil, setSpeed, SHOTS, screenBoxes, enterWorld, closeOpen } from './playthrough/fixture.ts';
 
 /*
  * The battleground (#241) at ×8, seeded: the finder's tab, the queue (the eye and its pill), the proposal, the map window with an order,
@@ -99,13 +99,11 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
   await expect(lfg).toBeHidden();
 
   // The wait shortened: the proposal.
-  await page.evaluate(() => { (window as any).__ga.game.bgQueue.left = 0; });
-  await expect(page.locator('#veil .pready')).toBeVisible({ timeout: 60_000 });
+  await bgProposal(page);
   await expect(page.locator('#veil')).toContainText('Ton champ de bataille est prêt');
-  await setSpeed(page, 0);
   await shoot(page, '2-proposal');
-  await setSpeed(page, 8);
   await page.locator('#pin').click();
+  await setSpeed(page, 8);
 
   // The map, during the preparation: the score lines' third line (the countdown).
   const map = page.locator('#wBg');
@@ -238,8 +236,10 @@ test('a reload mid-match: the deserter’s chat line and the greyed finder butto
   await expect.poll(() => page.evaluate(() => ['wait', 'come', 'fight'].includes((window as any).__ga.game.zone.phase)), { timeout: 60_000 }).toBe(true);
   await setSpeed(page, 8);
   await page.evaluate(() => { const g = (window as any).__ga.game; g.dispatch({ type: 'bgQueue', bg: g.content.pvp.battlegrounds.find((b: any) => b.name === 'Arathi Basin').id }); g.bgQueue.left = 0; });
-  await expect(page.locator('#pin')).toBeVisible({ timeout: 60_000 });
+  await playUntil(page, (g) => g.bgQueue?.phase === 'prop');
+  await expect(page.locator('#pin')).toBeVisible();
   await page.locator('#pin').click();
+  await setSpeed(page, 8);
   await expect(page.locator('#wBg')).toBeVisible({ timeout: 60_000 });
   await setSpeed(page, 1);
   // The save of the match's start holds the deserter's wait; a reload ends the match.
@@ -344,10 +344,9 @@ test('Warsong Gulch at level 15: the tab, the queue, the flags in every state, t
   await closeOpen(page);
 
   // The proposal, then the map in preparation.
-  await page.evaluate(() => { (window as any).__ga.game.bgQueue.left = 0; });
-  await expect(page.locator('#veil .pready')).toBeVisible({ timeout: 60_000 });
-  await setSpeed(page, 8);
+  await bgProposal(page);
   await page.locator('#pin').click();
+  await setSpeed(page, 8);
   const map = page.locator('#wBg');
   await expect(map).toBeVisible({ timeout: 60_000 });
   expect(await mode(page)).toBe('bg');
@@ -463,12 +462,10 @@ test('Alterac Valley at level 60: the tall window in the preparation, a tower bu
   await lfg.locator('#find').click();
   await expect(page.locator('#qpill')).toContainText('Alterac Valley');
   await closeOpen(page);
-  await page.evaluate(() => { (window as any).__ga.game.bgQueue.left = 0; });
-  await expect(page.locator('#veil .pready')).toBeVisible({ timeout: 60_000 });
-  await setSpeed(page, 0);
+  await bgProposal(page);
   await shoot(page, 'a1-proposal');
-  await setSpeed(page, 8);
   await page.locator('#pin').click();
+  await setSpeed(page, 8);
   const map = page.locator('#wBg');
   await expect(map).toBeVisible({ timeout: 60_000 });
   await page.mouse.move(5, 5);
@@ -533,9 +530,9 @@ test('Warsong Gulch: once the hero’s fight is over, no spell effect is left on
   await lfg.locator('#find').click();
   await expect(page.locator('#qpill')).toContainText('Warsong Gulch');
   await closeOpen(page);
-  await page.evaluate(() => { (window as any).__ga.game.bgQueue.left = 0; });
-  await expect(page.locator('#veil .pready')).toBeVisible({ timeout: 60_000 });
+  await bgProposal(page);
   await page.locator('#pin').click();
+  await setSpeed(page, 8);
   await expect.poll(() => mode(page), { timeout: 60_000 }).toBe('bg');
   // Waited for inside the page: the hero seated in a fight with effects playing, then the fight over; the sim frozen once it has been for 6 s of play.
   const left = await page.evaluate(() => new Promise<number>((done) => {

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { watchErrors, boot, pvpSave, inZone, setSpeed, SHOTS } from './playthrough/fixture.ts';
+import { watchErrors, boot, pvpSave, inZone, playUntil, setSpeed, SHOTS } from './playthrough/fixture.ts';
 
 // The same rules for everyone on the road: partners ride what their level gives them or run as a beast, as the hero would.
 test('the partners ride on the road, a druid in their form or their Travel Form', async ({ page }) => {
@@ -126,12 +126,8 @@ test('enemy players ride in, with their pets and totems, and ride off', async ({
     if (z.phase === 'wait') z.t = 1e9;
     g.touch('tracker');
   });
-  await setSpeed(page, 4);
-  await page.waitForFunction(() => {
-    const z = (window as any).__ga.game.zone;
-    return !!z.fight?.pvp && z.phase === 'come';
-  }, undefined, { polling: 16, timeout: 120_000 });
-  await setSpeed(page, 0);
+  // (Played in steps, frozen: the approach lasts a few seconds of game, a late frame at ×4 played it whole and the one pvp step was gone.)
+  await playUntil(page, (g) => !!g.zone.fight?.pvp && g.zone.phase === 'come');
   // Close to the hero, set rather than waited for: the approach's last 10 px last ~140 ms of game time, which a loaded runner's frame at ×4 steps over.
   await page.evaluate(() => { const z = (window as any).__ga.game.zone; z.mobX = Math.min(z.mobX, 312); });
   await page.waitForTimeout(200);
