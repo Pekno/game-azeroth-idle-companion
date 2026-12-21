@@ -54,7 +54,7 @@ Closes #553
 
 ## Measured
 
-- Caught up with `main` at `5da0460f`: conflicts in `src/ui/town.ts` (its two rows of tabs kept, with the new tabs' glow), `docs/ui/tips.md` and `docs/commands/e2e.md`; `tip-hints.ts` and `tips.spec.ts` stay deleted, #542's fix going with the bubble it placed. The figures below are from before it; the gates ran again on the new base.
+- Caught up with `main` at `5da0460f`, then `5ac7cc22` (no conflict): conflicts in `src/ui/town.ts` (its two rows of tabs kept, with the new tabs' glow), `docs/ui/tips.md` and `docs/commands/e2e.md`; `tip-hints.ts` and `tips.spec.ts` stay deleted, #542's fix going with the bubble it placed. The figures below are from before it; the gates ran again on the new base. The first of them failed on `lessons-flow.spec.ts`' resting-pointer step, a race of the test (its one move before the key counts for nothing, and it read the page a round trip late); it now times the rule in the page, and fails with the rule switched off.
 - `tsc` on both configs: clean. Unit tests: 457 files, 7,293 tests, green.
 - The whole e2e on a fresh build (6 workers, 14.7 min): 299 tests, all green (`dungeon-loot.spec.ts` is the new one). In the run before the loot pointer, `story-windows.spec.ts` failed once at its flight step (the click that cancels a trip on the hero's own flight master left the map open, a redraw the step already retries its hover for) and passed 3 times out of 3 alone.
 - Of them `lessons.spec.ts` is 108 tests (the 54 lessons at 1152 and 1512 wide) and `lessons-flow.spec.ts` 6.
