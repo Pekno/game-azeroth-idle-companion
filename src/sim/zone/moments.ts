@@ -219,6 +219,8 @@ export function priceMoment(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment
 function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
   const kind = roadKindOf(g, node);
   if (!kind) return null;
+  // Wave 2's kinds are priced by the steps that raise them (issue #532).
+  if (kind === 'giver' || kind === 'help' || kind === 'hurt') return null;
   const z = g.zone;
   const L = g.player.level;
   const base = { id: z.roads.seq + 1, kind, step: z.outing, t: 0, dur: M.timerMs[kind] };
