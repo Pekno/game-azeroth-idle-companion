@@ -5,7 +5,9 @@ import { roadK } from '../mount.ts';
 import { mourning } from './mourn.ts';
 import { afterStep, markStep } from './step.ts';
 import { xpTotal } from './summary.ts';
-import { foeCost, foeSeconds } from '../road.ts';
+import { carriedTier, foeCost, foeSeconds, supplyKinds, supplyRate, usesMana } from '../road.ts';
+import { restK } from '../racial-world.ts';
+import { startMeal } from './cast.ts';
 import { mobXp } from '../scale.ts';
 import { meetLevel, pullPool } from './mobs.ts';
 import { isRareRank } from '../rares.ts';
@@ -24,6 +26,7 @@ import { heroAt, homeSpot, nearestSpot, realWalks, type Pt } from './walk.ts';
 
 const M = CONFIG.zone.roadMoments;
 const O = CONFIG.zone.objectives;
+const Z = CONFIG.zone;
 
 /** The player's answer to the open « Sur la route » frame (issue #482): ignored unless it names the open moment and one of its options; « Attendre » closes the frame. */
 export function roadChoice(g: Game, id: number, pick: RoadPick): void {
@@ -130,6 +133,14 @@ function resolve(g: Game, pick: RoadPick, line?: string): void {
   if (pick === 'on') return;
   if (pick === 'take') return takeGiver(g, m);
   if (pick === 'help') return helpStranger(g, m);
+  // Arriving hurt: « Se reposer » sits down now (the walk goes on from where it stopped, the node already asked); « Continuer » pushes on and fights hurt.
+  if (pick === 'rest' || pick === 'push') {
+    if (pick === 'push') {
+      if (node && z.sum) node.roadPick = { xp0: xpTotal(g.player.level, g.player.xp), gathers0: z.sum.gathers };
+      g.say('Tu continues, blessé.', 'faint');
+    } else startMeal(g, Z.rest.eatBelow, 'Tu te reposes avant le combat');
+    return;
+  }
   if (pick === 'go' || pick === 'fight') {
     if (node && z.sum) node.roadPick = { xp0: xpTotal(g.player.level, g.player.xp), gathers0: z.sum.gathers };
     g.say(pick === 'go' ? `Tu vas vers ${subject(m)}.` : `Tu engages ${subject(m)}.`, 'faint');
@@ -223,6 +234,34 @@ export function attackerOf(g: Game, id: number): MobDef | null {
   return pool.length ? pool[id % pool.length] : null;
 }
 
+/** True when the hero arrives hurt or low on mana (below `hurt.life` / `hurt.mana`) with no healer in the group to mend him: wave 2's `hurt` (issue #532). */
+export function hurtNow(g: Game): boolean {
+  const me = g.group[0];
+  if (g.mode !== 'zone' || !me || me.hp <= 0) return false;
+  if (g.hero.style === 'heal' || g.group.some((m) => !m.me && m.role === 'heal')) return false;
+  return me.hp < M.hurt.life * 100 || (usesMana(g) && me.mana < M.hurt.mana * 100);
+}
+
+/** What the hero's state is, for the frame: the cause a `hurt` moment names (the life first). */
+export const hurtCause = (g: Game): 'life' | 'mana' => (g.group[0].hp < M.hurt.life * 100 ? 'life' : 'mana');
+
+/**
+ * The game ms a meal of the tier the hero carries takes to bring his life and mana to full, from where they stand now: each kind's meal rate plus the natural
+ * rest, times Regeneration's factor (`restK`); the natural rest alone with nothing to eat or drink. The slower of the two (they go together). Read-only.
+ */
+export function restMs(g: Game): number {
+  const me = g.group[0];
+  const k = restK(g);
+  const left = (kind: 'food' | 'drink', have: number, now: number): number => {
+    const need = Math.max(0, 100 - now);
+    const rate = ((have > 0 ? supplyRate(g, kind, carriedTier(g, kind)) : 0) + Z.rest.natural) * k;
+    return (need / rate) * 1000;
+  };
+  const food = left('food', g.player.supplies.food, me.hp);
+  const drink = usesMana(g) && supplyKinds(g).includes('drink') ? left('drink', g.player.supplies.drink, me.mana) : usesMana(g) ? left('drink', 0, me.mana) : 0;
+  return Math.max(food, drink);
+}
+
 /**
  * What kind of moment a node of the route can raise, else null: the one predicate of the rule (#482). A rare or a node the player's goal did not make, a camp of
  * enemy players, an elite or a pack the group would not pull (fight.ts `wouldPull`) met on the path. Never a goal's stop, a node an order placed (#500: an order is already a choice, and the default would skip what
@@ -241,7 +280,9 @@ export function roadKindOf(g: Game, node: OutingNode): RoadKind | null {
     }
   })();
   if (first) return first;
-  // Wave 2 (issue #532): a quest giver near the walk to the node under way.
+  // Wave 2 (issue #532): a pack the group would pull, reached hurt (a rare, a camp and an objective eat first: the other kinds above).
+  if (node.kind === 'fight' && node.met && !node.help && (node.mob ?? g.zone.leg?.mob) && hurtNow(g)) return 'hurt';
+  // Wave 2: a quest giver near the walk to the node under way.
   const z = g.zone;
   const leg = z.leg;
   if (node.kind === 'quest' || node.kind === 'town' || node !== z.track[z.outing] || !leg || leg.done || leg.step !== z.outing || !realWalks(g)) return null;
@@ -318,7 +359,6 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
   const kind = roadKindOf(g, node);
   if (!kind) return null;
   // Wave 2's kinds are priced by the steps that raise them (issue #532).
-  if (kind === 'hurt') return null;
   const z = g.zone;
   const L = g.player.level;
   const base = { id: z.roads.seq + 1, kind, step: z.outing, t: 0, dur: M.timerMs[kind] };
@@ -335,6 +375,20 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
       options: [
         { pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' },
         { pick: 'take', label: 'Prendre la quête', addMs: sec(2 * f.d / ypms + CONFIG.zone.eventMs.quest + CONFIG.zone.eventMs.offer), risk: 0, xp, reward: `« ${f.def.name} » ${xp} XP` },
+      ],
+    };
+  }
+  if (kind === 'hurt') {
+    const mob = node.mob ?? leg.mob;
+    if (!mob) return null;
+    const me = g.group[0];
+    const rest = sec(restMs(g));
+    const cost = foeCost(g, mob.id, meetLevel(mob, L));
+    return {
+      ...base, name: hurtCause(g) === 'life' ? 'blessé' : 'à court de mana', defaultPick: 'rest',
+      options: [
+        { pick: 'rest', label: 'Se reposer', addMs: rest, risk: 0, xp: 0, reward: '' },
+        { pick: 'push', label: 'Continuer', addMs: 0, risk: pips(cost / Math.max(1, me.hp / 100)), xp: 0, reward: `évite ~${Math.round(rest / 1000)} s de repos` },
       ],
     };
   }
@@ -404,6 +458,7 @@ export function answerWell(g: Game, m: RoadMoment): RoadPick {
   const rate = z.sum && elapsed > 0 ? (xpTotal(g.player.level, g.player.xp) - z.sum.xp) / elapsed : 0;
   for (const o of m.options) {
     if (o.pick === m.defaultPick || o.pick === 'wait' || o.risk > B.maxRisk) continue;
+    if (m.kind === 'hurt') return m.defaultPick;
     if (m.kind === 'node') { if (o.addMs <= B.nodeMaxMs) return o.pick; continue; }
     if (m.kind === 'camp') return o.pick;
     if (o.xp <= 0) continue;
