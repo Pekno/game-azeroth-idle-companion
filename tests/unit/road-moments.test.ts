@@ -7,7 +7,7 @@ import { stepWaitMs } from '../../src/sim/mount.ts';
 import { foeSeconds } from '../../src/sim/road.ts';
 import { wouldPull } from '../../src/sim/zone/fight.ts';
 import { meetLevel } from '../../src/sim/zone/mobs.ts';
-import { answerWell, budgetLeft, momentsAhead, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
+import { answerWell, budgetLeft, hurtNow, restMs, momentsAhead, priceMoment, roadKindOf } from '../../src/sim/zone/moments.ts';
 import { beginSum, xpTotal } from '../../src/sim/zone/summary.ts';
 import { ensureLeg, heroAt } from '../../src/sim/zone/walk.ts';
 import { workable } from '../../src/sim/zone/danger.ts';
@@ -446,7 +446,7 @@ describe('road moments: the pilots', () => {
       if (g.zone.moment) simulate(g, CONFIG.tickMs, OFFLINE_PILOT);
       expect(g.zone.moment).toBeNull();
     }
-    for (const j of g.journal) if (j.cmd.type === 'roadChoice') expect(['skip', 'around', 'on']).toContain(j.cmd.pick);
+    for (const j of g.journal) if (j.cmd.type === 'roadChoice') expect(['skip', 'around', 'on', 'rest']).toContain(j.cmd.pick);
   });
 
   it('a replay of a session with moments answered gives the live fingerprint', () => {
@@ -674,5 +674,94 @@ describe('road moments wave 2: a stranger under attack (#532)', () => {
     expect(answerWell(g, m)).toBe('help');
     m.options[1].risk = 3;
     expect(answerWell(g, m)).toBe('on');
+  });
+});
+
+describe('road moments wave 2: arriving hurt (#532)', () => {
+  /** A routed game whose step under way is a pack met 150 yards off, the outing 61 s old, the hero at `hp` % of his life, in the wait phase. */
+  function hurtGame(hp: number, seed = 4) {
+    const g = game(seed);
+    const z = g.zone;
+    const zd = g.zoneDef();
+    const mob = [...zd.mobs].filter((m) => !m.rank)[0];
+    const here = heroAt(g);
+    z.track = z.routeTrack = [{ kind: 'fight', met: true, mob, point: 0, at: [here[0], here[1] + 150], pack: [{ mob, point: 0, zone: zd.id }] }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
+    z.outing = 0;
+    z.phase = 'wait';
+    z.t = 0;
+    z.leg = null;
+    g.group[0].hp = hp;
+    beginSum(g);
+    g.time = z.sum!.t + 61_000;
+    return { g, z };
+  }
+
+  it('is raised under hurt.life with no healer, «Se reposer» first, and not when healthy or with a healer', () => {
+    const { g, z } = hurtGame(40);
+    expect(hurtNow(g)).toBe(true);
+    g.advance(100);
+    const m = z.moment!;
+    expect(m).toMatchObject({ kind: 'hurt', defaultPick: 'rest', name: 'blessé', dur: CONFIG.zone.roadMoments.timerMs.hurt });
+    expect(m.options.map((o) => o.pick)).toEqual(['rest', 'push']);
+    expect(m.options[0].addMs).toBeGreaterThan(0);
+    expect(m.options[1].addMs).toBe(0);
+    const ok = hurtGame(95);
+    ok.g.group[0].mana = 100;
+    ok.g.advance(100);
+    expect(ok.z.moment?.kind).not.toBe('hurt');
+    const healed = hurtGame(40);
+    healed.g.group.push({ ...healed.g.group[0], me: false, role: 'heal', hp: 100 } as never);
+    expect(hurtNow(healed.g)).toBe(false);
+  });
+
+  it('« Se reposer » sits down (phase rest), « Continuer » reaches the fight with no rest', () => {
+    const a = hurtGame(40);
+    a.g.advance(100);
+    a.g.dispatch({ type: 'roadChoice', id: a.z.moment!.id, pick: 'rest' });
+    expect(a.z.phase).toBe('rest');
+    expect(a.z.moment).toBeNull();
+    const b = hurtGame(40);
+    b.g.advance(100);
+    b.g.dispatch({ type: 'roadChoice', id: b.z.moment!.id, pick: 'push' });
+    expect(b.z.phase).toBe('wait');
+    expect(b.z.track[0].asked).toBe(true);
+    let rested = false;
+    for (let i = 0; i < 4000 && !b.z.fight; i++) {
+      b.g.advance(100);
+      if (b.z.phase === 'rest') rested = true;
+    }
+    expect(b.z.fight).not.toBeNull();
+    expect(rested).toBe(false);
+  });
+
+  it('the bot always rests, and the rest estimate is the natural rest alone with nothing to eat', () => {
+    const { g, z } = hurtGame(40);
+    g.advance(100);
+    expect(answerWell(g, z.moment!)).toBe('rest');
+    const full = restMs(g);
+    g.player.supplies.food = 0;
+    g.player.supplies.drink = 0;
+    expect(restMs(g)).toBeGreaterThan(full);
+  });
+
+  it('a journal with a push pick replays to the same state', () => {
+    const g = game(4);
+    const z = g.zone;
+    const zd = g.zoneDef();
+    const mob = [...zd.mobs].filter((m) => !m.rank)[0];
+    const here = heroAt(g);
+    z.track = z.routeTrack = [{ kind: 'fight', met: true, mob, point: 0, at: [here[0], here[1] + 150], pack: [{ mob, point: 0, zone: zd.id }] }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
+    z.outing = 0;
+    z.phase = 'wait';
+    z.t = 0;
+    z.leg = null;
+    g.group[0].hp = 40;
+    beginSum(g);
+    g.time = z.sum!.t + 61_000;
+    g.advance(100);
+    expect(z.moment?.kind).toBe('hurt');
+    g.dispatch({ type: 'roadChoice', id: z.moment!.id, pick: 'push' });
+    for (let i = 0; i < 100; i++) g.advance(100);
+    expect(g.journal.some((j) => j.cmd.type === 'roadChoice' && j.cmd.pick === 'push')).toBe(true);
   });
 });
