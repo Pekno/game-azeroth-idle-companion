@@ -244,7 +244,9 @@ export function planWork(g: Game, opts: { exhaustive?: boolean } = {}): WorkPlan
   // Staying is always a plan, with no work or with some: the zone he stands in earns the base pace of its monsters over the horizon. And the zone of his level (`suggestZone`), where a hero with nothing to do is sent to grind and to find offers.
   if (!ranked.some((c) => c.zone.id === cur.id)) ranked.push(candidate(g, cur, false, 0, 0, 0, 0, 0, real, false));
   const grind = suggestZone(g);
-  if (!ranked.some((c) => c.zone.id === grind.id) && zones.some((z) => z.id === grind.id)) ranked.push(candidate(g, grind, false, 0, 0, 0, 0, 0, real, !opts.exhaustive));
+  // (When that zone is one he cannot plan for, the other side's territory or a zone he died out of, the zones of his level he can fight in are the grind's candidates: else a hero over a grey zone's band stays in it, #567.)
+  const grinds = zones.some((z) => z.id === grind.id) ? [grind] : zones.filter((z) => z.minLevel <= L && L <= z.maxLevel);
+  for (const z of grinds) if (!ranked.some((c) => c.zone.id === z.id)) ranked.push(candidate(g, z, false, 0, 0, 0, 0, 0, real, !opts.exhaustive));
   // Every candidate is priced over the same span, the horizon (tried longer and shorter in step 5b: 30 minutes is the best of 15, 30 and 120, see config/zone.ts).
   const H = P.horizonMs;
   const all = ranked.filter((c) => c.reach);
