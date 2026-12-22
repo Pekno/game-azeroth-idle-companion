@@ -23,6 +23,7 @@ import { aggroYd } from './spawns.ts';
 import { rollLoot } from '../loot-table.ts';
 import { fnv1a, Rng } from '../rng.ts';
 import { routeAhead, routed } from './stops.ts';
+import { questWorkMs } from './plan.ts';
 import type { OutingNode, RoadKind, RoadMoment, RoadOption, RoadPick, WalkLeg } from './types.ts';
 import { heroAt, homeSpot, nearestSpot, realWalks, type Pt } from './walk.ts';
 
@@ -236,6 +237,11 @@ export function attackerOf(g: Game, id: number): MobDef | null {
   return pool.length ? pool[id % pool.length] : null;
 }
 
+/** The life (or mana) points a second the hero's rest gives back: the meal of the tier he carries, if any, plus the natural rest, times Regeneration's factor. */
+function restRate(g: Game, kind: 'food' | 'drink', have: number): number {
+  return ((have > 0 ? supplyRate(g, kind, carriedTier(g, kind)) : 0) + Z.rest.natural) * restK(g);
+}
+
 /** True when the hero arrives hurt or low on mana (below `hurt.life` / `hurt.mana`) with no healer in the group to mend him: wave 2's `hurt` (issue #532). */
 export function hurtNow(g: Game): boolean {
   const me = g.group[0];
@@ -253,12 +259,7 @@ export const hurtCause = (g: Game): 'life' | 'mana' => (g.group[0].hp < M.hurt.l
  */
 export function restMs(g: Game): number {
   const me = g.group[0];
-  const k = restK(g);
-  const left = (kind: 'food' | 'drink', have: number, now: number): number => {
-    const need = Math.max(0, 100 - now);
-    const rate = ((have > 0 ? supplyRate(g, kind, carriedTier(g, kind)) : 0) + Z.rest.natural) * k;
-    return (need / rate) * 1000;
-  };
+  const left = (kind: 'food' | 'drink', have: number, now: number): number => (Math.max(0, 100 - now) / restRate(g, kind, have)) * 1000;
   const food = left('food', g.player.supplies.food, me.hp);
   const drink = usesMana(g) && supplyKinds(g).includes('drink') ? left('drink', g.player.supplies.drink, me.mana) : usesMana(g) ? left('drink', 0, me.mana) : 0;
   return Math.max(food, drink);
@@ -336,7 +337,6 @@ function detourMs(g: Game, leg: WalkLeg): number {
   return Math.max(0, there + dist(leg.to, next) / ypms - dist(leg.from, next) / ypms);
 }
 
-/** The monster of a rare or an elite pack, priced: the level the hero meets it at, the XP of its kill, the fight's time and its risk. */
 /** The rolls a node's worth averages over (#562). */
 const WORTH_ROLLS = 8;
 
@@ -351,11 +351,19 @@ export function nodeWorth(g: Game, node: NodeDef): number {
   return copper / WORTH_ROLLS;
 }
 
+/**
+ * A road fight against `n` of `mob`, priced (#565): the level the hero meets it at, the XP of its kill, its time and its risk. The time is what the code plays
+ * around the kill too: the engine's time to kill, the loot window of each corpse, and the rest that gives back the life the fight costs (an outing rests below
+ * `rest.hpBelow`, so each fight owes its share). The risk reads that cost against the life the hero has now, as « arriving hurt » does.
+ */
 function foe(g: Game, mob: MobDef, n = 1): { level: number; xp: number; ms: number; risk: 1 | 2 | 3 } {
   const L = g.player.level;
   const level = meetLevel(mob, L);
   const xp = mobXp(L, level, isEliteRank(mob.rank), g.content.creatures[mob.id]?.xpK ?? 1) * n;
-  return { level, xp, ms: foeSeconds(g, mob.id, level) * 1000 * n, risk: pips(foeCost(g, mob.id, level, n)) };
+  const cost = foeCost(g, mob.id, level, n);
+  const rest = ((cost * 100) / restRate(g, 'food', g.player.supplies.food)) * 1000;
+  const life = Math.max(0.01, (g.group[0]?.hp ?? 100) / 100);
+  return { level, xp, ms: foeSeconds(g, mob.id, level) * 1000 * n + CONFIG.loot.window.ms * n + rest, risk: pips(cost / life) };
 }
 
 const bits = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
@@ -390,7 +398,8 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
       ...base, name, quest: giverKey(f.def), defaultPick: 'on',
       options: [
         { pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' },
-        { pick: 'take', label: 'Prendre la quête', addMs: sec(2 * f.d / ypms + CONFIG.zone.eventMs.quest + CONFIG.zone.eventMs.offer), risk: 0, xp, reward: `${xp} XP, « ${f.def.name} »` },
+        // The quest's XP comes at its hand-in, after its work (#564): the time is the detour and the work the planner prices for it.
+        { pick: 'take', label: 'Prendre la quête', addMs: sec(2 * f.d / ypms + CONFIG.zone.eventMs.quest + CONFIG.zone.eventMs.offer + questWorkMs(g, f.def)), risk: 0, xp, reward: `${xp} XP à la remise, « ${f.def.name} »` },
       ],
     };
   }
