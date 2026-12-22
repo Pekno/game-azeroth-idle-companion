@@ -562,7 +562,7 @@ function judged(unit: Unit, s: SpellDef, cond: ConditionKind, t: Unit, sideOf: S
 }
 
 /** 0: the target takes the spell (as far as the unit knows); 1: it refuses it by the creature's own masks; 2: by an immunity aura the unit has noticed. */
-function refusal(unit: Unit, s: SpellDef, cond: ConditionKind, t: Unit, fight: Fight): 0 | 1 | 2 {
+export function refusal(unit: Unit, s: SpellDef, cond: ConditionKind, t: Unit, fight: Fight): 0 | 1 | 2 {
   if (s.ignoresImmunity || t.side === unit.side) return 0;
   const c = t.creature;
   const sideOf = sideIn(fight);

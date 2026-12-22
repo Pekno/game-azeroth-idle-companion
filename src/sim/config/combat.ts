@@ -172,6 +172,21 @@ export const combat = {
    */
   pullLines: { 'Chaman:dps': ['Lightning Bolt'] } as Record<string, readonly string[]>,
   /**
+   * The spell a ranged class pulls with, cast on a monster that is not yet fighting (issue #576; combat/opener.ts), in preference order: the first
+   * one the unit holds and can cast. Keyed `<class>:<role>`. Not `pullLines`, the rotation's « only at a fresh foe » rule: a mage's Frostbolt there
+   * would be forbidden once the melee began, and it is the mage's filler.
+   */
+  openers: {
+    'Mage:dps': ['Frostbolt', 'Fireball'],
+    'Démoniste:dps': ['Shadow Bolt'],
+    'Prêtre:dps': ['Smite'],
+    'Prêtre:heal': ['Smite'],
+    'Druide:dps': ['Wrath'],
+    'Druide:heal': ['Wrath'],
+    'Chasseur:dps': ['Aimed Shot', 'Arcane Shot'],
+    'Chaman:dps': ['Lightning Bolt'],
+  } as Record<string, readonly string[]>,
+  /**
    * The built-in rotation conditions (rotation.ts). A healer (role heal) with an ally to heal casts its damage filler only
    * while its mana is over `healerFillerMana` of the pool (a healer keeps its mana for the heals; the genre's: a priest
    * healing a dungeon never wands its mana away), heals the unit the foes are hitting (or the tank role) from
