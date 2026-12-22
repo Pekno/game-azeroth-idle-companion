@@ -11,7 +11,7 @@ import { questEntry } from '../../src/sim/quests.ts';
 import { travelTo, tripTo, bestWork, planWork, questWorkMs, offersAt } from '../../src/sim/zone.ts';
 import { searchStats } from '../../src/sim/zone/path.ts';
 import { enderZones } from '../../src/sim/zone/where.ts';
-import { fightable, noteOutingDeath, workable } from '../../src/sim/zone/danger.ts';
+import { fightable, geared, noteOutingDeath, workable } from '../../src/sim/zone/danger.ts';
 import { basePace, inTown, tripFights } from '../../src/sim/zone/plan.ts';
 import { planQuest } from '../../src/sim/zone/quests.ts';
 import type { ZoneTask } from '../../src/sim/zone/types.ts';
@@ -327,6 +327,33 @@ describe('a hero who earns nothing where he stands', () => {
     expect(earns(plan.zone.id)).toBeGreaterThanOrEqual(earns(g.zoneDef().id));
     const anyEarns = CONTENT.zones.some((z) => fightable(g, z) && territory(g, z) !== 'enemy' && basePace(g, z) > 0);
     if (anyEarns && earns(g.zoneDef().id) === 0) expect(basePace(g, plan.zone)).toBeGreaterThan(0);
+  });
+
+  it('when the zone his gear suits is the other side\'s, the zones of his level he can fight in are the grind\'s candidates (#567: a level-22 seed stood 48 hours in a grey Teldrassil)', () => {
+    // (Quests in The Barrens, the zone `suggestZone` names, and in Stonetalon, so that the pardon of a lost zone, #339, does not come; none elsewhere.)
+    const content = cloneContent();
+    for (const z of content.zones) if (z.id !== 'zone:17' && z.id !== 'zone:406') z.quests = [];
+    const g = new Game({ seed: 31, content, save: trainedSave(content, { name: 'Testeur', race: 'elfe-de-la-nuit', cls: 'Voleur' }) });
+    g.settings.invitePolicy = 'none';
+    g.player.level = 22;
+    const home = g.player.zone;
+    // His side's zones of the band that his gear reaches are lost to him: what `suggestZone` names is then the other side's, The Barrens.
+    for (const z of content.zones.filter((x) => x.minLevel <= 22 && 22 <= x.maxLevel && territory(g, x) !== 'enemy' && geared(g, x))) {
+      g.player.zone = z.id;
+      for (let i = 0; i < CONFIG.zone.death.outingMax; i++) noteOutingDeath(g);
+    }
+    g.player.zone = home;
+    g.zone.log = [];
+    expect(territory(g, suggestZone(g))).toBe('enemy');
+    // (Every candidate priced, #541: the rule is which zones are candidates.)
+    const plan = planWork(g, { exhaustive: true });
+    const grinds = plan.ranked.filter((c) => c.zone.id !== home && c.worth === 0);
+    expect(grinds.length).toBeGreaterThan(0);
+    for (const c of grinds) {
+      expect(fightable(g, c.zone)).toBe(true);
+      expect(territory(g, c.zone)).not.toBe('enemy');
+      expect(c.zone.minLevel <= 22 && 22 <= c.zone.maxLevel).toBe(true);
+    }
   });
 });
 
