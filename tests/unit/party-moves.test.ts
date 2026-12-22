@@ -114,6 +114,32 @@ describe('the group’s comings and goings', () => {
     expect(mv.leaving).not.toContain(l);
   });
 
+  it('one who lies keeps the spot they fell on, and walks back to their slot once raised', () => {
+    const g = heroGame(1);
+    const w = newWalk();
+    const mv = newMoves();
+    const me = g.group.find((m) => m.me)!;
+    const bob = partner(g, 'Bob');
+    const lies = (m: Mate) => m.hp <= 0;
+    const step = () => {
+      g.step();
+      stepMoves(mv, g, w, [me, bob], slot, from(g, w), false, lies);
+    };
+    step();
+    // Where the fight left him, out of his slot.
+    const s = mv.spots.get('Bob')!;
+    s.x = 300;
+    bob.hp = 0;
+    step();
+    const fell = g.time;
+    for (let i = 0; i < 100; i++) step();
+    expect(s).toMatchObject({ x: 300, dir: 0, fell });
+    bob.hp = 50;
+    step();
+    expect(s.x).toBeCloseTo(300 - SLOT_SPEED * 20);
+    expect(s.fell).toBeUndefined();
+  });
+
   it('a jump in game time or a trip off the road plays nothing: everyone stands in their slot', () => {
     const g = heroGame(1);
     const w = newWalk();

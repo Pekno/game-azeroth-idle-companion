@@ -51,6 +51,17 @@ test('a zone wipe opens the release popup and its recap, the button sends the gh
   await inZone(page);
   await setSpeed(page, 1);
   await fell(page, false);
+  // The death itself (issue #572): the body where he stood, the monsters walking off to the right. The sim frozen for the shots.
+  await expect.poll(() => phase(page), { timeout: 30_000, intervals: [20] }).toBe('mourn');
+  await page.waitForTimeout(1500);
+  await setSpeed(page, 0);
+  expect(await page.evaluate(() => (window as any).__ga.view.walk.behind.filter((b: any) => b.what.kind === 'leaver').length)).toBeGreaterThan(0);
+  for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
+    await page.setViewportSize({ width: w, height: 720 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/death-release-fall-${label}.png` });
+  }
+  await setSpeed(page, 1);
   const pop = page.locator('#releasePop');
   await expect(pop).toBeVisible({ timeout: 30_000 });
   await expect(pop).toContainText('Libération automatique dans');

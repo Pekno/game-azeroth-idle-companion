@@ -44,7 +44,7 @@ import { meleeReach } from '../sim/combat/range.ts';
 import { mobAt } from '../sim/zone/pack.ts';
 import { aheadFoeSpec, aheadMob, zoneFoeSpec } from './foe-looks.ts';
 import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foePose, foeKey, foeSprite, type FoeSpec, type MonsterPose } from './monsters.ts';
-import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves } from './party-moves.ts';
+import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves, type Spot } from './party-moves.ts';
 import { canvas, dither, H, heroArrow, W, type Ctx2D } from './pixel.ts';
 import { ditherOver, drawNear, drawScene, drawSceneDrop, drawSceneWater, GZ, nearDrawables } from './scene.ts';
 import { drawWater, intoWater, SHORE_PX, shoresAt, type Shore } from './water.ts';
@@ -60,7 +60,7 @@ import { drawSteed, MONSTER_FRAMES, monsterClip, nodeSheetSprite, riderClip, rid
 import { drawFlightTown } from './town-flight.ts';
 import { GhostWisps, isWispGhost } from './ghost-wisp.ts';
 import { YARD } from './dummy-yard.ts';
-import { SWIM_EASE_MS, waitK, DOCK_ARRIVE_MS, ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
+import { SWIM_EASE_MS, waitK, DOCK_ARRIVE_MS, ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, leaverPx, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
 import { zoneCenters } from './world-map.ts';
 
 /** How far the group walks west (left, into the dark) on its way to the inn, and back. */
@@ -159,11 +159,34 @@ export function petFrame(form: FoeSpec, act: Act | undefined, now: number, k = 0
   return row === 'hit' ? 0 : foeIdleFrame(form, now, k);
 }
 
-/** The hero's pet standing or lying where its slot is, for the frames that draw the whole party in one pose (a wipe, a fallen group). */
-function drawPetStill(g: Ctx2D, form: FoeSpec, p: Fighter, down: boolean, now: number, k: number, lit = false): void {
+/** The hero's pet standing, or lying `since` ms after its fall, at `p`'s place, for the frames that draw a wipe or a fallen group. */
+function drawPetStill(g: Ctx2D, form: FoeSpec, p: Fighter, since: number | null, now: number, k: number, lit = false): void {
   if (!foeBox(form)) return;
   shadow(g, p.home, p.feet, foeShadow(form));
-  drawFoe(g, form, down ? 'dead' : 'idle', down ? MONSTER_FRAMES - 1 : foeIdleFrame(form, now, k), p.home, p.feet, { right: true, lit });
+  drawFoe(g, form, since !== null ? 'dead' : 'idle', since !== null ? foeDeadFrame(form, since) : foeIdleFrame(form, now, k), p.home, p.feet, { right: true, lit });
+}
+
+/** Where a member of a fallen group is: the spot they fell on (their slot when the screen never saw them), and how long ago. */
+function bodyOf(game: Game, v: ZoneView, p: Fighter): { x: number; feet: number; since: number; dir: -1 | 0 | 1; spot: Spot | undefined } {
+  const spot = v.moves.spots.get(p.mate.name);
+  return { x: Math.round(spot?.x ?? p.home), feet: Math.round(spot?.feet ?? p.feet), since: game.time - (spot?.fell ?? -Infinity), dir: spot?.dir ?? 0, spot };
+}
+
+/** A monster walking off `since` ms after the wipe: it stands a moment, then walks by the ground it covers (`i` offsets a pack's frames). */
+export function leaverPose(spec: FoeSpec, since: number, now: number, i: number): [MonsterPose, number] {
+  const px = leaverPx(since);
+  if (!px) return ['idle', foeIdleFrame(spec, now, i)];
+  const clip = monsterClip(foeKey(spec), 'walk');
+  return ['walk', clip.px > 0 ? frameByDistance(px, clip.px, i, MONSTER_FRAMES) : frameByTime(now, clip.ms, i)];
+}
+
+function drawLeaver(g: Ctx2D, it: Extract<BehindWhat, { kind: 'leaver' }>, x: number, feet: number, time: number, now: number): void {
+  if (!foeBox(it.spec)) return;
+  const since = time - it.from;
+  const at = Math.round(x + leaverPx(since));
+  const [pose, fr] = leaverPose(it.spec, since, now, it.i);
+  shadow(g, at, feet, foeShadow(it.spec));
+  drawFoe(g, it.spec, pose, fr, at, feet, { right: true });
 }
 
 /**
@@ -363,33 +386,41 @@ const mateWisp = (m: Mate): string => `mate:${m.name}`;
 function drawGhostRun(g: Ctx2D, game: Game, party: readonly Fighter[], road: number, back: number, now: number, v: ZoneView): void {
   const shift = Math.round(back);
   party.forEach((p, k) => {
+    const b = bodyOf(game, v, p);
     // (A body past the canvas's right edge is not drawn yet.)
-    if (p.home + shift > W + 40) return;
-    if (p.mate.pet) drawPetStill(g, formOf(game, p.mate)!, { ...p, home: p.home + shift }, true, now, k);
-    else drawActor(g, p.spec, 'lying', LYING_HELD, p.home + shift, p.feet);
+    if (b.x + shift > W + 40) return;
+    if (p.mate.pet) drawPetStill(g, formOf(game, p.mate)!, { ...p, home: b.x + shift, feet: b.feet }, b.since, now, k);
+    else drawActor(g, p.spec, 'lying', lyingFrame(p.spec, b.since), b.x + shift, b.feet);
   });
   // The near ground's grass stands lower than any body: over them, and gray with the world.
   drawNear(g, sceneZoneOf(v.scene, game), road);
   desaturate(g);
-  drawHeroGhost(g, game, party, ghostRoadMs(game) * ROAD_SPEED - back, now);
+  drawHeroGhost(g, game, party, ghostRoadMs(game) * ROAD_SPEED - back, back, now, v);
 }
 
+/** Over the last stretch of the run (px of road) the hero's ghost goes from its slot to its body. */
+const GHOST_REACH_PX = 120;
+
 /**
- * The hero's ghost walks in its slot, its stride and walk cycle those of the group's walk: `ran` px of road run since the inn.
+ * The hero's ghost walks in its slot, its stride and walk cycle those of the group's walk: `ran` px of road run since the inn, `back` still to run.
  * A night elf's is a wisp.
  */
-function drawHeroGhost(g: Ctx2D, game: Game, party: readonly Fighter[], ran: number, now: number): void {
+function drawHeroGhost(g: Ctx2D, game: Game, party: readonly Fighter[], ran: number, back: number, now: number, v: ZoneView): void {
   const p = party.find((f) => f.mate.me && !f.mate.pet);
   if (!p) return;
+  const b = bodyOf(game, v, p);
+  const q = 1 - Math.min(1, Math.max(0, back) / GHOST_REACH_PX);
+  const x = Math.round(p.home + (b.x - p.home) * q);
+  const feet = Math.round(p.feet + (b.feet - p.feet) * q);
   if (isWispGhost(game.content, game.player.race)) {
-    ghostWisps.place(HERO_WISP, p.home, p.feet, p.feet - headTop(p.spec, p.feet));
+    ghostWisps.place(HERO_WISP, x, feet, p.feet - headTop(p.spec, p.feet));
     ghostWisps.draw(g);
   } else {
     g.globalAlpha = 0.75;
-    drawActor(g, p.spec, 'walk', frameByDistance(ran, strideOf(p.spec.sheet), 0, POSE_FRAMES.walk), p.home, p.feet, { tint: 'ghost' });
+    drawActor(g, p.spec, 'walk', frameByDistance(ran, strideOf(p.spec.sheet), 0, POSE_FRAMES.walk), x, feet, { tint: 'ghost' });
     g.globalAlpha = 1;
   }
-  heroArrow(g, p.home, headTop(p.spec, p.feet), now);
+  heroArrow(g, x, headTop(p.spec, feet), now);
 }
 
 /** The world loses its colors and takes a cold blue cast: the hero is a ghost. */
@@ -406,7 +437,7 @@ function desaturate(g: Ctx2D): void {
  * The ghosts of `dead` (members of `party`) walk in from the west over the last stretch of a run of `run` ms at `t`, reaching their
  * bodies at its end. A night elf's is a wisp.
  */
-function drawGhosts(g: Ctx2D, game: Game, party: readonly Fighter[], dead: readonly Fighter[], run: number, t: number, now: number): void {
+function drawGhosts(g: Ctx2D, game: Game, party: readonly Fighter[], dead: readonly Fighter[], run: number, t: number, now: number, v: ZoneView): void {
   const walk = Math.min(2400, run);
   const left = run - t;
   if (left > walk) return;
@@ -417,8 +448,9 @@ function drawGhosts(g: Ctx2D, game: Game, party: readonly Fighter[], dead: reado
   dead.forEach((p, k) => {
     // From the west end of the visible path (the chat covers the rest).
     const from = GHOST_FROM_X - party.indexOf(p) * GHOST_STEP;
-    const x = Math.round(from + (p.home - from) * q);
-    const feet = p.feet - 2 - ((((now / 300) | 0) + k) % 2);
+    const b = bodyOf(game, v, p);
+    const x = Math.round(from + (b.x - from) * q);
+    const feet = b.feet - 2 - ((((now / 300) | 0) + k) % 2);
     if (isWispGhost(game.content, p.mate.me ? game.player.race : p.mate.race)) {
       ghostWisps.place(p.mate.me ? HERO_WISP : mateWisp(p.mate), x, feet, p.feet - headTop(p.spec, p.feet));
       if (p.mate.me) arrow = { x, y: headTop(p.spec, feet) };
@@ -434,7 +466,8 @@ function drawGhosts(g: Ctx2D, game: Game, party: readonly Fighter[], dead: reado
 }
 
 /**
- * A fight won with someone lying dead: the monsters' bodies stay, the living stand ready, the dead lie. With a rezzer,
+ * A fight over with someone lying dead: the monsters' bodies stay (those of a wipe walk off), the living walk back to their slots and stand ready,
+ * the dead lie where they fell. With a rezzer,
  * they cast over the bodies one at a time and a light rises on the body being raised in each cast's last 30 %; without, the dead's ghosts walk in
  * from the west and the world loses its colors only when the hero is among them.
  */
@@ -453,31 +486,38 @@ function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView
     else if (b.what.kind === 'body') drawBody(g, b.what, behindX(w, b) + shift, b.feet, game.time);
   }
   const list: Array<{ feet: number; draw: () => void }> = [];
+  for (const b of w.behind) {
+    const it = b.what;
+    if (it.kind === 'leaver') list.push({ feet: b.feet - 0.5, draw: () => drawLeaver(g, it, behindX(w, b) + shift, b.feet, game.time, now) });
+  }
   for (const d of nearDrawables(sceneZoneOf(v.scene, game), w.x - back)) list.push({ feet: d.feet, draw: () => d.draw(g) });
   party.forEach((p, k) => {
     const m = p.mate;
     const down = m.hp <= 0;
-    const pose: Pose = down ? 'lying' : m === rez ? 'heal' : 'ready';
-    const fr = pose === 'heal' ? clockAt(p.spec, 'heal', now, 300, k) : pose === 'lying' ? LYING_HELD : 0;
+    const b = bodyOf(game, v, p);
+    // (Still on the way back from the monsters to their slot.)
+    const back2 = !down && b.dir !== 0;
+    const pose: Pose = down ? 'lying' : back2 ? 'walk' : m === rez ? 'heal' : 'ready';
+    const fr = pose === 'heal' ? clockAt(p.spec, 'heal', now, 300, k) : pose === 'lying' ? lyingFrame(p.spec, b.since) : back2 ? slotFrame(b.spot!, strideOf(p.spec.sheet)) : 0;
     const beast = m.pet ? formOf(game, m) : null;
-    const at = p.home + shift;
+    const at = b.x + shift;
+    const feet = b.feet;
     // (Off the canvas, not drawn yet; its plate is placed from x, so it waits too.)
     if (at > W + 40) return;
-    const q = shift ? { ...p, home: at } : p;
     list.push({
-      feet: p.feet,
+      feet,
       draw: () => {
-        if (beast) return drawPetStill(g, beast, q, down, now, k, v.hover === m.name);
-        shadow(g, at, p.feet);
-        drawActor(g, p.spec, pose, fr, at, p.feet, { lit: v.hover === m.name });
+        if (beast) return drawPetStill(g, beast, { ...p, home: at, feet }, down ? b.since : null, now, k, v.hover === m.name);
+        shadow(g, at, feet);
+        drawActor(g, p.spec, pose, fr, at, feet, { lit: v.hover === m.name, left: b.dir < 0 });
       },
     });
     // The resurrection's light on the body being raised, over the cast's last 30 %.
-    if (m === body && (z.t / run - 0.7) / 0.3 > 0) v.fx.rez(m.name, at, p.feet);
+    if (m === body && (z.t / run - 0.7) / 0.3 > 0) v.fx.rez(m.name, at, feet);
     if (at < 0 || at > W) return;
     v.plates.push({
       key: m.name, name: nameOf(game, m), col: classColor(game.content, m.cls), kind: 'mate', x: at,
-      y: beast ? petTop(beast, p.feet, down) : down ? poseTop(p.spec, 'lying', p.feet) : headTop(p.spec, p.feet), me: !!m.me, frame: frameOf(m, game.group), ...guildPlate(game, m),
+      y: beast ? petTop(beast, feet, down) : down ? poseTop(p.spec, 'lying', feet) : headTop(p.spec, feet), me: !!m.me, frame: frameOf(m, game.group), ...guildPlate(game, m),
     });
   });
   v.fx.draw(g, 'back');
@@ -487,9 +527,9 @@ function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView
   if (heroGhost(game)) {
     desaturate(g);
     // The hero's ghost walks the road: no ghost walking in over the last stretch.
-    return drawHeroGhost(g, game, party, ghostRoadMs(game) * ROAD_SPEED - back, now);
+    return drawHeroGhost(g, game, party, ghostRoadMs(game) * ROAD_SPEED - back, back, now, v);
   }
-  drawGhosts(g, game, party, party.filter((p) => p.mate.hp <= 0 && !p.mate.pet), run, z.t, now);
+  drawGhosts(g, game, party, party.filter((p) => p.mate.hp <= 0 && !p.mate.pet), run, z.t, now, v);
 }
 
 /** Under this speed on the ground (px per game ms), a monster walking in stands still: the road brings it. */
@@ -547,6 +587,15 @@ function leaveOnRoad(game: Game, w: WalkView, mobX: number, choreo: Choreo, v: Z
     foeSpots(mobX, F).forEach(([x, feet], i) => {
       const since = choreo.foeSince(i);
       leaveBehind(w, { kind: 'corpse', spec: zoneFoeSpec(game, mobAt(F, i)!, i, F), fell: game.time - (since >= 0 ? since : followed ? 0 : CORPSE_MS / 2), of: F }, choreo.foeX(i) ?? x, feet);
+    });
+  } else if (z.phase === 'mourn' && F?.mob && F.combat.over !== 'win' && F !== w.left) {
+    // A wipe: those still standing walk off from where they fought, the ones killed lie where they fell.
+    w.left = F;
+    foeSpots(mobX, F).forEach(([x, feet], i) => {
+      const spec = zoneFoeSpec(game, mobAt(F, i)!, i, F);
+      const at = choreo.foeX(i) ?? x;
+      if (F.combat.units.get(F.foeIds[i])?.alive) leaveBehind(w, { kind: 'leaver', spec, from: game.time, i }, at, feet);
+      else leaveBehind(w, { kind: 'corpse', spec, fell: game.time - Math.max(0, choreo.foeSince(i)), of: F }, at, feet);
     });
   }
   if (w.event && w.event !== z.event) {
@@ -717,7 +766,9 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   });
   // Who left or joined since the last frame (a wipe's frames keep everyone in their slot: a quitter leaves after it).
   const down = z.phase === 'dead' || z.phase === 'fallen' || z.phase === 'mourn';
-  stepMoves(v.moves, game, w, order, slotsOf(game, order), (m, k) => joinFrom(game, w, m, k), down);
+  // The dead keep the spot they fell on, in the fight and after it; only the ghost's run puts a newcomer in their slot at once.
+  const lies = (m: Mate) => m.hp <= 0 && (down || z.phase === 'fight' || z.phase === 'die' || z.phase === 'loot');
+  stepMoves(v.moves, game, w, order, slotsOf(game, order), (m, k) => joinFrom(game, w, m, k), z.phase === 'dead', lies);
   // The ghost's run has no spells: what was flying when the group fell is gone.
   if (z.phase === 'dead') {
     v.fx.clear();
@@ -865,7 +916,11 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     const spot = act ? undefined : v.moves.spots.get(m.name);
     // In a fight, their spot follows them: the fight over, they walk back to their slot from where they stood.
     const held = act ? v.moves.spots.get(m.name) : undefined;
-    if (held && act) [held.x, held.feet, held.dir] = [act.x, p.feet, 0];
+    if (held && act) {
+      [held.x, held.feet, held.dir] = [act.x, p.feet, 0];
+      // (A fall the fight has played is not played again once it is over.)
+      held.fell = act.pose !== 'lying' ? undefined : act.since === undefined ? -Infinity : game.time - act.since;
+    }
     // Through a tower's doorway (render/dock-tower.ts): each walks to it and is gone, or comes out of it to their slot; inside the tower, no one is drawn.
     if (steps?.inside && towerD !== null) return;
     const gate = steps?.gate && towerD !== null && !act ? gateWalk(spot?.x ?? p.home, towerX + doorwayDx(towerD, steps.gate.at), steps.gate, k) : null;
@@ -1044,6 +1099,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       draw: () => {
         if (it.kind === 'corpse') return drawCorpse(g, it, x, b.feet, game.time);
         if (it.kind === 'body') return drawBody(g, it, x, b.feet, game.time);
+        if (it.kind === 'leaver') return drawLeaver(g, it, x, b.feet, game.time, now);
         if (it.kind === 'giver') {
           // They wave the group off, then turn to watch it go.
           const waving = w.x - b.at < 30;
