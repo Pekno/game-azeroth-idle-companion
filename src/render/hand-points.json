@@ -1,0 +1,18 @@
+{
+  "humain.m": { "cast": [11, -12], "heal": [-5, -21] },
+  "humain.f": { "cast": [11, -12], "heal": [-5, -21] },
+  "nain.m": { "cast": [11, -12], "heal": [-5, -21] },
+  "nain.f": { "cast": [11, -12], "heal": [-5, -21] },
+  "elfe-de-la-nuit.m": { "cast": [11, -12], "heal": [-5, -21] },
+  "elfe-de-la-nuit.f": { "cast": [11, -12], "heal": [-5, -21] },
+  "gnome.m": { "cast": [11, -12], "heal": [-5, -21] },
+  "gnome.f": { "cast": [11, -12], "heal": [-5, -21] },
+  "orc.m": { "cast": [11, -12], "heal": [-5, -21] },
+  "orc.f": { "cast": [11, -12], "heal": [-5, -21] },
+  "mort-vivant.m": { "cast": [11, -12], "heal": [-5, -21] },
+  "mort-vivant.f": { "cast": [11, -12], "heal": [-5, -21] },
+  "tauren.m": { "cast": [11, -12], "heal": [-5, -21] },
+  "tauren.f": { "cast": [11, -12], "heal": [-5, -21] },
+  "troll.m": { "cast": [11, -12], "heal": [-5, -21] },
+  "troll.f": { "cast": [11, -12], "heal": [-5, -21] }
+}
