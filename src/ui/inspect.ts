@@ -4,25 +4,24 @@ import { classColor } from '../content/index.ts';
 import { STAT_KEYS } from '../content/types.ts';
 import { mateSpec, actorSprite } from '../render/actor.ts';
 import { POWER_MAX } from '../render/power.ts';
-import { frameMates } from '../sim/auras.ts';
 import type { Game } from '../sim/game.ts';
 import { className, raceById, raceName } from '../sim/hero.ts';
 import { guildTagOf } from '../sim/guild.ts';
 import { mateMastery, matePvpMastery } from '../sim/mastery.ts';
 import { recommendedGs, underRecommended } from '../sim/levels.ts';
 import { averageItemLevel, gearScoreOf, peekGear, peekMemberGear, personUnit, wornItems, type Who } from '../sim/mate-gear.ts';
-import { raidGroups } from '../sim/raid.ts';
 import { heroSheet, powerOf, STAT_NAME } from '../sim/scale.ts';
 import { thousands } from '../sim/text.ts';
 import { lifeSignal } from './life.ts';
 import { buildLine, personBuild, type Build } from './inspect-build.ts';
 import { talentTipHTML, treeHTML } from './talent-tree.ts';
-import type { ClassId, Gear, Gender, Mate, Role, Trait } from '../sim/types.ts';
+import type { ClassId, Gear, Gender, Role, Trait } from '../sim/types.ts';
 import type { Art } from '../assets/index.ts';
 import type { TalentTab } from '../content/types.ts';
 import { DOLL_SLOTS } from '../sim/types.ts';
 import { dollSlot } from './character.ts';
 import { contactMate } from './profile.ts';
+import { groupOf } from './profile-tab.ts';
 import { traitTags } from './overlays.ts';
 import { personRank, rankTitle } from '../sim/honor.ts';
 import { heroSide } from '../sim/loot-conditions.ts';
@@ -77,9 +76,6 @@ let treeId: number | null = null;
 let drawn = '';
 /** The items on the slots, for their tooltips. */
 let shown: ReturnType<typeof wornItems> = {};
-
-/** The people of the hero's group, as their frames show them: the dungeon's or the raid's seats, else the zone's group. */
-export const groupOf = (g: Game): readonly Mate[] => (g.mode === 'dungeon' && g.run ? raidGroups(g.run).flat() : frameMates(g));
 
 /** How the hero knows a member: of the founded guild, or a recruit of the guild-to-be. */
 const memberTag = (g: Game): string => (g.player.guild.founded ? 'Membre de ta guilde' : 'Recrue de ta future guilde');

@@ -1,13 +1,13 @@
 import { classColor } from '../content/index.ts';
 import type { Game } from '../sim/game.ts';
-import { contactChance, recruitBlock, renownRefusal } from '../sim/guild.ts';
 import { mateLook } from '../sim/hero.ts';
 import { recommendedGs } from '../sim/levels.ts';
 import { masteryOf } from '../sim/mastery.ts';
 import { gearScoreOf, peekGear } from '../sim/mate-gear.ts';
-import type { ContactSave, Mate } from '../sim/types.ts';
+import type { Mate } from '../sim/types.ts';
 import { block, dim, GS_TIP, identity, professionsShort, star, stat, tagList } from './profile.ts';
-import { openInspect, groupOf } from './inspect.ts';
+import { openInspect } from './inspect.ts';
+import { groupOf, verdict, withYou } from './profile-tab.ts';
 import { $, claimLine, esc, gsColor, MASTERY_PVP_TIP, MASTERY_TIP } from './kit.ts';
 import { onLifeEnd } from './life.ts';
 import { screenW } from './screen.ts';
@@ -32,33 +32,6 @@ let drawn = '';
 
 /** Someone of the group by name: not the hero, a pet or someone who has left. */
 const strangerOf = (g: Game, name: string): Mate | null => groupOf(g).find((x) => x.name === name && !x.me && !x.pet && !x.gone) ?? null;
-
-/** What the hero has with them: the bosses killed together in the dungeon, or the quests a road partner has left. */
-function withYou(g: Game, m: Mate): string {
-  if (g.mode === 'dungeon' && g.run) {
-    const bosses = g.run.bossesWith?.[m.name] ?? 0;
-    return `<div>${bosses} boss tué${bosses > 1 ? 's' : ''} ensemble</div>`;
-  }
-  if (m.temp && g.mode === 'zone') {
-    const left = m.questsLeft ?? 0;
-    return `<div>Encore ${left} quête${left > 1 ? 's' : ''} avec toi</div>`;
-  }
-  return '';
-}
-
-/** The recruiting verdict, in the contact pane's words: another guild, a tag seen that bars them, the renown, a full roster, else the chance and when. */
-function verdict(g: Game, m: Mate): string {
-  const bad = (s: string): string => `<div class="pbad">✗ ${esc(s)}</div>`;
-  if (m.rivalGuild) return bad('Membre d’une autre guilde.');
-  const barred = m.known.find((t) => t === 'ninja' || t === 'carry');
-  if (barred) return bad(`« ${g.content.traits[barred]} » vu : on ne le recrute pas.`);
-  if (renownRefusal(g, m)) return bad('Vise une guilde plus renommée.');
-  const full = recruitBlock(g);
-  if (full) return bad(full);
-  const c: ContactSave = { name: m.name, cls: m.cls, role: m.role, level: m.level ?? g.player.level, traits: [...m.traits], known: [...m.known], ...(m.affinity !== undefined ? { aff: m.affinity } : {}) };
-  const when = g.mode === 'dungeon' ? 'Tu pourras l’inviter à la fin du donjon.' : 'Tu pourras l’inviter à son départ du groupe.';
-  return `<div style="color:#4cc75a">Peut-être : ${Math.round(contactChance(g, c) * 100)} % de chances.</div>${dim(when)}`;
-}
 
 /** The window's inside: the member pane's blocks for a stranger, then the two buttons. */
 function profileHTML(g: Game, m: Mate): string {
