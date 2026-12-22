@@ -1131,7 +1131,7 @@ class FightImpl implements Fight {
     if (spell.racial) this.racialCasts.push({ unit: u.id, spell: spell.id });
     const ct = castTime(u, spell);
     if (ct > 0) {
-      u.casting = { spell, target: target.id, until: now + ct, start: now, ...(back ? { back } : {}) };
+      u.casting = { spell, target: target.id, until: now + ct, start: now, full: ct, ...(back ? { back } : {}) };
       this.rec('cast', u.id, target.id, spell.id, spell.school);
       this.sched(now + ct, 'castEnd', u, { n: now + ct, spell });
       this.noteCast(u);
@@ -1139,7 +1139,7 @@ class FightImpl implements Fight {
     }
     this.rec('cast', u.id, target.id, spell.id, spell.school);
     if (spell.channelMs && spell.channelMs > 0) {
-      u.casting = { spell, target: target.id, until: now + spell.channelMs, start: now, channel: true };
+      u.casting = { spell, target: target.id, until: now + spell.channelMs, start: now, full: spell.channelMs, channel: true };
       this.sched(now + spell.channelMs, 'castEnd', u, { n: now + spell.channelMs, spell });
     }
     this.resolve(u, spell, target, 0);
@@ -1255,13 +1255,13 @@ class FightImpl implements Fight {
     const ct = free ? 0 : castTime(u, spell);
     this.rec('cast', u.id, target.id, spell.id, spell.school);
     if (ct > 0) {
-      u.casting = { spell, target: target.id, until: this.now + ct, start: this.now };
+      u.casting = { spell, target: target.id, until: this.now + ct, start: this.now, full: ct };
       this.sched(this.now + ct, 'castEnd', u, { n: this.now + ct, spell });
       this.noteCast(u);
       return;
     }
     if (spell.channelMs && spell.channelMs > 0) {
-      u.casting = { spell, target: target.id, until: this.now + spell.channelMs, start: this.now, channel: true };
+      u.casting = { spell, target: target.id, until: this.now + spell.channelMs, start: this.now, full: spell.channelMs, channel: true };
       this.sched(this.now + spell.channelMs, 'castEnd', u, { n: this.now + spell.channelMs, spell });
       this.noteCast(u);
     }
@@ -1291,7 +1291,7 @@ class FightImpl implements Fight {
     const ct = castTime(u, spell);
     this.rec('cast', u.id, target.id, spell.id, spell.school);
     if (ct > 0) {
-      u.casting = { spell, target: target.id, until: this.now + ct, start: this.now };
+      u.casting = { spell, target: target.id, until: this.now + ct, start: this.now, full: ct };
       this.sched(this.now + ct, 'castEnd', u, { n: this.now + ct, spell });
     } else this.resolve(u, spell, target, 0);
   }

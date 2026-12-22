@@ -494,7 +494,7 @@ describe('Improved Kick', () => {
   function kick(held: Record<string, number>, seed: number, casting = true): { cut: boolean; silenced: boolean } {
     const u = rogue(held);
     const caster = foe();
-    if (casting) caster.casting = { spell: line('Eviscerate'), target: u.id, until: 1e9, start: 0 };
+    if (casting) caster.casting = { spell: line('Eviscerate'), target: u.id, until: 1e9, start: 0, full: 1e9 };
     const f = fight(u, [caster], seed);
     u.pow = 100;
     f.castNow(u, line('Kick'), caster);

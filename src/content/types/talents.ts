@@ -39,9 +39,10 @@ export interface TalentTab {
  * - dot (22 DOT): the damage over time part only, percent.
  * - coef (24 SPELL_BONUS_DAMAGE): the spell power / attack power coefficient of the spell, percent.
  * - multipleValue (27 MULTIPLE_VALUE): the spell's EffectMultipleValue (the mana a point of damage costs a Mana Shield), percent.
+ * - pushbackResist (9 NOT_LOSE_CASTING_TIME): how much less time a hit takes off the spell's cast or channel, percent points (flat and percent add alike).
  */
 export const SPELL_MOD_OPS = [
-  'damage', 'duration', 'threat', 'auraValue', 'allEffects', 'critChance', 'castTime', 'cooldown', 'cost', 'critDamage', 'hit', 'procChance', 'dot', 'coef', 'multipleValue',
+  'damage', 'duration', 'threat', 'auraValue', 'allEffects', 'critChance', 'castTime', 'cooldown', 'cost', 'critDamage', 'hit', 'procChance', 'dot', 'coef', 'multipleValue', 'pushbackResist',
 ] as const;
 export type SpellModOp = (typeof SPELL_MOD_OPS)[number];
 

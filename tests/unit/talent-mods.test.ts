@@ -136,6 +136,7 @@ describe('each spell modifier op changes its own quantity', () => {
     ['critChance', false, 'crit', 1], ['castTime', false, 'castMs', 1], ['castTime', true, 'castPct', 1], ['cooldown', false, 'cdMs', 1], ['cooldown', true, 'cdPct', 1],
     ['cost', false, 'costFlat', 1], ['cost', true, 'costPct', 1], ['critDamage', true, 'critDmgPct', 1], ['hit', false, 'hit', 1], ['procChance', false, 'procChance', 1],
     ['dot', true, 'dotPct', 1], ['coef', true, 'coef', 1], ['coef', false, 'coef', 1],
+    ['pushbackResist', false, 'pushbackResist', 1], ['pushbackResist', true, 'pushbackResist', 1],
   ];
 
   for (const [op, pct, field, sign] of OPS) {
@@ -397,6 +398,19 @@ describe('the passive stats', () => {
     expect(u.stats.dodge).toBeGreaterThan(base.stats.dodge + 2.9);
     applyForm(u, 'berserker');
     expect(u.stats.dodge).toBeLessThan(base.stats.dodge + 0.1);
+  });
+
+  it('pushback resist: the passives and a fight’s aura sum on the unit’s stats, 0 without one', () => {
+    const c = world();
+    const a = talent(c, [{ k: 'stat', aura: 'pushbackResist', v: [35] }]);
+    const b = talent(c, [{ k: 'stat', aura: 'pushbackResist', v: [20] }]);
+    expect(mage(c, {}).stats.pushbackResist).toBe(0);
+    const u = mage(c, { [a]: 1, [b]: 1 });
+    expect(u.stats.pushbackResist).toBe(55);
+    const focus = spell([{ kind: 'aura', aura: 'pushbackResist', target: 'self', min: 30, max: 30, perLevel: 0 }], { name: 'Test Focus', castMs: 0, gcdMs: 0, durationMs: 60000, spellLevel: 1 });
+    c.spells[focus.id] = focus;
+    fight(c, [u], [plainFoe()]).castNow(u, focus, u);
+    expect(u.stats.pushbackResist).toBe(85);
   });
 
   it('a pet-only effect is not the owner’s', () => {

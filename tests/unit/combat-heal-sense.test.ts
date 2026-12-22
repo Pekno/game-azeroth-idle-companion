@@ -35,7 +35,7 @@ describe('the heals on the way', () => {
   it('counts a direct heal being cast at the patient, and the ticks a heal over time has left', () => {
     const { tank, second, f } = scene(0.5);
     expect(healsOnTheWay(f, tank)).toBe(0);
-    second.casting = { spell: heal(second).spell, target: tank.id, until: 1500, start: 0 };
+    second.casting = { spell: heal(second).spell, target: tank.id, until: 1500, start: 0, full: 1500 };
     expect(healsOnTheWay(f, tank)).toBeGreaterThan(0);
     // (A healer's own cast is not counted for itself.)
     expect(healsOnTheWay(f, tank, second)).toBe(0);
@@ -49,7 +49,7 @@ describe('the heals on the way', () => {
   it('is counted by Maitrise: all of it at the top, a share at the bottom', () => {
     const lo = scene(0.5, 0);
     const hi = scene(0.5, 100);
-    for (const s of [lo, hi]) s.second.casting = { spell: heal(s.second).spell, target: 'tank', until: 1500, start: 0 };
+    for (const s of [lo, hi]) s.second.casting = { spell: heal(s.second).spell, target: 'tank', until: 1500, start: 0, full: 1500 };
     const raw = lo.tank.hp;
     const way = healsOnTheWay(lo.f, lo.tank, lo.priest);
     const max = lo.tank.stats.hpMax;
@@ -61,7 +61,7 @@ describe('the heals on the way', () => {
   it('keeps a healer from healing a patient whose projected life is over the threshold', () => {
     const { tank, priest, second, f } = scene(0.7, 100);
     expect(pickTarget(priest, heal(priest), f)).toBe(tank);
-    second.casting = { spell: rankOf('Prêtre', 'Greater Heal'), target: tank.id, until: 2500, start: 0 };
+    second.casting = { spell: rankOf('Prêtre', 'Greater Heal'), target: tank.id, until: 2500, start: 0, full: 2500 };
     expect(pickTarget(priest, heal(priest), f)).toBeNull();
   });
 });

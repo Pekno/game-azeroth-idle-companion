@@ -482,7 +482,7 @@ describe('Improved Counterspell', () => {
   function counter(named: Record<string, number>, seed: number, casting = true): { cut: boolean; silenced: boolean } {
     const u = mage(named);
     const caster = foe();
-    if (casting) caster.casting = { spell: spell('Fireball'), target: u.id, until: 1e9, start: 0 };
+    if (casting) caster.casting = { spell: spell('Fireball'), target: u.id, until: 1e9, start: 0, full: 1e9 };
     const f = fightOf([u], [caster], seed);
     f.castNow(u, spell('Counterspell'), caster);
     return { cut: f.log.some((r) => r.kind === 'interrupt'), silenced: !!auraOf(caster, 18469) };

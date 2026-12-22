@@ -73,7 +73,7 @@ describe('the conditions on the victim, the friends and the mana', () => {
       const t = tank();
       const b = boss([cast(s, { initial: [1000, 1000], repeat: [2000, 2000], whenCasting: true })]);
       b.threat.set(t.id, 1e12);
-      if (casting) t.casting = { spell: s, target: b.id, until: 1e9, start: 0 };
+      if (casting) t.casting = { spell: s, target: b.id, until: 1e9, start: 0, full: 1e9 };
       const f = fightIn(contentWith(s), [t], [b], 1);
       playTo(f, 5000);
       return castTimes(f, 'boss', s.id).length;

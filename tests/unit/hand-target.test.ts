@@ -12,7 +12,7 @@ describe('pickTarget by hand', () => {
     const foe = dummy(30, { id: 'foe0' });
     const f = fightOf([u], [foe], 3, true);
     u.target = foe.id;
-    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now };
+    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now, full: 3000 };
     const r = u.rotation.find((x) => x.cond === 'interrupt')!;
     expect(r).toBeTruthy();
     expect(reactMs(u)).toBeGreaterThan(0);
