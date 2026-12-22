@@ -23,7 +23,7 @@ export function setOf(content: Content, it: Item): ItemSetDef | undefined {
 function fits(content: Content, s: ItemSetDef, cls: ClassId): boolean {
   return s.pieces.every((pc) => {
     const it = content.items[pc.item];
-    return !!it && it.use.includes(cls) && fitSlots(it, content, cls).length > 0;
+    return !!it && it.use.includes(cls) && fitSlots(it, content, cls, CONFIG.levels.max).length > 0;
   });
 }
 
@@ -118,7 +118,7 @@ export function heroWish(content: Content, cls: ClassId, role: Role): HeroWish {
   for (const [id, it] of Object.entries(content.items)) {
     if (own.has(id) || (it.quality !== 'blue' && it.quality !== 'purple')) continue;
     if (!usableBy(it, cls) || (it.req ?? 0) > max) continue;
-    const slots = fitSlots(it, content, cls).filter((k) => SLOTS.includes(k));
+    const slots = fitSlots(it, content, cls, max).filter((k) => SLOTS.includes(k));
     if (!slots.length) continue;
     const rank = armorRank(it.type);
     if (rank >= 0 && it.slot !== 'back' && rank !== cap) continue;
@@ -143,7 +143,7 @@ export function heroWish(content: Content, cls: ClassId, role: Role): HeroWish {
   };
   for (const pc of set?.pieces ?? []) {
     const it = content.items[pc.item];
-    const slots = fitSlots(it, content, cls);
+    const slots = fitSlots(it, content, cls, max);
     const slot = slots.find((k) => !filled.has(k)) ?? slots[0];
     const top = best(slot);
     if (top && top.fit > roleFit(it, content, cls, role, max)) {

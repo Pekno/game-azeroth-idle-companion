@@ -13,42 +13,42 @@
   ]
  },
  "3": {
-  "print": "68a4183640a882c80b1acc74a86496674a50bf24",
+  "print": "08053069bb6955759a1d3ca2fc804b5471912424",
   "summary": "done",
   "wipes": 2,
-  "rng": -1309288878,
+  "rng": -429264720,
   "mates": [
    "Toi",
-   "Jornoroin",
-   "Nymrovear",
    "Naedazoael",
-   "Fyrdologorn"
+   "Odavatodur",
+   "Galkiviwen",
+   "Nymrovear"
   ]
  },
  "2q": {
-  "print": "72774ff44950e099bab4e15f07a4f74cc6474109",
+  "print": "58fb54e687e8163725561522e3d3c257cac4572c",
   "summary": "done",
   "wipes": 2,
-  "rng": 1402301090,
+  "rng": -1692936063,
   "mates": [
    "Toi",
    "Nymrovear",
    "Rogakaun",
    "Liovikigorn",
-   "Rentomiline"
+   "Rentomiline-"
   ]
  },
  "4q": {
-  "print": "6b806f5988afd9d23887ce21ee90db68dd79ed72",
+  "print": "32bb7af48599ffbc0e9dfc07912148d1ba459e74",
   "summary": "done",
   "wipes": 2,
-  "rng": -1756877258,
+  "rng": -1252923982,
   "mates": [
    "Toi",
    "Rentomiline",
    "Rogakaun",
    "Liovikigorn",
-   "Leroï"
+   "Naedazoael"
   ]
  }
 }

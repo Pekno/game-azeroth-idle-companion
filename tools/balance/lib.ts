@@ -17,7 +17,7 @@ import { beginCatchUp, catchUp, endCatchUp, playCatchUp } from '../../src/sim/of
 import { canPlay, classRoles, enemyClasses, otherSide, playableClasses, racesFor, racesOfSide, soloStyle } from '../../src/sim/hero.ts';
 import { questEntry, questsLeft } from '../../src/sim/quests.ts';
 import { rollPvp, type PvpEnemy } from '../../src/sim/pvp.ts';
-import { bestSlot, fitScore, fitSlots, isUpgrade, makeItem, wants, type GearQuality } from '../../src/sim/items.ts';
+import { bestSlot, dualWields, fitScore, fitSlots, isUpgrade, makeItem, wants, type GearQuality } from '../../src/sim/items.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
 import { buffSuits } from '../../src/sim/buffs.ts';
 import { guildLean, guildStep, initPresence, MAX_PLACES, offlineMembers, renownRank, rosterSize } from '../../src/sim/guild.ts';
@@ -353,12 +353,14 @@ export function makeDoll(c: Ctx, cls: ClassId, level: number, quality: GearQuali
     if (slot === 'offhand' && twoHand) continue;
     for (let k = 0; k < 5000; k++) {
       const it = makeItem(rng, content, quality, src, spec);
-      if (!wants(it, content, cls, role, level) || !fitSlots(it, content, cls).includes(slot)) continue;
+      if (!wants(it, content, cls, role, level) || !fitSlots(it, content, cls, CONFIG.levels.max).includes(slot)) continue;
       if (slot === 'weapon' && twoHand !== (it.hand === 'two')) continue;
       doll[slot] = it;
       break;
     }
   }
+  // Before Dual Wield is learned the off hand's blade comes off; it is still drawn, so the other slots keep the same items.
+  if (!dualWields(content, cls, level) && doll.offhand?.slot === 'weapon') delete doll.offhand;
   return doll;
 }
 
@@ -3698,7 +3700,7 @@ export function slotDoll(c: Ctx, cls: ClassId, role: Role, level: number, base: 
   for (const slot of SLOTS) {
     const worn = doll[slot];
     const cands = pool.filter((it) => {
-      if (used.has(it.id!) || !wants(it, c.content, cls, role, level) || (it.req ?? 0) > level || !fitSlots(it, c.content, cls).includes(slot)) return false;
+      if (used.has(it.id!) || !wants(it, c.content, cls, role, level) || (it.req ?? 0) > level || !fitSlots(it, c.content, cls, level).includes(slot)) return false;
       if (slot === 'weapon' && worn && (worn.hand === 'two') !== (it.hand === 'two')) return false;
       if (slot === 'weapon' && !worn && it.hand === 'two') return false;
       if (slot === 'offhand' && doll.weapon?.hand === 'two') return false;

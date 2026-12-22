@@ -12,7 +12,9 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay, simulate, type PilotOptions } from '../../src/sim/headless.ts';
 import { canPlay, heroKit, mateLook, playableClasses, racesFor } from '../../src/sim/hero.ts';
-import { bestSlot, canWear, fitSlots, gearK, isUpgrade, score } from '../../src/sim/items.ts';
+import { bestSlot, canWear, fitSlots, gearK, isUpgrade, score, wearLevel } from '../../src/sim/items.ts';
+import { heroUnitOf } from '../../src/sim/combat-party.ts';
+import { heroSpec } from '../../src/render/actor.ts';
 import { runDrops } from '../../src/sim/wishlist.ts';
 import { spawnRoll } from '../../src/sim/loot.ts';
 import { layoutOf } from '../../src/sim/map.ts';
@@ -939,11 +941,44 @@ describe('paper doll', () => {
   it('only classes with dual wield put a one-hander in the off hand', () => {
     const blade = item({ name: 'Lame test', kind: 'sword', hand: 'one', use: ['Guerrier', 'Mage'], quality: 'green', level: 16 });
     const w = heroGame(1, 'Guerrier');
-    expect(fitSlots(blade, w.content, 'Guerrier')).toEqual(['weapon', 'offhand']);
+    w.player.level = 20;
+    expect(fitSlots(blade, w.content, 'Guerrier', 20)).toEqual(['weapon', 'offhand']);
     expect(bestSlot(w.player, blade, w.content)?.slot).toBe('offhand');
-    expect(fitSlots(blade, w.content, 'Mage')).toEqual(['weapon']);
+    expect(fitSlots(blade, w.content, 'Mage', 60)).toEqual(['weapon']);
     const offOnly = item({ kind: 'dagger', slot: 'offhand', hand: 'off', use: ['Mage'] });
-    expect(fitSlots(offOnly, w.content, 'Mage')).toEqual([]);
+    expect(fitSlots(offOnly, w.content, 'Mage', 60)).toEqual([]);
+  });
+
+  it('Dual Wield is learned at 20 by the hunter and the warrior, at 1 by the rogue: no off-hand weapon or swing before', () => {
+    const blade = item({ name: 'Lame test', kind: 'sword', hand: 'one', use: ['Chasseur'], quality: 'green', level: 16, dmg: { min: 5, max: 9, speed: 2 } });
+    const offOnly = item({ name: 'Gauchère', kind: 'dagger', slot: 'offhand', hand: 'off', use: ['Chasseur'], quality: 'green', level: 16 });
+    expect(fitSlots(blade, CONTENT, 'Voleur', 1)).toEqual(['weapon', 'offhand']);
+    for (const cls of ['Chasseur', 'Guerrier'] as const) {
+      expect(fitSlots(blade, CONTENT, cls, 19)).toEqual(['weapon']);
+      expect(fitSlots(blade, CONTENT, cls, 20)).toEqual(['weapon', 'offhand']);
+    }
+    expect(wearLevel(offOnly, CONTENT, 'Chasseur')).toBe(20);
+    const g = heroGame(1, 'Chasseur', 'nain');
+    const main = item({ name: 'Droite', kind: 'axe', hand: 'one', use: ['Chasseur'] });
+    g.player.equipment.weapon = main;
+    g.player.level = 19;
+    g.player.bag.push(offOnly);
+    g.dispatch({ type: 'equip', bagIndex: g.player.bag.indexOf(offOnly) });
+    expect(g.player.equipment.offhand).toBeUndefined();
+    expect(g.takeEvents().some((e) => JSON.stringify(e).includes('Tu manieras une arme en main gauche au niveau 20.'))).toBe(true);
+    // Even worn by force (an old save's doll), it swings nothing and shows nothing.
+    g.player.equipment.offhand = blade;
+    expect(heroUnitOf(g).stats.offHand).toBeNull();
+    expect(heroSpec(g.content, g.player).offhand).toBeUndefined();
+    g.player.level = 20;
+    expect(heroUnitOf(g).stats.offHand).not.toBeNull();
+    expect(heroSpec(g.content, g.player).offhand).toBe('sword');
+    // A save below 20 puts the blade back in the bag, one of 20 keeps it on.
+    const save = { ...toSave(g.player), equipment: { weapon: main, offhand: blade } };
+    const young = createPlayer(g.content, { ...save, level: 19 });
+    expect(young.equipment.offhand).toBeUndefined();
+    expect(young.bag.map((i) => i.name)).toContain('Lame test');
+    expect(createPlayer(g.content, { ...save, level: 20 }).equipment.offhand?.name).toBe('Lame test');
   });
 
   it('rings fill the free finger first, then replace the weaker one', () => {
