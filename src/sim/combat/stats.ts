@@ -1,5 +1,6 @@
 import { STAT_KEYS, type Content, type CreatureCast, type CreatureDef, type PowerType, type School, type SpellDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
+import { dualWields } from '../items.ts';
 import { enchantOf } from '../enchant.ts';
 import { broken, damageOf, heroSheet, type Wearer } from '../scale.ts';
 import type { ClassId, Item, ItemCombat, Role, SlotKey } from '../types.ts';
@@ -254,7 +255,7 @@ export function heroUnit(content: Content, player: Wearer & { name: string }, he
   for (const key of STAT_KEYS) st[key] = sheet.stats[key];
   const L = player.level;
   const main = weaponOf(content, eq.weapon);
-  const off = !!content.classes[player.cls]?.dualWield && eq.weapon?.hand !== 'two' && eq.offhand && eq.offhand.kind !== 'shield' ? weaponOf(content, eq.offhand) : null;
+  const off = dualWields(content, player.cls, L) && eq.weapon?.hand !== 'two' && eq.offhand && eq.offhand.kind !== 'shield' ? weaponOf(content, eq.offhand) : null;
   // (A wand is a caster's ranged weapon, Classic's Shoot: the classes whose items list it; the hunter's slot is his bow's alone.)
   const rangedItem = eq.ranged && RANGED_KINDS.has(eq.ranged.kind) ? weaponOf(content, eq.ranged) : eq.ranged?.kind === 'wand' && player.cls !== 'Chasseur' ? wandOf(content, eq.ranged) : null;
   const unarmed: WeaponStats = { min: C.unarmed.min, max: C.unarmed.max, speedMs: C.unarmed.speed * 1000 };

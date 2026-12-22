@@ -520,11 +520,12 @@ function memberGain(g: Game, m: GuildMember, it: Item): number {
  */
 function needs(g: Game, m: Mate, it: Item): boolean {
   if (!it.slot || isCosmetic(it) || !mateWants(g, m, it)) return false;
-  const slots = fitSlots(it, g.content, m.cls);
-  const score = (x: Item): number => worth(x, m.cls, m.role, m.level ?? g.player.level);
+  const level = m.level ?? g.player.level;
+  const slots = fitSlots(it, g.content, m.cls, level);
+  const score = (x: Item): number => worth(x, m.cls, m.role, level);
   const won = mateOwned(g, m)
     .map((id) => g.content.items[id])
-    .filter((x) => x && fitSlots(x, g.content, m.cls).some((s) => slots.includes(s)))
+    .filter((x) => x && fitSlots(x, g.content, m.cls, level).some((s) => slots.includes(s)))
     .map(score)
     .sort((a, b) => b - a);
   const gm = m.guild ? g.member(m.name) : undefined;

@@ -11,8 +11,8 @@ export type PowerKind = 'mana' | 'rage' | 'energy' | 'focus';
 
 export interface ClassDef {
   color: string;
-  /** Can hold a one-hand weapon in the off hand. */
-  dualWield?: boolean;
+  /** The level from which it holds a one-hand weapon in the off hand (Classic's Dual Wield); absent: never. */
+  dualWield?: number;
   /** Present on the classes the player can pick at character creation. */
   hero?: HeroClassDef;
 }

@@ -305,7 +305,8 @@ function runtimeMember(content: Content, race: string, m: MemberSave): GuildMemb
   const talents = npcTalents(content, m.cls, m.role, m.name, m.level);
   for (const [slot, id] of Object.entries(gear)) {
     const it = content.items[id as string];
-    if (!canWear(it, content, m.cls, m.level, talents)) delete gear[slot as SlotKey];
+    // (An off-hand blade saved before the level its class learns Dual Wield goes too.)
+    if (!canWear(it, content, m.cls, m.level, talents) || (slot === 'offhand' && !fitSlots(it, content, m.cls, m.level).includes(slot))) delete gear[slot as SlotKey];
   }
   const out: GuildMember = {
     ...m,
@@ -657,11 +658,11 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
   };
   // The tabard worn is one bought.
   p.tabard = s.tabard && p.tabards.includes(s.tabard) ? s.tabard : null;
-  // A one-hander in the off hand needs dual wield (the save can't know the class's rules).
+  // A one-hander in the off hand needs dual wield, learned at the class's level (the save can't know the class's rules).
   // (A piece the class can't wear at all goes too: a weapon skill a talent grants counts.)
   for (const k of DOLL_SLOTS) {
     const it = p.equipment[k];
-    if (it && (!fitSlots(it, content, cls).includes(k) || !canWear(it, content, cls, p.level, talents))) {
+    if (it && (!fitSlots(it, content, cls, p.level).includes(k) || !canWear(it, content, cls, p.level, talents))) {
       delete p.equipment[k];
       // (The room is the backpack's and the worn bags' cells; fitBag, once the Game stands, makes it the road's.)
       if (p.bag.length < CONFIG.player.bagSize + p.bags.reduce((n, b) => n + (b?.slots ?? 0), 0)) p.bag.push(it);
@@ -861,7 +862,7 @@ export function dressCommission(g: Game): void {
   let back: Item | null = null;
   let top = 0;
   for (const x of p.bag) {
-    if (!fitSlots(x, g.content, p.cls).includes(worn)) continue;
+    if (!fitSlots(x, g.content, p.cls, p.level).includes(worn)) continue;
     const gain = bestSlot(p, x, g.content)?.gain ?? 0;
     if (gain > top) {
       top = gain;
@@ -901,7 +902,9 @@ export function equip(g: Game, it: Item, silent = false, into?: SlotKey): boolea
       from === null
         ? 'Ta classe ne peut pas utiliser cet objet.'
         : from > (it.req ?? 0) && p.level < from
-          ? `Tu porteras les ${armor} au niveau ${from}.`
+          ? armor
+            ? `Tu porteras les ${armor} au niveau ${from}.`
+            : `Tu manieras une arme en main gauche au niveau ${from}.`
           : `Il faut être niveau ${it.req} pour porter cet objet.`,
       'red',
     );
@@ -909,7 +912,7 @@ export function equip(g: Game, it: Item, silent = false, into?: SlotKey): boolea
   }
   // The slot the player dropped it on (a ring on the second finger, a one-hander in the off hand), when the item goes there.
   if (into) {
-    if (!fitSlots(it, g.content, p.cls).includes(into)) {
+    if (!fitSlots(it, g.content, p.cls, p.level).includes(into)) {
       g.say('Cet objet ne va pas dans cet emplacement.', 'red');
       return false;
     }
@@ -983,7 +986,7 @@ export function moveWorn(g: Game, from: SlotKey, to: SlotKey): boolean {
   const b = eq[to];
   if (!a) return false;
   if (armorLocked(g, from, to)) return false;
-  if (!fitSlots(a, g.content, p.cls).includes(to) || (b && !fitSlots(b, g.content, p.cls).includes(from))) {
+  if (!fitSlots(a, g.content, p.cls, p.level).includes(to) || (b && !fitSlots(b, g.content, p.cls, p.level).includes(from))) {
     g.say('Cet objet ne va pas dans cet emplacement.', 'red');
     return false;
   }

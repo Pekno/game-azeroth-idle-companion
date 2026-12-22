@@ -1,5 +1,6 @@
 import { heroLook } from '../assets/index.ts';
 import { DRAWN } from '../assets/drawn.ts';
+import { dualWields } from '../sim/items.ts';
 import type { ClassLook, HeroLook } from '../assets/types.ts';
 import { classColor, petLines } from '../content/index.ts';
 import type { Content } from '../content/types.ts';
@@ -74,11 +75,11 @@ export const outfitOf = (cls: string): ClassLook => DRAWN.outfits[cls] ?? FALLBA
 const starter = (content: Content, cls: string, race: string): ItemKind | undefined => startOutfit(content, cls, race).find((it) => it.slot === 'weapon')?.kind;
 
 /** A teammate: the class's starting weapon (a shooter's bow), a shield when the class carries one, a second blade. */
-export function mateSpec(content: Content, m: Pick<Mate, 'cls' | 'race' | 'gender' | 'role'>): ActorSpec {
+export function mateSpec(content: Content, m: Pick<Mate, 'cls' | 'race' | 'gender' | 'role' | 'level'>): ActorSpec {
   const look = outfitOf(m.cls);
   const shoots = look.attack === 'shoot';
   const weapon = shoots ? (look.ranged ?? 'bow') : (starter(content, m.cls, m.race) ?? (look.attack === 'cast' ? 'staff' : 'sword'));
-  const offhand = look.shield === 'always' || (look.shield === 'tank' && m.role === 'tank') ? 'shield' : look.dual && !shoots ? weapon : undefined;
+  const offhand = look.shield === 'always' || (look.shield === 'tank' && m.role === 'tank') ? 'shield' : look.dual && !shoots && (m.level === undefined || dualWields(content, m.cls, m.level)) ? weapon : undefined;
   return { id: m.cls, race: m.race, gender: m.gender, col: classColor(content, m.cls), look, weapon, offhand, quiver: shoots && weapon !== 'gun', sheet: sheetOf(content, m) };
 }
 
@@ -90,13 +91,16 @@ const sheetOf = heroSheetOf;
  */
 export function heroSpec(
   content: Content,
-  p: { cls: string; race: string; gender: Gender; equipment: Partial<Record<SlotKey, Pick<Item, 'kind'>>> },
+  p: { cls: string; race: string; gender: Gender; level?: number; equipment: Partial<Record<SlotKey, Pick<Item, 'kind'>>> },
 ): ActorSpec {
   const look = outfitOf(p.cls);
   const E = p.equipment;
   const shoots = look.attack === 'shoot';
   const weapon = shoots ? (E.ranged?.kind ?? look.ranged ?? 'bow') : (E.weapon?.kind ?? starter(content, p.cls, p.race));
-  return { id: p.cls, race: p.race, gender: p.gender, col: classColor(content, p.cls), look, weapon, offhand: E.offhand?.kind, quiver: shoots && weapon !== 'gun', sheet: sheetOf(content, p) };
+  // A second blade is drawn only once Dual Wield is learned (an old save read on the character select may still hold one).
+  const kind = E.offhand?.kind;
+  const offhand = kind && kind !== 'shield' && kind !== 'offhand' && p.level !== undefined && !dualWields(content, p.cls, p.level) ? undefined : kind;
+  return { id: p.cls, race: p.race, gender: p.gender, col: classColor(content, p.cls), look, weapon, offhand, quiver: shoots && weapon !== 'gun', sheet: sheetOf(content, p) };
 }
 
 /** The starting outfit as a hero's equipment (the creation screen's hero). */

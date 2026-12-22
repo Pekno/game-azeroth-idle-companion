@@ -6,9 +6,9 @@ Part of the features' docs (docs/game.md).
 
   | Class | Specs (role) | Default spec (solo style: the damage role) | Armor | Dual wield |
   |---|---|---|---|---|
-  | Guerrier | Protection (tank), Fureur (DPS) | DPS | Mailles, Plaques from 40 | yes |
+  | Guerrier | Protection (tank), Fureur (DPS) | DPS | Mailles, Plaques from 40 | from 20 |
   | Paladin | Protection (tank), Sacré (heal), Vindicte (DPS) | DPS | Mailles, Plaques from 40 | no |
-  | Chasseur | Précision (DPS) | DPS | Cuir, Mailles from 40 | yes |
+  | Chasseur | Précision (DPS) | DPS | Cuir, Mailles from 40 | from 20 |
   | Voleur | Combat (DPS) | DPS | Cuir | yes |
   | Prêtre | Sacré (heal), Ombre (DPS) | DPS | Tissu | no |
   | Chaman | Restauration (heal), Amélioration (DPS, melee) | DPS | Cuir, Mailles from 40 | no (as in Classic, it came with the next expansion; the shaman carries a shield) |
@@ -17,6 +17,8 @@ Part of the features' docs (docs/game.md).
   | Druide | Combat farouche (tank and DPS), Restauration (heal) | DPS | Cuir | no |
 
   A class wears its armor type and every lighter one.
+  Dual wield (a one-hand weapon in the off hand) is learned at Classic's level, `classes.X.dualWield`: the warrior and the hunter at 20, the rogue at 1.
+  Before it the off hand takes no weapon, swings none and shows none; strangers' and members' generated gear follows.
   The class a stranger is drawn from, by role, is the base's `roleClasses` list, kept to the classes of the hero's side (never a paladin in a Horde group, nor a shaman in an Alliance one).
   The classes' colours are WoW's (names, medallions, silhouettes), in `docs/design/decisions/ui-and-windows.md`.
 - Each class but the priest has one **posture**, a passive choice from its list, cast once when picked and kept between fights: the warrior's stance (Battle, Defensive, Berserker: the stances gate Charge, Taunt, Whirlwind… and give their passives), the druid's form (bear, cat, or Prowl: a cat no monster sees, drawn see-through as a rogue in Stealth is, partners and enemy players included, with a slower approach, then an opener, Ravage or Pounce, and the feral DPS's own choice once Ravage is learned;

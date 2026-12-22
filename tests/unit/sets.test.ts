@@ -23,13 +23,13 @@ describe('heroWish', () => {
       const w = heroWish(CONTENT, cls, role);
       expect(w.kept.length + w.dropped.length).toBe(5);
       for (const pc of w.dropped) {
-        const slot = fitSlots(CONTENT.items[pc.item], CONTENT, cls)[0];
+        const slot = fitSlots(CONTENT.items[pc.item], CONTENT, cls, MAX)[0];
         const x = w.extras.find((e) => e.slot === slot)!;
         expect(x.fit).toBeGreaterThan(roleFit(CONTENT.items[pc.item], CONTENT, cls, role, MAX));
       }
       for (const slot of ['head', 'shoulders', 'wrist'] as const) {
         const there = w.extras.some((e) => e.slot === slot) || w.empty.includes(slot);
-        const inSet = [...w.kept, ...w.dropped].some((pc) => fitSlots(CONTENT.items[pc.item], CONTENT, cls)[0] === slot);
+        const inSet = [...w.kept, ...w.dropped].some((pc) => fitSlots(CONTENT.items[pc.item], CONTENT, cls, MAX)[0] === slot);
         expect(there || inSet).toBe(true);
       }
       for (const e of w.extras) {
@@ -44,7 +44,7 @@ describe('heroWish', () => {
     for (const { cls, role } of rows) {
       const w = heroWish(CONTENT, cls, role);
       for (const pc of w.dropped) {
-        const slot = fitSlots(CONTENT.items[pc.item], CONTENT, cls)[0];
+        const slot = fitSlots(CONTENT.items[pc.item], CONTENT, cls, MAX)[0];
         const x = w.extras.find((e) => e.slot === slot);
         expect(x).toBeTruthy();
         expect(x!.fit).toBeGreaterThan(roleFit(CONTENT.items[pc.item], CONTENT, cls, role, MAX));
@@ -70,7 +70,7 @@ describe('heroWish', () => {
     const { cls, role } = spec;
     const before = heroWish(CONTENT, cls, role);
     const pc = before.dropped[0];
-    const slot = fitSlots(CONTENT.items[pc.item], CONTENT, cls)[0];
+    const slot = fitSlots(CONTENT.items[pc.item], CONTENT, cls, MAX)[0];
     const x = before.extras.find((e) => e.slot === slot)!;
     expect(x.fit).toBeGreaterThan(roleFit(CONTENT.items[pc.item], CONTENT, cls, role, MAX));
     // The piece takes the stats and type of the pool's best pick for its slot: the same fit, a tie, so the piece stays.

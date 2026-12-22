@@ -59,13 +59,13 @@ export function representativeDoll(content: Content, cls: ClassId, role: Role, l
     put(slot, best((it) => it.slot === slot && (slot !== 'ranged' || cls !== 'Chasseur' || ['bow', 'gun', 'crossbow'].includes(it.kind)))[0]);
   }
   const setup = setupOf(cls, role);
-  const hands = (it: Item) => fitSlots(it, content, cls).includes('weapon');
+  const hands = (it: Item) => fitSlots(it, content, cls, level).includes('weapon');
   const weapon = best((it) => it.slot === 'weapon' && hands(it) && (setup === 'two' ? it.hand === 'two' : it.hand !== 'two'))[0] ?? best((it) => it.slot === 'weapon' && hands(it))[0];
   put('weapon', weapon);
   if (out.weapon && out.weapon.hand !== 'two') {
     const second =
       setup === 'shield' ? best((it) => it.slot === 'offhand' && it.kind === 'shield')[0]
-      : setup === 'dual' ? best((it) => it.slot === 'weapon' && it.hand !== 'two' && it.hand !== 'main' && fitSlots(it, content, cls).includes('offhand'), 1, [weapon ?? ''])[0]
+      : setup === 'dual' ? best((it) => it.slot === 'weapon' && it.hand !== 'two' && it.hand !== 'main' && fitSlots(it, content, cls, level).includes('offhand'), 1, [weapon ?? ''])[0]
       : best((it) => it.slot === 'offhand' && it.kind !== 'shield')[0];
     put('offhand', second);
   }

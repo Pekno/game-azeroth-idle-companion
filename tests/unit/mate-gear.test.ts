@@ -98,6 +98,14 @@ describe('generated gear', () => {
     }
   });
 
+
+  it('a generated hunter or warrior holds a second blade only from the level Dual Wield is learned', () => {
+    for (const cls of ['Chasseur', 'Guerrier'] as const) {
+      const offWeapons = (level: number) => Array.from({ length: 40 }, (_, i) => wornItems(CONTENT, { name: `Deux${i}` }, generateGear(CONTENT, { name: `Deux${i}`, cls, role: 'dps', level }, 1)).offhand).filter((it) => it?.dmg).length;
+      expect(offWeapons(19), `${cls} 19`).toBe(0);
+      expect(offWeapons(30), `${cls} 30`).toBeGreaterThan(0);
+    }
+  });
   it('is made of items the class can wear at that level, that its spec wants, and that a table or a quest gives', () => {
     for (const { cls, role } of SPECS) {
       for (const level of [1, 8, 15, 25, 37, 48, 60]) {
@@ -117,7 +125,7 @@ describe('generated gear', () => {
             // (Weighed at the level the piece is worn from, as the pools do.)
             const upLevel = CONTENT.classes[cls]?.hero?.armorUp?.level;
             expect(wants(it, CONTENT, cls, role, upLevel && level >= upLevel ? upLevel : 1, talents, Math.max(1, wearLevel(it, CONTENT, cls, talents) ?? 0, it.req ?? it.level)), where).toBe(true);
-            expect(fitSlots(it, CONTENT, cls), where).toContain(slot);
+            expect(fitSlots(it, CONTENT, cls, level), where).toContain(slot);
             expect(it.req ?? 0, where).toBeLessThanOrEqual(level);
           }
         }

@@ -81,7 +81,7 @@
   "glue": { "account": "aventurier" },
   "classes": {
     "Guerrier": {
-      "color": "#c69b6d", "dualWield": true,
+      "color": "#c69b6d", "dualWield": 20,
       "hero": {
         "nameF": "Guerrière", "desc": "Un combattant en armure, à l’aise en première ligne comme pour frapper fort.", "armor": "Mailles", "armorUp": { "armor": "Plaques", "level": 40 }, "power": "rage", "roles": ["tank", "dps"],
         "specs": { "tank": { "name": "Protection", "stats": { "sta": 1, "str": 0.6, "agi": 0.5 }, "armor": 1 }, "dps": { "name": "Fureur", "stats": { "str": 1, "agi": 0.8, "sta": 0.4 }, "armor": 0.5 } },
@@ -123,7 +123,7 @@
       }
     },
     "Chasseur": {
-      "color": "#aad372", "dualWield": true,
+      "color": "#aad372", "dualWield": 20,
       "hero": {
         "nameF": "Chasseresse", "desc": "Un tireur des grands espaces, qui chasse avec son compagnon animal.", "armor": "Cuir", "armorUp": { "armor": "Mailles", "level": 40 }, "roles": ["dps"],
         "specs": { "dps": { "name": "Précision", "stats": { "agi": 1, "int": 0.5, "sta": 0.4 }, "armor": 0.5 } },
@@ -142,7 +142,7 @@
       }
     },
     "Voleur": {
-      "color": "#fff468", "dualWield": true,
+      "color": "#fff468", "dualWield": 1,
       "hero": {
         "nameF": "Voleuse", "desc": "Rapide et sournois, il frappe là où ça fait mal et disparaît dans l’ombre.", "armor": "Cuir", "power": "energy", "roles": ["dps"],
         "specs": { "dps": { "name": "Combat", "stats": { "agi": 1, "str": 0.6, "sta": 0.4 }, "armor": 0.5 } },

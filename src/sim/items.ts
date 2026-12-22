@@ -125,6 +125,9 @@ export function armorCap(content: Content, cls: ClassId, level: number): number 
   return Math.max(armorRank(def?.armor), up);
 }
 
+/** Whether a class of that level has learned Dual Wield (the class's `dualWield` level): a one-hand weapon goes in the off hand. */
+export const dualWields = (content: Content, cls: ClassId, level: number): boolean => level >= (content.classes[cls]?.dualWield ?? Infinity);
+
 /**
  * Whether a class of that level can wear it, the genre's rule (the item's `req` aside): never past a class lock (`only`);
  * armor of the class's type or a lighter one (cloth < leather < mail < plate: a druid wears leather and cloth, a hunter
@@ -133,7 +136,7 @@ export function armorCap(content: Content, cls: ClassId, level: number): number 
  * must fit a slot too: an off-hand weapon needs dual wield.
  */
 export function canWear(it: Item, content: Content, cls: ClassId, level: number, talents?: Talents): boolean {
-  if (!it.slot || (it.only && !it.only.includes(cls)) || !fitSlots(it, content, cls).length) return false;
+  if (!it.slot || (it.only && !it.only.includes(cls)) || !fitSlots(it, content, cls, level).length) return false;
   const rank = armorRank(it.type);
   if (rank >= 0) {
     return rank <= armorCap(content, cls, level);
@@ -142,13 +145,14 @@ export function canWear(it: Item, content: Content, cls: ClassId, level: number,
 }
 
 /**
- * The hero level from which a class can wear it: its `req`, or the level the class learns its armor (a hunter's mail at
- * 40). Null when the class never can.
+ * The hero level from which a class can wear it: its `req`, the level the class learns its armor (a hunter's mail at
+ * 40) or Dual Wield (an off-hand weapon). Null when the class never can.
  */
 export function wearLevel(it: Item, content: Content, cls: ClassId, talents?: Talents): number | null {
   if (!canWear(it, content, cls, CONFIG.levels.max, talents)) return null;
-  const up = content.classes[cls]?.hero?.armorUp;
-  return Math.max(it.req ?? 0, up && !canWear(it, content, cls, up.level - 1, talents) ? up.level : 0);
+  const def = content.classes[cls];
+  const learned = [def?.hero?.armorUp?.level, def?.dualWield].map((l) => (l && !canWear(it, content, cls, l - 1, talents) ? l : 0));
+  return Math.max(it.req ?? 0, ...learned);
 }
 
 /** What an item is worth to a class in a role at a level, the sum of its stats and equip effects times the spec's weights (item-value.ts itemValue). */
@@ -274,9 +278,9 @@ export const fitScore = (it: Item | null | undefined, content: Content, cls: Cla
 export const wants = (it: Item, content: Content, cls: ClassId, role: Role, level: number, talents?: Talents, weighAt?: number): boolean =>
   canWear(it, content, cls, level, talents) && valueFit(it, content, cls, role, level, weighAt, false) >= FIT.needValue;
 
-/** The slots an item can go in, for a class: pairs of rings and trinkets, the off hand with dual wield. */
-export function fitSlots(it: Item, content: Content, cls: ClassId): SlotKey[] {
-  const dual = !!content.classes[cls]?.dualWield;
+/** The slots an item can go in, for a class: pairs of rings and trinkets, the off hand with dual wield, learned at that level. */
+export function fitSlots(it: Item, content: Content, cls: ClassId, level: number): SlotKey[] {
+  const dual = dualWields(content, cls, level);
   switch (it.slot) {
     case undefined:
       return [];
@@ -325,7 +329,7 @@ export function bestSlot(p: Dressed, it: Item, content: Content, resist?: ValueC
   if (!canWear(it, content, p.cls, p.level, p.talents) || p.level < (it.req ?? 0)) return null;
   if (it.hand === 'two' && holdsShield(p.cls, p.role)) return null;
   let best: { slot: SlotKey; gain: number } | null = null;
-  for (const slot of fitSlots(it, content, p.cls)) {
+  for (const slot of fitSlots(it, content, p.cls, p.level)) {
     if (locked?.includes(slot)) continue;
     const out: string[] = [slot];
     if (slot === 'weapon' && it.hand === 'two') out.push('offhand');
@@ -355,7 +359,7 @@ export function isUpgrade(p: Dressed, it: Item, content: Content, resist?: Value
 export function fillsSlot(p: Dressed, it: Item, content: Content): boolean {
   if ((it.quality === 'gray' && !isCosmetic(it)) || !canWear(it, content, p.cls, p.level, p.talents) || p.level < (it.req ?? 0)) return false;
   const eq = p.equipment;
-  return fitSlots(it, content, p.cls).some((slot) => !eq[slot] && !(slot === 'offhand' && twoHanded(eq.weapon)) && !(slot === 'weapon' && it.hand === 'two' && (eq.offhand || holdsShield(p.cls, p.role))));
+  return fitSlots(it, content, p.cls, p.level).some((slot) => !eq[slot] && !(slot === 'offhand' && twoHanded(eq.weapon)) && !(slot === 'weapon' && it.hand === 'two' && (eq.offhand || holdsShield(p.cls, p.role))));
 }
 
 /** How a stat budget splits over 1, 2 or 3 stats. */
