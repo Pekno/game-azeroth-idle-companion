@@ -64,7 +64,7 @@ export const hasKind = (u: Unit, kind: Aura['kind']): boolean => u.auras.some((a
 /** The aura kinds whose number is a plain strength the target feels (recompute reads them): the ones a stronger copy blocks a weaker one of, and that similar spells exclude one another on. */
 const STRENGTH_KINDS: ReadonlySet<Aura['kind']> = new Set<Aura['kind']>([
   'stat', 'statPct', 'resist', 'armor', 'armorPct', 'armorBasePct', 'hp', 'hpPct', 'powMax', 'spellPower', 'meleePower', 'healing', 'ap', 'rap', 'rapTaken',
-  'damageDonePct', 'damageTakenPct', 'damageTakenFlat', 'healingTakenPct', 'healDonePct', 'threatPct', 'haste', 'rangedHaste', 'castSpeed',
+  'damageDonePct', 'damageTakenPct', 'damageTakenFlat', 'healingTakenPct', 'healDonePct', 'threatPct', 'haste', 'rangedHaste', 'castSpeed', 'pushbackResist',
   'crit', 'spellCrit', 'hit', 'spellHit', 'dodge', 'parry', 'block', 'blockValue', 'skill',
 ]);
 
@@ -298,6 +298,7 @@ function applyStatKind(s: UnitStats, u: Pick<Unit, 'cls' | 'level'>, acc: StatAc
     case 'powMaxPct': acc.manaPct += n; break;
     // The dump's points are negative (the resistance the target loses): the unit's spells ignore that many points.
     case 'spellPen': s.spellPen -= n; break;
+    case 'pushbackResist': s.pushbackResist += n; break;
     case 'mechResist': { const r = (s.mechResist ??= {}); r[misc ?? 0] = Math.min(100, (r[misc ?? 0] ?? 0) + n); break; }
     case 'damageVsType': (s.damageVs ??= []).push({ mask: misc ?? 0, pct: n }); break;
     case 'spellPower': {

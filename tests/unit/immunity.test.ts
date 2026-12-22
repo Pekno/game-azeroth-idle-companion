@@ -528,7 +528,7 @@ describe('a mechanic immunity: the whole spell, or one effect (IsImmuneToSpell, 
   it('an interrupt is an effect of its own mechanic: Kick’s damage lands on a caster immune to interrupts, the cast is not cut', () => {
     const rogue = hero('Voleur', 60, 'dps', []);
     const caster = mob('foe', 1e9);
-    caster.casting = { spell: rankOf('Démoniste', 'Shadow Bolt'), target: rogue.id, until: 1e9, start: 0 };
+    caster.casting = { spell: rankOf('Démoniste', 'Shadow Bolt'), target: rogue.id, until: 1e9, start: 0, full: 1e9 };
     caster.auras.push(aura('immuneMechanic', 26, caster.id, caster.id));
     const f = fightOf([rogue], [caster], 3);
     rogue.pow = 100;
@@ -540,7 +540,7 @@ describe('a mechanic immunity: the whole spell, or one effect (IsImmuneToSpell, 
     // Without the immunity it is cut.
     const r2 = hero('Voleur', 60, 'dps', []);
     const c2 = mob('foe2', 1e9);
-    c2.casting = { spell: rankOf('Démoniste', 'Shadow Bolt'), target: r2.id, until: 1e9, start: 0 };
+    c2.casting = { spell: rankOf('Démoniste', 'Shadow Bolt'), target: r2.id, until: 1e9, start: 0, full: 1e9 };
     const g = fightOf([r2], [c2], 3);
     for (let s = 0; s < 8 && !g.log.some((r) => r.kind === 'interrupt'); s++) { r2.pow = 100; r2.catCds.clear(); g.castNow(r2, rankOf('Voleur', 'Kick'), c2); }
     expect(g.log.some((r) => r.kind === 'interrupt')).toBe(true);

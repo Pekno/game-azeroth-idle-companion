@@ -30,7 +30,7 @@ describe('handBot', () => {
     const u = f.units.get('hero')!;
     const foe = [...f.units.values()].find((x) => x.side === 'foe')!;
     u.target = foe.id;
-    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now };
+    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now, full: 3000 };
     u.cds.set(u.rotation.find((x) => x.cond === 'interrupt')!.spell.id, 0);
     u.gcdUntil = 0;
     const t = handBot(g);

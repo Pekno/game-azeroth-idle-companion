@@ -154,7 +154,7 @@ describe('War Stomp (interrupt)', () => {
     const u = mate('Guerrier', 40, 'dps', 'Tauren');
     give(u, STOMP);
     const foe = mate('Mage', 40, 'dps', 'Caster', null, undefined, { side: 'foe' });
-    foe.casting = { spell: CASTER, target: u.id, until: 8_000, start: 0 };
+    foe.casting = { spell: CASTER, target: u.id, until: 8_000, start: 0, full: 8_000 };
     const f = fightOf([u], [foe], 1, true, content);
     f.advance(reactMs(u) + 600);
     expect(casts(f, STOMP, u.id).length).toBeGreaterThan(0);

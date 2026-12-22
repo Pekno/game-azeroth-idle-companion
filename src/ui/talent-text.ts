@@ -166,6 +166,7 @@ function statText(fx: Extract<TalentFx, { k: 'stat' }>, v: number): string {
     case 'speed': return sentence(fx, more('ta vitesse de déplacement'));
     case 'powerCostPct': return sentence(fx, more('le coût de tes sorts'));
     case 'mechResist': return sentence(fx, `Tes chances de résister ${MECHANIC_FR[fx.misc ?? 0] ?? 'à certains contrôles'} augmentent de ${pct}`);
+    case 'pushbackResist': return sentence(fx, `Réduit de ${pct} le temps d’incantation perdu en subissant des dégâts`);
     case 'damageVsType': return sentence(fx, more(`les dégâts que tu infliges ${CTYPE_FR[fx.misc ?? 0] ?? 'à certaines créatures'}`));
     default: return sentence(fx, `${dir} ${fx.aura} de ${abs}`);
   }
@@ -384,6 +385,7 @@ function modText(content: Content, def: TalentDef, fx: Extract<TalentFx, { k: 'm
     case 'auraValue': return sentence(fx, `${dir} la valeur de l’effet ${de(L)} de ${num(abs)}${pct ? ' %' : ''}`);
     case 'coef': return sentence(fx, `${dir} la part de ta puissance que ${L} ajoute de ${num(abs)} %`);
     case 'multipleValue': return sentence(fx, `${dir} le mana perdu par point de dégâts absorbé ${de(L)} de ${num(abs)} %`);
+    case 'pushbackResist': return sentence(fx, `Réduit de ${num(abs)} % le temps d’incantation ${de(L)} perdu en subissant des dégâts`);
   }
 }
 
