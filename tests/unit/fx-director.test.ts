@@ -4,6 +4,7 @@ import { SCHOOLS, type ClassLook, type School } from '../../src/assets/types.ts'
 import type { ActorSpec } from '../../src/render/actor.ts';
 import { Choreo, VEIL_ALPHA, VEIL_IN_MS, VEIL_OUT_MS, veilsAt, type Area, type Aura, type Bolt, type Flash, type FightFrame, type FightIn, type Fighter, type Link } from '../../src/render/combat.ts';
 import { DING_MS, dingWhite } from '../../src/render/ding-fx.ts';
+import { HAND_POINTS, type HandTable } from '../../src/render/hand-points.ts';
 import { ARCANE_REACH, BLAST_REACH, FROST_NOVA_REACH, dotKind, FxDirector, fxRate, handFx, handPalette, handStyle, lastingLoop, novaKind, rootLoop, precastFx, precastKey, rainKind, ramp8, ramp9, wardPalette } from '../../src/render/fx-director.ts';
 import { createFrame, clearFrame, createFx } from '../../src/render/pixelfx/core/index.js';
 import type { FxFrame, FxModule } from '../../src/render/pixelfx/api.ts';
@@ -1395,6 +1396,34 @@ describe('the director on a scripted fight', () => {
 });
 
 describe('the precast follows the school of the cast', () => {
+  /** Where one frame's precast starts, for a caster standing at x 168 on feet 140. */
+  const precastAt = (pose: 'cast' | 'heal', gear: Pick<ActorSpec, 'weapon' | 'offhand'>, d = new FxDirector(), over: Partial<Mate> = {}): Array<[number, number]> => {
+    const hero = mate0('Toi', { me: true, ...over });
+    const p: Fighter = { mate: hero, spec: { id: 'Mage', race: 'humain', gender: 'm', col: '#888888', look: { armor: 'cloth', head: 'none', trim: '#888888', attack: 'cast', school: 'arcane' }, ...gear }, home: 168, feet: 140, spells: [] };
+    const act = { pose, frame: 0, x: 168, tint: 'none' as const, school: 'holy' as const, fx: { family: 'bolt' as const, school: 'holy' as const, flightMs: 250 } };
+    const at: Array<[number, number]> = [];
+    d.onSpawn = (_n, x, y) => at.push([x, y]);
+    d.step({ ...empty(), acts: new Map([[hero, act]]) }, [p], 16, 1);
+    return at;
+  };
+
+  it('puts a character’s precast at the default table’s points, moved by a staff or a shield', () => {
+    expect(precastAt('cast', {})).toEqual([[168 + 11, 140 - 12]]);
+    expect(precastAt('cast', { weapon: 'staff' })).toEqual([[168 + 9, 140 - 26]]);
+    expect(precastAt('heal', {})).toEqual([[168 - 5, 140 - 21]]);
+    expect(precastAt('heal', { offhand: 'shield' })).toEqual([[168 + 6, 140 - 30]]);
+  });
+
+  it('follows the table’s entry for the race and gender; a creature keeps its own rule', () => {
+    const hands: HandTable = { ...HAND_POINTS, 'humain.m': { cast: [3, -40], heal: [-8, -33] } };
+    const d = () => new FxDirector({ hands });
+    expect(precastAt('cast', {}, d())).toEqual([[171, 100]]);
+    expect(precastAt('cast', { weapon: 'staff' }, d())).toEqual([[169, 86]]);
+    expect(precastAt('heal', {}, d())).toEqual([[160, 107]]);
+    expect(precastAt('cast', {}, d(), { creature: 'npc:416' })).toEqual([[179, 128]]);
+    expect(precastAt('heal', {}, d(), { creature: 'npc:416' })).toEqual([[163, 119]]);
+  });
+
   it('starts afresh when back-to-back casts change school, and stops with the pose', () => {
     const hero = mate0('Toi', { me: true });
     const p: Fighter = { mate: hero, spec: { id: 'Mage', race: 'humain', gender: 'm', col: '#888888', look: { armor: 'cloth', head: 'none', trim: '#888888', attack: 'cast', school: 'fire' } }, home: 168, feet: 140, spells: [] };
