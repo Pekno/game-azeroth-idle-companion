@@ -176,6 +176,14 @@ export const zone = {
    */
   death: { rezAt: 50, rezCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10, outingMax: 3, outingWindowMs: 900_000 },
   /**
+   * The retreat from a lost zone fight (#573, sim/combat/retreat.ts). `life` (0.25) and `cost` (1.5) are the spec's thresholds: under a quarter of his life a
+   * member leaves a fight the estimate says costs more than the life he has left, and at any life one it says costs more than 1.5 times his pool.
+   * `runMs` (6 s) is the leash: at Classic's run speed (`pace.runYps`, 7 yards a second) it is about 42 yards, close to the spec's 40; the engine has no yards,
+   * so a foe that cannot keep up for this long gives up. `deathWeight` (1/3): what a retreat counts toward `death.outingMax`; a project choice with no Classic
+   * source, as Classic has no cap. `checkMs` (500): how often the estimate is read during a fight, a throttle of its cost, also a project choice.
+   */
+  retreat: { life: 0.25, cost: 1.5, runMs: 6000, deathWeight: 1 / 3, checkMs: 500 },
+  /**
    * The walk between two pulls (#105, 2026-11-15): `walkYards` at Classic's run speed `runYps` (7 yards a second on foot; the mounts' +60 % /
    * +100 % and the road spells divide it: mount.ts stepWaitMs). 40 yards is measured on the dump: over the 39 zones, the median distance from a
    * spawn of a zone's monster to the nearest spawn of the same creature (the next pull of a kill line; 53 yards on average, 26.5 to any of the
