@@ -5,7 +5,8 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { OFFLINE_PILOT } from '../../src/sim/offline.ts';
 import { stepWaitMs } from '../../src/sim/mount.ts';
-import { foeSeconds } from '../../src/sim/road.ts';
+import { foeCost, foeSeconds } from '../../src/sim/road.ts';
+import { questWorkMs } from '../../src/sim/zone/plan.ts';
 import { restOrWait } from '../../src/sim/zone/cast.ts';
 import { wouldPull } from '../../src/sim/zone/fight.ts';
 import { meetLevel } from '../../src/sim/zone/mobs.ts';
@@ -586,9 +587,10 @@ describe('road moments wave 2: a giver passed by (#532)', () => {
     const m = z.moment!;
     expect(m).toMatchObject({ kind: 'giver', defaultPick: 'on' });
     expect(m.options.map((o) => o.pick)).toEqual(['on', 'take']);
-    expect(m.options[1].reward).toMatch(/^\d+ XP, « /); // the XP leads, so a long quest name is what the cell cuts
+    expect(m.options[1].reward).toMatch(/^\d+ XP à la remise, « /); // the XP leads, so a long quest name is what the cell cuts
     expect(m.options[1].xp).toBeGreaterThan(0);
-    expect(m.options[1].addMs).toBeGreaterThan(0);
+    // The time holds the quest's work, which its XP pays for (#564), not only the detour.
+    expect(m.options[1].addMs).toBeGreaterThanOrEqual(Math.round(questWorkMs(g, def) / 1000) * 1000);
     expect(z.roads.givers.size).toBe(1);
 
     const held = giverGame();
@@ -658,6 +660,26 @@ describe('road moments wave 2: a stranger under attack (#532)', () => {
     const mob = g.zoneDef().mobs.find((x) => x.id === m.mob)!;
     expect(mob.name).toBe(m.name);
     expect(mob.rank === 'elite' || mob.rank === 'rare' || mob.rank === 'rareElite').toBe(false);
+    // The time is the whole fight (#565): the kill, its loot window and the rest its cost calls for, more than the kill alone.
+    const level = meetLevel(mob, g.player.level);
+    expect(m.options[1].addMs).toBeGreaterThanOrEqual(Math.floor((foeSeconds(g, mob.id, level) * 1000 + CONFIG.loot.window.ms) / 1000) * 1000);
+  });
+
+  it('a hurt hero reads the same fight as riskier: the pips weigh its cost against the life he has (#565)', () => {
+    const fresh = helpGame(4);
+    fresh.g.advance(100);
+    const a = fresh.z.moment!;
+    const mob = fresh.g.zoneDef().mobs.find((x) => x.id === a.mob)!;
+    const cost = foeCost(fresh.g, mob.id, meetLevel(mob, fresh.g.player.level));
+    expect(a.options[1].risk).toBe(1);
+    // The life under which the same cost reads two pips: the cost over the 1-pip threshold, less a point.
+    const R = CONFIG.zone.roadMoments.risk.low * CONFIG.zone.objectives.maxCost;
+    const hurt = helpGame(4);
+    hurt.g.group[0].hp = Math.max(1, Math.floor((100 * cost) / R) - 1);
+    hurt.g.advance(100);
+    const b = hurt.z.moment;
+    expect(b?.kind).toBe('help');
+    expect(b!.options[1].risk).toBeGreaterThan(a.options[1].risk);
   });
 
   it('« Continuer » plays the greeting with the stranger of a run with no moment, and the pick is not counted', () => {

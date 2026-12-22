@@ -1,3 +1,4 @@
+import { durationText } from '../sim/text.ts';
 import type { RoadMoment, RoadOption, RoadPick } from '../sim/zone/types.ts';
 
 /*
@@ -35,7 +36,8 @@ export interface RoadMomentView {
 }
 
 const pips = (r: number): string => '▮'.repeat(r) + '▯'.repeat(3 - r);
-const seconds = (ms: number): string => `${Math.round(ms / 1000)} s`;
+/** Seconds up to a minute and a half, then minutes (a quest's work, #564). */
+const seconds = (ms: number): string => (ms >= 90_000 ? durationText(ms) : `${Math.round(ms / 1000)} s`);
 
 /** The hero's life and mana, in percent, when a `hurt` moment names them. */
 export interface HeroShares {
