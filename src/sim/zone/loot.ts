@@ -11,7 +11,6 @@ import { know } from '../members.ts';
 import { addLoot, mateGot, mateHas, mateNeeds, usable } from '../player.ts';
 import { gathererFor, heroShort, profName, skinReq } from '../professions.ts';
 import { isForQuest, wantsQuestItem } from '../quest-items.ts';
-import { walkRegen } from '../regen.ts';
 import { canWear, isCosmetic } from '../items.ts';
 import { mateTalents } from '../talents.ts';
 import { listSegs, msg } from '../text.ts';
@@ -182,8 +181,7 @@ export function lootDone(g: Game): void {
     return resumeTrip(g);
   }
   const stood = z.phase === 'loot' ? z.t : 0;
-  // The group stood out of combat at the corpse and regenerated as in Classic, counted here once: the walk then skips that much of itself (walkSkipped) and regenerates only what it still walks.
-  if (stood > 0) walkRegen(g, stood);
+  // (The group regenerated while it stood there, tick by tick: zoneStep. The walk then skips that much of itself, walkSkipped.)
   const t = z.task;
   // What the bag holds is what the quests count: said now for every quest of the log, and each one met is ready (an ambush first, if the gathering drew one).
   refreshLog(g);
