@@ -29,7 +29,8 @@ import { ARENA_BOSS_X, ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, ARENA_HOME,
 import { drawScene, LW, nearDrawables } from './scene.ts';
 import { monsterClip } from './sheet.ts';
 import { drawPlanted } from './totem-fx.ts';
-import { clearLootSpots, FORM_POSE, foeShadow, formDeadFrame, formFrame, frameOf, formTop, lootSparkle, morphLook, nameOf, petFrame, petTop, reachOf, shadow, type ZoneView } from './zone-scene.ts';
+import { leaverPx } from './walk.ts';
+import { clearLootSpots, FORM_POSE, foeShadow, formDeadFrame, formFrame, frameOf, formTop, leaverPose, lootSparkle, morphLook, nameOf, petFrame, petTop, reachOf, shadow, type ZoneView } from './zone-scene.ts';
 
 /*
  * A dungeon fight in side view: while the group walks, the dungeon is its map; when it engages a
@@ -264,7 +265,8 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
     const m = p.mate;
     const act = frame.acts.get(m);
     const fallen = dead || act?.pose === 'lying';
-    const x = Math.round(fallen ? p.home : (act?.x ?? p.home));
+    // (The fallen lie where they fell: the choreography keeps them there.)
+    const x = Math.round(act?.x ?? p.home);
     // Hidden until their opener: see-through, like a partner away (who is never hidden). A prowling druid is their cat all along, with no flash of the shift.
     const hidden = !fallen && m !== away && memberHidden(game, m) && !frame.seen?.has(m);
     // A monster's Polymorph holds them: the sheep's sheet instead (render/combat.ts).
@@ -293,7 +295,7 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
     const tint: Tint = veil?.shadow && worn === 'none' ? 'shadow' : worn;
     const gone = f.inc === 'dc' && f.who === m;
     if (m.me && !fallen) v.fx.levelUp(v.ding, x, p.feet);
-    if (fallen && frame.rezzing.includes(m)) v.fx.rez(m.name, p.home, p.feet);
+    if (fallen && frame.rezzing.includes(m)) v.fx.rez(m.name, x, p.feet);
     list.push({
       feet: p.feet,
       draw: () => {
@@ -340,7 +342,9 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
     const spec = foeDress(specs[i], fa);
     const join = isPatrol && !walking && f.t < after + 700 && (firstSeen.get(f) ?? 0) > walkStart ? Math.max(0, Math.min(1, (f.t - after) / 700)) : 1;
     const feet = places[i][1];
-    const x = walking ? Math.round(patrolX(f.t, placeX, after)) : Math.round(fa.x + PATROL_APPROACH_PX * (1 - join));
+    // A wipe: those still standing walk off to the right.
+    const leaving = dead && fa.alive;
+    const x = (walking ? Math.round(patrolX(f.t, placeX, after)) : Math.round(fa.x + PATROL_APPROACH_PX * (1 - join))) + (leaving ? Math.round(leaverPx(r.t)) : 0);
     // A body plays its fall, lies a while, then fades out (monsters.ts corpseAlpha); one being looted waits for its window to close.
     const alpha = fa.alive ? Math.min(1, join / 0.4) : Math.max(corpseAlpha(fa.since), corpseAlpha(CORPSE_MS + now - lootAt));
     if (alpha <= 0) return;
@@ -356,18 +360,19 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
       const clip = monsterClip(foeKey(spec), 'walk');
       [pose, fr] = ['walk', clip.px > 0 ? frameByDistance(PATROL_APPROACH_PX * join, clip.px, i) : frameByTime(now, clip.ms, i)];
     }
+    if (leaving) [pose, fr] = leaverPose(spec, r.t, now, i);
     list.push({
       feet,
       draw: () => {
         if (!foeBox(spec)) return;
         g.globalAlpha = alpha;
         shadow(g, x + fa.dx, feet, foeShadow(spec));
-        const right = !walking && join >= 1 && fa.right;
+        const right = leaving || (!walking && join >= 1 && fa.right);
         const top = drawFoe(g, spec, pose, fr, x + fa.dx, feet, { tint: fa.hit && fa.alive ? 'white' : 'none', right })!;
         g.globalAlpha = 1;
         const body = looting && !fa.alive ? foeSprite(spec, pose, fr, 'none', right) : null;
         if (body) lootSparkle(g, { x: Math.round(x + fa.dx - body.ax), y: top, w: body.c.width, h: body.c.height }, now, i + 1);
-        if (fa.alive && alpha > 0.6) v.plates.push({ key: `foe:${i}`, name: i === Math.max(0, front) ? foeNameAt(r, i) : '', col: '#ff6a5a', kind: 'foe', x: x + fa.dx, y: Math.max(8, top), hp: fa.hp, elite: foe.boss, skull: foe.boss });
+        if (fa.alive && !leaving && alpha > 0.6) v.plates.push({ key: `foe:${i}`, name: i === Math.max(0, front) ? foeNameAt(r, i) : '', col: '#ff6a5a', kind: 'foe', x: x + fa.dx, y: Math.max(8, top), hp: fa.hp, elite: foe.boss, skull: foe.boss });
       },
     });
   });

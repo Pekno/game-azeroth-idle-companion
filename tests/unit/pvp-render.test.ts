@@ -11,12 +11,12 @@ import type { CombatRecord } from '../../src/sim/combat/types.ts';
 import { enemyLurks, forecastSource, pvpFoes, pvpSpecs, shownEnemy } from '../../src/render/zone-scene.ts';
 import type { Ctx2D } from '../../src/render/pixel.ts';
 import { comingPack, packAlpha, trackPack } from '../../src/render/road-pack.ts';
-import { OX, setViewWidth, STAGE_W } from '../../src/render/stage.ts';
+import { OX, setViewWidth, STAGE_W, W } from '../../src/render/stage.ts';
 import { trackNodes } from '../../src/render/road-nodes.ts';
 import { heroSheetOf, sceneDisplays } from '../../src/render/sheet.ts';
 import type { Mate } from '../../src/sim/types.ts';
 import { Choreo, pvpMode } from '../../src/render/combat.ts';
-import { FLED_MS, leaveBehind, newWalk, pvpPose, stepWalk } from '../../src/render/walk.ts';
+import { FLED_MS, LEAVER_HALF_PX, LEAVER_SPEED, LEAVER_WAIT_MS, leaveBehind, leaverPx, newWalk, pvpPose, stepWalk } from '../../src/render/walk.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { heroRank, personRank, rankTitle } from '../../src/sim/honor.ts';
 import { heroSide } from '../../src/sim/loot-conditions.ts';
@@ -195,6 +195,25 @@ describe('the enemy players of a PvP step, as characters', () => {
     g.time += 6000;
     w.at = g.time;
     stepWalk(w, g);
+    expect(w.behind).toHaveLength(0);
+  });
+});
+
+describe('the monsters that won', () => {
+  it('stand a moment over the body, walk off to the right and are dropped once out of the scene', () => {
+    const g = hero(4, ELWYNN, 20);
+    const w = newWalk();
+    stepWalk(w, g);
+    leaveBehind(w, { kind: 'leaver', spec: { display: 1 }, from: g.time, i: 0 }, 230, 146);
+    expect(leaverPx(LEAVER_WAIT_MS)).toBe(0);
+    const step = (ms: number) => {
+      g.time += ms;
+      w.at = g.time;
+      stepWalk(w, g);
+    };
+    step(2000);
+    expect(w.behind).toHaveLength(1);
+    step((W + LEAVER_HALF_PX) / LEAVER_SPEED);
     expect(w.behind).toHaveLength(0);
   });
 });

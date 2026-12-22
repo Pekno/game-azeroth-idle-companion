@@ -60,6 +60,8 @@ export type BehindWhat =
   | { kind: 'corpse'; spec: FoeSpec; fell: number; of: ZoneFight }
   /** An enemy player killed (lying, fading: no loot) or fled (`fled`: off to the right, fading, on their mount, as their beast or on foot; a pet in its own shape): `fell` is when. */
   | { kind: 'body'; spec: ActorSpec; form?: FoeSpec; steed?: number; fell: number; fled?: boolean }
+  /** A monster still standing after a wipe: it walks off to the right from `from` (game ms). `i` offsets the pack's frames. */
+  | { kind: 'leaver'; spec: FoeSpec; from: number; i: number }
   | { kind: 'giver'; spec: ActorSpec } | { kind: 'chest' } | { kind: 'node'; display: number }
   /** A stranger nobody followed, strolling off to the right on the ground from `from` (game ms), at `STROLL_SPEED`, until they are out of view. */
   | { kind: 'stranger'; spec: ActorSpec; from: number };
@@ -380,6 +382,7 @@ export function stepWalk(w: WalkView, g: Game): void {
   w.behind = w.behind.filter((b) => {
     const it = b.what;
     if (it.kind === 'body' && it.fled) return g.time - it.fell < FLED_MS;
+    if (it.kind === 'leaver') return behindX(w, b) + leaverPx(g.time - it.from) < W + LEAVER_HALF_PX;
     if (it.kind === 'stranger') {
       const x = behindX(w, b);
       return x > -STRANGER_HALF_PX && x < W + STRANGER_HALF_PX;
@@ -391,6 +394,14 @@ export function stepWalk(w: WalkView, g: Game): void {
 /** How long enemy players who fled stay in sight, riding off (game ms), and how fast they go (px per ms). */
 export const FLED_MS = 1800;
 export const FLED_SPEED = 0.05;
+
+/** The monsters that won stand this long over the body (game ms), then walk off at their charge's pace (px per ms). */
+export const LEAVER_WAIT_MS = 600;
+export const LEAVER_SPEED = CONFIG.zone.pace.mobSpeed;
+/** One walking off is dropped once its middle is this far past the right edge (px). */
+export const LEAVER_HALF_PX = 60;
+/** How far a monster has walked off `since` ms after the wipe. */
+export const leaverPx = (since: number): number => Math.max(0, since - LEAVER_WAIT_MS) * LEAVER_SPEED;
 
 /**
  * An enemy player's pose and frame from what the choreography says: a fall on the sheet's lying row, a blow by their class's

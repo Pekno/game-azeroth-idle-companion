@@ -35,6 +35,8 @@ export interface Spot {
   /** Which way they walked this frame (0: in their slot), and how far they have walked to it (their legs). */
   dir: -1 | 0 | 1;
   trod: number;
+  /** When they fell (game ms; -Infinity: they lay there already): their body stays on this spot. Unset while they stand. */
+  fell?: number;
 }
 
 /** One who just left the group: where they stood, their slot then, when they left (game ms) and how. */
@@ -82,7 +84,7 @@ export function goodbye(l: Leaver, time: number): Goodbye {
  * One frame of the group: `order` is the group in slot order (the sim's), `slot(k)` the middle and feet of slot `k`,
  * `from(m, k)` where one who joins comes from. Who is gone since the last frame starts their goodbye where they stood;
  * who is new walks in; everyone eases toward their slot, the leavers still there keeping theirs. `snap` puts everyone
- * in their slot at once (a wipe's frames: the bodies lie in their slots).
+ * in their slot at once (the ghost's run). One who `lies` keeps the spot they fell on.
  */
 export function stepMoves(
   mv: PartyMoves,
@@ -92,6 +94,7 @@ export function stepMoves(
   slot: (k: number) => readonly [number, number],
   from: (m: Mate, k: number) => readonly [number, number],
   snap = false,
+  lies: (m: Mate) => boolean = () => false,
 ): void {
   const dt = game.time - mv.at;
   const live = mv.at >= 0 && dt >= 0 && dt <= MAX_DT;
@@ -123,6 +126,13 @@ export function stepMoves(
     }
     s.mate = m;
     s.k = k;
+    // The body stays where they fell (a jump in game time plays nothing: they lie in their slot).
+    if (live && lies(m)) {
+      s.fell ??= game.time;
+      s.dir = 0;
+      return;
+    }
+    s.fell = lies(m) ? -Infinity : undefined;
     const d = tx - s.x;
     const step = live && !snap ? SLOT_SPEED * dt : Infinity;
     if (Math.abs(d) <= step) {

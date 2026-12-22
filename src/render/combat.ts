@@ -606,6 +606,8 @@ interface Memo {
   rush?: boolean;
   /** Where a melee stood on the frame before, once in contact: they hold it while the monster is within reach, on either side. */
   x?: number;
+  /** Where they were drawn on the frame before: a fallen one stays there. */
+  last?: number;
 }
 
 /** Follows one fight after another; `step` once per frame. */
@@ -1031,6 +1033,13 @@ export class Choreo {
         trod = x - p.home;
         left = false;
       }
+      // The body stays where they fell: it follows no monster, nor goes back to their slot.
+      if (out(m) && memo.last !== undefined) {
+        x = memo.last;
+        walking = false;
+        if (memo.x !== undefined) memo.x = x;
+      }
+      memo.last = x;
       memo.at = t;
       this.places.set(m, { x, walking, trod, left });
     }
@@ -1170,7 +1179,7 @@ export class Choreo {
       const tint: Tint = m === f.afk ? 'grey' : 'none';
       if (this.isDown(m, f)) {
         if (!this.downAt.has(m)) this.downAt.set(m, t === this.startT ? -Infinity : t);
-        out.acts.set(m, { pose: 'lying', frame: 0, x: p.home, tint, since: Math.max(0, t - this.downAt.get(m)!) });
+        out.acts.set(m, { pose: 'lying', frame: 0, x: this.places.get(m)?.x ?? p.home, tint, since: Math.max(0, t - this.downAt.get(m)!) });
         continue;
       }
       const { x, walking, trod, left: walkLeft } = this.places.get(m) ?? { x: p.home, walking: false, trod: 0, left: false };

@@ -20,7 +20,7 @@ Part of the UI and rendering docs (docs/ui.md).
   **Ranged**: it steps `STAND_BACK` (24 px, never past x 300) behind its spot over `STEP_BACK_MS` and holds there, whoever its victim is; to melee it eases in over `closeMs`.
   **Flee**: it runs right, from its shift to past the canvas's right edge (the live view width), in exactly `CONFIG.combat.creature.escapeMs` from the `flee` record, stays off screen while the sim says `away` (no plate, no target), and when the engine's flee ends (`mode` back) walks in from the right edge to its place, with its reinforcements;
   `FoeAct.fleeing` runs 0..1 over `escapeMs`.
-  A fallen monster lies where it fell.
+  A fallen monster lies where it fell, and so does a fallen member (issue #572).
   `FoeAct.walking`, `trod` (the ground it covered, summed per monster) and `right` are per monster.
   **A melee member runs to the monster they fight** (`ownFoe`: their unit's target through `FightIn.victim`, the front monster when it is down or they fight none), and follows a fleeing one (`chase`) at up to `RUN_SPEED`, never in a jump.
   **Cast and shoot rows**: a monster's `cast` record with a cast time (`castMs`, or a channel) holds the `cast` row from the record to its landing (`FoeAct.casting` 0..1: the row loops at the client's pace and holds its last frame from 85 %), cleared by an `interrupt` on it (it ends where the interrupt landed), by its `flee` record (no longer SILENT: it also drops the swing) and by its fall;
