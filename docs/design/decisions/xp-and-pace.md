@@ -59,6 +59,8 @@ Part of the design docs (docs/design.md).
   The climb lengthens on purpose and nothing else is shortened to make up for it.
   During the walk a right click on the food or the drink makes the hero sit and eat one now (the `eat` command, journaled), the walk going on from where it stopped; the automatic meal stays.
   15 Nov 2026 (issue #105, built). At the plan's review the owner took the recommendations: 40 yards, the walk home on the whole road walked out (#42), the loot window kept within the walk.
+- Every timed pause of the hero keeps regeneration running (the loot window, a quest giver and turn-in, road moments, gathering, the Town's window): the pause is for the player to read and act, not an action of the hero.
+  22 Dec 2026 (#571, the owner: « the regeneration / Healing shouldn't be stopped as a real action in Wow Classic, the game doesn't realy stop, it's mainly for the user to read, act… »).
 
 ## Rejected
 

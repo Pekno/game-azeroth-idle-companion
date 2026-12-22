@@ -254,7 +254,8 @@ export const combat = {
    * table, the "OCT" regen of CMaNGOS Player::Regenerate; the client's gtOCTRegenHP / gtRegenHPPerSpt are GameTables text files,
    * not on disk, so these are the known coefficients), mana per 2 s tick = the class's spirit regen in `classes[cls].regen`
    * (no five-second rule out of combat). A pet heals at its owner's rate. It is applied for the game time the group spends
-   * out of combat on the road: the walk between two steps (zone.ts walkRegen) and the time stood at a loot window (issue #31).
+   * out of combat: the walk between two steps (regen.ts walkRegen) and every timed pause, tick by tick (the loot window, a quest
+   * giver, a cast or a gathering, a road moment, the night's legs, the Town's window: zone/step.ts; issues #31 and #571).
    * The dungeons rest to `dungeon.restTo` between pulls (run.ts).
    */
   regen: {

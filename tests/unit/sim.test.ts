@@ -389,9 +389,11 @@ describe('zone', () => {
     until(g, () => g.zone.phase === 'inn');
     expect(g.zone.outing).toBe(N);
     expect(g.takeEvents().some((e) => e.type === 'inn' && e.leg === 'hearth')).toBe(true);
+    // (The hearthstone's cast regenerates like any pause, #571: the hero is hurt once it is over, so what follows is the night's.)
+    simulate(g, I.hearthMs);
     g.group[0].hp = 30;
     g.group[0].mana = 10;
-    simulate(g, I.hearthMs + I.stayMs / 2);
+    simulate(g, I.stayMs / 2);
     expect(g.group[0].hp).toBeGreaterThan(30);
     expect(g.group[0].hp).toBeLessThan(100);
     // In at the inn, the innkeeper's window: the night waits for its timer.
