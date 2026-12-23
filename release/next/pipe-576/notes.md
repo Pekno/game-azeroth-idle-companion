@@ -12,16 +12,19 @@ The plan's choices, approved by the Game Designer on the owner's behalf (Game De
 - Mage, Warlock, Priest, Druid (when its current form can cast the opener), Hunter and DPS Shaman open from range. Melee, groups with a tank, ambushes, packs, escorts, gathering, PvP, dungeons and raids are unchanged.
 - The opener is a short cast from `combat.openers`. **Pyroblast, the owner's example, is left out** (a mage opens with Frostbolt): he can ask for it back.
 - The monster's `closeMs` walk starts when the cast ends. This is more generous than CMaNGOS, where the walk overlaps the spell's flight.
-- The pet, the demon and every other party member wait for the pull.
+- The pet, the demon and every other party member wait for the pull. The puller's own melee waits too (not a hunter's, whose dead zone holds it already; nor a shot or a wand): without that, a DPS shaman's weapon struck the monster in the instant the bolt left, and before the pull when the bolt missed.
+- **Beyond the plan, in the estimate:** the free time priced is the cast and the monsters' walk (`closeMs`), not the cast alone, which priced a mage's fight 39 % over the engine.
+- **Beyond the plan, in the estimate:** `fightCost`'s pet branch gets no free time (the plan said both branches): the opener puts the monster on the caster before the pet may act.
 
 ## Open
 
+- **Climb, Druid seed 7:** level 60 at 294.0 h before, level 58 at the 300 h cap after. It ran 6 h under the cap, the other Druid seed did not move and the comparison does not flag it, but two seeds cannot tell it from noise.
 - **Casters gained, melee did not** (`zone-class`): the Priest was level with the Warrior and the Rogue in XP a minute and is now about 10 % ahead of them; the Warlock gained the most but stays far behind. Not tuned. An issue for the owner is due (the builder cannot open one). `docs/design/audits.md` has no open class-parity finding, so this answers none and worsens none.
 - **A hunter below level 6 has no opener** (no Arcane Shot yet, and Auto Shot is not in `combat.openers`): he pulls as before. Should Auto Shot open for him?
 
 ## Measured
 
-Base `03b72c0` against this branch, same seeds, on the pipeline's runners (`combat`, `zone-class`, `climb`).
+Base `03b72c0` against this branch, same seeds, on the pipeline's runners (`combat`, `zone-class`, `climb`). Measured before the review's fix that holds the puller's melee until the pull (it moves only the first blows of a puller who swings); not measured again.
 
 **`zone-class`** (XP a minute, a new hero of each class):
 
