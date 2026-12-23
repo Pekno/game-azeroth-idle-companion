@@ -10,6 +10,8 @@ import { boot, heroSave, inZone, setSpeed, watchErrors, SHOTS } from './playthro
 
 const Q = '?seed=42';
 const hero = () => heroSave({ level: 10, zone: 'zone:14', settings: { autoTravel: true } });
+/** A night elf in Teldrassil: a dead one is a wisp. */
+const elf = () => heroSave({ level: 10, zone: 'zone:141', race: 'elfe-de-la-nuit', cls: 'Druide', gender: 'f', spells: null, settings: { autoTravel: true } });
 const phase = (page: Page) => page.evaluate(() => (window as any).__ga.game.zone.phase as string);
 
 /** Waits for a zone fight, then fells the hero in it (a hair of life, every foe on them: the sim's `fell` helper, in the page). */
@@ -123,5 +125,93 @@ test('a partner healer’s resurrection shows her cast, and the hero may still r
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${SHOTS}/death-release-rez-${label}.png` });
   }
+  expect(errors).toEqual([]);
+});
+
+/** Screenshots the frozen scene at both widths. */
+async function shoot(page: Page, name: string): Promise<void> {
+  for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
+    await page.setViewportSize({ width: w, height: 720 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/${name}-${label}.png` });
+  }
+}
+
+test('a dead night elf hero runs back as a wisp', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': elf() }, Q);
+  await inZone(page);
+  // (Teldrassil's first walk is long: played at ×8 up to the fight.)
+  await setSpeed(page, 8);
+  await fell(page, false);
+  await setSpeed(page, 1);
+  const pop = page.locator('#releasePop');
+  await expect(pop).toBeVisible({ timeout: 30_000 });
+  await pop.getByText('Libérer l’esprit').click();
+  await expect(pop).toBeHidden();
+  expect(await phase(page)).toBe('dead');
+  // A moment of the run, so the wisp has burnt in.
+  await page.waitForTimeout(1500);
+  await setSpeed(page, 0);
+  expect(await phase(page)).toBe('dead');
+  await shoot(page, 'death-release-wisp');
+  expect(errors).toEqual([]);
+});
+
+test('a dead night elf mate walks in as a wisp after a won fight', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': elf() }, Q);
+  await inZone(page);
+  // Joins before the pull, so the fight gives her a unit; no healer, so nobody raises her.
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    g.group.push({ ...g.group[0], me: false, race: 'elfe-de-la-nuit', gender: 'f', role: 'dps', name: 'Sylwen', temp: true, questsLeft: 9, traits: [], hp: 100 });
+  });
+  await setSpeed(page, 8);
+  await expect.poll(() => phase(page), { timeout: 60_000, intervals: [20] }).toBe('fight');
+  // Only the mate falls, with a hair of life and the foes on her; the hero cannot die, nor the foes before she is down.
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    const f = g.zone.fight;
+    for (const fid of f.foeIds) {
+      const foe = f.combat.units.get(fid);
+      foe.hp = foe.stats.maxHp = foe.base.maxHp = 1e9;
+    }
+    for (const [id, x] of f.units) {
+      const u = f.combat.units.get(id);
+      if (x === g.group[0]) {
+        u.hp = u.stats.maxHp = u.base.maxHp = 1e9;
+      } else if (x.name === 'Sylwen') {
+        u.hp = 1e-6;
+        u.base.damageTaken.all = u.stats.damageTaken.all = 1e6;
+        u.base.dodge = u.base.parry = u.base.block = u.stats.dodge = u.stats.parry = u.stats.block = 0;
+        for (const fid of f.foeIds) {
+          const foe = f.combat.units.get(fid);
+          if (!foe?.alive) continue;
+          foe.threat.set(u.id, 1e9);
+          foe.target = u.id;
+        }
+      }
+    }
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).__ga.game.group.find((m: any) => m.name === 'Sylwen').hp), { timeout: 60_000, intervals: [20] }).toBeLessThanOrEqual(0);
+  // She is down: the foes can be beaten, at once.
+  await page.evaluate(() => {
+    const ga = (window as any).__ga;
+    const f = ga.game.zone.fight;
+    for (const fid of f.foeIds) f.combat.units.get(fid).hp = 1e-6;
+    ga.setSpeed(1);
+  });
+  await expect.poll(() => phase(page), { timeout: 90_000, intervals: [20] }).toBe('fallen');
+  // Her ghost walks in over the last 2.4 s of the wait: freeze it once the bar counts its last second.
+  await page.waitForFunction(() => {
+    if (!/attend un fantôme\s*·\s*0:01/.test(document.querySelector('#trip')?.textContent ?? '')) return false;
+    (window as any).__ga.setSpeed(0);
+    return true;
+  }, undefined, { timeout: 90_000, polling: 'raf' });
+  expect(await phase(page)).toBe('fallen');
+  await shoot(page, 'death-release-wisp-mate');
   expect(errors).toEqual([]);
 });
