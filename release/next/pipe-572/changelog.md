@@ -4,4 +4,4 @@
 
 ## Changements
 
-- Après une défaite du groupe, les vainqueurs restés debout, monstres ou joueurs, quittent l’écran par la droite, dans la zone comme en donjon.
+- Après une défaite du groupe, les vainqueurs restés debout, monstres ou joueurs, quittent l’écran par la droite, dans la zone, en donjon comme en champ de bataille.

@@ -180,7 +180,7 @@ export function leaverPose(spec: FoeSpec, since: number, now: number, i: number)
   return ['walk', clip.px > 0 ? frameByDistance(px, clip.px, i, MONSTER_FRAMES) : frameByTime(now, clip.ms, i)];
 }
 
-function drawLeaver(g: Ctx2D, it: Extract<BehindWhat, { kind: 'leaver' }>, x: number, feet: number, time: number, now: number): void {
+export function drawLeaver(g: Ctx2D, it: Extract<BehindWhat, { kind: 'leaver' }>, x: number, feet: number, time: number, now: number): void {
   if (!foeBox(it.spec)) return;
   const since = time - it.from;
   const at = Math.round(x + leaverPx(since));
@@ -1364,7 +1364,7 @@ function pvpPet(g: Ctx2D, pet: { name: string }, form: FoeSpec, fa: FoeAct | und
 }
 
 /** An enemy player's body on the road: lying where they fell, fading; one who fled rides off to the right, fading (`leaving`, after a wipe: stands a moment, then goes, unfaded). */
-function drawBody(g: Ctx2D, it: Extract<BehindWhat, { kind: 'body' }>, x: number, feet: number, time: number): void {
+export function drawBody(g: Ctx2D, it: Extract<BehindWhat, { kind: 'body' }>, x: number, feet: number, time: number): void {
   const since = time - it.fell;
   if (it.fled) {
     const gone = it.leaving ? leaverPx(since) : since * FLED_SPEED;

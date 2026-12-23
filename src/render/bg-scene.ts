@@ -14,7 +14,7 @@ import type { BgFight, BgNpc, BgScene } from '../sim/bg/types.ts';
 import { meMate } from '../sim/members.ts';
 import { memberHidden } from '../sim/trainer.ts';
 import type { Mate } from '../sim/types.ts';
-import { actFrame, drawActor, enemyFormOf, fightSpec, formOf, guildPlate, HIDDEN_ALPHA, headTop, type Tint } from './actor.ts';
+import { actFrame, drawActor, enemyFormOf, fightSpec, formOf, guildPlate, HIDDEN_ALPHA, headTop, roadShapeOf, type Tint } from './actor.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
 import { Choreo, pvpMode, type FightIn, type Fighter } from './combat.ts';
@@ -22,10 +22,10 @@ import { corpseAlpha, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdl
 import { H, W, type Ctx2D } from './pixel.ts';
 import { foeSpots } from './road-pack.ts';
 import { monsterClip } from './sheet.ts';
-import { strideOf, ROAD_SPEED, STRIDE_PX } from './walk.ts';
+import { strideOf, leaverPx, LEAVER_HALF_PX, ROAD_SPEED, STRIDE_PX, type BehindWhat } from './walk.ts';
 import { ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, ARENA_HOME, ARENA_PACK_X } from './stage.ts';
 import { drawPlanted } from './totem-fx.ts';
-import { enemyLurks, FORM_POSE, foeShadow, formDeadFrame, formFrame, formTop, frameOf, morphLook, nameOf, petFrame, petTop, pvpFoes, pvpSpecs, shadow, type PvpFight, type ZoneView } from './zone-scene.ts';
+import { drawBody, drawLeaver, enemyLurks, enemyUnseen, FORM_POSE, foeShadow, formDeadFrame, formFrame, formTop, frameOf, morphLook, nameOf, petFrame, petTop, pvpFoes, pvpSpecs, shadow, type PvpFight, type ZoneView } from './zone-scene.ts';
 
 /*
  * A battleground's match in side view, on the model of the dungeon's arena (render/arena.ts): the backdrop is a zone's scene (BG_SCENE, the
@@ -238,6 +238,62 @@ export function heroLies(me: object, time: number): { x: number; feet: number; s
   return { x: s.x, feet: s.feet, since: time - s.fellAt };
 }
 
+type Walker = Extract<BehindWhat, { kind: 'body' | 'leaver' }>;
+
+/** An enemy of the hero's fight as last drawn standing: their place, whether they still live, and what walks off from `from` (game ms). */
+export interface Standing { x: number; feet: number; alive: () => boolean; leave: (from: number) => Walker }
+
+/** The enemies of the hero's fight on the last frame it was drawn, and since when (game ms) the survivors have been walking off. */
+const FOES = new WeakMap<object, { standing: Standing[]; from: number; leaving: Array<{ x: number; feet: number; what: Walker }> }>();
+
+/** The enemies a frame of the hero's fight draws. */
+export function foesStand(me: object, standing: Standing[]): void {
+  FOES.set(me, { standing, from: -1, leaving: [] });
+}
+
+/** A frame with neither a fight nor a fallen hero: no one is left to walk off. */
+export function foesGone(me: object): void {
+  FOES.delete(me);
+}
+
+/**
+ * The hero fell and took the fight's scene with him: the enemies still alive on his first frame down walk off to the right, as after a zone's
+ * wipe (they stand a moment, then go). One past the canvas's right edge is not listed.
+ */
+export function foesLeave(me: object, time: number): Array<{ x: number; feet: number; what: Walker }> {
+  const f = FOES.get(me);
+  if (!f) return [];
+  if (f.from < 0) {
+    f.from = time;
+    f.leaving = f.standing.filter((s) => s.alive()).map((s) => ({ x: s.x, feet: s.feet, what: s.leave(time) }));
+  }
+  const px = leaverPx(time - f.from);
+  return f.leaving.filter((l) => l.x + px <= W + LEAVER_HALF_PX);
+}
+
+/** The enemy players and NPCs a frame of the fight draws, each with how they would walk off (mounted or in their beast, as after a zone's PvP wipe). */
+function standingFoes(game: Game, fight: BgFight, scene: BgScene, fin: FightIn, frame: NonNullable<ReturnType<Choreo['step']>>): Standing[] {
+  const pf = pvpOf(fight, scene);
+  const specs = pvpSpecs(game, pf);
+  const at = (i: number) => ({ x: frame.foes[i]?.x ?? fin.foes[i]![0], feet: fin.foes[i]![1] });
+  const players: Standing[] = scene.pvp.flatMap((e, i) => {
+    // (One who never showed doesn't walk off in sight.)
+    if (enemyUnseen(pf, i, frame.foeSeen)) return [];
+    const spec = specs[i]!;
+    const road = spec.sheet ? roadShapeOf(game, e) : null;
+    const form = road?.beast ?? (road?.steed ? undefined : (enemyFormOf(game, e) ?? undefined));
+    return [{ ...at(i), alive: () => e.state !== 'dead', leave: (from: number): Walker => ({ kind: 'body', spec, form, steed: road?.steed ?? undefined, fell: from, fled: true, leaving: true }) }];
+  });
+  const npcs: Standing[] = bgNpcFoes(game, fight, scene).flatMap((n, k) => {
+    const i = scene.pvp.length + k;
+    const npc = scene.npcs.get(n.id)!;
+    const fa = frame.foes[i];
+    if (!fa) return [];
+    return [{ x: fa.x, feet: fa.feet, alive: () => !npc.dead, leave: (from: number): Walker => ({ kind: 'leaver', spec: n.spec, from, i }) }];
+  });
+  return [...players, ...npcs];
+}
+
 /** The enemy NPCs, as the arena draws a monster: they strike, flash when struck, fall, the one in front named for the target frame. */
 function drawNpcs(g: Ctx2D, game: Game, fight: BgFight, scene: BgScene, frame: NonNullable<ReturnType<Choreo['step']>>, now: number, list: Array<{ feet: number; draw: () => void }>, plates: ZoneView['plates']): void {
   const npcs = bgNpcFoes(game, fight, scene);
@@ -346,7 +402,15 @@ export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   }
   v.fx.step(frame, party);
 
+  if (h.scene && h.fight && fin && frame) foesStand(h.me, standingFoes(game, h.fight, h.scene, fin, frame));
+  else if (!dead) foesGone(h.me);
+
   const list: Array<{ feet: number; draw: () => void }> = [];
+  if (dead) {
+    for (const { x, feet, what } of foesLeave(h.me, game.time)) {
+      list.push({ feet: feet - 0.5, draw: () => (what.kind === 'leaver' ? drawLeaver(g, what, x, feet, game.time, now) : drawBody(g, what, x, feet, game.time)) });
+    }
+  }
   for (const d of nearDrawables(zoneId, road)) list.push({ feet: d.feet, draw: () => d.draw(g) });
   party.forEach((p, k) => {
     const m = p.mate;
