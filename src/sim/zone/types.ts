@@ -344,6 +344,10 @@ export interface ZoneFight {
   foeMob?: Map<string, MobDef>;
   foeLevel?: Map<string, number>;
   pvp: PvpEnemy[] | null;
+  /** Unit id → the fight time it acts on its call to retreat (retreat.ts), made at the first call. Not saved. */
+  retreatAt?: Map<string, number>;
+  /** The foes as the last retreat check saw them: the fight time of the read, their total life and every id seen. Not saved. */
+  retreatSeen?: { at: number; hp: number; ids: Set<string> };
   /** The enemy players' pets, in the order of `foeIds` after the players (combat-party.ts enemyPets). */
   pvpPets?: ReturnType<typeof enemyPets>;
   /** A PvP fight's honorable kills so far (the enemies killed who weren't gray to the hero). */
