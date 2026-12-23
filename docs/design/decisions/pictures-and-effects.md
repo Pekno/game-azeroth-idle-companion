@@ -197,3 +197,11 @@ Part of the design docs (docs/design.md).
   Why: bad seams and the fighters read less well on them. 4 Nov 2026.
 - Entering from the edge at a normal pace by lengthening each fight by about 1.2 s (the climb would slow a few percent), and keeping the fight on the right.
   Rejected 10 Nov 2026.
+- Raw counted ADT shares of a zone's doodads used as the flora pieces' weights (2026-12-23, #578) (Game Designer, autopilot, #578).
+  Why: a spike drew Elwynn Forest and Durotar from the counts, and they did not read more like themselves than with today's hand-set weights (one reading of its pictures, medium confidence).
+  A counted share treats every small rock or palm like a large one, and one scene holds only 5-13 trees, so a model at 7 % (Durotar's `tree01`) disappears.
+  Folding the missing models into the existing pieces removes signature pieces (`cactus01`).
+  Durotar's palms are 80 % of its counted trees (810 of 1,012), probably from the coast.
+  The large rock pieces (60-90 px) change the picture far more than their share suggests.
+  The kept part: draw cost is not an obstacle, and the counts can guide hand tuning (a floor for signature pieces, counting by sub-area or away from the coast, weighting by visible size).
+  Only the raw shares as weights are rejected, not the zone's real doodads in its scene: baking the top models that have no piece is the lever left untested (the atlases cover 13.1 % of Elwynn's placements and 6.4 % of Durotar's), and new evidence can reopen this.

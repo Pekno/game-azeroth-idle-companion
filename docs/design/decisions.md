@@ -124,6 +124,7 @@ Every idea turned down or tried and removed, one line each, with the page that h
 - A view of the real room cut from the WMO (most faithful, untested, every room chosen by hand) and the painted wall kept (`pictures-and-effects.md`)
 - The client's floors as tiles (`pictures-and-effects.md`)
 - Entering from the edge at a normal pace by lengthening each fight by about 1.2 s (the climb would slow a few percent), and keeping the fight on the right (`pictures-and-effects.md`)
+- Raw counted ADT shares of a zone's doodads used as the flora pieces' weights (`pictures-and-effects.md`)
 - No door at Molten Core, Drakkisath alone as Onyxia's key, every guild member attuned (`raids-and-endgame.md`)
 - Fixing the bosses' spell weight for one boss only, or keeping bosses without spells (`raids-and-endgame.md`)
 - Re-tuning the raids after the bosses cast (`raids-and-endgame.md`)
