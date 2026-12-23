@@ -6,6 +6,7 @@ import { aiChoose, aiRepeat, aiTimers, castsChoose, setupAi } from './ai.ts';
 import { bossScript, type EncounterState } from './boss-scripts/index.ts';
 import { sameGroup } from './group.ts';
 import { areaOf, avoidChance, avoidShape, capTargets, mayAvoid, reach } from './area.ts';
+import { openerFor, pullerOf } from './opener.ts';
 import { diminish, drCategoryOf, isPvp, noteDrEnd } from './diminishing.ts';
 import { applyAura, auraKey, stackCap, groupRulesOf, crowdOf, crowdSpell, refresh, removeAura } from './auras.ts';
 import { absorb, absorbBonus, armorReduction, coefficient, healAmount, mitigate, pctMult, pointsRange, scalingLevel, spellDamage, spellPoints, takenFlat, weaponBlow, weaponDamage } from './damage.ts';
@@ -39,7 +40,7 @@ const DIVIDED: ReadonlySet<number> = new Set([24340, 26558, 28884, 26789]);
 /** The fight ms a unit kept away by a script (`keepAway`) is held to: no fight is that long, `bringIn` ends it. */
 const AWAY_FOR_GOOD = 1e9;
 
-type EvKind = 'swing' | 'offSwing' | 'rangedSwing' | 'castEnd' | 'auraTick' | 'auraExpire' | 'regen' | 'wake' | 'aiCast' | 'aiReady' | 'aiAct' | 'stunEnd' | 'totemEnd' | 'totemDrop' | 'stoneRise' | 'spiritEnd' | 'mode' | 'fleeEnd' | 'fleeOut' | 'encounter';
+type EvKind = 'swing' | 'offSwing' | 'rangedSwing' | 'castEnd' | 'auraTick' | 'auraExpire' | 'regen' | 'wake' | 'aiCast' | 'aiReady' | 'aiAct' | 'stunEnd' | 'totemEnd' | 'totemDrop' | 'stoneRise' | 'spiritEnd' | 'mode' | 'fleeEnd' | 'fleeOut' | 'encounter' | 'pull';
 
 interface Ev {
   at: number;
@@ -211,6 +212,9 @@ class FightImpl implements Fight {
   private standing = new Map<string, SpellDef>();
   private heap = new Heap();
   private evSeq = 0;
+  pulledAt: number | null = 0;
+  /** The unit whose opener is in the air, the one party unit that acts until the pack wakes. */
+  private puller: Unit | null = null;
   private onFall?: (u: Unit, by?: Unit | null) => void;
   private onAdd?: (u: Unit) => void;
   onReinforce?: (fleer: Unit, n: number) => void;
@@ -282,11 +286,67 @@ class FightImpl implements Fight {
       if (!o.prebuffOnly) this.encounter.script.onPull?.(this);
     }
     if (!o.prebuffOnly) {
-      this.plantTotems();
-      for (const u of this.party) this.decide(u);
+      if (!(o.opener && !this.versus && !o.encounter && this.openPull())) {
+        this.plantTotems();
+        for (const u of this.party) this.decide(u);
+      }
       // (Enemy players play their rotation too: the monsters have none, so this is a no-op for them.)
       for (const u of this.foes) if (u.kind !== 'mob') this.decide(u);
     }
+  }
+
+  /**
+   * The pull from range (opener.ts): the puller casts its opener on monsters that are not fighting yet. Until the pack wakes (`wakePack`)
+   * the foes are `idle` with no victim and only their regeneration runs, and no other party unit swings or decides. False: nobody opens.
+   */
+  private openPull(): boolean {
+    const puller = pullerOf(this.party);
+    const foe = puller && !puller.idle ? focusFoe(this) : null;
+    const spell = puller && foe ? openerFor(this, puller, foe) : null;
+    if (!puller || !foe || !spell) return false;
+    this.pulledAt = null;
+    this.puller = puller;
+    for (const f of this.foes) {
+      f.idle = true;
+      f.target = null;
+      if (f.ranged) f.ranged.reachAt = null;
+    }
+    this.heap.pull((e) => (e.unit.side === 'foe' ? e.kind !== 'regen' : e.unit !== puller && (e.kind === 'swing' || e.kind === 'offSwing' || e.kind === 'rangedSwing')));
+    // (The end of the cast, hit, miss or cut: `late`, so the cast's own end at the same time lands first.)
+    this.sched(this.now + castTime(puller, spell), 'pull', puller, { late: true });
+    this.startCast(puller, spell, foe);
+    return true;
+  }
+
+  /**
+   * The pack enters combat: at the opener's end, or at the first blow that reaches it. Each monster takes a victim and starts its walk
+   * (its first white blow comes `closeMs` from now, its timers are drawn from now), and the rest of the party starts, its totems with it.
+   */
+  private wakePack(): void {
+    if (this.pulledAt !== null) return;
+    this.pulledAt = this.now;
+    for (const f of this.foes) f.idle = false;
+    if (this.over) return;
+    for (const f of this.foes) {
+      if (!f.alive) continue;
+      f.target = defaultTarget(this)?.id ?? null;
+      f.targetSince = this.now;
+      if (f.ranged) f.modeSince = this.now;
+      this.modeCheck(f);
+      if (!isHidden(f.form)) this.swingAgain(f, K.closeMs);
+      this.schedAi(f);
+    }
+    this.plantTotems();
+    for (const u of this.party) {
+      if (u === this.puller || !u.alive) continue;
+      if (!isHidden(u.form)) this.swingAgain(u);
+      this.decide(u);
+    }
+  }
+
+  /** Whether a party unit waits for the pull: the opener is in the air and it is not the puller. */
+  private awaitsPull(u: Unit): boolean {
+    return this.pulledAt === null && u.side === 'party' && u !== this.puller;
   }
 
   /**
@@ -603,10 +663,16 @@ class FightImpl implements Fight {
     }
     if (u.creature) {
       u.ai ??= setupAi(this.content, u, { rng: this.rng, pickKey: this.pickKey });
-      // (A creature with timed casts: its timers make an entry ready, they do not cast.)
-      const kind = u.ai?.casts ? 'aiReady' : 'aiCast';
-      for (const t of aiTimers(u, this.rng)) this.sched(this.now + t.in, kind, u, { n: t.idx });
+      this.schedAi(u);
     }
+  }
+
+  /** A creature's spell timers, drawn from now. */
+  private schedAi(u: Unit): void {
+    if (!u.creature) return;
+    // (A creature with timed casts: its timers make an entry ready, they do not cast.)
+    const kind = u.ai?.casts ? 'aiReady' : 'aiCast';
+    for (const t of aiTimers(u, this.rng)) this.sched(this.now + t.in, kind, u, { n: t.idx });
   }
 
   /** A unit's white-blow chains, from its first swings (enter, and a rogue leaving stealth). */
@@ -664,16 +730,18 @@ class FightImpl implements Fight {
   /** The melee chains a script's `meleeOff` has ended (onSwing drops them), by creature: `meleeOn` restarts only what ended, so a chain still queued never doubles. */
   private chainsEnded = new Map<Unit, Set<'main' | 'off'>>();
 
-  /** A unit's white blows start now, as at a pull: a rogue out of stealth, a unit standing again. */
-  private swingAgain(u: Unit): void {
+  /** A unit's white blows start now, as at a pull: a rogue out of stealth, a unit standing again. `delay`: after a walk (a pulled monster). */
+  private swingAgain(u: Unit, delay = 0): void {
     const st = u.stats;
-    u.swingAt = this.now + this.rng.range(K.firstSwingMs[0], K.firstSwingMs[1]);
+    u.swingAt = this.now + delay + this.rng.range(K.firstSwingMs[0], K.firstSwingMs[1]);
     u.offSwingAt = u.swingAt + (st.offHand ? st.offHand.speedMs / 2 : 0);
-    u.rangedAt = this.now + this.rng.range(K.firstSwingMs[0], K.firstSwingMs[1]);
+    u.rangedAt = this.now + delay + this.rng.range(K.firstSwingMs[0], K.firstSwingMs[1]);
     this.schedSwings(u);
   }
 
   addFoe(u: Unit): void {
+    // (A patrol that walks in while the opener is in the air: the fight is on.)
+    this.wakePack();
     u.side = 'foe';
     this.foes.push(u);
     this.enter(u);
@@ -729,6 +797,7 @@ class FightImpl implements Fight {
       case 'fleeOut': this.onFleeOut(u); break;
       case 'fleeEnd': this.onFleeEnd(u); break;
       case 'encounter': if (!this.over) this.encounter?.script.onTimer?.(this, e.n ?? 0, u); break;
+      case 'pull': if (!this.over) this.wakePack(); break;
     }
   }
 
@@ -898,7 +967,7 @@ class FightImpl implements Fight {
       ended.add(hand);
       return;
     }
-    if (this.blocked(u, kind)) return;
+    if (this.awaitsPull(u) || this.blocked(u, kind)) return;
     refresh(u);
     // A disarmed creature's white blows wait for the end of the disarm (Riposte). A disarmed player goes on swinging: the main hand with
     // their fists, the off hand and the ranged weapon as they are (auras.ts recompute; CMaNGOS Unit::CanUseEquippedWeapon, Unit.h 1200).
@@ -1024,7 +1093,7 @@ class FightImpl implements Fight {
   }
 
   private decide(u: Unit, depth = 0): void {
-    if (!this.acts(u) || u.idle || this.over) return;
+    if (!this.acts(u) || u.idle || this.over || this.awaitsPull(u)) return;
     if (u.kind === 'mob' || u.kind === 'totem' || (u.kind === 'pet' && !u.rotation.length)) return;
     if (u.rests) { this.wake(u, this.now + REST_LOOK_MS); return; }
     if (u.stunnedUntil > this.now) {
@@ -1523,6 +1592,8 @@ class FightImpl implements Fight {
       // (Every hp a foe loses goes through here: a blow, a spell, a tick of a periodic, a damage shield's return.)
       if (to.creature) this.lowLife(to);
     }
+    // A blow that reaches a monster before the opener ends (a hunter's Auto Shot, an instant opener) pulls at once.
+    if (to.side === 'foe') this.wakePack();
     return dealt;
   }
 
