@@ -34,6 +34,8 @@ export type SimEvent =
   | { type: 'petLevel'; level: number }
   /** The hero died in the zone (the group may go on without them: a rez or a ghost run follows). */
   | { type: 'death' }
+  /** A zone fight was broken off (sim/zone/retreat.ts `retreatEnd`): no kill, no loot. */
+  | { type: 'retreat' }
   /** The hero got an item to keep or to wear (player.ts addBag): loot, a roll won, a purchase. */
   | { type: 'item'; item: Item }
   /** A bag was put on in a bag slot (sim/bags.ts wearBag: looted, rewarded, bought, or « Équiper »): the bag worn. */

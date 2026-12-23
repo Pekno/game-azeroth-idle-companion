@@ -409,7 +409,8 @@ export function syncMates(units: ReadonlyMap<string, Mate>, fight: Fight): void 
   for (const [id, m] of units) {
     const u = fight.units.get(id);
     if (!u) continue;
-    m.hp = u.alive ? Math.min(100, (100 * u.hp) / Math.max(1, u.stats.hpMax)) : 0;
+    // (A member who ran off alive keeps the life he left with.)
+    m.hp = u.alive || u.left ? Math.min(100, (100 * u.hp) / Math.max(1, u.stats.hpMax)) : 0;
     if (u.manaMax > 0) m.mana = Math.min(100, Math.max(0, (100 * u.mana) / u.manaMax));
     if ((u.power === 'rage' || u.power === 'energy') && u.powMax > 0 && u.kind !== 'pet') {
       const v = Math.min(100, (100 * u.pow) / u.powMax);

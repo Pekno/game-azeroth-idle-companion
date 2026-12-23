@@ -7,8 +7,10 @@ import { Game } from '../../src/sim/game.ts';
 import { newMember } from '../../src/sim/members.ts';
 import type { ClassId } from '../../src/sim/types.ts';
 import { fightStart } from '../../src/sim/zone/fight.ts';
+import { statOf } from '../../src/sim/stats.ts';
+import { fightable, noteOutingDeath, noteOutingRetreat } from '../../src/sim/zone/danger.ts';
 import { retreatCheck } from '../../src/sim/zone/retreat.ts';
-import type { ZoneFight } from '../../src/sim/zone/types.ts';
+import type { OutingNode, ZoneFight } from '../../src/sim/zone/types.ts';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 import { plainCreature } from './helpers/combat.ts';
 
@@ -143,5 +145,119 @@ describe('the call to retreat', () => {
     expect(m.runUntil).toBeDefined();
     expect(u.runUntil).toBeUndefined();
     expect(said(g)).toContain('Ami bat en retraite !');
+  });
+});
+
+/** The fight's frames are played until the zone leaves the fight (the foes are held: nobody dies of the run). */
+function playOut(g: Game): void {
+  g.zone.phase = 'fight';
+  for (let i = 0; i < 1000 && g.zone.phase === 'fight'; i++) g.advance(CONFIG.tickMs);
+}
+const still = (f: ZoneFight): void => { for (const x of liveFoes(f)) x.stunnedUntil = 1e9; };
+/** The step being fought is a pack on the way, met at a spawn point. */
+function onTheWay(g: Game, f: ZoneFight): OutingNode {
+  const node: OutingNode = { kind: 'fight', met: true, point: 0 };
+  g.zone.track = [node, { kind: 'fight' }];
+  g.zone.outing = 0;
+  f.obj = undefined as unknown as ZoneFight['obj'];
+  return node;
+}
+const owned = (g: Game): string => {
+  const p = g.player;
+  return JSON.stringify([p.bag, p.questGot, p.questsDone, p.level, p.xp, p.gold, p.rareSeen, p.rares, p.rareBack, g.loot]);
+};
+
+describe('the end of a fight fled', () => {
+  it('gives nothing, counts a retreat and goes around the pack', () => {
+    const { g, f, u } = start(2);
+    const node = onTheWay(g, f);
+    still(f);
+    const before = owned(g);
+    f.combat.retreat(u, R.runMs);
+    playOut(g);
+    expect(f.combat.over).toBe('fled');
+    expect(owned(g)).toBe(before);
+    expect(node.failed).toBe(true);
+    expect(statOf(g, 'retreats')).toBe(1);
+    expect(statOf(g, 'kills')).toBe(0);
+    expect(g.zone.outing).toBe(1);
+    expect(g.group[0].hp).toBeGreaterThan(0);
+    const events = g.takeEvents();
+    expect(events.some((e) => e.type === 'retreat')).toBe(true);
+    const lines = events.flatMap((e) => (e.type === 'chat' ? [e.segs.join('')] : []));
+    expect(lines.some((l) => l.startsWith('Tu t’échappes : ') && l.endsWith('la poursuite.'))).toBe(true);
+    expect(lines.some((l) => l.startsWith('Tu contourneras '))).toBe(true);
+  });
+
+  it('passes a trip’s pack and goes on with the trip', () => {
+    const { g, f, u } = start(2);
+    onTheWay(g, f);
+    g.zone.track = [];
+    g.zone.travel = { to: ZONE, paused: 5, fight: { kind: 'fight', met: true, point: 3 } };
+    still(f);
+    f.combat.retreat(u, R.runMs);
+    playOut(g);
+    expect(g.zone.travel?.passed?.has(3)).toBe(true);
+    expect(g.zone.phase).toBe('travel');
+    expect(g.zone.outing).toBe(0);
+  });
+
+  it('keeps the life of a mate who got away when the hero falls, and is no wipe', () => {
+    const { g, f, u } = start(2, { mate: true });
+    onTheWay(g, f);
+    const m = f.combat.party.find((p) => p.id === mateId(g.group[1]))!;
+    for (const x of liveFoes(f)) {
+      x.hp = x.stats.hpMax = 1e9;
+      x.threat.set(u.id, 1e9);
+      x.target = u.id;
+    }
+    u.hp = u.stats.hpMax = 1e9;
+    m.hp = m.stats.hpMax = 1e9;
+    f.combat.retreat(m, R.runMs);
+    g.zone.phase = 'fight';
+    for (let i = 0; i < 1000 && !m.left; i++) g.advance(CONFIG.tickMs);
+    expect(m.left).toBe(true);
+    u.hp = 1;
+    playOut(g);
+    expect(f.combat.over).toBe('fled');
+    expect(g.group[0].hp).toBe(0);
+    expect(g.group[1].hp).toBeGreaterThan(0);
+    const lines = said(g);
+    expect(lines).toContain('Ami s’échappe.');
+    expect(lines).not.toContain('Le groupe a été vaincu.');
+  });
+});
+
+describe('the cap of an outing', () => {
+  const lostAfter = (deaths: number, retreats: number): boolean => {
+    const { g } = start(1);
+    const zd = g.zoneDef();
+    g.zone.routeTrack = g.zone.track;
+    for (let i = 0; i < deaths; i++) noteOutingDeath(g);
+    for (let i = 0; i < retreats; i++) {
+      g.time += CONFIG.zone.death.outingWindowMs / 20;
+      noteOutingRetreat(g);
+    }
+    return !fightable(g, zd);
+  };
+
+  it('loses the zone at nine retreats in the window, not at eight', () => {
+    expect(lostAfter(0, 8)).toBe(false);
+    expect(lostAfter(0, 9)).toBe(true);
+  });
+
+  it('adds retreats to deaths', () => {
+    expect(lostAfter(2, 2)).toBe(false);
+    expect(lostAfter(2, 3)).toBe(true);
+  });
+
+  it('counts them the same outside a route', () => {
+    const { g } = start(1);
+    const zd = g.zoneDef();
+    g.zone.routeTrack = null;
+    for (let i = 0; i < 8; i++) noteOutingRetreat(g);
+    expect(fightable(g, zd)).toBe(true);
+    noteOutingRetreat(g);
+    expect(fightable(g, zd)).toBe(false);
   });
 });
