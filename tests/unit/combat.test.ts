@@ -955,3 +955,32 @@ describe('a cast a hit delays (pushback)', () => {
     expect(poseAfter({ casting: (id) => (id === 'hero' ? pushed : null) })).toBe('cast');
   });
 });
+
+describe('the pull from range on screen (#576)', () => {
+  it('an idle monster stands, and the melee hold, until the pull and the opener’s blow; then they close in', () => {
+    const h = trio();
+    let idle = true;
+    const over: Partial<FightIn> = { idles: () => idle, victim: () => (idle ? null : 'hero'), closeMs: 2000 };
+    const spot = h.foes[0][0];
+    const home = h.party.find((p) => p.mate === h.tank)!.home;
+    const at = (from: number, to: number) => play(h, from, to, over).at(-1)!.frame;
+    const still = at(0, 1488);
+    expect(still.foes[0].x).toBe(spot);
+    expect(still.foes[0].walking).toBe(false);
+    expect(still.acts.get(h.tank)!.x).toBe(home);
+    // The pull: the engine wakes it as the opener lands, the picture of the blow comes LAG_MS later.
+    idle = false;
+    h.rec({ t: 1504, kind: 'hit', by: 'hero', to: 'foe0', amount: 40, spell: FIREBALL, school: 'fire' });
+    const flying = at(1504, 1504 + LAG_MS - 32);
+    expect(flying.foes[0].x).toBe(spot);
+    expect(flying.acts.get(h.tank)!.x).toBe(home);
+    const walking = at(2400, 3000);
+    expect(walking.foes[0].x).toBeLessThan(spot);
+    expect(walking.foes[0].walking).toBe(true);
+    expect(walking.acts.get(h.tank)!.x).toBeGreaterThan(home);
+    // It arrives `closeMs` after the pull (LAG_MS later on screen, as its blows), not at once.
+    const there = at(3008, 1504 + 2000 + LAG_MS + 32);
+    expect(there.foes[0].walking).toBe(false);
+    expect(there.foes[0].x).toBeLessThan(walking.foes[0].x);
+  });
+});
