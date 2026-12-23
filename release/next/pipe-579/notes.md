@@ -4,6 +4,8 @@
 - The importer reads the never-delayed spells (`SpellDef.steady`) and the resist talents and auras (`pushbackResist`).
 - Refs #579: the world's re-import is the owner's local step. Until then every player cast can be pushed (Slam included) and the resist talents do nothing; the changelog line about those talents belongs to that landing.
 
+- Two e2e setups fixed, assertions unchanged: the `wQuest` lesson and the battleground score board failed the same way on the base `03b72c0`, a « Sur la route » frame lying over the journal or the board.
+
 ## Decisions
 
 - Players only, never monsters, pets or totems: the issue's « casting monsters » is read as Classic does it on purpose (Game Designer, autopilot, #579).
@@ -17,6 +19,8 @@
 
 - Recorded, not tuned (#579), for the owner to read: the casters kill more slowly (mage +26 % and priest, druid +22 to +25 % seconds to kill at their worst level below), the mage at 58 wins 87.5 % of its fights against 100 % (2 deaths an hour against 0), and the priest at 45 loses 24 % of its life a fight against 15 %.
 - Recorded, not tuned (#579), for the owner to read: the 1→60 climb's one move beyond the noise is the time the mount saves, −10.8 % → −5.6 % (the climb with it 265.9 → 279.2 h).
+
+- A « Sur la route » moment can open over the battleground's score board (seen on `main` at `03b72c0`): should a moment wait until the board is closed? Not changed here; no issue filed yet.
 
 ## Measured
 
