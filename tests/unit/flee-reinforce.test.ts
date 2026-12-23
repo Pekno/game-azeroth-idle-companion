@@ -153,6 +153,11 @@ describe('the zone counts the reinforcements', () => {
     const old = { escapeMs: CR2.escapeMs, reinforce: CR2.reinforce };
     CR2.escapeMs = 0;
     CR2.reinforce = [0, 100, 0];
+    // Only a won fight counts its reinforcements: the hero stands and fights (no retreat, #573).
+    const RT = CONFIG.zone.retreat as unknown as { life: number; cost: number };
+    const stand = { life: RT.life, cost: RT.cost };
+    RT.life = 0;
+    RT.cost = Infinity;
     try {
       let seen = false;
       for (let seed = 1; seed < 60 && !seen; seed++) {
@@ -198,6 +203,7 @@ describe('the zone counts the reinforcements', () => {
     } finally {
       CR2.escapeMs = old.escapeMs;
       CR2.reinforce = old.reinforce;
+      Object.assign(RT, stand);
     }
   });
 });
