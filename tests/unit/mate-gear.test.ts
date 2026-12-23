@@ -123,6 +123,7 @@ describe('generated gear', () => {
             const talents = npcTalents(CONTENT, cls, role, `Obj${level}`, level);
             expect(canWear(it, CONTENT, cls, level, talents), where).toBe(true);
             // (Weighed at the level the piece is worn from, as the pools do: `canWear` above holds the level, an off hand's Dual Wield included.)
+            // (This is `wants` without its wearability test, which `canWear` covers: nothing is lost by not calling it.)
             const upLevel = CONTENT.classes[cls]?.hero?.armorUp?.level;
             expect(valueFit(it, CONTENT, cls, role, upLevel && level >= upLevel ? upLevel : 1, Math.max(1, wearLevel(it, CONTENT, cls, talents) ?? 0, it.req ?? it.level), false), where).toBeGreaterThanOrEqual(CONFIG.gear.fit.needValue);
             expect(fitSlots(it, CONTENT, cls, level), where).toContain(slot);

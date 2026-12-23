@@ -9,7 +9,7 @@ Part of the features' docs (docs/game.md).
   | Guerrier | Protection (tank), Fureur (DPS) | DPS | Mailles, Plaques from 40 | from 20 |
   | Paladin | Protection (tank), Sacré (heal), Vindicte (DPS) | DPS | Mailles, Plaques from 40 | no |
   | Chasseur | Précision (DPS) | DPS | Cuir, Mailles from 40 | from 20 |
-  | Voleur | Combat (DPS) | DPS | Cuir | yes |
+  | Voleur | Combat (DPS) | DPS | Cuir | from 10 |
   | Prêtre | Sacré (heal), Ombre (DPS) | DPS | Tissu | no |
   | Chaman | Restauration (heal), Amélioration (DPS, melee) | DPS | Cuir, Mailles from 40 | no (as in Classic, it came with the next expansion; the shaman carries a shield) |
   | Mage | Givre (DPS) | DPS | Tissu | no |
