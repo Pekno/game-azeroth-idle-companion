@@ -13,9 +13,9 @@ Closes #571
 
 ## Measured
 
-The figures below were measured before trips regenerated (`f8ce25a`); a new measure is asked for.
+The `climb` and `meals` blocks on this branch with trips regenerating (`0fe0586`) against its base `03b72c0`, same seeds, on GitHub's runners. Of 1153 `climb` metrics compared, one moved beyond the seeds' noise (the mount's gain); none of the 36 `meals` metrics did. The 1→60 pace did not move.
 
-The `climb` block (8 seeds), this branch (`f8ce25a`) against its base `03b72c0`, on GitHub's runners. Of 1153 metrics compared, one moved beyond the seeds' noise; the 1→60 pace did not.
+The `climb` block (8 seeds):
 
 | | before | after |
 |---|---|---|
@@ -24,6 +24,18 @@ The `climb` block (8 seeds), this branch (`f8ce25a`) against its base `03b72c0`,
 | Solo climb, level reached within the 300 h cap | 58.3 (54-60), 298.1 h | 56.0 (47-60), 291.6 h |
 | Climb with random dungeons | level 59.1, 254.7 h | level 60.0, 256.7 h |
 | Halfway level, solo | 42.2 | 41.5 |
+| Minutes per level, simulated, 1-10 / 11-20 | 33.5 / 185.4 | 33.5 / 181.7 |
+| Food and drink, share of the gold earned, 1-10 | 37.6 % | 36.8 % |
+| Food and drink, share of the gold earned, 11-20 | 43.6 % | 42.5 % |
 
 - The solo hours are not comparable as they stand: each side stops at a different level.
 - Seed 7 stops as stuck (no level in 48 h): solo, at level 47 after 259.6 h on this branch; with dungeons, at level 53 after 241.1 h on the base. Neither run was traced.
+- Food purchases at 1-20 stay far from zero (about one point less of the gold earned), so no follow-up is opened for them.
+
+The `meals` block at level 15 (Druid, solo, 12 seeds; the only level it plays in 1-20), before and after are the same:
+
+| Food carried | meals per 10 min | copper on supplies an hour |
+|---|---|---|
+| Tough Hunk of Bread | 6.9 | 378 |
+| Freshly Baked Bread | 5.8 | 1178 |
+| Moist Cornbread | 5.5 | 3220 |
