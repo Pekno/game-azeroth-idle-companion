@@ -245,6 +245,12 @@ function hookGot(app: App, el: HTMLElement): void {
 /** Whether the window is open. */
 export const inspectOpen = (): boolean => inspected !== null;
 
+/** The tab the window is on, or null while it is closed. */
+export const inspectPage = (): typeof page | null => (inspected === null ? null : page);
+
+/** Whose window is open, or null. */
+export const inspectedName = (): string | null => inspected;
+
 /** Closes the window. */
 export function closeInspect(): void {
   if (inspected === null) return;

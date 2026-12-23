@@ -221,6 +221,31 @@ test('the level’s new buttons appear one at a time, each named, and the finder
   expect(errors).toEqual([]);
 });
 
+test('the profile’s lesson waits behind the member’s, one at a time', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': STAGING['wGuild.member'].save() }, Q);
+  await inZone(page);
+  await setSpeed(page, 0);
+  // Only the two stay unseen (`only` keeps the guild's held-back ones, so they are marked here).
+  await page.evaluate((ids) => {
+    for (const id of ids) (window as any).__ga.tips.seen.add(id);
+  }, TIP_IDS.filter((id) => id !== 'wGuild.member' && id !== 'wInspect.profile'));
+  if (await page.locator('#tourVeil').count()) await page.keyboard.press('Escape');
+  await page.keyboard.press('o');
+  await page.locator('#wGuild .grow[data-gsel]').first().click();
+  await expect(page.locator('#wGuild [data-inspect-tab="profile"]')).toBeAttached();
+  await lessonUp(page, 20_000);
+  expect(await open(page)).toBe('wGuild.member');
+  await page.keyboard.press('Escape');
+  await lessonUp(page, 20_000);
+  expect(await open(page)).toBe('wInspect.profile');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#tourVeil')).toHaveCount(0);
+  await expect(page.locator('#wInspect')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('a popup that waits on the player stays live under its lesson: a click beside it flashes « Suivant », one on its button presses it', async ({ page }) => {
   const errors = watchErrors(page);
   await boot(page, { 'groupe-aleatoire-v4': STAGING.group.save() }, Q);

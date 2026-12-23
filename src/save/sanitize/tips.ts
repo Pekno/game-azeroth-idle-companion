@@ -18,7 +18,7 @@ export const MAP_TIPS = ['orders', 'wMap', 'town', 'town.forge', 'town.trainer',
 /** « À plusieurs » : the invitations, the finder, the dungeons, the battlegrounds. */
 export const GROUP_TIPS = ['group', 'wLfg', 'ready', 'dungeon', 'rolls', 'wLfg.bg', 'bg', 'wLfg.raid'] as const;
 /** « La guilde » : founding one, its members, the recruits, the calendar. */
-export const GUILD_TIPS = ['town.guild', 'recruitOffer', 'wGuild', 'wGuild.member', 'wGuild.renown', 'wGuild.recruit', 'wGuild.calendar', 'wGuild.plan', 'wGuild.event', 'wGuild.rank', 'raidNight', 'guildOrders'] as const;
+export const GUILD_TIPS = ['town.guild', 'recruitOffer', 'wGuild', 'wGuild.member', 'wGuild.renown', 'wGuild.recruit', 'wInspect.profile', 'wGuild.calendar', 'wGuild.plan', 'wGuild.event', 'wGuild.rank', 'raidNight', 'guildOrders'] as const;
 
 /** Every lesson, in the order the roster keeps them and Aide lists them. */
 export const TIP_IDS = [...ROAD_TIPS, ...HERO_TIPS, ...MAP_TIPS, ...GROUP_TIPS, ...GUILD_TIPS] as const;
