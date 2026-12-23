@@ -40,14 +40,23 @@ test('a dungeon’s fallen monsters sparkle while the hero’s loot waits: the p
   // The × hides the window; over a fallen monster the pointer is the loot purse, and a right click there brings the window back.
   await lootw.locator('[data-lootx]').click();
   await expect(lootw).toBeHidden();
+  // The damage meter stands over the right of the scene, where the monsters fall: the player's « – » folds it to its tabs.
+  await page.locator('#meter [data-mx]').click();
+  await expect(page.locator('#meter .mb')).toHaveCount(0);
   const body = await page.evaluate(() => {
     const el = document.getElementById('sc') as HTMLCanvasElement;
     const r = el.getBoundingClientRect();
     for (const b of (window as any).__ga.lootSpots() as Array<{ x: number; y: number; w: number; h: number }>) {
-      const x = r.left + ((b.x + b.w / 2) * r.width) / el.width;
-      const y = r.top + ((b.y + b.h / 2) * r.height) / el.height;
-      // (One the HUD does not cover: the party frames and the tracker stand over the scene's edges.)
-      if (document.elementFromPoint(x, y) === el) return { x, y };
+      // Any pixel of the body the HUD does not cover, the nearest to its middle first: the party frames, the tracker and the damage meter
+      // stand over the scene's edges, and where a body falls is the seed's draw (a body partly under one is still there to click).
+      const pixels: Array<{ x: number; y: number }> = [];
+      for (let py = b.y; py < b.y + b.h; py++) for (let px = b.x; px < b.x + b.w; px++) pixels.push({ x: px + 0.5, y: py + 0.5 });
+      const off = (p: { x: number; y: number }) => Math.hypot(p.x - b.x - b.w / 2, p.y - b.y - b.h / 2);
+      for (const p of pixels.sort((a, c) => off(a) - off(c))) {
+        const x = r.left + (p.x * r.width) / el.width;
+        const y = r.top + (p.y * r.height) / el.height;
+        if (document.elementFromPoint(x, y) === el) return { x, y };
+      }
     }
     return null;
   });
