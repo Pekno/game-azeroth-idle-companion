@@ -12,7 +12,11 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay, simulate, type PilotOptions } from '../../src/sim/headless.ts';
 import { canPlay, heroKit, mateLook, playableClasses, racesFor } from '../../src/sim/hero.ts';
-import { bestSlot, canWear, fitSlots, gearK, isUpgrade, score } from '../../src/sim/items.ts';
+import { bestSlot, canWear, fitSlots, gearK, isUpgrade, score, wearLevel } from '../../src/sim/items.ts';
+import { heroUnitOf } from '../../src/sim/combat-party.ts';
+import { heroHands } from '../../src/sim/poisons.ts';
+import { bagRoom } from '../../src/sim/road.ts';
+import { heroSpec, specOf } from '../../src/render/actor.ts';
 import { runDrops } from '../../src/sim/wishlist.ts';
 import { spawnRoll } from '../../src/sim/loot.ts';
 import { layoutOf } from '../../src/sim/map.ts';
@@ -26,7 +30,7 @@ import { repairBill } from '../../src/sim/forge.ts';
 import { priceK } from '../../src/sim/rep.ts';
 import { gsRefusalChance, gsShortfall } from '../../src/sim/queue.ts';
 import { bandGs, questOpensAt } from '../../src/sim/levels.ts';
-import { SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
+import { SLOTS, type ClassId, type Item, type Mate } from '../../src/sim/types.ts';
 import { fullGreenGs } from '../../src/sim/levels.ts';
 import { currentQuest, ghostRunMs, planQuest, questsFor, questsLeft, questsOpen, questsWaitFor, questsWaitRep, offersAt, repOpen, zoneProgress } from '../../src/sim/zone.ts';
 import { assertContent, dungeonById } from '../../src/content/index.ts';
@@ -941,11 +945,87 @@ describe('paper doll', () => {
   it('only classes with dual wield put a one-hander in the off hand', () => {
     const blade = item({ name: 'Lame test', kind: 'sword', hand: 'one', use: ['Guerrier', 'Mage'], quality: 'green', level: 16 });
     const w = heroGame(1, 'Guerrier');
-    expect(fitSlots(blade, w.content, 'Guerrier')).toEqual(['weapon', 'offhand']);
+    w.player.level = 20;
+    expect(fitSlots(blade, w.content, 'Guerrier', 20)).toEqual(['weapon', 'offhand']);
     expect(bestSlot(w.player, blade, w.content)?.slot).toBe('offhand');
-    expect(fitSlots(blade, w.content, 'Mage')).toEqual(['weapon']);
+    expect(fitSlots(blade, w.content, 'Mage', 60)).toEqual(['weapon']);
     const offOnly = item({ kind: 'dagger', slot: 'offhand', hand: 'off', use: ['Mage'] });
-    expect(fitSlots(offOnly, w.content, 'Mage')).toEqual([]);
+    expect(fitSlots(offOnly, w.content, 'Mage', 60)).toEqual([]);
+  });
+
+  it('Dual Wield is learned at 20 by the hunter and the warrior, at 10 by the rogue: no off-hand weapon or swing before', () => {
+    const blade = item({ name: 'Lame test', kind: 'sword', hand: 'one', use: ['Chasseur'], quality: 'green', level: 16, dmg: { min: 5, max: 9, speed: 2 } });
+    const offOnly = item({ name: 'Gauchère', type: 'Dague', kind: 'dagger', slot: 'offhand', hand: 'off', use: ['Chasseur'], quality: 'green', level: 16 });
+    for (const cls of ['Chasseur', 'Guerrier'] as const) {
+      expect(fitSlots(blade, CONTENT, cls, 19)).toEqual(['weapon']);
+      expect(fitSlots(blade, CONTENT, cls, 20)).toEqual(['weapon', 'offhand']);
+    }
+    expect(wearLevel(offOnly, CONTENT, 'Chasseur')).toBe(20);
+    const g = heroGame(1, 'Chasseur', 'nain');
+    const main = item({ name: 'Droite', kind: 'axe', hand: 'one', use: ['Chasseur'] });
+    g.player.equipment.weapon = main;
+    g.player.level = 19;
+    g.player.bag.push(offOnly);
+    g.dispatch({ type: 'equip', bagIndex: g.player.bag.indexOf(offOnly) });
+    expect(g.player.equipment.offhand).toBeUndefined();
+    expect(g.takeEvents().some((e) => JSON.stringify(e).includes('Tu manieras une arme en main gauche au niveau 20.'))).toBe(true);
+    // Even worn by force (an old save's doll), it swings nothing and shows nothing.
+    g.player.equipment.offhand = blade;
+    expect(heroUnitOf(g).stats.offHand).toBeNull();
+    expect(heroSpec(g.content, g.player).offhand).toBeUndefined();
+    g.player.level = 20;
+    expect(heroUnitOf(g).stats.offHand).not.toBeNull();
+    expect(heroSpec(g.content, g.player).offhand).toBe('sword');
+    // A zone partner has no level of their own and is drawn at the hero's (only the rogue's look carries a second blade).
+    const partner = { cls: 'Voleur', race: 'nain', gender: 'm', role: 'dps' } as Mate;
+    g.player.level = 9;
+    expect(specOf(g, partner).offhand).toBeUndefined();
+    g.player.level = 10;
+    expect(specOf(g, partner).offhand).toBeDefined();
+    g.player.level = 20;
+    // A save below 20 puts the blade back in the bag, one of 20 keeps it on.
+    const save = { ...toSave(g.player), equipment: { weapon: main, offhand: blade } };
+    const young = createPlayer(g.content, { ...save, level: 19 });
+    expect(young.equipment.offhand).toBeUndefined();
+    expect(young.bag.map((i) => i.name)).toContain('Lame test');
+    expect(createPlayer(g.content, { ...save, level: 20 }).equipment.offhand?.name).toBe('Lame test');
+  });
+
+  it('a rogue learns Dual Wield at 10: no off-hand weapon, swing or poison hand before', () => {
+    const blade = item({ name: 'Lame test', kind: 'dagger', hand: 'one', use: ['Voleur'], quality: 'green', level: 5, dmg: { min: 3, max: 6, speed: 1.8 } });
+    const g = heroGame(1, 'Voleur');
+    g.player.equipment.weapon = item({ name: 'Droite', kind: 'dagger', hand: 'one', use: ['Voleur'], level: 5, dmg: { min: 3, max: 6, speed: 1.8 } });
+    g.player.equipment.offhand = blade;
+    g.player.level = 9;
+    expect(fitSlots(blade, CONTENT, 'Voleur', 9)).toEqual(['weapon']);
+    expect(heroUnitOf(g).stats.offHand).toBeNull();
+    expect(heroHands(g).off).toBe(false);
+    g.player.level = 10;
+    expect(fitSlots(blade, CONTENT, 'Voleur', 10)).toEqual(['weapon', 'offhand']);
+    expect(heroUnitOf(g).stats.offHand).not.toBeNull();
+    expect(heroHands(g).off).toBe(true);
+  });
+
+  it('a returning save below the level with a full bag loses no blade without a trace', () => {
+    const g = heroGame(1, 'Chasseur', 'nain');
+    const main = item({ name: 'Droite', kind: 'axe', hand: 'one', use: ['Chasseur'] });
+    const blade = item({ name: 'Lame test', kind: 'sword', hand: 'one', use: ['Chasseur'], quality: 'green', level: 16, price: 100 });
+    const load = (price: number) => {
+      const filler = Array.from({ length: CONFIG.player.bagSize }, (_, i) => item({ name: `Babiole ${i}`, price }));
+      const save = { ...toSave(g.player), level: 19, gold: 0, bag: filler, equipment: { weapon: main, offhand: blade } };
+      const back = new Game({ seed: 1, content: CONTENT, save });
+      return { p: back.player, room: bagRoom(back), chat: JSON.stringify(back.takeEvents()) };
+    };
+    // The blade is the cheapest: sold, with its chat line.
+    const sold = load(10_000);
+    expect(sold.p.equipment.offhand).toBeUndefined();
+    expect(sold.p.bag.length).toBe(sold.room);
+    expect(sold.p.bag.map((i) => i.name)).not.toContain('Lame test');
+    expect(sold.chat).toContain('Sac plein');
+    expect(sold.chat).toContain('Lame test');
+    expect(sold.p.gold).toBeGreaterThan(0);
+    // Something else is cheaper: the blade stays in the bag.
+    expect(load(1).p.bag.map((i) => i.name)).toContain('Lame test');
   });
 
   it('rings fill the free finger first, then replace the weaker one', () => {

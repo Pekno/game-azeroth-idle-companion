@@ -17,6 +17,7 @@ export const classDefs: Validator = (ctx) => {
       err(`classes.${id}`, 'expected { color }');
       continue;
     }
+    if (c.dualWield !== undefined && !(Number.isInteger(c.dualWield) && (c.dualWield as number) >= 1)) err(`classes.${id}.dualWield`, 'expected the level it is learned at (a whole number, 1 or more)');
     if (c.hero == null) continue;
     const at = `classes.${id}.hero`;
     const h = c.hero;

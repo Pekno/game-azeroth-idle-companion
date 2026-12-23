@@ -1,5 +1,6 @@
 import { lineOf } from '../content/index.ts';
 import type { Content, PoisonsDef, SpellDef } from '../content/types.ts';
+import { dualWields } from './items.ts';
 import type { PoisonEnchant, Unit } from './combat/types.ts';
 import { highestKnown } from './combat/spells.ts';
 import type { Game } from './game.ts';
@@ -35,7 +36,7 @@ export const poisonLines = (content: Content, cls: ClassId): readonly string[] =
 export function heroHands(g: Game): Record<PoisonHand, boolean> {
   const p = g.player;
   const eq = p.equipment;
-  const dual = !!g.content.classes[p.cls]?.dualWield;
+  const dual = dualWields(g.content, p.cls, p.level);
   return { main: !!eq.weapon, off: dual && !!eq.weapon && eq.weapon.hand !== 'two' && !!eq.offhand && eq.offhand.kind !== 'shield' };
 }
 

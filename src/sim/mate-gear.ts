@@ -4,7 +4,7 @@ import { applyForm, heroUnit, passivesFor } from './combat/stats.ts';
 import type { Form, Resolved, Unit } from './combat/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
-import { canWear, bestSlot, fitSlots, gearScore, isCosmetic, isUpgrade, valueFit, type Dressed, wearKey, wearLevel } from './items.ts';
+import { canWear, bestSlot, dualWields, fitSlots, gearScore, isCosmetic, isUpgrade, valueFit, type Dressed, wearKey, wearLevel } from './items.ts';
 import { hasNumbers, type ValueContext } from './item-value.ts';
 import { fullGreenGs } from './levels.ts';
 import { instantiate } from './loot-table.ts';
@@ -98,7 +98,7 @@ function groupOf(it: Item, content: Content, cls: ClassId): Group | Group[] | nu
     case 'ranged': return 'ranged';
     case 'weapon':
       if (it.hand === 'two') return 'two';
-      return it.hand === 'main' || !fitSlots(it, content, cls).includes('offhand') ? 'one' : ['one', 'off'];
+      return it.hand === 'main' || !fitSlots(it, content, cls, CONFIG.levels.max).includes('offhand') ? 'one' : ['one', 'off'];
     case 'offhand':
       if (it.kind === 'shield') return 'shield';
       return it.hand === 'off' ? 'off' : 'held';
@@ -141,9 +141,12 @@ function poolsOf(content: Content, cls: ClassId, role: Role, level: number, tale
   p = Object.fromEntries(GROUPS.map((g) => [g, [] as Entry[]])) as unknown as Pools;
   // The level the index stands for: the armor type the class wears there (its heaviest from `armorUp`).
   const at = late ? up! : 1;
+  // Off-hand weapons are drawn into the pools from the level Dual Wield is learned (their `wearLevel` keeps a younger person off them).
+  // (It lifts `canWear`'s level for every item: an `armorUp` step below this level would be drawn too early or cut.)
+  const dw = content.classes[cls]?.dualWield ?? 1;
   const seen = reachable(content);
   for (const [id, it] of Object.entries(content.items)) {
-    if (!gear(it) || isCosmetic(it) || !seen.has(id) || !canWear(it, content, cls, at, talents)) continue;
+    if (!gear(it) || isCosmetic(it) || !seen.has(id) || !canWear(it, content, cls, Math.max(at, dw), talents)) continue;
     if (cls === 'Chasseur' && it.slot === 'ranged' && !SHOOTERS.has(it.kind)) continue;
     const g = groupOf(it, content, cls);
     if (!g) continue;
@@ -256,7 +259,8 @@ export function generateGear(content: Content, who: Who, k: number): Gear {
   };
   // The hands: the setup drawn by class and role, else the first of the others whose pools hold a weapon and a second hand.
   const drawn = rng.weighted(handsOf(cls, role), (x) => x[1])[0] as Setup;
-  const order = [drawn, ...SETUPS.filter((x) => x !== drawn)];
+  // (Two blades wait for Dual Wield: the draw stays, the setup falls to the next one.)
+  const order = [drawn, ...SETUPS.filter((x) => x !== drawn)].filter((x) => x !== 'dual' || dualWields(content, cls, level));
   const hands = (s: Setup): [Group, Group | null] => [s === 'two' ? 'two' : 'one', s === 'shield' ? 'shield' : s === 'held' ? 'held' : s === 'dual' ? 'off' : null] as [Group, Group | null];
   const has = (g: Group | null): boolean => g === null || upTo(p[g], level) > 0;
   const setup = order.find((s) => hands(s).every(has)) ?? order.find((s) => has(hands(s)[0]));

@@ -1,5 +1,6 @@
 import type { Content } from '../../../src/content/types.ts';
-import { fitSlots, makeItem, wants } from '../../../src/sim/items.ts';
+import { CONFIG } from '../../../src/sim/config.ts';
+import { dualWields, fitSlots, makeItem, wants } from '../../../src/sim/items.ts';
 import { defaultSave } from '../../../src/sim/player.ts';
 import { classRoles, soloStyle } from '../../../src/sim/hero.ts';
 import { generateGear, wornItems } from '../../../src/sim/mate-gear.ts';
@@ -27,12 +28,14 @@ export function dollOf(content: Content, cls: ClassId, level: number, quality: P
     if (slot === 'offhand' && twoHand) continue;
     for (let k = 0; k < 5000; k++) {
       const it = makeItem(rng, content, quality, src, spec);
-      if (!wants(it, content, cls, role, level) || !fitSlots(it, content, cls).includes(slot)) continue;
+      if (!wants(it, content, cls, role, level) || !fitSlots(it, content, cls, CONFIG.levels.max).includes(slot)) continue;
       if (slot === 'weapon' && twoHand !== (it.hand === 'two')) continue;
       doll[slot] = it;
       break;
     }
   }
+  // Before Dual Wield is learned the off hand's blade comes off; it is still drawn, so the other slots keep the same items.
+  if (!dualWields(content, cls, level) && doll.offhand?.slot === 'weapon') delete doll.offhand;
   return doll;
 }
 

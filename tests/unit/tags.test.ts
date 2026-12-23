@@ -105,6 +105,7 @@ describe('a stranger with the tags', () => {
 });
 
 describe('a run without the new tags draws as before', () => {
+  // Re-recorded on 2026-12-22 (issue #569: Dual Wield is learned at 20, so the Deadmines' hunters and warriors wear no second blade below it): seeds 3, 2q and 4q's prints, streams and mates; the summary and the two wipes are the same.
   // Re-recorded on 2026-12-06 (the quest log, issue #24: Player.questChoice joined the save, so the four prints move; the summary, wipes, stream and mates are the same).
   // Re-recorded on 2026-12-04 (issue #224: the death recap joined the Game and the run's wipe beat is the release's mourn): the four prints only; the summary, wipes, stream and mates are the same.
   // Re-recorded on 2026-12-03 (issue #16: the partners eat from a stock of their own, and a crit table in place of the curve): the four prints only; the summary, wipes, stream and mates are the same.

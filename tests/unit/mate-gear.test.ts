@@ -4,7 +4,7 @@ import { RACE_OF, dummy, fightOf, mate } from './helpers/combat.ts';
 import { valueDollOf, veteranSave } from './helpers/gear.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { Game } from '../../src/sim/game.ts';
-import { canWear, fitSlots, wants, wearLevel } from '../../src/sim/items.ts';
+import { canWear, fitSlots, wants, wearLevel, valueFit } from '../../src/sim/items.ts';
 import { replay, simulate, fingerprint } from '../../src/sim/headless.ts';
 import { fullGreenGs } from '../../src/sim/levels.ts';
 import { ensureGear, gearScoreOf, generateGear, kOf, parK, personUnit, wearIfBetter, wornItems, type Gear, type Who } from '../../src/sim/mate-gear.ts';
@@ -98,6 +98,14 @@ describe('generated gear', () => {
     }
   });
 
+
+  it('a generated hunter or warrior holds a second blade only from the level Dual Wield is learned', () => {
+    for (const cls of ['Chasseur', 'Guerrier'] as const) {
+      const offWeapons = (level: number) => Array.from({ length: 40 }, (_, i) => wornItems(CONTENT, { name: `Deux${i}` }, generateGear(CONTENT, { name: `Deux${i}`, cls, role: 'dps', level }, 1)).offhand).filter((it) => it?.dmg).length;
+      expect(offWeapons(19), `${cls} 19`).toBe(0);
+      expect(offWeapons(30), `${cls} 30`).toBeGreaterThan(0);
+    }
+  });
   it('is made of items the class can wear at that level, that its spec wants, and that a table or a quest gives', () => {
     for (const { cls, role } of SPECS) {
       for (const level of [1, 8, 15, 25, 37, 48, 60]) {
@@ -114,10 +122,11 @@ describe('generated gear', () => {
             // (Who they are: their build's talents may grant a weapon skill.)
             const talents = npcTalents(CONTENT, cls, role, `Obj${level}`, level);
             expect(canWear(it, CONTENT, cls, level, talents), where).toBe(true);
-            // (Weighed at the level the piece is worn from, as the pools do.)
+            // (Weighed at the level the piece is worn from, as the pools do: `canWear` above holds the level, an off hand's Dual Wield included.)
+            // (This is `wants` without its wearability test, which `canWear` covers: nothing is lost by not calling it.)
             const upLevel = CONTENT.classes[cls]?.hero?.armorUp?.level;
-            expect(wants(it, CONTENT, cls, role, upLevel && level >= upLevel ? upLevel : 1, talents, Math.max(1, wearLevel(it, CONTENT, cls, talents) ?? 0, it.req ?? it.level)), where).toBe(true);
-            expect(fitSlots(it, CONTENT, cls), where).toContain(slot);
+            expect(valueFit(it, CONTENT, cls, role, upLevel && level >= upLevel ? upLevel : 1, Math.max(1, wearLevel(it, CONTENT, cls, talents) ?? 0, it.req ?? it.level), false), where).toBeGreaterThanOrEqual(CONFIG.gear.fit.needValue);
+            expect(fitSlots(it, CONTENT, cls, level), where).toContain(slot);
             expect(it.req ?? 0, where).toBeLessThanOrEqual(level);
           }
         }

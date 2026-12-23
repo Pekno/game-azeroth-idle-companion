@@ -572,7 +572,7 @@ export function townPeople(
     // The class trainer is of the hero's class: its outfit, its color, its weapon.
     // (Its race is the zone's people's when that race plays the class, else mateLook's: always a pair Classic has, so its baked sheet exists.)
     const spec = spot === 'trainer'
-      ? mateSpec(game.content, { cls: game.player.cls, role: game.hero.role, ...trainerLook(game.content, zoneById(game.content, zoneId)!, game.hero.race.id, `${zoneId}:${id}`, game.player.cls) })
+      ? mateSpec(game.content, { cls: game.player.cls, role: game.hero.role, level: game.player.level, ...trainerLook(game.content, zoneById(game.content, zoneId)!, game.hero.race.id, `${zoneId}:${id}`, game.player.cls) })
       : npcSpec(id as NpcRole, zoneRace(game.content, zoneById(game.content, zoneId)!, game.hero.race.id, `${zoneId}:${id}`));
     const pose: Pose = spot === 'forge' ? 'craft' : 'idle';
     const frame = spot === 'forge' ? hammerFrame(now) : 0;

@@ -172,6 +172,7 @@ export function heroFace(content: Content, who: { race: string; cls: string; gen
   const key = `hero|${who.race}|${who.cls}|${who.gender}`;
   const hit = portraits.get(key);
   if (hit) return hit;
+  // No level: the disc is cut on the head, which never shows the off hand.
   const url = headDisc(actorSprite(mateSpec(content, { ...who, role: 'dps' }), 'idle', 0), false);
   portraits.set(key, url);
   return url;
