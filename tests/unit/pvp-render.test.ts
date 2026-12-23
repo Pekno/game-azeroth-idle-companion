@@ -8,7 +8,7 @@ import { guildPlate, enemyFormOf, fightSpec, formOf, tradePose, lyingFrame, mate
 import { POSE_FRAMES } from '../../src/render/body.ts';
 import type { FightFrame, FightIn, FoeAct } from '../../src/render/combat.ts';
 import type { CombatRecord } from '../../src/sim/combat/types.ts';
-import { enemyLurks, forecastSource, pvpFoes, pvpSpecs, shownEnemy } from '../../src/render/zone-scene.ts';
+import { enemyLurks, forecastSource, pvpFoes, pvpSpecs, shownEnemy, leaveOnRoad, type ZoneView } from '../../src/render/zone-scene.ts';
 import type { Ctx2D } from '../../src/render/pixel.ts';
 import { comingPack, packAlpha, trackPack } from '../../src/render/road-pack.ts';
 import { OX, setViewWidth, STAGE_W, W } from '../../src/render/stage.ts';
@@ -215,6 +215,36 @@ describe('the monsters that won', () => {
     expect(w.behind).toHaveLength(1);
     step((W + LEAVER_HALF_PX) / LEAVER_SPEED);
     expect(w.behind).toHaveLength(0);
+  });
+
+  it('are the enemy players too after a PvP wipe: those standing walk off past the fled’s clock, the killed one lies', () => {
+    const g = hero(7, ELWYNN, 20);
+    g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
+    g.zone.task = null;
+    g.zone.track[2] = { kind: 'pvp', pvp: [enemy({ cls: 'Guerrier', level: 18 }), enemy({ cls: 'Mage', level: 17 })] };
+    g.zone.outing = 2;
+    for (let t = 0; !(g.zone.fight?.pvp && g.zone.phase === 'fight'); t += CONFIG.tickMs) {
+      expect(t).toBeLessThan(6 * MIN);
+      autopilot(g, { loot: 'take' });
+      g.step();
+    }
+    const F = g.zone.fight!;
+    F.combat.units.get(F.foeIds[1])!.alive = false;
+    F.combat.over = 'wipe';
+    g.zone.phase = 'mourn';
+    const w = newWalk();
+    stepWalk(w, g);
+    leaveOnRoad(g, w, 230, new Choreo(), {} as ZoneView, false);
+    const bodies = () => w.behind.flatMap((b) => (b.what.kind === 'body' ? [b.what] : []));
+    expect(bodies().map((b) => [b.fled ?? false, b.leaving ?? false])).toEqual([[true, true], [false, false]]);
+    g.time += FLED_MS + 100;
+    w.at = g.time;
+    stepWalk(w, g);
+    expect(bodies().filter((b) => b.leaving)).toHaveLength(1);
+    g.time += (W + LEAVER_HALF_PX) / LEAVER_SPEED;
+    w.at = g.time;
+    stepWalk(w, g);
+    expect(bodies().filter((b) => b.leaving)).toHaveLength(0);
   });
 });
 
