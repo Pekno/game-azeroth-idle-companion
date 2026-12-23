@@ -9,7 +9,7 @@ import { CONFIG } from '../sim/config.ts';
 import type { Mate } from '../sim/types.ts';
 import { roadK, stepWaitMs } from '../sim/mount.ts';
 import { deliverOnly, foreseeStranger, logReady, nextLine, questDef, type QuestPlan, type ZoneEvent } from '../sim/zone.ts';
-import { clockAt, drawActor, frameAt, guildPlate, headTop, mateSpec, npcSpec, type ActorSpec, type Plate } from './actor.ts';
+import { atHeroLevel, clockAt, drawActor, frameAt, guildPlate, headTop, mateSpec, npcSpec, type ActorSpec, type Plate } from './actor.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
 import type { FxDirector } from './fx-director.ts';
 import { fxRng, type Ctx2D } from './pixel.ts';
@@ -223,7 +223,7 @@ export function strangerLeaves(game: Game, w: WalkView, ev: ZoneEvent): void {
   const v = w.visit;
   const m = ev.mate;
   if (!v || !v.arrive || !m || game.group.includes(m)) return;
-  leaveBehind(w, { kind: 'stranger', spec: mateSpec(game.content, m), from: game.time - (1 - LEAVES_AT) * ev.dur }, v.arrive.gx - w.x, FEET);
+  leaveBehind(w, { kind: 'stranger', spec: mateSpec(game.content, atHeroLevel(game, m)), from: game.time - (1 - LEAVES_AT) * ev.dur }, v.arrive.gx - w.x, FEET);
 }
 
 /**
@@ -333,7 +333,7 @@ function adventurer(g: Ctx2D, game: Game, w: WalkView, now: number, plates: Plat
   const at = strangerAt(v.arrive, game.time, leaveAt(game));
   const x = Math.round(at.gx) - Math.round(w.x);
   const alpha = sightAlpha(v, game.time, VISIT_FADE_MS);
-  const spec = mateSpec(game.content, m);
+  const spec = mateSpec(game.content, atHeroLevel(game, m));
   // They stroll up, wave, and stroll off if nobody follows (the legs by the ground they cover).
   const legs = spec.sheet ? frameByDistance(STROLL_SPEED * game.time, strideOf(spec.sheet)) : frameAt('walk', now, 70);
   g.globalAlpha = alpha;

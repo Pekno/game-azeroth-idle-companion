@@ -16,7 +16,7 @@ import { bestSlot, canWear, fitSlots, gearK, isUpgrade, score, wearLevel } from 
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { heroHands } from '../../src/sim/poisons.ts';
 import { bagRoom } from '../../src/sim/road.ts';
-import { heroSpec } from '../../src/render/actor.ts';
+import { heroSpec, specOf } from '../../src/render/actor.ts';
 import { runDrops } from '../../src/sim/wishlist.ts';
 import { spawnRoll } from '../../src/sim/loot.ts';
 import { layoutOf } from '../../src/sim/map.ts';
@@ -30,7 +30,7 @@ import { repairBill } from '../../src/sim/forge.ts';
 import { priceK } from '../../src/sim/rep.ts';
 import { gsRefusalChance, gsShortfall } from '../../src/sim/queue.ts';
 import { bandGs, questOpensAt } from '../../src/sim/levels.ts';
-import { SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
+import { SLOTS, type ClassId, type Item, type Mate } from '../../src/sim/types.ts';
 import { fullGreenGs } from '../../src/sim/levels.ts';
 import { currentQuest, ghostRunMs, planQuest, questsFor, questsLeft, questsOpen, questsWaitFor, questsWaitRep, offersAt, repOpen, zoneProgress } from '../../src/sim/zone.ts';
 import { assertContent, dungeonById } from '../../src/content/index.ts';
@@ -976,6 +976,13 @@ describe('paper doll', () => {
     g.player.level = 20;
     expect(heroUnitOf(g).stats.offHand).not.toBeNull();
     expect(heroSpec(g.content, g.player).offhand).toBe('sword');
+    // A zone partner has no level of their own and is drawn at the hero's (only the rogue's look carries a second blade).
+    const partner = { cls: 'Voleur', race: 'nain', gender: 'm', role: 'dps' } as Mate;
+    g.player.level = 9;
+    expect(specOf(g, partner).offhand).toBeUndefined();
+    g.player.level = 10;
+    expect(specOf(g, partner).offhand).toBeDefined();
+    g.player.level = 20;
     // A save below 20 puts the blade back in the bag, one of 20 keeps it on.
     const save = { ...toSave(g.player), equipment: { weapon: main, offhand: blade } };
     const young = createPlayer(g.content, { ...save, level: 19 });
