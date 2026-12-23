@@ -1183,13 +1183,17 @@ class FightImpl implements Fight {
     if (c.channel) this.dropChannel(u, c);
   }
 
-  /** A channel's auras come off every unit that still holds one. A tick due at this very instant is played first. */
+  /**
+   * A channel's auras come off every unit that still holds one. On a channel the hits cut short, a tick due at its new end is played
+   * first; a whole channel plays none here (an unshortened one cancelled on its last instant loses that tick, as before pushback).
+   */
   private dropChannel(u: Unit, c: NonNullable<Unit['casting']>): void {
+    const lastTick = this.now === c.until && c.until < c.start + c.full;
     for (const t of this.units.values()) {
       for (let i = t.auras.length - 1; i >= 0; i--) {
         const a = t.auras[i];
         if (!a || a.by !== u.id || a.spell !== c.spell) continue;
-        if (a.nextTick === this.now && this.now === c.until) this.onAuraTick({ at: this.now, seq: 0, kind: 'auraTick', unit: t, aura: a });
+        if (lastTick && a.nextTick === this.now) this.onAuraTick({ at: this.now, seq: 0, kind: 'auraTick', unit: t, aura: a });
         if (t.auras.includes(a)) this.unaura(t, a);
       }
     }

@@ -188,6 +188,22 @@ describe('a channel cut short', () => {
     expect(s.landed(['periodic', 'resist']).map((r) => r.t - s.t0)).toEqual([1000, 2000, 3000, 4000, 5000, 6000]);
   });
 
+  it('an unshortened channel keeps its tick count', () => {
+    const s = setup(blizzard());
+    s.f.advance(s.t0 + 20_000);
+    expect(s.landed(['periodic', 'resist']).map((r) => r.t - s.t0)).toEqual([1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000]);
+  });
+
+  it('cancelled on its last instant, an unshortened channel plays no tick as its auras come off', () => {
+    const s = setup(blizzard());
+    s.f.advance(s.t0 + 7999);
+    const f = s.f as unknown as { now: number; cancelCast(u: Unit): void };
+    f.now = s.t0 + 8000;
+    f.cancelCast(s.u);
+    expect(holds(s, blizzard())).toBe(false);
+    expect(s.landed(['periodic', 'resist'])).toHaveLength(7);
+  });
+
   it('hit until nothing is left, it ends at once', () => {
     const spell = missiles();
     const s = setup(spell);
