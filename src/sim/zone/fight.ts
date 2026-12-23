@@ -141,7 +141,7 @@ export function packRoll(g: Game, r: Rng): PackRoll {
   const level = levels ? Math.max(...levels) : rollLevel(r, mob, L);
   const rank = mob.rank ?? 'normal';
   if (isRareRank(rank) && !pack) mobs = 1;
-  const { party, units } = buildParty(g, inc === 'afk' ? who : null);
+  const { party, units } = buildParty(g, inc === 'afk' ? who : null, { retreat: true });
   if (inc === 'gear') {
     const u = party.find((x) => units.get(x.id) === who);
     if (u) {
