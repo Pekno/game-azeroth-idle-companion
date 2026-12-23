@@ -134,13 +134,14 @@ describe('a creature SchoolImmuneMask', () => {
   it('refuses Fireball whole on a fire-immune elemental of the world (Blazing Elemental, level 45 to 47: the Fire Elemental left the world with the authored instance routes, issue #231), and the same elemental free of the mask takes it', () => {
     const elem = realWith((c) => c.name === 'Blazing Elemental' && ((c.schoolImmune ?? 0) & schoolBit('fire')) !== 0);
     const fire = foeOf(elem);
-    const f = cast(hero('Mage', 60, 'dps', []), fire, FIREBALL);
+    // (Steady: the elemental's blows would push the cast past the window, #579.)
+    const f = cast(hero('Mage', 60, 'dps', []), fire, { ...FIREBALL, steady: true });
     expect(records(f, 'immune', fire.id).length).toBeGreaterThan(0);
     expect(fire.hp).toBe(1e8);
     // (Frost Armor's Chilled, laid by the elemental's own blows on the mage, is no part of the Fireball.)
     expect(fire.auras.map((a) => a.spell.name).filter((n) => n !== 'Chilled')).toEqual([]);
     const bare = foeOf({ ...elem, schoolImmune: undefined, mechImmune: undefined });
-    cast(hero('Mage', 60, 'dps', []), bare, FIREBALL);
+    cast(hero('Mage', 60, 'dps', []), bare, { ...FIREBALL, steady: true });
     expect(bare.hp).toBeLessThan(1e8);
   });
 
