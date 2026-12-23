@@ -21,7 +21,7 @@ Closes #578
 
 ## Measured
 
-The census comment of 2026-12-23 on issue #578 holds the full top 15 models per zone with their shares and atlas marks; spike 2's report there holds its pieces per scene and frame times. The top 15 lists are not copied here (only each zone's first and fifteenth model): the text of the census comment was not in the build's brief. Of spike 2's pieces per scene, only « 5-13 trees » is kept. The figures below come from the approved plan, the review and spike 2's spec (`tests/e2e/spike578.spec.ts` on `spike/578-2`).
+The census comment of 2026-12-23 and spike 2's report are both on issue #578. The figures below come from them, the approved plan and the reviews. Of spike 2's pieces per scene, only « 5-13 trees » is copied.
 
 | Zone | Placements | Distinct models | Covered by the flora atlas |
 |---|---|---|---|
@@ -35,12 +35,25 @@ Shares of all the zone's placements by category:
 | Elwynn Forest | 39.7 % | 26.0 % | 19.7 % | 8.8 % | 3.4 % | 2.1 % | 0.5 % |
 | Durotar | 38.4 % | 34.5 % | 15.2 % | 8.6 % | 0.5 % | 2.0 % | 0.8 % |
 
-The first and fifteenth models of each zone's top 15:
+Each zone's top 15 models with their share of all its placements ([atlas]: already in a flora atlas):
 
-| Zone | 1st model | 15th model |
+| Rank | Elwynn Forest | Durotar |
 |---|---|---|
-| Elwynn Forest | `elwynnbush09`, 2,387 (16.1 %) | `wetlandgrass02`, 1.3 % |
-| Durotar | `barrensbush03`, 1,058 (5.7 %) | `durotarpalm02`, 1.2 % |
+| 1 | `elwynnbush09`, 2,387 (16.1 %) | `barrensbush03`, 1,058 (5.7 %) |
+| 2 | `swampplant04`, 11.9 % | `strangleplant08`, 4.9 % |
+| 3 | `elwynnwoodfence01`, 6.9 % | `strangleplant06`, 3.7 % |
+| 4 | `elwynntreemid01`, 4.9 % [atlas] | `stranglethorntree02`, 2.5 % |
+| 5 | `elwynnrock2`, 3.7 % | `strangleplant10`, 2.1 % |
+| 6 | `elwynnseaweed01`, 3.0 % | `duskwoodbush03`, 1.9 % |
+| 7 | `swampplant05`, 2.5 % | `durotarpalm03`, 1.7 % |
+| 8 | `elwynntreecanopy02`, 2.3 % [atlas] | `duskwoodbush04`, 1.6 % |
+| 9 | `elwynnrock1`, 2.3 % | `durotarpalm01`, 1.5 % [atlas] |
+| 10 | `westfallbush01`, 2.3 % | `durotarbush01`, 1.5 % [atlas] |
+| 11 | `elwynntreecanopy01`, 2.3 % [atlas] | `orcfence`, 1.3 % |
+| 12 | `elwynntreecanopy04`, 2.0 % | `generaltorch01`, 1.3 % |
+| 13 | `elwynnwoodpost01`, 2.0 % | `duskwoodbush02`, 1.2 % |
+| 14 | `westfallfence`, 1.4 % | `kalidarbush04`, 1.2 % |
+| 15 | `wetlandgrass02`, 1.3 % | `durotarpalm02`, 1.2 % [atlas] |
 
 Limits of the census: the zone is a rectangular box, so it takes in edges of neighbouring zones (Elwynn takes in Stormwind's and Westfall's); the categories come from the models' file paths, and « other » is large.
 
