@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { refresh, type Fight, type Unit } from '../../src/sim/combat/index.ts';
+import { meleeTable } from '../../src/sim/combat/table.ts';
 import { castDelayMs, channelCutMs, pushable, pushbackResist } from '../../src/sim/combat/pushback.ts';
 import { compileTalents } from '../../src/sim/combat/mods.ts';
 import type { SpellDef, TalentDef } from '../../src/content/types.ts';
@@ -127,6 +128,28 @@ describe('a cast pushed back', () => {
     st.f.advance(st.t0 + 1200);
     blow(st.f, st.d, st.u);
     expect(st.u.casting?.until).toBe(st.t0 + 3000);
+  });
+});
+
+describe('a swing that does not land', () => {
+  /** The dummy's white blow, its one table roll forced to the middle of an outcome's bucket. */
+  function swung(want: 'miss' | 'dodge' | 'hit') {
+    const s = setup(slow());
+    s.d.stats.mainHand = { min: 50, max: 50, speedMs: 2000 };
+    s.f.advance(s.t0 + 1200);
+    const t = meleeTable(s.d, s.u, { white: true });
+    const roll = { miss: t.miss / 2, dodge: (t.miss + t.dodge) / 2, hit: 0.999_999 }[want];
+    const { rng } = s.f as unknown as { rng: { next(): number } };
+    vi.spyOn(rng, 'next').mockReturnValueOnce(roll);
+    (s.f as unknown as { whiteSwing(...a: unknown[]): void }).whiteSwing(s.d, s.u, 'main');
+    expect(s.f.log.filter((r) => r.t === s.f.now && r.by === s.d.id && r.to === s.u.id).map((r) => r.kind)).toContain(want);
+    return (s.u.casting?.until ?? 0) - s.t0;
+  }
+
+  it('a miss or a dodge pushes nothing, where the same swing landed does', () => {
+    expect(swung('miss')).toBe(3000);
+    expect(swung('dodge')).toBe(3000);
+    expect(swung('hit')).toBe(3500);
   });
 });
 

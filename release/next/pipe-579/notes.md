@@ -16,6 +16,7 @@
 ## Open
 
 - Recorded, not tuned (#579), for the owner to read: the casters kill more slowly (mage +26 % and priest, druid +22 to +25 % seconds to kill at their worst level below), the mage at 58 wins 87.5 % of its fights against 100 % (2 deaths an hour against 0), and the priest at 45 loses 24 % of its life a fight against 15 %.
+- Recorded, not tuned (#579), for the owner to read: the 1→60 climb's one move beyond the noise is the time the mount saves, −10.8 % → −5.6 % (the climb with it 265.9 → 279.2 h).
 
 ## Measured
 
