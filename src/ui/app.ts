@@ -328,6 +328,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   async function catchUpNow(away: number): Promise<OfflineReport | null> {
     if (busy) return null;
     flush();
+    // Nobody looks at the screen during an absence: its moments are raised and take their default, whatever was left open.
+    if (game.zone.covered) game.dispatch({ type: 'screenCovered', on: false });
     const block = catchUpBlock(game, away);
     if (block === 'dungeon') appendChat(['Ton groupe t’a attendu : pas de rattrapage pendant un donjon ou un raid.'], 'faint');
     const run = block ? null : beginCatchUp(game, away, { since: Date.now() - away, weekId: thisWeek() });
@@ -730,6 +732,16 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
    * the background may get few frames, and each plays all the time since the last. Nothing while a catch-up plays or
    * the player reads: that time is dropped, the game holds.
    */
+  /** Is a window the player opened, or a veil, over the screen? A « Sur la route » frame has no place over one. */
+  function screenCovered(): boolean {
+    return !!ui.win || ui.bag || inspectOpen() || !$('veil').hidden || notesOpen() || gameMenuOpen();
+  }
+  /** Tells the sim when the screen gets covered or clear (only on a change; not at the innkeeper's, where any command restarts his countdown and no moment is raised). */
+  function syncCovered(): void {
+    const on = screenCovered();
+    if (on !== game.zone.covered && !game.zone.shop) game.dispatch({ type: 'screenCovered', on });
+  }
+
   function play(now: number, reading: boolean): number {
     const real = Math.min(PLAY_MAX_MS, Math.max(0, now - simAt));
     simAt = Math.max(simAt, now);
@@ -737,10 +749,13 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     const ms = reading ? 0 : real * ui.speed;
     // The events drained after each stretch: the sim keeps only its last MAX_EVENTS.
     let left = ms;
+    syncCovered();
     do {
       const step = Math.min(left, ADVANCE_MS);
       game.advance(step);
       flush();
+      // (The stretch may have put a veil up, a battleground's score board: the next one knows.)
+      syncCovered();
       left -= step;
     } while (left > 0);
     return ms;
@@ -996,7 +1011,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     }
     // The client's question goes first (« Non »), then an item's card, over whatever it was opened from.
     if (e.key === 'Escape' && (closeDropdown() || closeConfirm() || closeUnitMenu() || closeItemCard())) return;
-    if (e.key === 'Escape' && roadMomentDefault(app)) return;
+    // (A window over the frame is what Escape closes first.)
+    if (e.key === 'Escape' && !screenCovered() && roadMomentDefault(app)) return;
     if (e.key === 'Escape' && closeOutingSummary()) return;
     if (e.key === 'Escape') {
       // As in the client, Escape closes whatever is open, and with nothing open it opens the Game Menu. A prompt on the
