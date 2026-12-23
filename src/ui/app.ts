@@ -727,11 +727,6 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   /** Where the sim's clock stands (performance.now). */
   let simAt = performance.now();
 
-  /**
-   * Plays the real time since the sim last played, at the game's speed, and returns the game ms played: a window in
-   * the background may get few frames, and each plays all the time since the last. Nothing while a catch-up plays or
-   * the player reads: that time is dropped, the game holds.
-   */
   /** Is a window the player opened, or a veil, over the screen? A « Sur la route » frame has no place over one. */
   function screenCovered(): boolean {
     return !!ui.win || ui.bag || inspectOpen() || !$('veil').hidden || notesOpen() || gameMenuOpen();
@@ -742,6 +737,11 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (on !== game.zone.covered && !game.zone.shop) game.dispatch({ type: 'screenCovered', on });
   }
 
+  /**
+   * Plays the real time since the sim last played, at the game's speed, and returns the game ms played: a window in
+   * the background may get few frames, and each plays all the time since the last. Nothing while a catch-up plays or
+   * the player reads: that time is dropped, the game holds.
+   */
   function play(now: number, reading: boolean): number {
     const real = Math.min(PLAY_MAX_MS, Math.max(0, now - simAt));
     simAt = Math.max(simAt, now);

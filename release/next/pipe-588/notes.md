@@ -6,3 +6,7 @@
 - Escape takes the frame's default only when nothing is over it.
 
 Closes #588
+
+## Open
+
+- `tests/e2e/dungeon-loot.spec.ts` fails with this branch's `src` or the base's: the damage meter covers the only fallen monster. Not this issue's cause, left as it is; it needs an issue of its own.
