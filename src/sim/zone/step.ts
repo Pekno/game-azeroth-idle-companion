@@ -276,12 +276,13 @@ export function zoneReset(g: Game): void {
 
 /**
  * A pause out of combat that no other rule heals: the loot window, a quest giver or any other event, a cast (a gathering included),
- * the night's legs, the wait for a resurrection (the fallen get nothing) and an open Town window. The walk (`wait`) regenerates in its
- * own case, a meal (`rest`) and the flight (`travel`) have their own rates.
+ * the night's legs, a trip to another zone (on top of the rest the road gives: travel.ts), the wait for a resurrection (the fallen get
+ * nothing) and an open Town window. The walk (`wait`) regenerates in its own case, a meal (`rest`) has its own rates. A fight met on a
+ * trip is in none of these phases (`come`, `fight`, `die`), so it regenerates nothing.
  */
 function standsStill(phase: ZonePhase, shopping: boolean): boolean {
   if (phase === 'rest') return false;
-  return shopping || phase === 'loot' || phase === 'event' || phase === 'cast' || phase === 'inn' || phase === 'fallen';
+  return shopping || phase === 'loot' || phase === 'event' || phase === 'cast' || phase === 'inn' || phase === 'travel' || phase === 'fallen';
 }
 
 export function zoneStep(g: Game, dt: number): void {
