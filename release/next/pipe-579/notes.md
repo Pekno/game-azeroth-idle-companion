@@ -12,3 +12,38 @@
 - The spell flag is inverted (`steady`: never delayed), so the committed world is pushable without a re-import.
 - The numbers (500 ms, 25 %) are CMaNGOS's as recalled; the re-import step checks them against `Spell.cpp`, and the source wins.
 - `combat/estimate.ts` does not model pushback: the estimate is not the fight.
+
+## Open
+
+- Recorded, not tuned (#579), for the owner to read: the casters kill more slowly (mage +26 % and priest, druid +22 to +25 % seconds to kill at their worst level below), the mage at 58 wins 87.5 % of its fights against 100 % (2 deaths an hour against 0), and the priest at 45 loses 24 % of its life a fight against 15 %.
+
+## Measured
+
+`combat`, `dungeons` and `climb`, this branch (`f41eaf5`) against its base `03b72c0`, same seeds, on the pipeline's runners. The talents' resist is not in it (the world is not re-imported).
+
+Seconds to kill the typical foe, base → branch:
+
+| Level | Mage | Priest | Druid | Shaman | Warlock |
+|---|---|---|---|---|---|
+| 1 | 4.3 → 5.4 | 4.7 → 5.8 | 6.0 → 7.3 | 4.5 → 4.7 | 5.5 → 5.8 |
+| 10 | 8.2 → 9.4 | 10.6 → 11.2 | 7.4 → 8.6 | 8.0 → 8.1 | 8.3 → 8.3 |
+| 20 | 11.8 → 14.9 | 14.8 → 14.9 | 10.7 → 10.7 | 10.6 → 11.8 | 11.7 → 11.7 |
+| 29 | 16.4 → 18.6 | 16.6 → 17.4 | 17.1 → 17.1 | 13.8 → 14.2 | 16.3 → 16.3 |
+| 45 | 16.7 → 17.8 | 28.3 → 26.2 | 23.1 → 23.1 | 22.1 → 23.7 | 19.3 → 19.3 |
+| 58 | 19.8 → 21.2 | 19.1 → 20.0 | 23.9 → 23.9 | 18.6 → 20.7 | 18.4 → 18.4 |
+
+Dungeons at 18 (DPS hero, starter gear), healers and run:
+
+| Measure | Base | Branch |
+|---|---|---|
+| XP a minute | 270.1 | 271.7 |
+| Wipes a run | 1.25 | 1.25 |
+| Runs given up | 37.5 % | 37.5 % |
+| Wipes a run, in greens | 0.88 | 0.79 |
+| Given up with a priest healer (runs) | 66.7 % (3) | 60.0 % (5) |
+| Given up with a druid healer (runs) | 42.9 % (7) | 42.9 % (7) |
+| Given up with a paladin healer (runs) | 28.6 % (7) | 33.3 % (6) |
+
+The block's other moved lines are counts over a handful of runs.
+
+The 1→60 climb (8 seeds), base → branch: at the zones' rates 419.4 → 420.7 h; simulated 298.1 → 295.7 h (level 58.3 → 58.6, the 300 h cap). One line moved beyond the noise: the time the mount saves, −10.8 % → −5.6 % (the climb with it 265.9 → 279.2 h). The other new and gone lines are per-zone and per-reason breakdowns.
