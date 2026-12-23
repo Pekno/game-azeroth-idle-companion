@@ -21,14 +21,19 @@ Closes #578
 
 ## Measured
 
-The top 15 models with their shares, and spike 2's full table (pieces per scene, frame times per variant), are in the census comment and the spike 2 report on issue #578. They are not copied here: the build run could not read the issue's comments. The figures below come from the approved plan and from spike 2's spec (`tests/e2e/spike578.spec.ts` on `spike/578-2`).
+The full top 15 models per zone with their shares are in the census comment of 2026-12-23 on issue #578, and spike 2's pieces per scene and frame times per variant in its report there. Only the figures below are copied (from the approved plan, the review and spike 2's spec, `tests/e2e/spike578.spec.ts` on `spike/578-2`): the full lists and the pieces per scene were not in the build's brief. Of the pieces per scene, only « 5-13 trees » is kept.
 
 | Zone | Placements | Distinct models | Covered by the flora atlas | Trees | Bushes | Rocks |
 |---|---|---|---|---|---|---|
-| Elwynn Forest | 14,865 | 399 | 13.1 % | 19.7 % | 39.7 % | not copied |
+| Elwynn Forest | 14,865 | 399 | 13.1 % | 19.7 % | 39.7 % | 8.8 % |
 | Durotar | 18,470 | 773 | 6.4 % | 15.2 % | 38.4 % | 8.6 % |
 
-The category columns are shares of all the zone's placements. Two model counts: Elwynn's `elwynnbush09` 2,387, Durotar's `barrensbush03` 1,058.
+The category columns are shares of all the zone's placements. The first and fifteenth models of each zone's top 15:
+
+| Zone | 1st model | 15th model |
+|---|---|---|
+| Elwynn Forest | `elwynnbush09`, 2,387 (16.1 %) | `wetlandgrass02`, 1.3 % |
+| Durotar | `barrensbush03`, 1,058 (5.7 %) | `durotarpalm02`, 1.2 % |
 
 Limits of the census: the zone is a rectangular box, so it takes in edges of neighbouring zones (Elwynn takes in Stormwind's and Westfall's); the categories come from the models' file paths, and « other » is large.
 
@@ -39,7 +44,7 @@ Spike 2's variants: **A** today's scene; **B** the counted weights; **C** the co
 | Elwynn Forest | close to a tie | worse | about 1.0-1.6 ms in all |
 | Durotar | worse | worse | about 1.0-1.6 ms in all |
 
-Today's layer counts in `flora.json`, which A and B use: Elwynn trees 30-64, bushes 12, rocks 4, grass 80; Durotar trees 78-143, bushes 8, rocks 7, grass 55. C's rescaled counts are not copied.
+Today's layers in `flora.json`, which A and B use: the gap between two back-row trees is 30-64 px in Elwynn and 78-143 px in Durotar (a `[min, max]` distance, not a count); Elwynn has 12 bushes, 4 rocks and 80 grass, Durotar 8 bushes, 7 rocks and 55 grass. C's rescaled values are not copied.
 
 The weights B and C gave the pieces (the counts folded into the existing pieces; their sums are not the census's category totals):
 
