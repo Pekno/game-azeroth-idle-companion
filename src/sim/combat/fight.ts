@@ -298,7 +298,8 @@ class FightImpl implements Fight {
 
   /**
    * The pull from range (opener.ts): the puller casts its opener on monsters that are not fighting yet. Until the pack wakes (`wakePack`)
-   * the foes are `idle` with no victim and only their regeneration runs, and no other party unit swings or decides. False: nobody opens.
+   * the foes are `idle` with no victim and only their regeneration runs, no other party unit swings or decides, and the puller's own
+   * melee waits (his shot or wand does not). False: nobody opens.
    */
   private openPull(): boolean {
     const puller = pullerOf(this.party);
@@ -312,7 +313,7 @@ class FightImpl implements Fight {
       f.target = null;
       if (f.ranged) f.ranged.reachAt = null;
     }
-    this.heap.pull((e) => (e.unit.side === 'foe' ? e.kind !== 'regen' : e.unit !== puller && (e.kind === 'swing' || e.kind === 'offSwing' || e.kind === 'rangedSwing')));
+    this.heap.pull((e) => (e.unit.side === 'foe' ? e.kind !== 'regen' : (e.kind === 'swing' || e.kind === 'offSwing' || e.kind === 'rangedSwing') && (e.unit !== puller || (e.kind !== 'rangedSwing' && this.holdsMelee(puller)))));
     // (The end of the cast, hit, miss or cut: `late`, so the cast's own end at the same time lands first.)
     this.sched(this.now + castTime(puller, spell), 'pull', puller, { late: true });
     this.startCast(puller, spell, foe);
@@ -321,7 +322,8 @@ class FightImpl implements Fight {
 
   /**
    * The pack enters combat: at the opener's end, or at the first blow that reaches it. Each monster takes a victim and starts its walk
-   * (its first white blow comes `closeMs` from now, its timers are drawn from now), and the rest of the party starts, its totems with it.
+   * (its first white blow comes `closeMs` from now, its timers are drawn from now), the puller's melee starts, and the rest of the party
+   * starts, its totems with it.
    */
   private wakePack(): void {
     if (this.pulledAt !== null) return;
@@ -339,7 +341,9 @@ class FightImpl implements Fight {
     }
     this.plantTotems();
     for (const u of this.party) {
-      if (u === this.puller || !u.alive) continue;
+      if (!u.alive) continue;
+      // (The puller's shot or wand ran on and he is at his opener: only his melee starts.)
+      if (u === this.puller) { if (!isHidden(u.form)) this.meleeAgain(u); continue; }
       if (!isHidden(u.form)) this.swingAgain(u);
       this.decide(u);
     }
@@ -738,6 +742,21 @@ class FightImpl implements Fight {
     u.offSwingAt = u.swingAt + (st.offHand ? st.offHand.speedMs / 2 : 0);
     u.rangedAt = this.now + delay + this.rng.range(K.firstSwingMs[0], K.firstSwingMs[1]);
     this.schedSwings(u);
+  }
+
+  /** A held puller's melee chains start, at the pull (`holdsMelee`; his wand was never taken out). Draws nothing for who was not held. */
+  private meleeAgain(u: Unit): void {
+    if (!this.holdsMelee(u)) return;
+    const st = u.stats;
+    u.swingAt = this.now + this.rng.range(K.firstSwingMs[0], K.firstSwingMs[1]);
+    u.offSwingAt = u.swingAt + (st.offHand ? st.offHand.speedMs / 2 : 0);
+    if (st.mainHand) this.sched(u.swingAt, 'swing', u);
+    if (st.offHand) this.sched(u.offSwingAt, 'offSwing', u);
+  }
+
+  /** Whether a puller's melee waits for the pull. Not a hunter's: with no monster after him the dead zone idles it already (range.ts `closed`). */
+  private holdsMelee(u: Unit): boolean {
+    return u.autoMelee && !shooter(u);
   }
 
   addFoe(u: Unit): void {

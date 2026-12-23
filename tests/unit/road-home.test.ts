@@ -228,7 +228,15 @@ describe('a stone on its cooldown', () => {
       expect(t).toBeLessThanOrEqual(COOLDOWN);
       g.step(1000);
     }
-    expect(legs(goHome(g))).toEqual(['hearth']);
+    // The first way home with the stone ready: the outing under way may end by itself (its quests done) before one is forced.
+    const seen: SimEvent[] = [];
+    g.takeEvents();
+    runUntil(g, () => {
+      seen.push(...g.takeEvents());
+      return g.zone.phase === 'wait';
+    });
+    const own = legs(seen).filter((l) => l === 'hearth' || l === 'walk');
+    expect(own.length ? own : legs(goHome(g))).toEqual(['hearth']);
   }, 60_000);
 });
 

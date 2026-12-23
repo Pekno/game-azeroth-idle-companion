@@ -156,6 +156,20 @@ describe('the pull: the monster waits for the opener', () => {
     expect(unset.log).not.toEqual(play(true).log);
   });
 
+  it('a DPS shaman’s melee waits for the pull: the Lightning Bolt first, his weapon after it', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const f = pulled([hero('Chaman', 10)], [wolf()], seed, true);
+      f.run();
+      const at = f.pulledAt!;
+      const first = f.log.find((r) => r.kind !== 'gain')!;
+      expect([first.kind, first.by, first.t, CONTENT.spells[first.spell].line]).toEqual(['cast', 'hero', 0, 'Lightning Bolt']);
+      // (Spell 0: a white blow.)
+      const swings = f.log.filter((r) => r.by === 'hero' && r.to === 'wolf' && r.spell === 0).map((r) => r.t);
+      expect(swings[0], `seed ${seed}`).toBeGreaterThan(at);
+      expect(swings[0], `seed ${seed}`).toBeLessThan(at + 5000);
+    }
+  });
+
   it('a hunter shoots his bow until the wolf has walked in, and his pet waits for the pull', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const h = hero('Chasseur', 20, 'dps', ['Aimed Shot', 'Arcane Shot', 'Raptor Strike']);
@@ -211,6 +225,7 @@ describe('the estimate prices the free time', () => {
     }
     const est = fightCost([hero('Mage', 12)], [worg()]);
     const sim = lost / 50;
+    // (15 %: the estimate-against-fights tolerance of tests/unit/combat-engine.test.ts, not of combat.test.ts as the plan had it.)
     expect(Math.abs(est / sim - 1), `est ${est.toFixed(3)}, sim ${sim.toFixed(3)}`).toBeLessThan(0.15);
   });
 });
@@ -232,11 +247,24 @@ describe('the zone’s pulls ask for the opener', () => {
 
   it('a mage’s first zone fight starts with his cast, the monster not yet in it', () => {
     const f = toFight(start(save('Mage')));
-    expect(f.pulledAt === null || f.pulledAt > 0).toBe(true);
+    // (0 is a fight with no opener; null, one still being opened.)
+    expect(f.pulledAt, 'the fight has an opener').not.toBe(0);
     for (let i = 0; i < 500 && f.pulledAt === null; i++) f.advance(f.now + CONFIG.tickMs);
     expect(f.pulledAt).toBeGreaterThan(0);
     const first = f.log.find((r) => r.kind !== 'gain')!;
     expect([first.kind, first.by, first.t]).toEqual(['cast', 'hero', 0]);
+  });
+
+  it('a DPS shaman’s first zone fight: no blow of his on the monster before the pull', () => {
+    const f = toFight(start(save('Chaman')));
+    for (let i = 0; i < 500 && f.pulledAt === null; i++) f.advance(f.now + CONFIG.tickMs);
+    expect(f.pulledAt).toBeGreaterThan(0);
+    f.advance(f.pulledAt! + 5000);
+    const first = f.log.find((r) => r.kind !== 'gain')!;
+    expect([first.kind, first.by, first.t, CONTENT.spells[first.spell].line]).toEqual(['cast', 'hero', 0, 'Lightning Bolt']);
+    const swings = f.log.filter((r) => r.by === 'hero' && r.spell === 0).map((r) => r.t);
+    expect(swings.length).toBeGreaterThan(0);
+    expect(swings[0]).toBeGreaterThan(f.pulledAt!);
   });
 
   it('a warrior’s has no opener', () => {
