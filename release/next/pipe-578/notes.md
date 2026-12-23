@@ -10,7 +10,7 @@ Closes #578
 - Raw counted ADT shares of a zone's doodads used as the flora pieces' weights (Game Designer, autopilot, 2026-12-23, #578).
   - A counted share treats every small rock or palm like a large one. One scene holds only 5-13 trees, so a model at 7 % (Durotar's `tree01`) disappears.
   - Folding the missing models into the existing pieces removes signature pieces (`cactus01`).
-  - Durotar's palms are 80 % of its counted trees (810 of 1,012), probably from the coast.
+  - Palms take 80 % of the tree weight the spike gave Durotar's pieces (810 of 1,012), probably from the coast.
   - The large rock pieces (60-90 px) change the picture far more than their share suggests.
   - Kept: draw cost is not an obstacle, and the counts can guide hand tuning (a floor for signature pieces, counting by sub-area or away from the coast, weighting by visible size).
   - Only the raw shares as weights are rejected, not the zone's real doodads in its scene. New evidence can reopen it.
@@ -25,8 +25,10 @@ The top 15 models with their shares, and spike 2's full table (pieces per scene,
 
 | Zone | Placements | Distinct models | Covered by the flora atlas | Trees | Bushes | Rocks |
 |---|---|---|---|---|---|---|
-| Elwynn Forest | 14,865 | 399 | 13.1 % | 2,131 | 2,387 | 1,221 |
-| Durotar | 18,470 | 773 | 6.4 % | 1,012 | 586 | 825 |
+| Elwynn Forest | 14,865 | 399 | 13.1 % | 19.7 % | 39.7 % | not copied |
+| Durotar | 18,470 | 773 | 6.4 % | 15.2 % | 38.4 % | 8.6 % |
+
+The category columns are shares of all the zone's placements. Two model counts: Elwynn's `elwynnbush09` 2,387, Durotar's `barrensbush03` 1,058.
 
 Limits of the census: the zone is a rectangular box, so it takes in edges of neighbouring zones (Elwynn takes in Stormwind's and Westfall's); the categories come from the models' file paths, and « other » is large.
 
@@ -37,7 +39,9 @@ Spike 2's variants: **A** today's scene; **B** the counted weights; **C** the co
 | Elwynn Forest | close to a tie | worse | about 1.0-1.6 ms in all |
 | Durotar | worse | worse | about 1.0-1.6 ms in all |
 
-The weights B and C gave the pieces (the counts folded into the existing pieces):
+Today's layer counts in `flora.json`, which A and B use: Elwynn trees 30-64, bushes 12, rocks 4, grass 80; Durotar trees 78-143, bushes 8, rocks 7, grass 55. C's rescaled counts are not copied.
+
+The weights B and C gave the pieces (the counts folded into the existing pieces; their sums are not the census's category totals):
 
 - Elwynn: `treemid01` 893, `canopy01` 441, `canopy02` 448, `canopy03` 279, `pine01` 70, `bush01` / `bush03` / `bush04` 796 each, `rock01` 614, `rock03` 543, `stump01` 64.
 - Durotar: `palm01` 440, `palm02` 370, `tree01` 70, `tree03` 132, `bush01` 394, `bush03` 192, `cactus01` 0.01, `rock01` 185, `rock04` 230, `rock06` 227, `rock07` 183.
