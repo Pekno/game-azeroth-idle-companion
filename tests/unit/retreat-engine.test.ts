@@ -53,6 +53,32 @@ describe('a retreat', () => {
     expect(f.log.some((r) => r.kind === 'leave' && r.by === u.id)).toBe(true);
   });
 
+  it('slows as soon as the global cooldown ends, and escapes after it', () => {
+    const u = kitted('Mage');
+    const f = fight([u], [foe(30)]);
+    const t0 = f.now;
+    u.gcdUntil = t0 + 1_000;
+    f.retreat(u, RUN);
+    expect(f.log.filter((r) => r.kind === 'retreat')).toEqual([]);
+    f.advance(t0 + RUN);
+    expect(f.log.filter((r) => r.kind === 'retreat').map((r) => [r.by, r.to, r.t])).toEqual([[u.id, 'f0', t0 + 1_000]]);
+    expect(swingsAt(f, u, t0 + 1_000)).toEqual([]);
+    expect(f.over).toBe('fled');
+  });
+
+  it('tries the next slow when the first one hits nobody', () => {
+    const u = kitted('Mage');
+    const f = fight([u], [foe(30)]);
+    const t0 = f.now;
+    // A foe no root holds (mechanic 7): Frost Nova lands nothing, as a resisted one.
+    f.foes[0].creature = { ...f.foes[0].creature!, mechImmune: 1 << 6 };
+    f.retreat(u, RUN);
+    expect(f.log.filter((r) => r.kind === 'retreat')).toEqual([]);
+    f.advance(t0 + RUN);
+    const cone = u.kit!.find((r) => r.line === 'Cone of Cold')!.spell.id;
+    expect(f.log.filter((r) => r.kind === 'retreat').map((r) => [r.spell, r.t > t0])).toEqual([[cone, true]]);
+  });
+
   it('holds back a foe that is only slowed', () => {
     const u = kitted('Guerrier');
     u.kit = u.kit!.filter((r) => r.line === 'Hamstring');

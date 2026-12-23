@@ -137,6 +137,21 @@ describe('the call to retreat', () => {
     expect(lines).toContain(`Frost Nova ralentit ${liveFoes(f)[0].name}.`);
   });
 
+  it('says the slow that waited for the global cooldown, once', () => {
+    const { g, f, u } = start(1, { cls: 'Mage' });
+    for (const x of liveFoes(f)) x.hp = x.stats.hpMax = 1e6;
+    setShare(u, 0.05);
+    at(g, f, 20);
+    u.gcdUntil = f.combat.now + 1_000;
+    at(g, f, 20 + reactMs(u));
+    const line = `Frost Nova ralentit ${liveFoes(f)[0].name}.`;
+    expect(said(g)).not.toContain(line);
+    for (const x of liveFoes(f)) x.stunnedUntil = 1e9;
+    g.zone.phase = 'fight';
+    for (let i = 0; i < 100; i++) g.advance(CONFIG.tickMs);
+    expect(said(g).filter((l) => l === line)).toHaveLength(1);
+  });
+
   it('says each slow once when two members break off with the combat log off', () => {
     const { g, f, u } = start(1, { cls: 'Mage', mate: true, mateCls: 'Mage' });
     const m = f.combat.party.find((p) => p.id === mateId(g.group[1]))!;

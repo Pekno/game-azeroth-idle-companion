@@ -31,7 +31,7 @@ import { fightStart, revealPvp, frontTarget, pvpFlee, fightEnd, groupFell } from
 import { startInn, closeShop, innStep, openShop } from './inn.ts';
 import { restOrWait, queueShift, queueArrival, dropShift, beginCast, finishCast, startNode, startMeal } from './cast.ts';
 import { lootDone } from './loot.ts';
-import { retreatCheck, retreatEnd } from './retreat.ts';
+import { retreatCheck, retreatLines, retreatEnd } from './retreat.ts';
 import { held, resumeTrip } from './tripfight.ts';
 import { releaseSpirit, startMourn } from './mourn.ts';
 import { momentStep, raiseMoment, shunPack } from './moments.ts';
@@ -397,6 +397,7 @@ export function zoneStep(g: Game, dt: number): void {
       // The wipe came (the last fall: death) and put the group in its ghost run.
       if (z.phase !== 'fight') break;
       syncMates(f.units, f.combat);
+      retreatLines(g, f);
       // A member whose fight is lost breaks off (retreat.ts).
       if (!f.pvp && !f.combat.over) retreatCheck(g, f);
       // Nobody is left standing and someone got away: no 'die' beat, nothing was killed.

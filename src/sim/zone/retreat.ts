@@ -45,15 +45,23 @@ function foesChanged(f: ZoneFight): boolean {
 }
 
 function breakOff(g: Game, f: ZoneFight, u: Unit): void {
-  // The records this call adds are those after the log's last one: `seq` also counts the records a log that is off drops.
-  const last = f.combat.log.at(-1);
   f.combat.retreat(u, R.runMs);
   if (u.runUntil === undefined) return;
   g.say(u.id === HERO_ID ? 'Tu bats en retraite !' : `${f.units.get(u.id)?.name ?? u.name} bat en retraite !`, 'orange');
-  for (const r of f.combat.log.slice(last ? f.combat.log.indexOf(last) + 1 : 0)) {
-    if (r.kind !== 'retreat') continue;
-    g.say(`${g.content.spells[r.spell]?.name} ralentit ${f.combat.units.get(r.to)?.name}.`, 'faint');
+  retreatLines(g, f);
+}
+
+/**
+ * Says each slow or root that landed since the last read: a runner's cast may wait for its global cooldown, so this is read every tick.
+ * The mark is a record, not a count: `seq` also counts the records a log that is off drops.
+ */
+export function retreatLines(g: Game, f: ZoneFight): void {
+  const log = f.combat.log;
+  for (let i = f.retreatRead ? log.lastIndexOf(f.retreatRead) + 1 : 0; i < log.length; i++) {
+    const r = log[i];
+    if (r.kind === 'retreat') g.say(`${g.content.spells[r.spell]?.name} ralentit ${f.combat.units.get(r.to)?.name}.`, 'faint');
   }
+  f.retreatRead = log.at(-1);
 }
 
 /** Read every tick of a zone fight that is not PvP and not over; the estimate itself is throttled and gated. */

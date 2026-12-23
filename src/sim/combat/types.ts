@@ -426,6 +426,8 @@ export interface Unit {
   kit?: Resolved[];
   /** A party unit running away: the fight's clock when its run ends. */
   runUntil?: number;
+  /** What a runner has done of its retreat kit (`Fight.retreat`): the roots and slows cast, whether one landed, whether the escape went. */
+  breakingOff?: { tried: Set<number>; slowed: boolean; escaped: boolean };
   /** A threat drop (Feign Death) landed on this run: no foe's melee blow reaches the runner. */
   slipped?: boolean;
   /** Out of the fight alive: it ran away. */

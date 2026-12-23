@@ -42,8 +42,7 @@ const DIVIDED: ReadonlySet<number> = new Set([24340, 26558, 28884, 26789]);
 /** The fight ms a unit kept away by a script (`keepAway`) is held to: no fight is that long, `bringIn` ends it. */
 const AWAY_FOR_GOOD = 1e9;
 
-type EvKind = 'swing' | 'offSwing' | 'rangedSwing' | 'castEnd' | 'auraTick' | 'auraExpire' | 'regen' | 'wake' | 'aiCast' | 'aiReady' | 'aiAct' | 'stunEnd' | 'totemEnd' | 'totemDrop' | 'stoneRise' | 'spiritEnd' | 'mode' | 'fleeEnd' | 'fleeOut' | 'encounter' | 'pull' | 'leave';
-
+type EvKind = 'swing' | 'offSwing' | 'rangedSwing' | 'castEnd' | 'auraTick' | 'auraExpire' | 'regen' | 'wake' | 'aiCast' | 'aiReady' | 'aiAct' | 'stunEnd' | 'totemEnd' | 'totemDrop' | 'stoneRise' | 'spiritEnd' | 'mode' | 'fleeEnd' | 'fleeOut' | 'encounter' | 'pull' | 'leave' | 'breakOff';
 interface Ev {
   at: number;
   seq: number;
@@ -824,6 +823,7 @@ class FightImpl implements Fight {
       case 'pull': if (!this.over) this.wakePack(); break;
       // (A unit that fell on the way, and stood up again, has lost its run.)
       case 'leave': if (!this.over && u.alive && u.runUntil === this.now) this.leave(u); break;
+      case 'breakOff': this.breakOff(u); break;
     }
   }
 
@@ -2745,8 +2745,8 @@ class FightImpl implements Fight {
 
   /**
    * `Fight.retreat`. The casts are the kit's instant spells, under the checks a cast by hand makes (ready, not blocked, paid for): the first
-   * root or slow that lands on a foe, then the first threat drop or speed. A stunned unit casts none. The unit is held for the run; 'leave' is
-   * scheduled before the hold so that it comes first at the run's end, before the unit could act again.
+   * root or slow that lands on a foe, then the first threat drop or speed (`breakOff`). A unit stunned as it breaks off casts none. The unit is
+   * held for the run; 'leave' is scheduled before the hold so that it comes first at the run's end, before the unit could act again.
    */
   retreat(u: Unit, runMs: number): void {
     if (!u.alive || this.over || u.runUntil !== undefined) return;
@@ -2755,27 +2755,42 @@ class FightImpl implements Fight {
     this.sched(u.runUntil, 'leave', u);
     u.queuedSwing = null;
     this.hold(u, u.runUntil);
-    if (held) return;
+    u.breakingOff = { tried: new Set(), slowed: false, escaped: false };
+    if (!held) this.breakOff(u);
+  }
+
+  /**
+   * One go at the kit, at the break-off and again each time the global cooldown ends during the run: while nothing has slowed a foe, the next
+   * root or slow not cast yet (one that was resisted, or hit nobody, leaves the next its turn), then the escape if it has not been cast.
+   */
+  private breakOff(u: Unit): void {
+    const run = u.breakingOff;
+    if (!run || !u.alive || this.over || (u.runUntil ?? 0) <= this.now) return;
+    if (u.auras.some((a) => (a.kind === 'stun' || a.kind === 'fear') && a.until > this.now)) return;
     const ready = (spell: SpellDef): boolean => readyAt(u, spell, this.now) <= this.now && canCast(u, spell, this);
     const kit = u.kit ?? [];
+    const slows = kit.filter((r) => ['root', 'slow'].includes(retreatKind(r.spell) as string));
+    const escapes = kit.filter((r) => ['drop', 'speed'].includes(retreatKind(r.spell) as string));
     const target = this.foes.find((f) => f.alive && f.target === u.id) ?? this.foes.find((f) => f.alive);
-    for (const r of kit) {
-      const kind = retreatKind(r.spell);
-      if ((kind !== 'root' && kind !== 'slow') || !target || !ready(r.spell)) continue;
+    for (const r of slows) {
+      if (run.slowed || !target || run.tried.has(r.spell.id) || !ready(r.spell)) continue;
+      run.tried.add(r.spell.id);
       this.startCast(u, r.spell, target);
-      let landed = false;
       for (const f of this.foes) {
         if (!f.alive || !f.auras.some((a) => (a.kind === 'root' || a.kind === 'slow') && a.by === u.id && a.spell === r.spell && a.until > this.now)) continue;
         this.rec('retreat', u.id, f.id, r.spell.id, r.spell.school);
-        landed = true;
+        run.slowed = true;
       }
-      if (landed || this.over) break;
+      // (A spell off the global cooldown that did nothing leaves the next one this same go.)
+      if (this.over || u.gcdUntil > this.now) break;
     }
-    const escape = kit.find((r) => {
-      const kind = retreatKind(r.spell);
-      return (kind === 'drop' || kind === 'speed') && ready(r.spell);
-    });
-    if (escape && !this.over) this.startCast(u, escape.spell, u);
+    const escape = run.escaped ? undefined : escapes.find((r) => ready(r.spell));
+    if (escape && !this.over) {
+      run.escaped = true;
+      this.startCast(u, escape.spell, u);
+    }
+    const left = (!run.slowed && slows.some((r) => !run.tried.has(r.spell.id))) || (!run.escaped && escapes.length > 0);
+    if (left && !this.over && u.gcdUntil > this.now && u.gcdUntil < (u.runUntil as number)) this.sched(u.gcdUntil, 'breakOff', u);
   }
 
   /** A unit that ran is out of the fight, alive: as `dismiss`, but it keeps its life; its pets go with it. */
