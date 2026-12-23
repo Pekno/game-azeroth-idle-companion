@@ -157,6 +157,17 @@ export async function guildWindow(ctx: Ctx): Promise<void> {
   await expect(inspectGuild.locator('.ttree')).toBeVisible();
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-inspect-talents.png` });
+  // The « Profil » tab: who they are on the frame's band, every block in its one scrolling list, read-only.
+  await inspectGuild.locator('[data-itab="profile"]').click();
+  await expect(inspectGuild.locator('[data-itab="profile"]')).toHaveClass(/\bon\b/);
+  await expect(inspectGuild.locator('.iprohead')).toContainText(memberName);
+  await expect(inspectGuild.locator('.iprohead')).toContainText('ils s’en vont');
+  await expect(inspectGuild.locator('.iprolist .pstat', { hasText: 'Évaluation' }).first()).toBeVisible();
+  await expect(inspectGuild.locator('.iprolist button, .iprolist input')).toHaveCount(0);
+  // The head holds on its band: nothing of it under the list.
+  expect(await inspectGuild.locator('.iprohead').evaluate((h) => h.scrollHeight - h.clientHeight)).toBeLessThanOrEqual(0);
+  await page.mouse.move(5, 5);
+  await page.screenshot({ path: `${SHOTS}/inspect-profile.png` });
   await inspectGuild.locator('[data-itab="doll"]').click();
   await inspectGuild.locator('[data-inspect-close]').click();
   await expect(inspectGuild).toBeHidden();

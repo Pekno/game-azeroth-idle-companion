@@ -111,6 +111,7 @@
 @import './main/hand/hand.css';
 @import './main/help/help.css';
 @import './main/honor/honor.css';
+@import './main/inspect-profile/inspect-profile.css';
 @import './main/outing-summary/outing-summary.css';
 @import './main/pet/pet.css';
 @import './main/release/release.css';

@@ -21,22 +21,24 @@ import type { TalentTab } from '../content/types.ts';
 import { DOLL_SLOTS } from '../sim/types.ts';
 import { dollSlot } from './character.ts';
 import { contactMate } from './profile.ts';
-import { groupOf } from './profile-tab.ts';
+import { groupOf, profileBody, profileHead, profileSubject, type ProfileSubject } from './profile-tab.ts';
 import { traitTags } from './overlays.ts';
 import { personRank, rankTitle } from '../sim/honor.ts';
 import { heroSide } from '../sim/loot-conditions.ts';
-import { frameArt, frameTitle, frameX, ringImg, setFramed } from './frame.ts';
+import { bindBars, frameArt, frameTitle, frameX, ringImg, scrollPart, setFramed, syncBars, wellButton } from './frame.ts';
 import { $, artImg, at, esc, frameImg, FRAME_K, gsColor, masteryShown, modelSprite, POWER_NAME, RL } from './kit.ts';
 import { hideTip, placeTip, tipHTML } from './tooltip.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
+import { contentItem } from './wishlist.ts';
 
 /*
  * The inspect window: the client's Inspect, a read-only paper doll of someone the hero meets: a teammate in the zone, a
  * dungeon or a raid, a guild member (a recruit before the charter). It is the character window's frame (ui/character.ts) with their face, their
  * name, their class and level, their real items on the slots (their tooltips), their sprite, and their sheet: the five
  * stats, life, power, armor, damage, gear score and average item level. It offers nothing the hero's own window does (no
- * equip, no respec, no drag, no Dungeon Set, reputations or mount) and sends no command: it only reads the game, and reads
+ * equip, no respec, no drag, no Dungeon Set, reputations or mount). Its third tab, « Profil », is their whole profile (ui/profile-tab.ts) on the client's
+ * « looking for more » frame. It sends no command: it only reads the game, and reads
  * a person's gear without making it (sim/mate-gear.ts peekGear), so looking at someone never changes a fight or a replay.
  * « Inspecter » in the unit menu (ui/unit-menu.ts: a right click on a party frame, a raid seat or a guild row) opens it; it closes
  * with its ×, Escape, or when the person is gone.
@@ -69,11 +71,13 @@ interface Person {
 
 /** The person being inspected (their name is their ID), or null while the window is closed. */
 let inspected: string | null = null;
-/** The tab under the frame (« Personnage », the paper doll, or « Talents », the trees) and the tree shown (a talent tab's id; null: the one with the most points). */
-let page: 'doll' | 'talents' = 'doll';
+/** The tab under the frame (« Personnage », the paper doll, « Talents », the trees, or « Profil ») and the tree shown (a talent tab's id; null: the one with the most points). */
+let page: 'doll' | 'talents' | 'profile' = 'doll';
 let treeId: number | null = null;
 /** What the window shows now, to draw it again only when it changes. */
 let drawn = '';
+/** Whose profile the window shows, so a redraw of the same one keeps its scroll. */
+let scrolled: string | null = null;
 /** The items on the slots, for their tooltips. */
 let shown: ReturnType<typeof wornItems> = {};
 
@@ -165,14 +169,14 @@ function inspectFramed(app: App, p: Person, build: Build): string {
     slots +
     `<div class="cmodel" style="${at(A.model)}"><div class="xtitle">${p.guild ? `<div style="color:${p.guildOwn ? '#40fb40' : '#fff'}">${esc(`<${p.guild}>`)}</div>` : ''}${p.tag ? `<div style="color:#ffd100">${esc(p.tag)}</div>` : ''}${p.known.length ? `<div class="ctags">${traitTags(g, p.known)}</div>` : ''}<div class="csrole">${im(RL[p.role].ic, 11)} ${esc([RL[p.role].n, buildLine(build)].filter(Boolean).join(' · '))}</div></div>${img}</div>` +
     `<div class="cstats" style="${at(A.stats)}">${sheetBlock(g, p, who)}</div>` +
-    tabsBar(f)
+    tabsBar(g, p, f)
   );
 }
 
-/** The two tabs under the frame, drawn as the other windows' (ui/talents.ts): « Personnage » and « Talents ». */
-function tabsBar(f: Art): string {
+/** The tabs under the frame, drawn as the other windows' (ui/talents.ts): « Personnage », « Talents » and, for someone with a profile, « Profil ». */
+function tabsBar(g: Game, p: Person, f: Art): string {
   const t = (id: typeof page, label: string): string => `<button class="cat ftab${page === id ? ' on' : ''}" data-itab="${id}" role="tab" aria-selected="${page === id}">${label}</button>`;
-  return `<div class="ftabs" role="tablist" style="top:${f.height * FRAME_K - 9}px">${t('doll', 'Personnage')}${t('talents', 'Talents')}</div>`;
+  return `<div class="ftabs" role="tablist" style="top:${f.height * FRAME_K - 9}px">${t('doll', 'Personnage')}${t('talents', 'Talents')}${profileSubject(g, p.name) ? t('profile', 'Profil') : ''}</div>`;
 }
 
 /** The tree shown in the Talents tab: the one picked, else the one with the most points. */
@@ -195,7 +199,25 @@ function talentsFramed(app: App, p: Person, build: Build): string {
     tree +
     `<div class="ttabs" role="tablist" style="left:${A.tree[0] * FRAME_K}px;top:calc(${A.tree[1] * FRAME_K}px - var(--ttab-h) + 4px);width:${A.tree[2] * FRAME_K}px">${build.tabs.map(top).join('')}</div>` +
     `<div class="tpts" style="${at(A.points)}">Talents : <b>${build.split.join(' / ')}</b></div>` +
-    tabsBar(f)
+    tabsBar(g, p, f)
+  );
+}
+
+/** The window on the Profil tab: the finder's frame, their head on its band, their blocks in its scrolling list, how the hero knows them on its strip. Read-only. */
+function profileFramed(app: App, p: Person, head: string, body: string): string {
+  const g = app.game;
+  const f = frameArt('lfgFrame');
+  const A = f.areas;
+  return (
+    ringImg(heroFace(g.content, p), A.portrait) +
+    frameImg(f) +
+    frameTitle(A.title, esc(p.title ? `${p.title} ${p.name}` : p.name)) +
+    frameX('data-inspect-close aria-label="Fermer"', A.close) +
+    `<div class="iprohead gpanei" style="${at(A.head)}">${head}</div>` +
+    scrollPart('iprolist', A.list, A.listBar, `<div class="gpanei">${body}</div>`) +
+    `<div class="iprostrip" style="${at(A.strip)}">${esc(p.tag)}</div>` +
+    wellButton(A.button3, 'Fermer', 'data-inspect-close') +
+    tabsBar(g, p, f)
   );
 }
 
@@ -209,6 +231,17 @@ function hookItems(app: App, el: HTMLElement): void {
   });
 }
 
+/** Item tooltips on the profile's last items won (`data-pid`), as the guild's pane shows them. */
+function hookGot(app: App, el: HTMLElement): void {
+  el.querySelectorAll<HTMLElement>('[data-pid]').forEach((x) => {
+    x.addEventListener('pointerenter', () => {
+      const it = contentItem(app.game, x.dataset.pid!);
+      if (it) placeTip(tipHTML(app.game, it, true), x);
+    });
+    x.addEventListener('pointerleave', hideTip);
+  });
+}
+
 /** Whether the window is open. */
 export const inspectOpen = (): boolean => inspected !== null;
 
@@ -217,6 +250,7 @@ export function closeInspect(): void {
   if (inspected === null) return;
   inspected = null;
   drawn = '';
+  scrolled = null;
   const el = $('wInspect');
   el.hidden = true;
   el.innerHTML = '';
@@ -231,28 +265,63 @@ export function refreshInspect(app: App): void {
     closeInspect();
     return;
   }
+  const subject = page === 'profile' ? profileSubject(app.game, p.name) : null;
+  if (page === 'profile' && !subject) page = 'doll';
+  if (subject) drawProfile(app, p, subject);
+  else drawSheet(app, p);
+}
+
+/** The paper doll or the trees, drawn again when what they show changes. */
+function drawSheet(app: App, p: Person): void {
   const build = personBuild(app.game.content, p);
   const tree = page === 'talents' ? shownTree(build)?.id : 0;
   const sig = `${page}|${tree}|${p.title}|${p.name}|${p.level}|${p.tag}|${p.guild}|${p.mastery}|${p.pvpMastery}|${p.known.length}|${DOLL_SLOTS.map((k) => p.gear[k] ?? '').join(',')}`;
   if (sig === drawn) return;
   drawn = sig;
-  const el = $('wInspect');
-  const f = frameArt(page === 'talents' ? 'talentFrame' : 'charFrame');
-  el.classList.toggle('tlframed', page === 'talents');
-  setFramed(el, f, 'inspframed');
+  scrolled = null;
+  const el = showFrame(page === 'talents' ? 'talentFrame' : 'charFrame');
   el.innerHTML = page === 'talents' ? talentsFramed(app, p, build) : inspectFramed(app, p, build);
   el.hidden = false;
   hideTip();
   if (page === 'doll') hookItems(app, el);
 }
 
-/** Opens the window on someone (the hero, a pet, someone gone: nothing). */
-export function openInspect(app: App, name: string): void {
+/** The profile, compared by its own markup, so loyalty or what was done together redraws it live and nothing else does. */
+function drawProfile(app: App, p: Person, s: ProfileSubject): void {
+  const head = profileHead(app.game, s);
+  const body = profileBody(app.game, s);
+  const sig = `${page}|${p.title}|${p.name}|${p.tag}|${head}|${body}`;
+  if (sig === drawn) return;
+  drawn = sig;
+  const el = showFrame('lfgFrame');
+  const top = scrolled === p.name ? (el.querySelector<HTMLElement>('.iprolist')?.scrollTop ?? 0) : 0;
+  scrolled = p.name;
+  el.innerHTML = profileFramed(app, p, head, body);
+  el.hidden = false;
+  hideTip();
+  el.querySelector<HTMLElement>('.iprolist')!.scrollTop = top;
+  bindBars(el);
+  syncBars(el);
+  hookGot(app, el);
+}
+
+/** Sizes the window to the tab's frame. */
+function showFrame(id: 'charFrame' | 'talentFrame' | 'lfgFrame'): HTMLElement {
+  const el = $('wInspect');
+  el.classList.toggle('tlframed', id === 'talentFrame');
+  el.classList.toggle('iproframed', id === 'lfgFrame');
+  setFramed(el, frameArt(id), 'inspframed');
+  return el;
+}
+
+/** Opens the window on someone (the hero, a pet, someone gone: nothing), on `tab` when one is asked for. */
+export function openInspect(app: App, name: string, tab?: typeof page): void {
   if (!personOf(app.game, name)) return;
   if (inspected !== name) {
     page = 'doll';
     treeId = null;
   }
+  if (tab) page = tab;
   inspected = name;
   drawn = '';
   refreshInspect(app);
@@ -309,6 +378,7 @@ function talentTip(app: App, id: number): string | null {
 onLifeEnd(() => {
   inspected = null;
   drawn = '';
+  scrolled = null;
   page = 'doll';
   treeId = null;
   shown = {};
