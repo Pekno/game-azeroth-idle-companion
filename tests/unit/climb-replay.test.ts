@@ -17,6 +17,7 @@ import { CONTENT, game, saveWith } from './helpers/content.ts';
 // Seed 6 since #514 (1 before): this Alliance healer in the Horde's Durotar leaves it in 2 seeds of 8, before and after the path skirts every camp, and seed 1 is no longer one of them.
 // Seed 8 since #545 (6 before): the real chests move the walk, and of seeds 1 to 10 only 8 still leaves Durotar within the 6 hours.
 // Seed 2 since #569 (8 before): a partner's or a stranger's off hand waits for Dual Wield, and seed 8 no longer leaves Durotar within the 6 hours.
+// Still seed 2 with #579's casts' pushback on top of it (which alone had moved the seed to 1): seed 8 does not leave under the two rules either.
 const SEED = 2;
 const START = 'zone:14';
 const HOURS = 6;
@@ -78,7 +79,8 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-20, #499 with the factions of #535: a walk meets only what attacks the hero on sight, a pack is one faction's call for help, a pack the group would not pull and what killed him are gone around, the old record being: 060b04fd691194fac97f9377b9d17f2987ce830f.
     // Re-recorded on 2026-12-21, #532: a giver passed by, a stranger under attack and an arrival hurt raise road moments (the pilot lets each time out to its default), the old record being: 3fa54589d238a5195629385096646cdff03011d9.
     // Re-recorded on 2026-12-22 on Dual Wield learned at 20 (issue #569: a gameplay change to the gear of hunters and warriors), seed 2 instead of 8, the old record being: be0f943f93fe516545c8fea2e6d315a3d7aa24ca.
-    expect(hash(g)).toBe('9d2b5eafd7fa0c7e2bacfbf87b373d8f6695aa0c');
+    // Re-recorded for #579 on the casts' pushback (a balance move) on top of #569, the old record being: 9d2b5eafd7fa0c7e2bacfbf87b373d8f6695aa0c.
+    expect(hash(g)).toBe('e881fb117161026967d56212770249c94b0808ba');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

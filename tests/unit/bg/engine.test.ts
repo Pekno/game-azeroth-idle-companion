@@ -162,7 +162,8 @@ describe('rules that give the places and the routes', () => {
   });
   it('stops at the middle when an enemy stands there', () => {
     const { g, match, a, h } = line();
-    Object.assign(h, { place: 'mid', state: 'idle', target: 'mid' });
+    // (A weaker enemy: the test is about the stop, not about who wins a duel of two 60s, which the casts' pushback turned, #579.)
+    Object.assign(h, { place: 'mid', state: 'idle', target: 'mid', level: 50 });
     go(match, a, 'start:horde');
     matchStep(g, match, 120_000);
     expect([a.place, a.state, a.path, a.target]).toEqual(['mid', 'idle', [], null]);
