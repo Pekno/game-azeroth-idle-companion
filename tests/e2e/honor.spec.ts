@@ -21,6 +21,23 @@ const setHonor = (page: Page, h: { kills: number; points: number; rp: number; be
     g.touch('honor', 'save', 'hud');
   }, h);
 
+/** The tabs as charFrame's picture draws them, in its own 351 × 465 pixels: left, top, right, bottom. */
+const PAINTED = [[18, 434, 126, 461], [129, 437, 237, 461], [239, 437, 347, 461]] as const;
+
+/** The tab buttons sticking out of their painted rectangle (the frame's picture as drawn on screen; a pixel of rounding). */
+const tabsOut = (page: Page) =>
+  page.evaluate((painted) => {
+    const f = document.querySelector<HTMLElement>('#wChar img.ufr')!.getBoundingClientRect();
+    const k = f.width / 351;
+    const tabs = [...document.querySelectorAll<HTMLElement>('#wChar .ptab')];
+    const out = tabs.filter((e, i) => {
+      const r = e.getBoundingClientRect();
+      const [l, t, rt, b] = painted[i]!;
+      return r.left < f.left + l * k - 1 || r.top < f.top + t * k - 1 || r.right > f.left + rt * k + 1 || r.bottom > f.top + b * k + 1;
+    });
+    return [tabs.length, out.map((e) => e.textContent)];
+  }, PAINTED);
+
 /** The panel's cells against its own box: none sticks out of it. */
 const cellsFit = (page: Page) =>
   page.evaluate(() => {
@@ -59,6 +76,7 @@ for (const width of [1152, 1512]) {
     await expect(win.locator('.csprite')).toBeVisible();
     const dollBox = await box(page);
     await expect(win.locator('.ptabs [data-ctab="honor"]')).toBeVisible();
+    expect(await tabsOut(page)).toEqual([3, []]);
     await win.locator('[data-ctab="honor"]').click();
     const panel = win.locator('.chonor');
     await expect(panel).toBeVisible();
@@ -102,12 +120,27 @@ for (const width of [1152, 1512]) {
     expect(await box(page)).toEqual(dollBox);
     await page.screenshot({ path: `${SHOTS}/42-honor-rank10-${width}.png` });
 
-    // The third painted tab: the reputations in the same place, nothing added to the window.
+    // The third painted tab: the reputations in the same place, nothing added to the window. Several factions, one tabard worn.
+    await page.evaluate(() => {
+      const g = (window as any).__ga.game;
+      const ids = ['faction:72', 'faction:47', 'faction:69', 'faction:930', 'faction:529'].filter((id) => g.content.reputations[id]);
+      ids.forEach((id, i) => (g.player.reputations[id] = 1500 + i * 4000));
+      g.player.tabards.push(ids[0]);
+      g.player.tabard = ids[0];
+      g.touch('honor', 'save', 'hud');
+    });
     await win.locator('[data-ctab="reputation"]').click();
     await expect(win.locator('.ptabs [data-ctab="reputation"]')).toHaveAttribute('aria-selected', 'true');
     await expect(win.locator('.crepp .creps')).toContainText('Réputations');
     await expect(win.locator('.csidep .creps')).toHaveCount(0);
     await expect(win.locator('.chonor')).toHaveCount(0);
+    expect(await win.locator('.crepp .crep').count()).toBeGreaterThanOrEqual(3);
+    await expect(win.locator('.crepp [data-act="wearTabard"]')).toHaveText('Ranger');
+    // The open tab is lit; the first, painted as open whatever is picked, has its label dimmed.
+    await expect(win.locator('.ptab[data-ctab="doll"]')).toHaveCSS('color', 'rgb(138, 122, 74)');
+    await expect(win.locator('.ptab.on')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(win.locator('.ptab.on')).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.14)');
+    expect(await tabsOut(page)).toEqual([3, []]);
     await expect(win.locator('.ptab')).toHaveText(['Personnage', 'Honneur', 'Réputation']);
     expect(await box(page)).toEqual(dollBox);
     await page.screenshot({ path: `${SHOTS}/44-char-reputation-${width}.png` });

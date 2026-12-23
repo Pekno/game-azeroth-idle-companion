@@ -34,4 +34,5 @@
 .ptab{position:absolute;display:flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:#ffd100;font:inherit;font-size:12px;text-shadow:0 1px 0 #000;white-space:nowrap;cursor:pointer}
 .ptab:first-child:not(.on){color:#8a7a4a}
 .ptab:hover,.ptab:first-child:not(.on):hover{color:#fff1a8}
-.ptab.on,.ptab.on:hover{color:#fff}
+/* the open tab: a white label and a light fill over its painted rectangle */
+.ptab.on,.ptab.on:hover{color:#fff;background:rgba(255,255,255,.14);border-radius:6px}
