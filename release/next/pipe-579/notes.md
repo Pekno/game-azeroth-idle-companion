@@ -4,7 +4,7 @@
 - The importer reads the never-delayed spells (`SpellDef.steady`) and the resist talents and auras (`pushbackResist`).
 - Refs #579: the world's re-import is the owner's local step. Until then every player cast can be pushed (Slam included) and the resist talents do nothing; the changelog line about those talents belongs to that landing.
 
-- Tests moved by the new rule (all pass with pushback off): the Arathi, road-PvP and climb-replay pins re-recorded; new seeds for the climb replay (1), the forfeited night (2) and the Alterac tower count (moved from 3 to 1); a weaker enemy in the « stops at the middle » duel.
+- Tests moved by the new rule (all pass with pushback off): the Arathi, road-PvP and climb-replay pins re-recorded; the climb replay on seed 2 (#569's seed on `main`, which also holds under pushback) and re-recorded with both rules, new seeds for the forfeited night (2) and the Alterac tower count (moved from 3 to 1); a weaker enemy in the « stops at the middle » duel.
 - The estimate tests measure the fight as played, pushback on. Widened bounds: priest 0.25 → 0.39, druid 0.14 → 0.27, shaman 0.1 → 0.25, mage 0.15 → 0.24, and the mage vs Kobold Geomancer pair's upper bound 1.35 → 1.75.
 - Two e2e setups fixed, assertions unchanged: the `wQuest` lesson and the battleground score board failed the same way on the base `03b72c0`, a « Sur la route » frame lying over the journal or the board.
 
