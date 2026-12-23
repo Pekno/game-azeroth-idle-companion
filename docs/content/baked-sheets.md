@@ -49,6 +49,28 @@ Part of the world and the client's pictures docs (docs/content.md).
   Under `npm run dev` its **Bake** tab (`src/workshop/bake.ts`; the bake API, `tools/bake-models/api.ts`) edits a hero's or a game person's look (Who: Heroes, Town people, Quest giver, Escortee; choices from the client's `ChrCustomizationOption` and `ChrCustomizationChoice`, item names from `ItemSparse`), saves, exports and bakes it;
   every baked sheet shown in the Characters and Assets tabs has its Re-bake and Re-export buttons, the Assets tab lists the game's creatures with no sheet yet for a searched name, and a finished job reloads its sheet in place (`replaceSheet`);
   a new sheet makes the dev server reload.
+  Its **Hands** tab (`src/workshop/hands.ts`, the pure parts in `hands-edit.ts`; dev only, shown when its API answers) sets where each race × gender's casting hand is for the precast (`docs/ui/fx-and-scenes.md`): a click on a cast or heal frame (or the arrow keys, 1 px) moves the point, « Play effect » loops a hand look or a school's precast where the game's own `castPoint` puts it, « Reset » puts the pose back to the default and « Save » writes the entry through `tools/hand-points/api.ts` (`GET` and `POST {key, cast, heal}` on `/api/hand-points`). The table, `src/render/hand-points.json`, is authored and committed with the code, not in the pictures' store. As built:
+
+  ```
+  [Characters] [Assets] [Zones] [Dungeons] [Scenes] [Crossings] [Bake] [Hands]
+  +----------------+---------------------------------------------------------------------+
+  | · Human M      | Class [Mage v]  Pose [cast v]  Effect [Precast: frost v]            |
+  | · Human F      | [Play effect] [Reset] [Save]  unsaved                               |
+  | · Dwarf M      | Point: 12, -13   Default: 11, -12   Cursor: 12, -13                 |
+  | · Dwarf F      | click or arrow keys · yellow: saved · white: edited · grey: with    |
+  |   …            | staff or shield                                                     |
+  | ✓ Troll M      | +----------------------+   +----------------------+                 |
+  | · Troll F      | |        frame 1       |   |        frame 2       |   (×8, on a     |
+  |  (16 rows)     | |            [] +  o   |   |            [] +  o   |    pixel grid)  |
+  |                | |______feet line_______|   |______feet line_______|                 |
+  | ✓ differs from | +----------------------+   +----------------------+                 |
+  |   the default  |                                                                     |
+  | · still the    |   [] saved point   + edited point   o with the staff or shield      |
+  |   default      |                                                                     |
+  +----------------+---------------------------------------------------------------------+
+  ```
+
+  ✓ means the saved entry differs from the table's default; the staff and shield offsets are applied on top of the table and do not count.
 - **The Town's pieces** (2026-11-02): `town/<style>.<piece>.png` (31 for each of the 8 styles `human`, `dwarf` (snow), `dwarfWet`, `nightelf`, `orc`, `tauren`, `abandoned`, `goblin`, 248 in all, ≈ 1.6 MB: the nine services' buildings `professions`, `trainer`, `stables`, `forge`, `inn`, `registrar`, `merchant`, `emissary`, `flight`, the dressing `lamp`, `well`, `cart`, `signpost`, `fence`, `innsign`, the forge's `anvil` (the client's `tradeskill_anvil_01.m2`, the same in every style: the orc stone anvil of Burning Steppes bakes as a squat black lump that does not read as one) and the shop signs `signInn`, `signForge`, `signMerchant`, `signRegistrar`, `signProfessions`, `signFlight` and one per class, `signGuerrier`, `signPaladin`, `signChasseur`, `signVoleur`, `signPretre`, `signChaman`, `signMage`, `signDemoniste`, `signDruide` (`classSign(cls)`: the id without its accents)), one indexed still each, baked from the client's WMO buildings (with their doodads of the chosen set) and M2 props at the heroes' scale (12 px per unit) times the config's `buildingScale` (0.6) for a building (`config.buildings`: the nine services) and for a sign (any piece named `sign…`, but `signpost`), times the piece's own `scale`;
   the street's furniture the characters use (anvil, well, cart, fence, lamp, signpost, innsign) stays at the true scale.
   The signs are each race's own set (`generic/<race>/passive doodads/signs/`: human `tavern01`, `armorershop01`, `generalstore01`, `noblehouse01`, `alchemistsshop01`, `weaponsmithshop01`, `fletchershop01`, `tailor01`, `florist01`, with the dwarf set's gryphon, daggers, staves, magic shop and enchanting where the human one has none;
