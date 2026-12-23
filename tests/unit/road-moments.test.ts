@@ -258,6 +258,19 @@ describe('road moments: raising and resolving', () => {
     expect(z.moment).toBe(m);
   });
 
+  it('no moment raises while a window or a veil covers the screen, and one can again once it is clear', () => {
+    const a = rareGame(61_000);
+    a.g.dispatch({ type: 'screenCovered', on: true });
+    a.g.advance(100);
+    expect(a.z.moment).toBeNull();
+    expect(a.z.track[0].asked).toBeUndefined();
+    const b = rareGame(61_000);
+    b.g.dispatch({ type: 'screenCovered', on: true });
+    b.g.dispatch({ type: 'screenCovered', on: false });
+    b.g.advance(100);
+    expect(b.z.moment).not.toBeNull();
+  });
+
   it('no moment raises while an invite or a loot window is open', () => {
     const a = rareGame(61_000);
     a.z.invite = { mate: a.g.group[0], quest: 'x', t: 0, dur: 60_000 } as never;
