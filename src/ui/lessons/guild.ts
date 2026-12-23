@@ -337,11 +337,11 @@ export const GUILD: Record<(typeof GUILD_TIPS)[number], Lesson> = {
           {
             before: () => profileAt(app, stage, name!),
             lit: ['#wInspect .iprohead'],
-            text: `En haut, qui il est pour toi. Pour un membre, sa *loyauté* : sous ${CONFIG.guild.leaveBelowLoyalty}, il quitte la guilde.`,
+            text: `En haut, qui c’est pour toi. Pour un membre, sa *loyauté* : sous ${CONFIG.guild.leaveBelowLoyalty}, il quitte la guilde.`,
           },
           {
             lit: [() => all(`${PROFILE_LIST} .pblock`).find((b) => /Évaluation/.test(b.textContent ?? '')) ?? document.querySelector(PROFILE_LIST)],
-            text: 'Pourquoi l’ouvrir : l’*évaluation* d’un membre révèle sa maîtrise, qui dit s’il vaut l’entraînement et qu’on veille à sa loyauté.',
+            text: 'Pourquoi l’ouvrir : l’*évaluation* d’un membre révèle sa maîtrise, l’entraînement l’améliore, et sa loyauté dit s’il restera pour en profiter.',
           },
           {
             lit: ['#wInspect .ftabs'],
