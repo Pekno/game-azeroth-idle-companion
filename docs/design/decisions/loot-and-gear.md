@@ -87,9 +87,10 @@ Part of the design docs (docs/design.md).
   13 Nov 2026 (issue #72, built 15 Nov 2026).
   Built: a shirt or a tabard is never an upgrade and never Needed (Greed only), it fills an empty slot and never replaces a worn one; the reputation tabard worn (`p.tabard`, a faction and not an item, so none is invented) shows in the tabard well, and the world holds no tabard item yet (the Argent Dawn's and the battlegrounds' are not kept, the vendors' are not imported).
   Reverses « the shirt in the chest slot rather than a real shirt slot » (5 Nov 2026) and the greyed wells of the character sheet (22 Oct 2026, `ui-and-windows.md`).
-- Dual Wield is learned at Classic's level: 20 for the hunter and the warrior, 1 for the rogue.
+- Dual Wield is learned at Classic's level: 20 for the hunter and the warrior, 10 for the rogue.
   22 Dec 2026 (issue #569).
-  « Hunter is ambidextrous too early, it should be level 20 ».
+  « Hunter is ambidextrous too early, it should be level 20 » (the owner, for the hunter); the rogue's 10 is Classic's spell 674 at the rogue trainer (Game Designer, autopilot, #569).
+  An off-hand blade saved below the level ends in the bag, or `fitBag` sells it with its chat line: never removed with no trace.
 
 ## Rejected
 

@@ -142,6 +142,7 @@ function poolsOf(content: Content, cls: ClassId, role: Role, level: number, tale
   // The level the index stands for: the armor type the class wears there (its heaviest from `armorUp`).
   const at = late ? up! : 1;
   // Off-hand weapons are drawn into the pools from the level Dual Wield is learned (their `wearLevel` keeps a younger person off them).
+  // (It lifts `canWear`'s level for every item: an `armorUp` step below this level would be drawn too early or cut.)
   const dw = content.classes[cls]?.dualWield ?? 1;
   const seen = reachable(content);
   for (const [id, it] of Object.entries(content.items)) {

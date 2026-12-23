@@ -17,7 +17,7 @@ Part of the features' docs (docs/game.md).
   | Druide | Combat farouche (tank and DPS), Restauration (heal) | DPS | Cuir | no |
 
   A class wears its armor type and every lighter one.
-  Dual wield (a one-hand weapon in the off hand) is learned at Classic's level, `classes.X.dualWield`: the warrior and the hunter at 20, the rogue at 1.
+  Dual wield (a one-hand weapon in the off hand) is learned at Classic's level, `classes.X.dualWield`: the warrior and the hunter at 20, the rogue at 10.
   Before it the off hand takes no weapon, swings none and shows none; strangers' and members' generated gear follows.
   The class a stranger is drawn from, by role, is the base's `roleClasses` list, kept to the classes of the hero's side (never a paladin in a Horde group, nor a shaman in an Alliance one).
   The classes' colours are WoW's (names, medallions, silhouettes), in `docs/design/decisions/ui-and-windows.md`.

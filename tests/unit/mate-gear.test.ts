@@ -4,7 +4,7 @@ import { RACE_OF, dummy, fightOf, mate } from './helpers/combat.ts';
 import { valueDollOf, veteranSave } from './helpers/gear.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { Game } from '../../src/sim/game.ts';
-import { canWear, fitSlots, wants, wearLevel } from '../../src/sim/items.ts';
+import { canWear, fitSlots, wants, wearLevel, valueFit } from '../../src/sim/items.ts';
 import { replay, simulate, fingerprint } from '../../src/sim/headless.ts';
 import { fullGreenGs } from '../../src/sim/levels.ts';
 import { ensureGear, gearScoreOf, generateGear, kOf, parK, personUnit, wearIfBetter, wornItems, type Gear, type Who } from '../../src/sim/mate-gear.ts';
@@ -122,9 +122,9 @@ describe('generated gear', () => {
             // (Who they are: their build's talents may grant a weapon skill.)
             const talents = npcTalents(CONTENT, cls, role, `Obj${level}`, level);
             expect(canWear(it, CONTENT, cls, level, talents), where).toBe(true);
-            // (Weighed at the level the piece is worn from, as the pools do.)
+            // (Weighed at the level the piece is worn from, as the pools do: `canWear` above holds the level, an off hand's Dual Wield included.)
             const upLevel = CONTENT.classes[cls]?.hero?.armorUp?.level;
-            expect(wants(it, CONTENT, cls, role, upLevel && level >= upLevel ? upLevel : 1, talents, Math.max(1, wearLevel(it, CONTENT, cls, talents) ?? 0, it.req ?? it.level)), where).toBe(true);
+            expect(valueFit(it, CONTENT, cls, role, upLevel && level >= upLevel ? upLevel : 1, Math.max(1, wearLevel(it, CONTENT, cls, talents) ?? 0, it.req ?? it.level), false), where).toBeGreaterThanOrEqual(CONFIG.gear.fit.needValue);
             expect(fitSlots(it, CONTENT, cls, level), where).toContain(slot);
             expect(it.req ?? 0, where).toBeLessThanOrEqual(level);
           }

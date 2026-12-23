@@ -665,7 +665,9 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     if (it && (!fitSlots(it, content, cls, p.level).includes(k) || !canWear(it, content, cls, p.level, talents))) {
       delete p.equipment[k];
       // (The room is the backpack's and the worn bags' cells; fitBag, once the Game stands, makes it the road's.)
-      if (p.bag.length < CONFIG.player.bagSize + p.bags.reduce((n, b) => n + (b?.slots ?? 0), 0)) p.bag.push(it);
+      // An off hand that waits for Dual Wield goes past the room: fitBag sells the cheapest with its chat line, so it never goes untold.
+      const waits = k === 'offhand' && p.level < (content.classes[cls]?.dualWield ?? 0);
+      if (waits || p.bag.length < CONFIG.player.bagSize + p.bags.reduce((n, b) => n + (b?.slots ?? 0), 0)) p.bag.push(it);
     }
   }
   // The race and class's starting outfit: nothing worn and nothing in the bag means a fresh character (a hero may take their
