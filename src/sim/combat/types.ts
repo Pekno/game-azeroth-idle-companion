@@ -199,6 +199,10 @@ export type RecordKind =
   | 'avoid'
   /** A creature ran from the fight at its flee threshold (P3): `by` = `to` = the creature (fight.ts startFlee). */
   | 'flee'
+  /** A unit breaking off slowed or rooted a foe: `by` the runner, `to` the foe, `spell` the spell. Kept whether the log is on or off (the zone says it). */
+  | 'retreat'
+  /** A unit that ran is out of the fight alive: `by` = `to` = the unit. Kept like 'retreat'. */
+  | 'leave'
   /** A fleer came back from off screen with reinforcements: `by` = `to` = the fleer, `amount` the number of units (fight.ts onFleeEnd). */
   | 'reinforce';
 
@@ -422,6 +426,8 @@ export interface Unit {
   kit?: Resolved[];
   /** A party unit running away: the fight's clock when its run ends. */
   runUntil?: number;
+  /** A threat drop (Feign Death) landed on this run: no foe's melee blow reaches the runner. */
+  slipped?: boolean;
   /** Out of the fight alive: it ran away. */
   left?: boolean;
   /** What it plays first while in stealth, then `rotation`: the bar arranged in stealth (sim/trainer.ts heroStealthRotation). */
@@ -642,7 +648,8 @@ export interface Fight {
   minding: boolean;
   /** Whether the fight is a versus one (FightOptions.versus). */
   versus: boolean;
-  over: null | 'win' | 'wipe';
+  /** 'fled': nobody of the party is left standing in the fight and at least one got away (`retreat`). */
+  over: null | 'win' | 'wipe' | 'fled';
   units: Map<string, Unit>;
   party: Unit[];
   foes: Unit[];
@@ -666,7 +673,7 @@ export interface Fight {
   /** The enemies the party hits first. */
   focus: string | null;
   advance(toMs: number): void;
-  run(maxMs?: number): 'win' | 'wipe' | 'timeout';
+  run(maxMs?: number): 'win' | 'wipe' | 'fled' | 'timeout';
   addFoe(u: Unit): void;
   /**
    * The player drinks the hero's potion by hand (the `drinkPotion` command): the automatic drink's path, the healing potion
@@ -735,6 +742,11 @@ export interface Fight {
   setLife(u: Unit, hp: number, by: Unit | null): void;
   /** `u` leaves the fight with no fall (no record, kill or death script): a script's swap of a unit for another, or an add that no longer counts once its boss is down. */
   dismiss(u: Unit): void;
+  /**
+   * A party unit breaks off (#573): it casts what its `kit` can to slow the foe and escape, runs for `runMs` (acting on nothing) and
+   * leaves the fight alive. Nothing when it is down, already running, or the fight is over.
+   */
+  retreat(u: Unit, runMs: number): void;
   /** `u` acts on nobody until fight ms `until` (no swing, no cast, no rotation), as a stun holds it but with no aura: a boss's scripted pause (the Twins' teleport). */
   hold(u: Unit, until: number): void;
   /** `n` creatures `creature` (npc:<entry>) join `caster`'s side at its level, or at `level` (a script's summon: Yauj's Brood, the drakonids), registered like a spell's adds. */

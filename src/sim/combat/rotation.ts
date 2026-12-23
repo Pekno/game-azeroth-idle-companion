@@ -284,7 +284,7 @@ function wantedFoe(unit: Unit, fight: Fight): Unit | null {
  */
 export function rezTarget(fight: Fight): Unit | null {
   const coming = new Set(fight.party.flatMap((u) => (u.casting && isRez(u.casting.spell) ? [u.casting.target] : [])));
-  const down = fight.party.filter((u) => !u.alive && !u.idle && !u.rising && !u.spirit && u.kind !== 'pet' && !coming.has(u.id));
+  const down = fight.party.filter((u) => !u.alive && !u.left && !u.idle && !u.rising && !u.spirit && u.kind !== 'pet' && !coming.has(u.id));
   const pick = down.find((u) => u.role === 'tank') ?? down.find((u) => u.role === 'heal');
   if (pick) return pick;
   let best: Unit | null = null;
