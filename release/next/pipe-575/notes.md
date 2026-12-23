@@ -12,6 +12,7 @@ The owner asked for the workshop tool (2026-12-22: « through the workshop add a
 - One point per race × gender and per pose (the heal pose raises the arm), shared by the classes; no point per frame (Game Designer, autopilot, #575).
 - The defaults are the precast's real values, `[11, -12]` and `[-5, -21]`, with the staff and shield offsets kept in code: the precast never used the `[9, -12]` the spec named (the spike's finding) (Game Designer, autopilot, #575).
 - The table lives in `src/render/`, committed, not in the pictures' store; the tab is in English, as the workshop is (Game Designer, autopilot, #575).
+- `tools/workflow/scope.ts` gets a rule for `src/render/hand-points.*` (with the spell effects), beyond what the plan's Checks expected: the plan said the files could fall back to the full e2e, but `workflow-scope.test.ts` fails on any source file no rule names. The specs that draw casts are the ones a point can change. Loosening that test was not an option.
 
 ## Open
 
