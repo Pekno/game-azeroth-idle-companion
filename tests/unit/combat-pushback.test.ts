@@ -4,7 +4,13 @@ import { refresh, type Fight, type Unit } from '../../src/sim/combat/index.ts';
 import { castDelayMs, channelCutMs, pushable, pushbackResist } from '../../src/sim/combat/pushback.ts';
 import { compileTalents } from '../../src/sim/combat/mods.ts';
 import type { SpellDef, TalentDef } from '../../src/content/types.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import { Game } from '../../src/sim/game.ts';
+import { simulate } from '../../src/sim/headless.ts';
+import { OFFLINE_PILOT } from '../../src/sim/offline.ts';
+import { CONTENT, trainedSave } from './helpers/content.ts';
 import { dummy, fightOf, hero, mate, rankOf } from './helpers/combat.ts';
+import { dollOf } from './helpers/gear.ts';
 import { withTalents } from './helpers/talents.ts';
 
 /* Spell pushback (CMaNGOS `Spell::Delayed` / `DelayedChannel`): the hits are dealt by hand, on an idle caster's cast. */
@@ -170,6 +176,48 @@ describe('a channel cut short', () => {
     expect(holds(s, spell)).toBe(false);
   });
 });
+
+/** A level 14 mage alone in Westfall, with fights ahead of them. */
+function westfall(): Game {
+  const save = trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Mage' });
+  const g = new Game({ content: CONTENT, seed: 31, combatLog: true, save: { ...save, level: 14, zone: 'zone:40', equipment: dollOf(CONTENT, 'Mage', 14, 'green') } });
+  g.settings.invitePolicy = 'none';
+  g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
+  g.takeEvents();
+  return g;
+}
+
+/** The hero's casts in the zone's fights that a hit pushed back and that still landed, as their records tell it. */
+function pushedCasts(g: Game, tick: () => void, ms: number): { at: number; spell: number; took: number; full: number }[] {
+  const out = new Map<string, { at: number; spell: number; took: number; full: number }>();
+  let open: { f: Fight; c: NonNullable<Unit['casting']> } | null = null;
+  for (let t = 0; t < ms; t += CONFIG.tickMs) {
+    tick();
+    g.takeEvents();
+    if (open && open.f.now >= open.c.until) {
+      const { f, c } = open;
+      const said = (kinds: string[], at: number) => f.log.some((r) => r.t === at && r.by === 'hero' && r.to === c.target && kinds.includes(r.kind));
+      if (said(['cast'], c.start) && said(['hit', 'crit', 'miss', 'resist'], c.until))
+        out.set(`${g.time}:${c.spell.id}`, { at: c.start, spell: c.spell.id, took: c.until - c.start, full: c.full });
+      open = null;
+    }
+    const f = g.zone.fight?.combat;
+    const c = f?.units.get('hero')?.casting;
+    // Only a hit can leave a cast longer than its full time.
+    if (f && c && !c.channel && c.until - c.start > c.full) open = { f, c };
+  }
+  return [...out.values()];
+}
+
+it('an absence pushes a cast back as a watched fight does', () => {
+  const away = westfall();
+  const live = westfall();
+  const gone = pushedCasts(away, () => simulate(away, CONFIG.tickMs, OFFLINE_PILOT), 5 * 60_000);
+  const watched = pushedCasts(live, () => live.advance(CONFIG.tickMs), 5 * 60_000);
+  expect(gone.length).toBeGreaterThan(0);
+  expect(gone.every((c) => c.took > c.full)).toBe(true);
+  expect(gone).toEqual(watched);
+}, 60_000);
 
 it('the rule draws no random number', () => {
   const src = readFileSync(new URL('../../src/sim/combat/pushback.ts', import.meta.url), 'utf8');
