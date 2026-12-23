@@ -10,6 +10,7 @@ import { diminish, drCategoryOf, isPvp, noteDrEnd } from './diminishing.ts';
 import { applyAura, auraKey, stackCap, groupRulesOf, crowdOf, crowdSpell, refresh, removeAura } from './auras.ts';
 import { absorb, absorbBonus, armorReduction, coefficient, healAmount, mitigate, pctMult, pointsRange, scalingLevel, spellDamage, spellPoints, takenFlat, weaponBlow, weaponDamage } from './damage.ts';
 import { damageMult, emptyUnitMods, enchantNumbers, healBonus, matches, modAurasOn, modded, modsOf, NO_MODS, ppmChance } from './mods.ts';
+import { castDelayMs, channelCutMs, pushable, pushbackResist } from './pushback.ts';
 import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy, refusesAura, refusesEffect, refusesSpell, refusesTaunt, chargedWard } from './immunity.ts';
 import { energyTick, focusTick, gain, manaTick, rageFromDamage, rageTaken, spend, takePower, usesPower } from './power.ts';
 import { lockSchool, lockTail, pacifiedUntil, reactMs } from './lock.ts';
@@ -1152,6 +1153,8 @@ class FightImpl implements Fight {
     const c = u.casting;
     if (!c || c.spell !== e.spell || c.until !== e.n) return;
     u.casting = null;
+    // A channel the hits cut short ends before its auras do: they come off now.
+    if (c.channel && c.until < c.start + c.full) this.dropChannel(u, c);
     if (!this.acts(u)) return;
     if (!c.channel) {
       let target = this.units.get(c.target) ?? null;
@@ -1177,14 +1180,33 @@ class FightImpl implements Fight {
     // A battle rez lost on the way: the druid's form comes back, and nothing was spent but the mana (the cooldown starts when it lands).
     if (c.back) this.shift(u, c.back);
     if ((isRez(c.spell) || isStone(c.spell)) && c.spell.category) u.catCds.delete(c.spell.category);
-    if (c.channel) {
-      for (const t of this.units.values()) {
-        for (let i = t.auras.length - 1; i >= 0; i--) {
-          const a = t.auras[i];
-          if (a.by === u.id && a.spell === c.spell) this.unaura(t, a);
-        }
+    if (c.channel) this.dropChannel(u, c);
+  }
+
+  /** A channel's auras come off every unit that still holds one. A tick due at this very instant is played first. */
+  private dropChannel(u: Unit, c: NonNullable<Unit['casting']>): void {
+    for (const t of this.units.values()) {
+      for (let i = t.auras.length - 1; i >= 0; i--) {
+        const a = t.auras[i];
+        if (!a || a.by !== u.id || a.spell !== c.spell) continue;
+        if (a.nextTick === this.now && this.now === c.until) this.onAuraTick({ at: this.now, seq: 0, kind: 'auraTick', unit: t, aura: a });
+        if (t.auras.includes(a)) this.unaura(t, a);
       }
     }
+  }
+
+  /** A hit taken while casting (pushback.ts): the cast ends later, never further off than its full time; a channel ends sooner. */
+  private pushback(u: Unit): void {
+    const c = u.casting;
+    if (!c) return;
+    const resist = pushbackResist(u, c.spell);
+    const until = c.channel
+      ? Math.max(this.now, c.until - channelCutMs(c.spell, resist))
+      : Math.min(c.until + castDelayMs(resist), this.now + c.full);
+    if (c.channel ? until >= c.until : until <= c.until) return;
+    c.until = until;
+    // The `castEnd` already queued no longer matches `until` and is dropped (onCastEnd).
+    this.sched(until, 'castEnd', u, { n: until, spell: c.spell });
   }
 
   /* ---------- creature spells ---------- */
@@ -1515,6 +1537,7 @@ class FightImpl implements Fight {
       if (through > 0) {
         to.struck = true;
         this.breakOnDamage(to);
+        if (kind !== 'periodic' && to.casting && pushable(to) && !to.casting.spell.steady) this.pushback(to);
       }
       if (total >= 1 && to.kind !== 'totem') this.onBlow?.(by, to);
       if (this.stones.length) this.useStones(to, school);

@@ -23,6 +23,8 @@ const PANTHER = creatureNamed('Young Panther');
 const foe = (id: string, c: CreatureDef = TIGER, o: Partial<CreatureDef> = {}): Unit => creatureUnit(CONTENT, { ...c, dmg: [10, 12], ...o }, L, { id });
 const FEAR: SpellDef = {
   ...rankOf('Démoniste', 'Shadow Bolt'), id: 9_900_001, name: 'Fear', line: 'Fear', durationMs: 10_000,
+  // (The foes' blows would push the cast back, #579: these tests are about the fear, not about when its cast ends.)
+  steady: true,
   effects: [{ kind: 'aura', aura: 'fear', target: 'enemy', min: 0, max: 0, perLevel: 0, mech: 5 }],
 };
 const entry: Resolved = { line: 'Fear', spell: FEAR, cond: conditionOf(FEAR) };
