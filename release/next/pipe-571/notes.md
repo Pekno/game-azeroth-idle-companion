@@ -1,6 +1,6 @@
 ## Summary
 
-- Every timed pause out of combat now regenerates life and mana tick by tick (`standsStill`, `sim/zone/step.ts`); the loot window's lump at closing is gone.
+- Every out-of-combat tick in a zone now regenerates life and mana (`standsStill`, `sim/zone/step.ts`): the timed pauses, and trips to another zone on top of their own rest, though not a fight met on the way. The loot window's lump at closing is gone.
 
 Closes #571
 
@@ -8,7 +8,12 @@ Closes #571
 
 - The owner (#571): « the regeneration / Healing shouldn't be stopped as a real action in Wow Classic, the game doesn't realy stop, it's mainly for the user to read, act… ».
 
+- Trips regenerate too, on top of the flight's `rest.perSecond`; a fight met on the way regenerates nothing (Game Designer, autopilot, #571).
+- Dungeons and raids keep their rest to `dungeon.restTo` between pulls, on purpose: the two rules differ by choice, not by oversight (Game Designer, autopilot, #571).
+
 ## Measured
+
+The figures below were measured before trips regenerated (`f8ce25a`); a new measure is asked for.
 
 The `climb` block (8 seeds), this branch (`f8ce25a`) against its base `03b72c0`, on GitHub's runners. Of 1153 metrics compared, one moved beyond the seeds' noise; the 1→60 pace did not.
 
