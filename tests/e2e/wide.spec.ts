@@ -55,7 +55,7 @@ test('the login and the creation fill a 21:9 screen', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('the guild window, Inspect and a stranger’s profile sit side by side, clear of the party frames and of each other, on a 21:9 screen', async ({ page }) => {
+test('the guild window and Inspect’s Profil tab sit side by side, clear of the party frames and of each other, at 21:9 and at 16:9', async ({ page }) => {
   test.setTimeout(150_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -87,9 +87,9 @@ test('the guild window, Inspect and a stranger’s profile sit side by side, cle
   await page.locator('#wGuild [data-inspect]:not([data-inspect-tab])').click();
   await page.locator('#party .pf:not(.ppet)').first().locator('.pfn').click({ button: 'right' });
   await page.locator('#unitMenu .umi', { hasText: 'Profil' }).click();
-  await expect(page.locator('#wProfile')).toBeVisible();
-  await expect(page.locator('#wInspect')).toBeVisible();
-  const boxes = await page.evaluate(() => {
+  await expect(page.locator('#wInspect [data-itab="profile"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#wInspect .ftitle')).toContainText('Soigne');
+  const measure = () => page.evaluate(() => {
     const scr = document.getElementById('screen')!;
     const K = scr.getBoundingClientRect().width / scr.offsetWidth;
     const r = (e: Element) => { const b = e.getBoundingClientRect(); return { l: b.left / K, r: b.right / K, b: b.bottom / K }; };
@@ -97,19 +97,24 @@ test('the guild window, Inspect and a stranger’s profile sit side by side, cle
       width: scr.offsetWidth,
       party: Math.max(...[...document.querySelectorAll('#party .pf, #party .cmd')].map((e) => r(e).r)),
       guild: r(document.getElementById('wGuild')!),
-      profile: r(document.getElementById('wProfile')!),
       inspect: r(document.getElementById('wInspect')!),
     };
   });
+  const boxes = await measure();
   expect(boxes.width).toBe(1512);
   expect(boxes.guild.l).toBeGreaterThanOrEqual(boxes.party);
-  // On a wide screen the profile goes right of Inspect (ui/stranger.ts place): clear of the guild window, inside the screen.
-  expect(boxes.profile.l).toBeGreaterThanOrEqual(boxes.inspect.r - 0.5);
-  expect(boxes.profile.r).toBeLessThanOrEqual(boxes.width);
   expect(boxes.inspect.l).toBeGreaterThanOrEqual(boxes.guild.r - 0.5);
-  expect(boxes.profile.b).toBeLessThanOrEqual(648);
+  expect(boxes.inspect.r).toBeLessThanOrEqual(boxes.width);
+  expect(boxes.inspect.b).toBeLessThanOrEqual(648);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/30-wide-guild-inspect-profile.png` });
+  // At 16:9 too, Inspect stays off the guild window: its pane's foot stays reachable.
+  await page.setViewportSize({ width: 1152, height: 648 });
+  await expect.poll(async () => (await measure()).width).toBe(1152);
+  const narrow = await measure();
+  expect(narrow.inspect.l).toBeGreaterThanOrEqual(narrow.guild.r - 0.5);
+  expect(narrow.inspect.r).toBeLessThanOrEqual(narrow.width);
+  await page.screenshot({ path: `${SHOTS}/30-narrow-guild-inspect-profile.png` });
   expect(errors).toEqual([]);
 });
 

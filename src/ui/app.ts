@@ -86,7 +86,6 @@ import { heroSide } from '../sim/loot-conditions.ts';
 import type { App, UiState, ViewState, WinId } from './types.ts';
 import { initSheetTips } from './sheet-tips.ts';
 import { bindInspect, inspectOpen, refreshInspect } from './inspect.ts';
-import { bindProfile, refreshProfile } from './stranger.ts';
 import { bindUnitMenu, closeUnitMenu } from './unit-menu.ts';
 import { bindDropdowns, closeDropdown, syncDropdown } from './dropdown.ts';
 import { bindTradeButtons, renderTradeButtons } from './trade-buttons.ts';
@@ -373,7 +372,6 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   function applyChanges(ch: Set<Change>): void {
     if (ch.has('party')) {
       renderParty(app);
-      refreshProfile(app);
     }
     if (ch.has('pops')) renderPops(app);
     if (ch.has('inventory')) {
@@ -890,7 +888,6 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       renderHUD(app);
       reflowBag(app);
       refreshInspect(app);
-      refreshProfile(app);
       renderTracker(app);
       renderMeter(app);
       renderBgMap(app);
@@ -949,7 +946,6 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   bindWindowClicks(app);
   bindBagDrag(app);
   bindInspect(app);
-  bindProfile(app);
   bindBgMap(app);
   initSheetTips();
   bindUnitMenu(app);

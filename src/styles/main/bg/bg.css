@@ -12,7 +12,7 @@
 .bgscore:has(.night){z-index:20;max-height:62px}
 .bgsl.night{height:18px;line-height:18px;color:#ffd100}
 .bgsl.night .btn{pointer-events:auto;height:16px;line-height:14px;padding:0 6px;font-size:11px;vertical-align:1px}
-/* the map window (ui/bg-map.ts): the dialog border of #wProfile, over the scene right of the fight; its width and left come from place() (its box + 16, Alterac's 400).
+/* the map window (ui/bg-map.ts): the tooltip's dialog border, over the scene right of the fight; its width and left come from place() (its box + 16, Alterac's 400).
    The marks' sizes are variables: Alterac's strip keeps these, the Warsong and Arathi box (BG_MAP_MARK 1.5, #424) overrides them in one rule below. A `-h` is the half, in whole pixels. */
 #wBg{--bm-dot:7px;--bm-dot-h:3px;--bm-me:11px;--bm-me-h:5px;--bm-em:24px;--bm-em-h:12px;--bm-ring:18px;--bm-ring-w:3px;--bm-lab-top:13px;--bm-start-top:11px;--bm-lab-min:76px;--bm-font:11px;--bm-line:12px;--bm-bar-w:60px;--bm-bar-w-h:30px;--bm-bar-h:4px;--bm-flag:16px;--bm-flag-h:8px;--bm-flag-top:-24px;--bm-fbar-top:-6px;--bm-time-top:3px;--bm-ord:2px}
 #wBg:not(.av){--bm-dot:10px;--bm-dot-h:5px;--bm-me:16px;--bm-me-h:8px;--bm-em:36px;--bm-em-h:18px;--bm-ring:27px;--bm-ring-w:4px;--bm-lab-top:20px;--bm-start-top:16px;--bm-lab-min:114px;--bm-font:13px;--bm-line:15px;--bm-bar-w:90px;--bm-bar-w-h:45px;--bm-bar-h:6px;--bm-flag:24px;--bm-flag-h:12px;--bm-flag-top:-36px;--bm-fbar-top:-9px;--bm-time-top:5px;--bm-ord:3px}

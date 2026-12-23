@@ -4,7 +4,6 @@ import type { Game } from '../sim/game.ts';
 import { kickBlock } from '../sim/group-kick.ts';
 import { raidGroups } from '../sim/raid.ts';
 import { openInspect } from './inspect.ts';
-import { openProfile } from './stranger.ts';
 import { $, esc } from './kit.ts';
 import { lifeSignal, onLifeEnd } from './life.ts';
 import { bgRaidGroups, raidSeat } from './raid-frames.ts';
@@ -14,7 +13,7 @@ import type { App } from './types.ts';
 
 /*
  * The unit menu: a right click on a party frame, a raid seat or a guild row opens the client's unit popup (issue #145): the name in
- * its class colour, « Inspecter », « Profil » (a party frame or a raid seat: the guild window on a member, else ui/stranger.ts), « Exclure du groupe » (« Retirer du raid » in a raid) and « Annuler ». The exclusion is greyed with
+ * its class colour, « Inspecter », « Profil » (a party frame or a raid seat: Inspect's « Profil » tab, for a member too), « Exclure du groupe » (« Retirer du raid » in a raid) and « Annuler ». The exclusion is greyed with
  * its reason under it when the sim says it can't happen now (sim/group-kick.ts kickBlock). A guild row's menu has no exclusion: the
  * guild's own stays in the guild window.
  */
@@ -119,7 +118,7 @@ function open(app: App, name: string, fromGuild: boolean, clientX: number, clien
     clientY,
     pick: (act) => {
       if (act === 'inspect') openInspect(app, name);
-      else if (act === 'profile') openProfile(app, name);
+      else if (act === 'profile') openInspect(app, name, 'profile');
       else if (act === 'kick') app.send({ type: 'kickFromGroup', name });
     },
   });
