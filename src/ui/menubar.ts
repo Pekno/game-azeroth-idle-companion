@@ -200,9 +200,8 @@ type ShownCast = { spell: SpellDef | null; until: number; start: number; full?: 
 
 /**
  * The cast bar: the hero's cast (its spell's French name, the fill from its start to its end), a channel drains instead of filling.
- * A hit's pushback
- * steps the fill back with a short flash. When the cast goes away (`key`: the fight or the zone cast it ran in, its clock `now`), the bar holds its end: full and flashing for
- * 250 ms at its end, red and « Interrompu » for 500 ms when it was cut short.
+ * A hit's pushback steps the fill back with a short flash. When the cast goes away (`key`: the fight or the zone cast it ran in,
+ * its clock `now`), the bar holds its end: full and flashing for 250 ms at its end, red and « Interrompu » for 500 ms when it was cut short.
  */
 function castFrame(app: App, c: ShownCast | null, now: number, key: unknown = null): void {
   const el = document.getElementById('castbar');
