@@ -726,7 +726,7 @@ export function bindWindowClicks(app: App): void {
     }
     const insp = target.closest<HTMLElement>('[data-inspect]');
     if (insp) {
-      openInspect(app, insp.dataset.inspect!);
+      openInspect(app, insp.dataset.inspect!, insp.dataset.inspectTab === 'profile' ? 'profile' : undefined);
       return;
     }
     const ct = target.closest<HTMLElement>('[data-ctab]');
