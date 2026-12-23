@@ -423,7 +423,7 @@ export interface Unit {
   ai?: CreatureAi;
   meter: Meter;
   alive: boolean;
-  /** AFK / disconnected: acts never. */
+  /** AFK / disconnected: acts never. On a foe: a monster not fighting yet, while the opener is in the air (Fight.pulledAt). */
   idle: boolean;
   /** Waiting its turn (an encounter script's spare tank: the Four Horsemen's rotation): acts never, takes nobody's blow, looks again twice a second. */
   rests?: boolean;
@@ -592,6 +592,11 @@ export interface FightOptions {
    * aura effect of the spell is laid on the unit at the start with that end. None: nothing is added.
    */
   buffs?: ReadonlyArray<{ unit: string; spell: number; left: number }>;
+  /**
+   * The pull from range (issue #576, opener.ts): a ranged puller casts its opener on monsters that are not fighting yet. Ignored in a versus
+   * fight, an encounter and a prebuff-only one. Default false.
+   */
+  opener?: boolean;
   /** Only the long buffs and postures are put on (the constructor skips its first rotation pass): the auras helper's standing set. */
   prebuffOnly?: boolean;
   /** The tanks that take the pull (Fight.shareTanks), shared before anyone first looks at the rotation; `hold` false: a five-man group's, which holds nothing apart. */
@@ -625,6 +630,8 @@ export type HandResult = 'ok' | 'dead' | 'stunned' | 'busy' | 'none' | 'cooldown
 
 export interface Fight {
   now: number;
+  /** When the monsters entered combat: 0 for a fight with no opener, null while the opener is in the air. */
+  pulledAt: number | null;
   /** Whether the party's damage dealers mind their threat (FightOptions.minding). */
   minding: boolean;
   /** Whether the fight is a versus one (FightOptions.versus). */

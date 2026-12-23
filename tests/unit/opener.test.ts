@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { openerFor, pullerOf } from '../../src/sim/combat/opener.ts';
 import type { CreatureDef } from '../../src/content/types.ts';
-import { creatureUnit, type Unit } from '../../src/sim/combat/index.ts';
+import { castTime, creatureUnit, newFight, petRotation, petUnit, type Fight, type Unit } from '../../src/sim/combat/index.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import { Rng } from '../../src/sim/rng.ts';
 import { CONTENT } from './helpers/content.ts';
-import { dummy, fightOf, hero, mate, plainCreature } from './helpers/combat.ts';
+import { creatureNamed, dummy, fightOf, hero, mate, plainCreature, rankOf } from './helpers/combat.ts';
 
-/* The pull from range (issue #576): the puller of a party and the spell it opens with. */
+/* The pull from range (issue #576): the puller of a party, the spell it opens with, and the monster waiting for it. */
 
 /** The line of the opener `u` would cast on `foe` at the start of a fight, or null. */
 const opens = (u: Unit, foe: Unit = dummy(u.level)): string | null => {
@@ -65,5 +67,101 @@ describe('the opener', () => {
     const c: CreatureDef = { ...plainCreature(12), schoolImmune: 1 << 4 };
     expect(opens(hero('Mage', 12), creatureUnit(CONTENT, c, 12, { id: 'foe' }))).toBeNull();
     expect(opens(hero('Mage', 12, 'dps', ['Frostbolt', 'Fireball']), creatureUnit(CONTENT, c, 12, { id: 'foe' }))).toBe('Fireball');
+  });
+});
+
+describe('the pull: the monster waits for the opener', () => {
+  /** A real wolf with no spells: the Mottled Worg of level 12, the Starving Dire Wolf of level 20. */
+  const wolf = (level = 12): Unit => creatureUnit(CONTENT, creatureNamed(level === 12 ? 'Mottled Worg' : 'Starving Dire Wolf'), level, { id: 'wolf' });
+  const pulled = (party: Unit[], foes: Unit[], seed = 1, opener?: boolean): Fight =>
+    newFight({ content: CONTENT, rng: new Rng(seed), party, foes, log: true, logMax: 100_000, ...(opener === undefined ? {} : { opener }) });
+  /** The first blow or cast a unit made, as the fight's clock (the buffs laid before the pull are `gain` records). */
+  const firstAct = (f: Fight, by: string): number => f.log.find((r) => r.by === by && r.kind !== 'gain')?.t ?? Infinity;
+
+  it('a level-12 mage: the Frostbolt lands, then the wolf enters combat and walks in', () => {
+    const h = hero('Mage', 12);
+    const w = wolf();
+    const f = pulled([h], [w], 1, true);
+    const cast = castTime(h, rankOf('Mage', 'Frostbolt', h.rotation.find((r) => r.line === 'Frostbolt')!.spell.rank));
+    expect(cast).toBeGreaterThan(0);
+    expect(f.pulledAt).toBeNull();
+    expect(w.target).toBeNull();
+    const first = f.log.find((r) => r.kind !== 'gain')!;
+    expect([first.kind, first.t, first.to]).toEqual(['cast', 0, 'wolf']);
+    expect([first.by, CONTENT.spells[first.spell].line]).toEqual(['hero', 'Frostbolt']);
+    f.advance(cast - 1);
+    expect(f.pulledAt).toBeNull();
+    expect(w.hp).toBe(w.stats.hpMax);
+    f.advance(cast);
+    expect(f.pulledAt).toBe(cast);
+    expect(w.target).toBe('hero');
+    expect(w.hp).toBeLessThan(w.stats.hpMax);
+    f.run();
+    expect(firstAct(f, 'wolf')).toBeGreaterThanOrEqual(cast + CONFIG.combat.closeMs);
+  });
+
+  it('an opener that misses still pulls, at the end of the cast', () => {
+    let missed = 0;
+    for (let seed = 1; seed <= 200 && !missed; seed++) {
+      const w = wolf();
+      const f = pulled([hero('Mage', 12)], [w], seed, true);
+      f.advance(3000);
+      if (!f.log.some((r) => r.kind === 'resist' || r.kind === 'miss') || w.hp < w.stats.hpMax) continue;
+      missed++;
+      expect(f.pulledAt).toBeGreaterThan(0);
+      expect(w.target).toBe('hero');
+    }
+    expect(missed).toBe(1);
+  });
+
+  it('in a group with no tank, the others wait for the pull', () => {
+    const h = hero('Mage', 12);
+    const priest = mate('Prêtre', 12, 'dps', 'Lumière');
+    const warrior = mate('Guerrier', 12, 'dps', 'Cogneur');
+    const f = pulled([h, warrior, priest], [wolf()], 1, true);
+    f.run();
+    expect(f.pulledAt).toBeGreaterThan(0);
+    for (const u of [warrior, priest]) {
+      expect(firstAct(f, u.id)).toBeGreaterThanOrEqual(f.pulledAt!);
+      expect(firstAct(f, u.id)).toBeLessThan(f.pulledAt! + 4000);
+    }
+  });
+
+  it('a warrior has no opener: the same fight as with none asked', () => {
+    const play = (opener?: boolean): Fight => {
+      const f = pulled([hero('Guerrier', 12)], [wolf()], 3, opener);
+      f.run();
+      return f;
+    };
+    const asked = play(true);
+    expect(asked.pulledAt).toBe(0);
+    expect(asked.log).toEqual(play(false).log);
+  });
+
+  it('with opener unset or false a mage’s fight is the same, and pulled at 0', () => {
+    const play = (opener?: boolean): Fight => {
+      const f = pulled([hero('Mage', 12)], [wolf()], 5, opener);
+      f.run();
+      return f;
+    };
+    const unset = play();
+    expect(unset.pulledAt).toBe(0);
+    expect(unset.log).toEqual(play(false).log);
+    expect(unset.log).not.toEqual(play(true).log);
+  });
+
+  it('a hunter shoots his bow until the wolf has walked in, and his pet waits for the pull', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const h = hero('Chasseur', 20, 'dps', ['Aimed Shot', 'Arcane Shot', 'Raptor Strike']);
+      const pet = petUnit(CONTENT, h, 'npc:2958', 20, 'pet', petRotation(CONTENT, 'npc:2958', 20));
+      const w = wolf(20);
+      const f = pulled([h, pet], [w], seed, true);
+      const melee = new Set(h.rotation.filter((r) => r.spell.dmgClass === 'melee').map((r) => r.spell.id));
+      f.run();
+      const at = f.pulledAt!;
+      expect(firstAct(f, 'pet')).toBeGreaterThanOrEqual(at);
+      expect(firstAct(f, 'wolf')).toBeGreaterThanOrEqual(at + CONFIG.combat.closeMs);
+      expect(f.log.filter((r) => r.by === 'hero' && r.t < at + CONFIG.combat.closeMs && melee.has(r.spell))).toEqual([]);
+    }
   });
 });
