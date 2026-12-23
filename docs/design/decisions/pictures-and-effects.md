@@ -206,7 +206,7 @@ Part of the design docs (docs/design.md).
   Rejected 10 Nov 2026.
 - Raw counted ADT shares of a zone's doodads used as the flora pieces' weights (2026-12-23) (Game Designer, autopilot, #578).
   Why: a spike drew Elwynn Forest and Durotar from the counts, and they did not read more like themselves than with today's hand-set weights (one reading of its pictures, medium confidence).
-  A counted share treats every small rock or palm like a large one, and one scene holds only 5-13 trees, so a model at 7 % (Durotar's `tree01`) disappears.
+  A counted share treats every small rock or palm like a large one, and one scene holds only 5-13 trees, so a model at 7 % of the spike's tree weight (Durotar's `tree01`) disappears.
   Folding the missing models into the existing pieces removes signature pieces (`cactus01`).
   Palms take 80 % of the tree weight the spike gave Durotar's pieces (810 of 1,012), probably from the coast.
   The large rock pieces (60-90 px) change the picture far more than their share suggests.
