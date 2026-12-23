@@ -45,12 +45,12 @@ function foesChanged(f: ZoneFight): boolean {
 }
 
 function breakOff(g: Game, f: ZoneFight, u: Unit): void {
-  const before = f.combat.seq;
+  // The records this call adds are those after the log's last one: `seq` also counts the records a log that is off drops.
+  const last = f.combat.log.at(-1);
   f.combat.retreat(u, R.runMs);
   if (u.runUntil === undefined) return;
   g.say(u.id === HERO_ID ? 'Tu bats en retraite !' : `${f.units.get(u.id)?.name ?? u.name} bat en retraite !`, 'orange');
-  const fresh = Math.min(f.combat.seq - before, f.combat.log.length);
-  for (const r of f.combat.log.slice(f.combat.log.length - fresh)) {
+  for (const r of f.combat.log.slice(last ? f.combat.log.indexOf(last) + 1 : 0)) {
     if (r.kind !== 'retreat') continue;
     g.say(`${g.content.spells[r.spell]?.name} ralentit ${f.combat.units.get(r.to)?.name}.`, 'faint');
   }
