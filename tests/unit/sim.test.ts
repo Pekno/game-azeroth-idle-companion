@@ -953,7 +953,7 @@ describe('paper doll', () => {
 
   it('Dual Wield is learned at 20 by the hunter and the warrior, at 10 by the rogue: no off-hand weapon or swing before', () => {
     const blade = item({ name: 'Lame test', kind: 'sword', hand: 'one', use: ['Chasseur'], quality: 'green', level: 16, dmg: { min: 5, max: 9, speed: 2 } });
-    const offOnly = item({ name: 'Gauchère', kind: 'dagger', slot: 'offhand', hand: 'off', use: ['Chasseur'], quality: 'green', level: 16 });
+    const offOnly = item({ name: 'Gauchère', type: 'Dague', kind: 'dagger', slot: 'offhand', hand: 'off', use: ['Chasseur'], quality: 'green', level: 16 });
     for (const cls of ['Chasseur', 'Guerrier'] as const) {
       expect(fitSlots(blade, CONTENT, cls, 19)).toEqual(['weapon']);
       expect(fitSlots(blade, CONTENT, cls, 20)).toEqual(['weapon', 'offhand']);
