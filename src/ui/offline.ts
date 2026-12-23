@@ -140,6 +140,13 @@ export function ordersText(content: Content, r: OfflineReport, html = true): str
 
 const zoneName = (app: App, id: string): string => zoneById(app.game.content, id)?.name ?? id;
 
+/** The line under the Quêtes cell: the outings, the deaths, and the retreats when there were any. */
+export function outingsNote(r: OfflineReport): string {
+  const parts = [plural(r.outings, 'sortie', 'sorties'), r.deaths ? plural(r.deaths, 'mort', 'morts') : 'aucune mort'];
+  if (r.retreats > 0) parts.push(plural(r.retreats, 'retraite', 'retraites').replace(' ', '\u00a0'));
+  return parts.join(' · ');
+}
+
 /** « JcJ : 3 combats · 2 victoires honorables · 1 mort »: the road's player fights of the absence. */
 export function pvpText(r: OfflineReport): string {
   const parts = [plural(r.pvp.fights, 'combat', 'combats'), r.pvp.hks ? plural(r.pvp.hks, 'victoire honorable', 'victoires honorables') : 'aucune victoire honorable'];
@@ -246,7 +253,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
       : `<div>Expérience<b>+${thousands(r.xp)} XP</b><small>${r.level.to > r.level.from ? `niveau ${r.level.from} → ${r.level.to}` : `niveau ${r.level.to}`}</small></div>`;
   const spent = [`gagné ${coins(r.gold.earned)}`, r.gold.supplies ? `provisions −${coins(r.gold.supplies)}` : '', r.gold.repairs ? `réparations −${coins(r.gold.repairs)}` : ''].filter(Boolean);
   const goldCell = `<div>Or<b>${r.gold.net >= 0 ? '+' : '−'}${coins(Math.abs(r.gold.net))}</b>${spent.map((s) => `<small class="onw">${s}</small>`).join('')}</div>`;
-  const questCell = `<div>Quêtes<b>${thousands(r.quests)}</b><small>${plural(r.outings, 'sortie', 'sorties')} · ${r.deaths ? plural(r.deaths, 'mort', 'morts') : 'aucune mort'}</small></div>`;
+  const questCell = `<div>Quêtes<b>${thousands(r.quests)}</b><small>${outingsNote(r)}</small></div>`;
   const lines: string[] = [];
   const items = itemsText(r);
   lines.push(items ? `<div>Objets gardés : ${items}${r.best ? ` · le meilleur : <span class="obest" tabindex="0">${link(r.best)}</span>` : ''}</div>` : '<div class="omut">Aucun objet à garder.</div>');
