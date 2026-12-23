@@ -1,5 +1,5 @@
 ## Summary
-- A zone fight can end a third way: a member whose fight is lost by the pre-pull estimate (`fightCost`) casts an instant slow or root and an escape, runs for 6 s and leaves (`sim/zone/retreat.ts`, `Fight.retreat`, `over = 'fled'`).
+- A zone fight can end a third way: a member whose fight is lost by the pre-pull estimate (`fightCost`) casts an instant slow or root and an escape (tried again as each global cooldown ends during the run), runs for 6 s and leaves (`sim/zone/retreat.ts`, `Fight.retreat`, `over = 'fled'`).
 - No XP, loot or quest credit; the pack on the way is gone around; a third of a death toward the outing's cap.
 - Shown in the scene and the chat, counted in the statistics, the offline summary and the balance report (retreats/h, retreats/10 min).
 
@@ -23,19 +23,31 @@ Closes #573
 - Priests and paladins (and rogues and druids) have no instant snare in their kit: their retreat is a run under the foes' swings. A follow-up, not tuned. The climb's bands mix the races' classes, so it does not measure them apart.
 - The catch-up does not replay the live game's dungeon-finder nights exactly: it queues for dungeons and the test's live pilot never does. A retreat is not the cause: with seed 11 and the finder on, the two games part at about second 17, with retreats switched off too. The town-night test covers the case with the finder off only. No issue is opened for it yet.
 
+- In the second measure one solo seed of the simulated climb stopped as stuck (seed 5, no level in 48 h at level 50); before the retry fix none did solo (one did with dungeons, at 53). One seed, cause not investigated, and `main` not compared on this point. No issue is opened for it yet.
+
 ## Measured
-The pipeline's measure of `c622ab3` against `03b72c0` (`climb`, `zone`, `zone-grouped`, same seeds, 8 for the climb). The `offline` block did not run.
+Two pipeline measures on the same seeds (8 for the climb). « Before » is `main` (`03b72c0`), from the first; « after » is `94c875f`, from the second, with the slow retried after the global cooldown. The second measure compared it with the branch before that fix (`176c279`): only `climb.mount.gain` moved beyond the noise (-0.09 → -0.05), and `gear`, `zones`, `zone` and `zone-grouped` did not move. The `offline` block did not run.
 
 | Climb, solo, by band | 1-10 | 11-20 | 21-30 | 31-40 | 41-50 | 51-60 |
 |---|---|---|---|---|---|---|
-| deaths/h, before → after | 1.42 → 1.19 | 2.09 → 1.93 | 2.51 → 2.15 | 2.14 → 1.71 | 1.70 → 1.44 | 1.35 → 1.03 |
-| retreats/h, after | 2.6 | 2.1 | 1.4 | 2.0 | 1.6 | 2.0 |
-| min/level, simulated | 34 → 37 | 185 → 149 | 252 → 245 | 355 → 374 | 540 → 581 | 540 → 677 |
+| deaths/h, before → after | 1.42 → 1.06 | 2.09 → 1.66 | 2.51 → 2.09 | 2.14 → 1.69 | 1.70 → 1.34 | 1.35 → 1.01 |
+| retreats/h, after | 2.0 | 2.4 | 1.6 | 1.8 | 1.5 | 1.6 |
+| min/level, simulated | 34 → 37 | 185 → 129 | 252 → 254 | 355 → 374 | 540 → 606 | 540 → 562 |
 | min/level, zones' rates | 49 → 49 | 175 → 185 | 542 → 552 | 724 → 720 | 592 → 661 | 483 → 611 |
-| `plan.guard.deaths` | 0.9 → 1.1 | 8.4 → 5.1 | 7.1 → 5.1 | 6.6 → 4.1 | 5.3 → 3.1 | 2.8 → 3.1 |
+| `plan.guard.deaths` | 0.9 → 1.1 | 8.4 → 3.6 | 7.1 → 5.5 | 6.6 → 4.1 | 5.3 → 3.1 | 2.8 → 3.0 |
 
-- Time to 60: the zones' rates give 419 → 453 h. The simulated climb stops at its 300 h cap: level 58.3 → 57.1 on average, 4 seeds of 8 at 60 before and 1 after.
-- With random dungeons: 254.7 → 253.3 h.
-- No deaths/h row moved beyond the noise by the pipeline's comparison; all six bands are lower. No band comes near the cap's 9 retreats in 15 minutes on average.
-- `zone` and `zone-grouped` (10 min from level 1): 0 deaths and 0 retreats per 10 min, nothing moved.
-- Compute time: the `climb` took 2641 s before and 4303 s after (+63 %), `zone-grouped` 9.5 → 16.8 s, on separate runners. It is not the retreat's computing: in a CPU profile of 6 heroes played 6 game hours each from level 1 (106 retreats, 33 s), `retreatCheck` (its estimates included) is 0.4 % of the time and `retreatKit` 0.1 %. `zone-grouped` moved no number and had no retreat, yet took 1.8 times as long, which points to the runners. So `checkMs` is left as it is.
+- Time to 60: the zones' rates give 419 → 453 h. The simulated climb stops at its 300 h cap: level 58.3 → 56.5 on average (50 to 60).
+- With random dungeons: 254.7 → 248.4 h, all 8 seeds at 60.
+- All six deaths/h bands are lower than `main`'s. No band comes near the cap's 9 retreats in 15 minutes on average.
+- `zone` and `zone-grouped` (10 min from level 1): 0 deaths and 0 retreats per 10 min.
+
+| Other blocks, against `main` | Before | After |
+|---|---|---|
+| `gear`, deaths/10 min, level 45 Druide and Mage in greens | 0.17 | 0.08 |
+| `gear`, deaths/10 min, level 29 Druide, no gear | 0.25 | 0.42 |
+| `zones` (36 metrics moved in the first measure; 10-min Druide runs, 12 seeds, wide spread), mean XP/min over 39 zones | 182 | 173 |
+| `zones`, mean quests/h | 2.10 | 1.88 |
+
+- `combat`, `bosses`, `routes`, `class-gear` and `dungeons` did not move against `main` (QA's gate, before the retry fix).
+- Retreats with a slow landed, before → after the retry fix (level 30, 6 seeds × 2 h a class): mage 3/32 → 15/31, warrior 8/31 → 11/33, hunter 0/22 → 0/22, shaman 3/31 → 3/31. What is left is mostly no rage or mana, and the hunter's dead zone.
+- Compute time (first measure): the `climb` took 2641 s before and 4303 s after (+63 %), `zone-grouped` 9.5 → 16.8 s, on separate runners. It is not the retreat's computing: in a CPU profile of 6 heroes played 6 game hours each from level 1 (106 retreats, 33 s), `retreatCheck` (its estimates included) is 0.4 % of the time and `retreatKit` 0.1 %. `zone-grouped` moved no number and had no retreat, yet took 1.8 times as long, which points to the runners. So `checkMs` is left as it is.
