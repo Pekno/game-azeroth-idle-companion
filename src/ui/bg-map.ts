@@ -14,7 +14,7 @@ import type { App } from './types.ts';
 
 /*
  * The battleground's map window (#241): a top view of the match, on the zone's own picture cropped to the bases: each living player a dot
- * in its side's colour, each base its holder's emblem with who stands there. It is its own element, like `#wProfile` (not a `WinId` of
+ * in its side's colour, each base its holder's emblem with who stands there. It is its own element, in the tooltip's dialog border (not a `WinId` of
  * `ui.win`), so the bag or the character sheet open beside it. It opens by itself at the match's start and closes at its end or by its ×.
  * Clicking a base orders the hero there (and clicking the ordered base again cancels): that gesture is this game's own invention, the
  * client's battlefield map has none. The sim decides whether the order is to attack or to defend, and may drop it; the mark follows `view.order`.

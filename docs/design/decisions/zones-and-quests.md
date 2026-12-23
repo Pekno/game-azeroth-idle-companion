@@ -238,7 +238,7 @@ Part of the design docs (docs/design.md).
   (3) Both teams' dots and a « 3 – 2 » count at each base, which departs from the client's own map (it shows the player's team only): « you'd see a "top view" of the map and dots corresponding to your and other team moving to point » (the owner, 2026-11-10).
   (4) The order is a click on a base, and a click on it again or « Annuler l'ordre » cancels: **this game's own invention**, the client has no gesture on that map; « As a player you'd be able to target an objective that would move your towards it ».
   (5) The score board's columns are the per-player counters kept in memory (killing blows, deaths, bases assaulted and defended), Classic's less its honor column; the hero's honor goes on a foot line and none is invented for the other 29.
-  (6) The map window wears the dialog border `#wProfile` wears, the atlas having no battlefield-minimap border.
+  (6) The map window wears the tooltip's dialog border, the atlas having no battlefield-minimap border.
   The map is drawn cropped to the valley (spike 2 measured that the whole picture collides three labels), a graveyard's « ✝ » is a line of its base's label, and the bases wear the faction emblems until the client's POI icons are exported (a local step, #241's `Open`).
   5 Dec 2026 (issue #241, to build).
 
