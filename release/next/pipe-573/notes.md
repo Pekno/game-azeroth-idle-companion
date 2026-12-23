@@ -37,4 +37,4 @@ The pipeline's measure of `c622ab3` against `03b72c0` (`climb`, `zone`, `zone-gr
 - With random dungeons: 254.7 → 253.3 h.
 - No deaths/h row moved beyond the noise by the pipeline's comparison; all six bands are lower. No band comes near the cap's 9 retreats in 15 minutes on average.
 - `zone` and `zone-grouped` (10 min from level 1): 0 deaths and 0 retreats per 10 min, nothing moved.
-- Compute time: the `climb` took 2641 s before and 4303 s after (+63 %), `zone-grouped` 9.5 → 16.8 s, on separate runners. The share due to the retreat (the estimate read in fights, the kit built for each pull) and to the runners is not established. The plan's risk line asks for a throttle above about 10 %.
+- Compute time: the `climb` took 2641 s before and 4303 s after (+63 %), `zone-grouped` 9.5 → 16.8 s, on separate runners. It is not the retreat's computing: in a CPU profile of 6 heroes played 6 game hours each from level 1 (106 retreats, 33 s), `retreatCheck` (its estimates included) is 0.4 % of the time and `retreatKit` 0.1 %. `zone-grouped` moved no number and had no retreat, yet took 1.8 times as long, which points to the runners. So `checkMs` is left as it is.
