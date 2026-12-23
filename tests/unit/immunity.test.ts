@@ -87,7 +87,7 @@ describe('a school immunity: Ice Block', () => {
     const f = fightOf([u, priest], [lock], 7);
     f.castNow(u, ICE_BLOCK, u);
     const n = u.auras.length;
-    for (const s of [rankOf('Démoniste', 'Shadow Bolt'), rankOf('Démoniste', 'Corruption'), CONTENT.spells[7399]]) { f.castNow(lock, s, u); f.advance(f.now + 3200); }
+    for (const s of [rankOf('Démoniste', 'Shadow Bolt'), rankOf('Démoniste', 'Corruption'), CONTENT.spells[7399]]) { f.castNow(lock, { ...s, steady: true }, u); f.advance(f.now + 3200); }
     expect(records(f, 'immune', u.id).length).toBeGreaterThanOrEqual(3);
     expect(u.auras).toHaveLength(n);
     u.hp = 100;
@@ -127,12 +127,13 @@ describe('a partial school immunity, a mechanic immunity and a state immunity', 
     const hp = hpOf(warded);
     expect(damageImmune(warded, 'fire')).toBe(true);
     expect(damageImmune(warded, 'frost')).toBe(false);
-    f.castNow(hitter, rankOf('Mage', 'Fireball'), warded);
+    // (Steady: the warded creature's blows would push these casts past their windows, #579.)
+    f.castNow(hitter, { ...rankOf('Mage', 'Fireball'), steady: true }, warded);
     f.advance(f.now + 4000);
     expect(hpOf(warded)).toBe(hp);
     expect(records(f, 'immune', 'warded').some((r) => r.school === 'fire')).toBe(true);
     // (The ward is gone after 10 s; before, a frost spell hurts.)
-    f.castNow(hitter, rankOf('Mage', 'Frostbolt'), warded);
+    f.castNow(hitter, { ...rankOf('Mage', 'Frostbolt'), steady: true }, warded);
     f.advance(f.now + 4000);
     expect(hpOf(warded)).toBeLessThan(hp);
   });
@@ -517,7 +518,8 @@ describe('a mechanic immunity: the whole spell, or one effect (IsImmuneToSpell, 
     const foe = mob('foe', 1e9);
     foe.auras.push(aura('immuneMechanic', 11, foe.id, foe.id));
     const f = fightOf([u], [foe], 2);
-    const bolt = rankOf('Mage', 'Frostbolt');
+    // (Steady: the foe's blows would push the cast past its window, #579.)
+    const bolt: SpellDef = { ...rankOf('Mage', 'Frostbolt'), steady: true };
     expect(bolt.mech).toBeUndefined();
     for (let i = 0; i < 6 && foe.hp === foe.stats.hpMax; i++) { u.mana = u.manaMax; f.castNow(u, bolt, foe); f.advance(f.now + 3000); }
     expect(foe.hp).toBeLessThan(foe.stats.hpMax);
@@ -528,7 +530,7 @@ describe('a mechanic immunity: the whole spell, or one effect (IsImmuneToSpell, 
   it('an interrupt is an effect of its own mechanic: Kick’s damage lands on a caster immune to interrupts, the cast is not cut', () => {
     const rogue = hero('Voleur', 60, 'dps', []);
     const caster = mob('foe', 1e9);
-    caster.casting = { spell: rankOf('Démoniste', 'Shadow Bolt'), target: rogue.id, until: 1e9, start: 0 };
+    caster.casting = { spell: rankOf('Démoniste', 'Shadow Bolt'), target: rogue.id, until: 1e9, start: 0, full: 1e9 };
     caster.auras.push(aura('immuneMechanic', 26, caster.id, caster.id));
     const f = fightOf([rogue], [caster], 3);
     rogue.pow = 100;
@@ -540,7 +542,7 @@ describe('a mechanic immunity: the whole spell, or one effect (IsImmuneToSpell, 
     // Without the immunity it is cut.
     const r2 = hero('Voleur', 60, 'dps', []);
     const c2 = mob('foe2', 1e9);
-    c2.casting = { spell: rankOf('Démoniste', 'Shadow Bolt'), target: r2.id, until: 1e9, start: 0 };
+    c2.casting = { spell: rankOf('Démoniste', 'Shadow Bolt'), target: r2.id, until: 1e9, start: 0, full: 1e9 };
     const g = fightOf([r2], [c2], 3);
     for (let s = 0; s < 8 && !g.log.some((r) => r.kind === 'interrupt'); s++) { r2.pow = 100; r2.catCds.clear(); g.castNow(r2, rankOf('Voleur', 'Kick'), c2); }
     expect(g.log.some((r) => r.kind === 'interrupt')).toBe(true);

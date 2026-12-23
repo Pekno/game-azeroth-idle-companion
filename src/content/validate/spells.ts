@@ -191,7 +191,7 @@ export const spellDefs: Validator = (ctx) => {
     if (s.maxTargets != null && !(whole(s.maxTargets) && s.maxTargets >= 1)) err(`${at}.maxTargets`, 'expected a whole count of 1 or more');
     if (s.stacks != null && !(whole(s.stacks) && s.stacks >= 2)) err(`${at}.stacks`, 'expected a whole count of 2 or more');
     if (s.prevention != null && !(whole(s.prevention) && s.prevention > 0)) err(`${at}.prevention`, 'expected a whole number above 0');
-    for (const k of ['unique', 'perCaster', 'unshifted', 'needsShield', 'needsDagger']) if (s[k] != null && s[k] !== true) err(`${at}.${k}`, 'expected true or absent');
+    for (const k of ['unique', 'perCaster', 'unshifted', 'needsShield', 'needsDagger', 'steady']) if (s[k] != null && s[k] !== true) err(`${at}.${k}`, 'expected true or absent');
     if (s.stancesNot != null && !(whole(s.stancesNot) && s.stancesNot > 0)) err(`${at}.stancesNot`, 'expected a whole bitmask above 0 or absent');
     if (s.precast != null && !(Array.isArray(s.precast) && s.precast.length > 0 && s.precast.every((x) => whole(x) && String(x) in spells))) err(`${at}.precast`, 'expected a non-empty list of spells of the world');
     if (s.groups != null && !(Array.isArray(s.groups) && s.groups.length > 0 && s.groups.every((g) => whole(g) && groupIds.has(g)))) err(`${at}.groups`, 'expected a non-empty list of spellGroups ids');

@@ -65,11 +65,13 @@ export interface SpellMods {
   periodMs: number;
   /** Percent more of the spell's EffectMultipleValue (op `multipleValue`, pct: Improved Mana Shield). No reader yet. */
   multiplePct: number;
+  /** Percent points less of the time a hit takes off the cast (op `pushbackResist`, flat or percent: CONFIG.combat.pushback). */
+  pushbackResist: number;
 }
 
 const blank = (): SpellMods => ({
   dmgPct: 0, dotPct: 0, ptsPct: 0, ptsFlat: 0, durMs: 0, durPct: 0, threatPct: 0, costFlat: 0, costPct: 0, crit: 0, critDmgPct: 0, castMs: 0, castPct: 0,
-  cdMs: 0, cdPct: 0, hit: 0, coef: 0, procChance: 0, auraValPct: 0, auraValFlat: 0, periodMs: 0, multiplePct: 0,
+  cdMs: 0, cdPct: 0, hit: 0, coef: 0, procChance: 0, auraValPct: 0, auraValFlat: 0, periodMs: 0, multiplePct: 0, pushbackResist: 0,
 });
 
 /** The modifiers of a unit with none (or of a spell none matches): compare by identity to skip the arithmetic. */
@@ -96,6 +98,8 @@ function slotOf(op: SpellModOp, pct: boolean): { field: keyof SpellMods; sign: 1
     case 'coef': return f('coef');
     // played by the combat phase (talent-data)
     case 'multipleValue': return pct ? f('multiplePct') : null;
+    // (CMaNGOS applies it on a base of 100 and takes the 100 off: a percent of 100 and a flat add the same value.)
+    case 'pushbackResist': return f('pushbackResist');
   }
 }
 

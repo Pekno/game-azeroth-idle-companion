@@ -229,6 +229,7 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
       if (mate && u) return { hp: mate.hp > 0 ? (mate.hp / 100) * u.stats.hpMax : 0, max: u.stats.hpMax };
       return u ? { hp: u.alive ? u.hp : 0, max: u.stats.hpMax } : null;
     },
+    casting: (id) => f.combat.units.get(id)?.casting ?? null,
     spell: (id) => spells[id],
     slotOf: (id) => {
       const line = spells[id]?.line;

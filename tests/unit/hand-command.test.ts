@@ -15,7 +15,7 @@ function caster(): { f: Fight; u: Unit; foe: Unit } {
   const foe = dummy(30, { id: 'foe0' });
   const f = fightOf([u], [foe], 3, true);
   u.target = foe.id;
-  foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now };
+  foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now, full: 3000 };
   return { f, u, foe };
 }
 
@@ -31,7 +31,7 @@ describe('castByHand', () => {
     const { f, u, foe } = caster();
     expect(f.castByHand({ kind: 'interrupt' })).toBe('ok');
     f.advance(f.now + 50);
-    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now };
+    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now, full: 3000 };
     const cuts = (): number => f.log.filter((r) => r.kind === 'interrupt').length;
     const before = cuts();
     expect(f.castByHand({ kind: 'interrupt' })).toBe('cooldown');
@@ -101,7 +101,7 @@ describe('the commands', () => {
     g.dispatch({ type: 'interruptNow' });
     expect(said(g)).toEqual([]);
     u.cds.set(kick, f.now + 4000);
-    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now };
+    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now, full: 3000 };
     g.dispatch({ type: 'interruptNow' });
     expect(said(g)).toEqual([expect.stringMatching(/n’est pas prêt : encore \d+ s\./)]);
   });
@@ -152,7 +152,7 @@ describe('the views', () => {
     const { g, f, u, foe } = inFight();
     foe.casting = null;
     expect(interruptView(g)).toBeNull();
-    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now };
+    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 3000, start: f.now, full: 3000 };
     const kick = u.rotation.find((x) => x.cond === 'interrupt')!.spell;
     u.cds.set(kick.id, 0);
     u.gcdUntil = 0;

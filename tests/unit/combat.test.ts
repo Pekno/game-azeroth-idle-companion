@@ -941,3 +941,17 @@ describe('the flee window and the reinforcements', () => {
     expect(c.escapeMs).toBeLessThan(c.fleeMs);
   });
 });
+
+describe('a cast a hit delays (pushback)', () => {
+  it('the caster holds the cast pose to the new end', () => {
+    const ms = CONTENT.spells[FIREBALL].castMs;
+    const poseAfter = (over: Partial<FightIn>) => {
+      const h = trio();
+      h.rec({ t: 1000, kind: 'cast', by: 'hero', to: 'foe0', spell: FIREBALL, school: 'fire' });
+      return play(h, 1000, 1000 + ms + 400, over).at(-1)!.frame.acts.get(h.hero)!.pose;
+    };
+    expect(poseAfter({})).not.toBe('cast');
+    const pushed = { spell: { id: FIREBALL }, start: 1000, until: 1000 + ms + 500, full: ms };
+    expect(poseAfter({ casting: (id) => (id === 'hero' ? pushed : null) })).toBe('cast');
+  });
+});

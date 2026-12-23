@@ -304,6 +304,7 @@ export function auraPhrase(s: SpellDef, e: AuraEffect, scope: ModScope = {}): Ph
     case 'rap': return vb(more(v), `${h.you ? 'ta puissance d’attaque à distance' : `la puissance d’attaque à distance ${h.whose}`} de ${abs(v)}${d}`);
     case 'damageTakenFlat': return v > 0 ? vb('augmenter', `de ${abs(v)} les dégâts ${sw || 'physiques'} que ${h.who} ${h.you ? 'subis' : 'subit'}${d}`) : null;
     case 'spellMod': return modClause(s, [e]);
+    case 'pushbackResist': return vb('reduire', `de ${abs(v)} % le temps d’incantation perdu en subissant des dégâts${d}`);
     case 'sweeping': return { inf: `faire que tes ${e.charges ?? 5} prochains coups en mêlée frappent aussi un autre ennemi${d}`, pres: `Tes ${e.charges ?? 5} prochains coups en mêlée frappent aussi un autre ennemi${d}`, full: true };
     case 'procTrigger': {
       const flags = e.procFlags ?? 0;

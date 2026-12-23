@@ -56,6 +56,8 @@ export const AURA_KINDS = [
   // A racial's or a talent's resistance to a mechanic (Hardiness: stun; `misc` the mechanic's id, the points the chance in percent) and its damage bonus against a creature type
   // (Beast Slaying: `misc` the creature-type mask, bit CreatureDef.ctype - 1, the points a percent).
   'mechResist', 'damageVsType',
+  // What a hit takes off the unit's cast, in percent points less (MOD_PUSHBACK resist, aura 149: CONFIG.combat.pushback; 100 or more: nothing is delayed).
+  'pushbackResist',
 ] as const;
 export type AuraKind = (typeof AURA_KINDS)[number];
 
@@ -221,6 +223,11 @@ export interface SpellDef {
   costPerLevel: number;
   castMs: number;
   channelMs?: number;
+  /**
+   * The spell never loses time to a hit (CONFIG.combat.pushback): a cast whose InterruptFlags lack SPELL_INTERRUPT_FLAG_PUSH_BACK (0x02), a
+   * channel whose ChannelInterruptFlags lack CHANNEL_FLAG_DELAY (0x4000). Negative on purpose: a spell that says nothing is pushed back.
+   */
+  steady?: true;
   cooldownMs: number;
   category?: number;
   categoryMs?: number;

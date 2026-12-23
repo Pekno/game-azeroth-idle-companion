@@ -572,7 +572,7 @@ describe('the DPS shaman’s Earth Shock (an interrupt that is also his damage s
     const u = shaman();
     const foe = dummy(40, { id: 'foe0' });
     const f = fightOf([u], [foe], 3, true);
-    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 5000, start: f.now - 2000 };
+    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 5000, start: f.now - 2000, full: 7000 };
     expect(pickTarget(u, entry(u, 'Earth Shock'), f)).toBe(foe);
   });
 

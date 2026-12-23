@@ -168,6 +168,17 @@ export const castTime = (unit: Unit, spell: SpellDef): number => {
   return ms > 0 ? (ms * unit.stats.castSlow) / Math.max(0.2, 1 + unit.stats.castSpeed) : 0;
 };
 
+/**
+ * How full the cast bar is at `now`, 0..1: a cast fills up to its landing, a channel drains to its end. It is read back from the end
+ * (`until`) and the cast's full time, so a hit that delays a cast or cuts a channel (pushback.ts) steps it back. With no `full` (the
+ * zone's own casts: a tame, a poison), the full time is `until - start`.
+ */
+export function castProgress(c: { start: number; until: number; full?: number; channel?: boolean }, now: number): number {
+  const full = c.full ?? c.until - c.start;
+  const left = full > 0 ? (c.until - now) / full : 0;
+  return Math.max(0, Math.min(1, c.channel ? left : 1 - left));
+}
+
 /** An instant spell: no cast time and no channel (Life Tap, a stance): the global cooldown is all it holds the caster for, with no cast bar. */
 export const isInstant = (spell: SpellDef): boolean => spell.castMs <= 0 && !(spell.channelMs && spell.channelMs > 0);
 

@@ -67,6 +67,8 @@ export interface UnitStats {
   resist: Partial<Record<School, number>>;
   /** Resistance points the unit's spells ignore on their target (Arcane Subtlety): `resistFraction` takes them off the target's resistance. */
   spellPen: number;
+  /** Percent points less of the time a hit takes off a cast (the `pushbackResist` auras, CONFIG.combat.pushback); the spell's talent modifiers add to it. */
+  pushbackResist: number;
   mainHand: WeaponStats | null;
   offHand: WeaponStats | null;
   ranged: WeaponStats | null;
@@ -359,8 +361,8 @@ export interface Unit {
   cds: Map<number, number>;
   catCds: Map<number, number>;
   gcdUntil: number;
-  /** `back`: the beast form a druid left to cast a Rebirth, taken again when the cast ends or is lost. */
-  casting: { spell: SpellDef; target: string; until: number; channel?: boolean; start: number; ticksLeft?: number; back?: Form } | null;
+  /** `back`: the beast form a druid left to cast a Rebirth, taken again when the cast ends or is lost. `full`: the cast's full time (after haste), or the channel's duration. */
+  casting: { spell: SpellDef; target: string; until: number; channel?: boolean; start: number; full: number; ticksLeft?: number; back?: Form } | null;
   swingAt: number;
   offSwingAt: number;
   rangedAt: number;

@@ -10,6 +10,7 @@ import { diminish, drCategoryOf, isPvp, noteDrEnd } from './diminishing.ts';
 import { applyAura, auraKey, stackCap, groupRulesOf, crowdOf, crowdSpell, refresh, removeAura } from './auras.ts';
 import { absorb, absorbBonus, armorReduction, coefficient, healAmount, mitigate, pctMult, pointsRange, scalingLevel, spellDamage, spellPoints, takenFlat, weaponBlow, weaponDamage } from './damage.ts';
 import { damageMult, emptyUnitMods, enchantNumbers, healBonus, matches, modAurasOn, modded, modsOf, NO_MODS, ppmChance } from './mods.ts';
+import { castDelayMs, channelCutMs, pushable, pushbackResist } from './pushback.ts';
 import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy, refusesAura, refusesEffect, refusesSpell, refusesTaunt, chargedWard } from './immunity.ts';
 import { energyTick, focusTick, gain, manaTick, rageFromDamage, rageTaken, spend, takePower, usesPower } from './power.ts';
 import { lockSchool, lockTail, pacifiedUntil, reactMs } from './lock.ts';
@@ -1131,7 +1132,7 @@ class FightImpl implements Fight {
     if (spell.racial) this.racialCasts.push({ unit: u.id, spell: spell.id });
     const ct = castTime(u, spell);
     if (ct > 0) {
-      u.casting = { spell, target: target.id, until: now + ct, start: now, ...(back ? { back } : {}) };
+      u.casting = { spell, target: target.id, until: now + ct, start: now, full: ct, ...(back ? { back } : {}) };
       this.rec('cast', u.id, target.id, spell.id, spell.school);
       this.sched(now + ct, 'castEnd', u, { n: now + ct, spell });
       this.noteCast(u);
@@ -1139,7 +1140,7 @@ class FightImpl implements Fight {
     }
     this.rec('cast', u.id, target.id, spell.id, spell.school);
     if (spell.channelMs && spell.channelMs > 0) {
-      u.casting = { spell, target: target.id, until: now + spell.channelMs, start: now, channel: true };
+      u.casting = { spell, target: target.id, until: now + spell.channelMs, start: now, full: spell.channelMs, channel: true };
       this.sched(now + spell.channelMs, 'castEnd', u, { n: now + spell.channelMs, spell });
     }
     this.resolve(u, spell, target, 0);
@@ -1152,6 +1153,8 @@ class FightImpl implements Fight {
     const c = u.casting;
     if (!c || c.spell !== e.spell || c.until !== e.n) return;
     u.casting = null;
+    // A channel the hits cut short ends before its auras do: they come off now.
+    if (c.channel && c.until < c.start + c.full) this.dropChannel(u, c);
     if (!this.acts(u)) return;
     if (!c.channel) {
       let target = this.units.get(c.target) ?? null;
@@ -1177,14 +1180,37 @@ class FightImpl implements Fight {
     // A battle rez lost on the way: the druid's form comes back, and nothing was spent but the mana (the cooldown starts when it lands).
     if (c.back) this.shift(u, c.back);
     if ((isRez(c.spell) || isStone(c.spell)) && c.spell.category) u.catCds.delete(c.spell.category);
-    if (c.channel) {
-      for (const t of this.units.values()) {
-        for (let i = t.auras.length - 1; i >= 0; i--) {
-          const a = t.auras[i];
-          if (a.by === u.id && a.spell === c.spell) this.unaura(t, a);
-        }
+    if (c.channel) this.dropChannel(u, c);
+  }
+
+  /**
+   * A channel's auras come off every unit that still holds one. On a channel the hits cut short, a tick due at its new end is played
+   * first; a whole channel plays none here (an unshortened one cancelled on its last instant loses that tick, as before pushback).
+   */
+  private dropChannel(u: Unit, c: NonNullable<Unit['casting']>): void {
+    const lastTick = this.now === c.until && c.until < c.start + c.full;
+    for (const t of this.units.values()) {
+      for (let i = t.auras.length - 1; i >= 0; i--) {
+        const a = t.auras[i];
+        if (!a || a.by !== u.id || a.spell !== c.spell) continue;
+        if (lastTick && a.nextTick === this.now) this.onAuraTick({ at: this.now, seq: 0, kind: 'auraTick', unit: t, aura: a });
+        if (t.auras.includes(a)) this.unaura(t, a);
       }
     }
+  }
+
+  /** A hit taken while casting (pushback.ts): the cast ends later, never further off than its full time; a channel ends sooner. */
+  private pushback(u: Unit): void {
+    const c = u.casting;
+    if (!c) return;
+    const resist = pushbackResist(u, c.spell);
+    const until = c.channel
+      ? Math.max(this.now, c.until - channelCutMs(c.spell, resist))
+      : Math.min(c.until + castDelayMs(resist), this.now + c.full);
+    if (c.channel ? until >= c.until : until <= c.until) return;
+    c.until = until;
+    // The `castEnd` already queued no longer matches `until` and is dropped (onCastEnd).
+    this.sched(until, 'castEnd', u, { n: until, spell: c.spell });
   }
 
   /* ---------- creature spells ---------- */
@@ -1255,13 +1281,13 @@ class FightImpl implements Fight {
     const ct = free ? 0 : castTime(u, spell);
     this.rec('cast', u.id, target.id, spell.id, spell.school);
     if (ct > 0) {
-      u.casting = { spell, target: target.id, until: this.now + ct, start: this.now };
+      u.casting = { spell, target: target.id, until: this.now + ct, start: this.now, full: ct };
       this.sched(this.now + ct, 'castEnd', u, { n: this.now + ct, spell });
       this.noteCast(u);
       return;
     }
     if (spell.channelMs && spell.channelMs > 0) {
-      u.casting = { spell, target: target.id, until: this.now + spell.channelMs, start: this.now, channel: true };
+      u.casting = { spell, target: target.id, until: this.now + spell.channelMs, start: this.now, full: spell.channelMs, channel: true };
       this.sched(this.now + spell.channelMs, 'castEnd', u, { n: this.now + spell.channelMs, spell });
       this.noteCast(u);
     }
@@ -1291,7 +1317,7 @@ class FightImpl implements Fight {
     const ct = castTime(u, spell);
     this.rec('cast', u.id, target.id, spell.id, spell.school);
     if (ct > 0) {
-      u.casting = { spell, target: target.id, until: this.now + ct, start: this.now };
+      u.casting = { spell, target: target.id, until: this.now + ct, start: this.now, full: ct };
       this.sched(this.now + ct, 'castEnd', u, { n: this.now + ct, spell });
     } else this.resolve(u, spell, target, 0);
   }
@@ -1515,6 +1541,7 @@ class FightImpl implements Fight {
       if (through > 0) {
         to.struck = true;
         this.breakOnDamage(to);
+        if (kind !== 'periodic' && to.casting && pushable(to) && !to.casting.spell.steady) this.pushback(to);
       }
       if (total >= 1 && to.kind !== 'totem') this.onBlow?.(by, to);
       if (this.stones.length) this.useStones(to, school);

@@ -37,7 +37,20 @@ export const ROAD_STAGING: Record<(typeof ROAD_TIPS)[number], Staging> = {
     stage: (page) => until(page, () => !!document.querySelector('#tracker .tkq') && [...document.querySelectorAll('#tracker .ob')].some((e) => (e.textContent ?? '').startsWith('Éloignement'))),
   },
   wGoal: fresh,
-  wQuest: { save: () => heroSave(), stage: (page) => until(page, () => (window as any).__ga.game.zone.log.length > 0 && document.getElementById('wGiver')!.hidden === true) },
+  // No « Sur la route » frame up either: it sits over the journal (its own countdown answers it while the game runs). The sim is
+  // frozen by the check itself: at ×8 a frame could open between the check and a freeze asked from outside.
+  wQuest: {
+    save: () => heroSave(),
+    stage: (page) =>
+      until(page, () => {
+        const ga = (window as any).__ga;
+        // (The frame too: it is redrawn a few times a second, so it outlives its answered moment for a moment.)
+        const framed = document.getElementById('roadMoment')?.hidden === false;
+        const ok = ga.game.zone.log.length > 0 && !ga.game.zone.moment && !framed && document.getElementById('wGiver')!.hidden === true;
+        if (ok) ga.setSpeed(0);
+        return ok;
+      }),
+  },
   // A rare put on the road right under the walk, the outing's clock moved back and the budget fresh, until the frame is up.
   moment: {
     save: tenth,
