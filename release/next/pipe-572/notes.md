@@ -9,3 +9,4 @@ Closes #572
 - `GHOST_REACH_PX` sits in `walk.ts` beside the other road timings.
 - The arena keeps its leavers: they walk on past the canvas’s right edge and are not dropped from the list, which only draws them off screen.
 - No effect stays held at the old spot once the fight is over: the first frame without a fight stops the held loops and the casters' precasts (`FxDirector.step`), and the one-shots play out. The « two red glows » were not identified; the death screenshots show none.
+- The road moment frame over the score board, fixed here too at first, is left to #588's rule (under every window and the veil), which landed first.
