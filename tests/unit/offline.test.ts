@@ -1030,19 +1030,18 @@ describe('the towns in the catch-up (issue #502)', () => {
       }
       return seen;
     };
-    // (Seed 13: with the retreat (#573) seed 11's two games leave on the trip from different places, so its length differs.)
-    const live = new Game({ seed: 13, content: CONTENT, save });
+    const live = new Game({ seed: 11, content: CONTENT, save });
     const liveNights = nights(live, (ms) => simulate(live, ms, OFFLINE_PILOT));
-    const away = new Game({ seed: 13, content: CONTENT, save });
-    const caught = beginCatchUp(away, 90 * 60_000, { minMs: 0 })!;
+    const away = new Game({ seed: 11, content: CONTENT, save });
+    // No dungeon queue, as the live game's pilot: a run in the finder moves the outings' ends, and the two games then leave on the trip
+    // from different places. Without it the catch-up plays the live game's own nights, its retreats (#573) included.
+    const caught = beginCatchUp(away, 90 * 60_000, { minMs: 0, dungeonShare: 0 })!;
     expect(caught).not.toBeNull();
     const awayNights = nights(away, (ms) => void playCatchUp(caught, ms));
-    expect(liveNights.length).toBeGreaterThan(0);
+    // A trip's night (a training night) is among them.
     expect(liveNights.some((n) => !n.endsWith(':0'))).toBe(true);
-    // (The first trip's night of each: the same town, the same trip. The nights around it are not compared: the absence queues for its share of dungeons from the first tick,
-    // so the two games' outings end at different times, and since #499 what the walk meets parts them further: the away hero's first night is the trip, the live one's second.)
-    const trip = (ns: string[]): string | undefined => ns.find((n) => !n.endsWith(':0'));
-    expect(trip(awayNights)).toBeDefined();
-    expect(trip(awayNights)).toBe(trip(liveNights));
+    expect(awayNights).toEqual(liveNights);
+    expect(statOf(live, 'retreats')).toBeGreaterThan(0);
+    expect(statOf(away, 'retreats')).toBe(statOf(live, 'retreats'));
   });
 });

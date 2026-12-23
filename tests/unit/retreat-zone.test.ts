@@ -30,11 +30,12 @@ const LEVEL = 30;
 const ZONE = 'zone:33';
 
 /** A hero of a level in a fight against `n` plain monsters of it (`level`: theirs), before any blow. */
-function start(n: number, o: { cls?: ClassId; level?: number; mate?: boolean } = {}): { g: Game; f: ZoneFight; u: Unit } {
+function start(n: number, o: { cls?: ClassId; level?: number; mate?: boolean; mateCls?: ClassId } = {}): { g: Game; f: ZoneFight; u: Unit } {
   const cls = o.cls ?? 'Guerrier';
   const g = new Game({ content: CONTENT, seed: 573, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls }), level: LEVEL, zone: ZONE } });
   g.settings.invitePolicy = 'none';
   if (o.mate) g.group.push({ ...newMember(g, g.rng.zone, 'dps', true), name: 'Ami', gender: 'm', temp: true, questsLeft: 9, traits: [] });
+  if (o.mateCls) g.group[1].cls = o.mateCls;
   fightStart(g);
   const f = g.zone.fight!;
   // The pull's own monsters leave once ours are in: a fight with no foe is won.
@@ -134,6 +135,24 @@ describe('the call to retreat', () => {
     const lines = said(g);
     expect(lines).toContain('Tu bats en retraite !');
     expect(lines).toContain(`Frost Nova ralentit ${liveFoes(f)[0].name}.`);
+  });
+
+  it('says each slow once when two members break off with the combat log off', () => {
+    const { g, f, u } = start(1, { cls: 'Mage', mate: true, mateCls: 'Mage' });
+    const m = f.combat.party.find((p) => p.id === mateId(g.group[1]))!;
+    const foe = liveFoes(f)[0];
+    foe.hp = foe.stats.hpMax = 1e6;
+    u.gcdUntil = m.gcdUntil = 0;
+    setShare(m, 0.05);
+    at(g, f, 20);
+    at(g, f, 20 + reactMs(m));
+    const line = `Frost Nova ralentit ${foe.name}.`;
+    expect(said(g).filter((l) => l === line)).toHaveLength(1);
+    setShare(u, 0.05);
+    at(g, f, 20 + reactMs(m) + R.checkMs);
+    at(g, f, 20 + reactMs(m) + R.checkMs + reactMs(u));
+    expect(u.runUntil).toBeDefined();
+    expect(said(g).filter((l) => l === line)).toHaveLength(1);
   });
 
   it('is each member’s own: a mate leaves and the hero stays', () => {
