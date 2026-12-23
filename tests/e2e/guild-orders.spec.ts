@@ -95,15 +95,23 @@ test('guild crafters: professions on the roster, then orders from the trade wind
   await expect(rows).toHaveCount(3);
   await guild.locator(`.grow[data-gsel="${ALCH}"]`).click();
   const pane = guild.locator('.gpane');
-  await expect(pane).toContainText('Métiers');
-  await expect(pane).toContainText(`Alchimie ${SKILL}`);
-  await expect(pane).toContainText('Progresse vite');
+  // The « Métiers » block is on the « Profil » tab, behind « Profil complet ».
+  const profile = page.locator('#wInspect .iprolist');
+  const full = pane.locator('[data-inspect-tab="profile"]');
+  const closeProfile = () => page.locator('#wInspect [data-inspect-close]').last().click();
+  await full.click();
+  await expect(profile).toContainText('Métiers');
+  await expect(profile).toContainText(`Alchimie ${SKILL}`);
+  await expect(profile).toContainText('Progresse vite');
+  await closeProfile();
   await expect(pane.locator('[data-act="orderOpen"]')).toHaveText('Commander…');
   await shoot(page, 'guild-orders-guild-pane');
   await guild.locator(`.grow[data-gsel="${TRIAL}"]`).click();
   await expect(pane).toContainText('À l’essai');
-  await expect(pane).toContainText(`Alchimie ${SKILL}`);
-  await expect(pane).toContainText('Progresse lentement');
+  await full.click();
+  await expect(profile).toContainText(`Alchimie ${SKILL}`);
+  await expect(profile).toContainText('Progresse lentement');
+  await closeProfile();
   await pickDropdown(guild, '#gprof', 'alchemy');
   await expect(rows).toHaveCount(2);
   await expect(guild).toContainText('(1 masqués par le filtre)');
@@ -113,9 +121,11 @@ test('guild crafters: professions on the roster, then orders from the trade wind
   // « Recrutement »: a contact's block lists their professions and has no pace line.
   await guild.locator('[data-gtab="recruit"]').click();
   await guild.locator(`[data-rsel="${CONTACT}"]`).click();
-  await expect(guild.locator('.gpane')).toContainText('Métiers');
-  await expect(guild.locator('.gpane')).toContainText('Alchimie');
-  await expect(guild.locator('.gpane')).not.toContainText('Progresse');
+  await full.click();
+  await expect(profile).toContainText('Métiers');
+  await expect(profile).toContainText('Alchimie');
+  await expect(profile).not.toContainText('Progresse');
+  await closeProfile();
   await shoot(page, 'guild-orders-contact');
   await closeOpen(page);
 

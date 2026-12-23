@@ -84,7 +84,7 @@ test('the guild window, Inspect and a stranger’s profile sit side by side, cle
   await expect(page.locator('#party .pf:not(.ppet)')).toHaveCount(2);
   await page.keyboard.press('o');
   await page.locator('#wGuild .grow').first().click();
-  await page.locator('#wGuild [data-inspect]').click();
+  await page.locator('#wGuild [data-inspect]:not([data-inspect-tab])').click();
   await page.locator('#party .pf:not(.ppet)').first().locator('.pfn').click({ button: 'right' });
   await page.locator('#unitMenu .umi', { hasText: 'Profil' }).click();
   await expect(page.locator('#wProfile')).toBeVisible();

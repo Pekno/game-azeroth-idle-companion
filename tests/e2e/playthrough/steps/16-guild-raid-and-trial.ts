@@ -59,8 +59,7 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   await expect(guildWin.locator('.ginfo')).toContainText('Prochain rang');
   // Nobody outside the guild is read: « ? » in the column and the pane, the claim in words.
   await expect(guildWin.locator('.grow .gl').filter({ hasText: /^\?$/ })).toHaveCount(3);
-  await expect(guildWin.locator('.gpane .pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
-  await expect(guildWin.locator('.gpane')).toContainText(/Dit d(e lui|’elle)-même : «/);
+  await expect(guildWin.locator('.gpane [data-inspect-tab="profile"]')).toHaveText('Profil complet');
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-recruit.png` });
   // The headers sort this tab (names A to Z, then reversed), the applicants staying first; the roster keeps its own order (step 15 left it by name, A to Z).
@@ -97,8 +96,7 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   if (!(await guildWin.locator('[data-rsel="Bramur"]').evaluate((e) => e.classList.contains('on')))) await guildWin.locator('[data-rsel="Bramur"]').click();
   const former = guildWin.locator('.gpane');
   await expect(former).toContainText('Ancien membre : rejeté à l’essai');
-  await expect(former).toContainText('Équipement');
-  await expect(former.locator('.pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
+  await expect(former.locator('[data-inspect-tab="profile"]')).toHaveText('Profil complet');
   await expect(former).toContainText('Verdict');
   await expect(guildWin.locator('[data-invite]')).toHaveText('Réinviter à l’essai');
   await expect(guildWin.locator('[data-forget]')).toHaveText('Oublier');
@@ -107,7 +105,7 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   await expect.poll(() => page.evaluate(() => (window as any).__ga.game.player.guild.former[0].note)).toBe('Lent mais sûr');
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-former.png` });
-  await guildWin.locator('[data-inspect]').click();
+  await guildWin.locator('[data-inspect]:not([data-inspect-tab])').click();
   await expect(page.locator('#wInspect .ftitle')).toHaveText('Bramur');
   await expect(page.locator('#wInspect .cmodel')).toContainText('Ancien membre');
   await page.locator('#wInspect [data-inspect-close]').click();
@@ -137,7 +135,6 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   await trialRow.click();
   const trialPane = guildWin.locator('.gpane');
   await expect(trialPane).toContainText('À l’essai');
-  await expect(trialPane).toContainText('Dit d’elle-même : «');
   await expect(trialPane.locator('.pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
   await expect(guildWin.locator('[data-kick]')).toHaveText('Rejeter');
   await expect(trialRow.locator('.gev')).toHaveCount(0);
@@ -152,7 +149,11 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   await expect(trialPane.locator('.pname .gev')).toHaveCount(1);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-evaluating.png` });
-  await expect(trialPane).toContainText('route 1,5 %/min · boss +10 % · raid +20 % · combat JcJ +10 %');
+  // The claim and the evaluation's rates are on the « Profil » tab.
+  await trialPane.locator('[data-inspect-tab="profile"]').click();
+  await expect(page.locator('#wInspect .iprolist')).toContainText('Dit d’elle-même : «');
+  await expect(page.locator('#wInspect .iprolist')).toContainText('route 1,5 %/min · boss +10 % · raid +20 % · combat JcJ +10 %');
+  await page.locator('#wInspect [data-inspect-close]').last().click();
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-trial.png` });
   // 70 % of knowledge: the word in the list, a range of 15 in the pane (the number only at 100).

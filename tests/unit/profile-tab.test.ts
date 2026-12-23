@@ -5,6 +5,7 @@ import { guildMate, newMember } from '../../src/sim/members.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import type { ContactSave, FormerSave, GuildMember, Mate, Role } from '../../src/sim/types.ts';
 import { masteryShown } from '../../src/ui/kit.ts';
+import { memberProfile } from '../../src/ui/profile.ts';
 import { profileBody, profileHead, profileSubject } from '../../src/ui/profile-tab.ts';
 import { CONTENT, game } from './helpers/content.ts';
 
@@ -128,6 +129,26 @@ describe('the body', () => {
       expect(html).not.toContain('<button');
       expect(html).not.toContain('<input');
       expect(html).not.toMatch(/ data-(?!pid=|tip=)[a-z]/);
+    }
+  });
+});
+
+describe('the guild’s pane', () => {
+  it('keeps the loyalty line and the mastery word, and leaves the rest to the tab', () => {
+    for (const insight of [10, 70, 100]) {
+      const { g } = world({ insight });
+      const m = g.member('Brogan')!;
+      const pane = memberProfile(g, m);
+      expect(pane).toContain('data-inspect-tab="profile"');
+      expect(pane).toContain(`<div class="pdim">Sous ${CONFIG.guild.leaveBelowLoyalty}, ils s’en vont.</div>`);
+      const word = `<span class="plab">Maîtrise JcE</span><b class="pword">${masteryShown(m, insight).text}</b>`;
+      expect(pane).toContain(word);
+      expect(pane).toContain(`Évaluation : ${insight >= 100 ? 'connue' : 'à l’arrêt'}`);
+      // The tab's row says the same word (a known one is a number beside its bar).
+      expect(body(g, 'Brogan')).toContain(`>${masteryShown(m, insight).text}</b>`);
+      expect(pane).not.toContain('Métiers');
+      expect(pane).not.toContain('Avec toi');
+      expect(pane).not.toContain('Étiquettes');
     }
   });
 });
