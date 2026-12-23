@@ -4,7 +4,12 @@ import type { CreatureDef } from '../../src/content/types.ts';
 import { castTime, creatureUnit, newFight, petRotation, petUnit, type Fight, type Unit } from '../../src/sim/combat/index.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Rng } from '../../src/sim/rng.ts';
-import { CONTENT } from './helpers/content.ts';
+import { Game } from '../../src/sim/game.ts';
+import { simulate } from '../../src/sim/headless.ts';
+import { catchUp } from '../../src/sim/offline.ts';
+import type { ClassId } from '../../src/sim/types.ts';
+import type { SaveV4 } from '../../src/save/schema.ts';
+import { CONTENT, trainedSave } from './helpers/content.ts';
 import { creatureNamed, dummy, fightOf, hero, mate, plainCreature, rankOf } from './helpers/combat.ts';
 
 /* The pull from range (issue #576): the puller of a party, the spell it opens with, and the monster waiting for it. */
@@ -162,6 +167,53 @@ describe('the pull: the monster waits for the opener', () => {
       expect(firstAct(f, 'pet')).toBeGreaterThanOrEqual(at);
       expect(firstAct(f, 'wolf')).toBeGreaterThanOrEqual(at + CONFIG.combat.closeMs);
       expect(f.log.filter((r) => r.by === 'hero' && r.t < at + CONFIG.combat.closeMs && melee.has(r.spell))).toEqual([]);
+    }
+  });
+});
+
+describe('the zone’s pulls ask for the opener', () => {
+  /** A solo level-10 hero of a class, ordinary fights ahead, stopped at the first one. */
+  const save = (cls: ClassId): SaveV4 => ({ ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls }), level: 10, spells: null });
+  const start = (s: SaveV4): Game => {
+    const g = new Game({ content: CONTENT, seed: 11, save: structuredClone(s) });
+    g.combat.logOn = true;
+    g.settings.invitePolicy = 'none';
+    g.zone.track = Array.from({ length: 400 }, () => ({ kind: 'fight' as const }));
+    return g;
+  };
+  const toFight = (g: Game): Fight => {
+    for (let i = 0; i < 30_000 && !g.zone.fight; i++) simulate(g, CONFIG.tickMs);
+    return g.zone.fight!.combat;
+  };
+
+  it('a mage’s first zone fight starts with his cast, the monster not yet in it', () => {
+    const f = toFight(start(save('Mage')));
+    expect(f.pulledAt === null || f.pulledAt > 0).toBe(true);
+    for (let i = 0; i < 500 && f.pulledAt === null; i++) f.advance(f.now + CONFIG.tickMs);
+    expect(f.pulledAt).toBeGreaterThan(0);
+    const first = f.log.find((r) => r.kind !== 'gain')!;
+    expect([first.kind, first.by, first.t]).toEqual(['cast', 'hero', 0]);
+  });
+
+  it('a warrior’s has no opener', () => {
+    expect(toFight(start(save('Guerrier'))).pulledAt).toBe(0);
+  });
+
+  it('the offline catch-up plays the same pulls', () => {
+    const g = start(save('Mage'));
+    const fights = new Set<Fight>();
+    const step = g.step.bind(g);
+    g.step = (ms: number) => {
+      step(ms);
+      if (g.zone.fight) fights.add(g.zone.fight.combat);
+    };
+    expect(catchUp(g, 10 * 60_000, { minMs: 0 })).not.toBeNull();
+    const done = [...fights].filter((f) => f.pulledAt !== null);
+    expect(done.length).toBeGreaterThan(0);
+    for (const f of done) {
+      expect(f.pulledAt).toBeGreaterThan(0);
+      const first = f.log.find((r) => r.kind !== 'gain')!;
+      expect([first.kind, first.by, first.t]).toEqual(['cast', 'hero', 0]);
     }
   });
 });

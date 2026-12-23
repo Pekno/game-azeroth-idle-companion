@@ -282,7 +282,8 @@ describe('a feared monster never runs forever', () => {
     for (let t = 0; t < ms; t += 500) {
       const c = g.zone.fight?.combat;
       // A solo hero never meets two monsters in the zone (a tank pulls two): a second one joins each new fight, as a reinforcement would.
-      if (c && !c.over && !seen.has(c)) { seen.add(c); c.addFoe(foe(`extra${c.foes.length}`, TIGER, { hp: [2000, 2000] })); }
+      // (The first one is made to last: her opener would kill it before a second decision, and Fear asks for two monsters up.)
+      if (c && !c.over && !seen.has(c)) { seen.add(c); c.foes[0].hp = c.foes[0].stats.hpMax = Math.max(c.foes[0].stats.hpMax, 2000); c.addFoe(foe(`extra${c.foes.length}`, TIGER, { hp: [2000, 2000] })); }
       simulate(g, 500, PILOT);
       const now = g.zone.fight?.combat;
       if (now && now.foes.some((x) => x.auras.some((a) => a.kind === 'fear'))) fears++;

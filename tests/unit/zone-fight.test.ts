@@ -202,8 +202,9 @@ describe('the fight is the engine’s', () => {
     const g = hero('Mage', 'gnome', 1, { equipment: {} });
     until(g, () => g.zone.phase === 'fight');
     const f = g.zone.fight!;
-    // The monsters one-shot the hero, who stands alone.
+    // The monsters one-shot the hero, who stands alone (and outlast his opener, which would kill them before their blow).
     f.combat.units.get('hero')!.hp = 1;
+    for (const u of f.combat.foes) u.hp = u.base.hpMax = u.stats.hpMax = 1e7;
     for (const id of f.foeIds) f.combat.units.get(id)!.base.damageDone.all = 1e5;
     for (const id of f.foeIds) f.combat.units.get(id)!.stats.damageDone.all = 1e5;
     until(g, () => g.zone.phase === 'dead');

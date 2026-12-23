@@ -592,6 +592,10 @@ describe('partial deaths in the zone', () => {
     }
   };
   const said = (re: RegExp) => log.lines.filter((l) => re.test(l));
+  /** The monsters live long enough to reach the group: the opener would kill them before the blow that fells a member. */
+  const outlast = (f: { combat: { foes: Array<{ hp: number; base: { hpMax: number }; stats: { hpMax: number } }> } }) => {
+    for (const u of f.combat.foes) u.hp = u.base.hpMax = u.stats.hpMax = 1e7;
+  };
   const reset = (g: Game) => {
     g.takeEvents();
     log.lines = [];
@@ -694,7 +698,8 @@ describe('partial deaths in the zone', () => {
       [['quitter'], 'tank', false, false], [['quitter'], 'tank', true, true], [['quitter', 'casual'], 'tank', true, false], [['quitter', 'loyal'], 'tank', true, false], [['quitter'], 'dps', true, false],
     ] as Array<[Trait[], Role, boolean, boolean]>) {
       // (A warrior: a partner mage casts Fireball from level 1 and would kill the monster before the blows that fell the group.)
-      const { g } = fightWith([[role, 'Fuyard', { traits, cls: 'Guerrier' }], ['heal', 'Lumina']]);
+      const { g, f } = fightWith([[role, 'Fuyard', { traits, cls: 'Guerrier' }], ['heal', 'Lumina']]);
+      outlast(f);
       vi.spyOn(g.rng.zone, 'chance').mockReturnValue(roll);
       reset(g);
       const m = g.group[1];
@@ -707,7 +712,8 @@ describe('partial deaths in the zone', () => {
   });
 
   it('a wipe: a tryharder leaves at its lever (once, the first whose roll succeeds), a casual one stays; the tag is learned', () => {
-    const { g } = fightWith([['dps', 'Presse', { traits: ['tryhard'] }], ['dps', 'Calme', { traits: ['tryhard', 'casual'] }]]);
+    const { g, f } = fightWith([['dps', 'Presse', { traits: ['tryhard'] }], ['dps', 'Calme', { traits: ['tryhard', 'casual'] }]]);
+    outlast(f);
     const chance = vi.spyOn(g.rng.zone, 'chance').mockReturnValue(true);
     reset(g);
     const [me, a, b] = g.group;
@@ -874,11 +880,15 @@ describe('partial deaths in the zone', () => {
   });
 
   it('a living healer partner raises the fallen hero first, after one cast', () => {
-    const { g } = fightWith([['heal', 'Soigneur'], ['dps', 'Flèchevive']]);
+    const { g, f } = fightWith([['heal', 'Soigneur'], ['dps', 'Flèchevive']]);
+    outlast(f);
     reset(g);
     const [me, , dps] = g.group;
     fell(g, me);
     fell(g, dps);
+    play(g, () => me.hp <= 0 && dps.hp <= 0);
+    // (Both down: the monsters may die now, and the healer raise them.)
+    for (const u of f.combat.foes) u.hp = 1;
     play(g, () => g.zone.phase === 'fallen');
     expect(heroGhost(g)).toBe(false);
     let ticks = 0;

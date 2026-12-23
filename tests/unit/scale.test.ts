@@ -276,7 +276,7 @@ function realBlows(cls: string, level: number): { hits: number[]; taken: number[
   const hits: number[] = [];
   const taken: number[] = [];
   let seq = g.combat.seq;
-  for (let n = 0; n < 400_000 && hits.length < 25; n++) {
+  for (let n = 0; n < 400_000 && (hits.length < 25 || !taken.length); n++) {
     g.step();
     for (const r of recordsSince(g.combat, seq)) {
       if ((r.kind !== 'hit' && r.kind !== 'crit') || !r.amount) continue;
