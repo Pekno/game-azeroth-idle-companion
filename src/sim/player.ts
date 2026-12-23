@@ -11,7 +11,7 @@ import { bagUp, isBag, wearBag } from './bags.ts';
 import { mantleOf } from './enchant.ts';
 import type { Game } from './game.ts';
 import { classRoles, mateLook, raceById, soloStyle, startOutfit, type HeroChoice } from './hero.ts';
-import { bestSlot, canWear, fillsSlot, fitSlots, gearScore, isCosmetic, isUpgrade, valueFit, wants, wearLevel } from './items.ts';
+import { armorRank, bestSlot, canWear, fillsSlot, fitSlots, gearScore, isCosmetic, isUpgrade, valueFit, wants, wearLevel } from './items.ts';
 import { dressed, heroShown, memberGear, peekGear, refreshGs, wearIfBetter } from './mate-gear.ts';
 import { inFight } from './potion.ts';
 import { bagRoom, bestTier, betterPotion, stackPotion, tierAt } from './road.ts';
@@ -899,7 +899,8 @@ export function equip(g: Game, it: Item, silent = false, into?: SlotKey): boolea
   const at = bestSlot(p, it, g.content);
   if (!at) {
     const from = wearLevel(it, g.content, p.cls, p.talents);
-    const armor = it.type?.toLowerCase();
+    // A weapon carries a type too (`Épée`): only an armor type is worn.
+    const armor = armorRank(it.type) >= 0 ? it.type!.toLowerCase() : null;
     g.say(
       from === null
         ? 'Ta classe ne peut pas utiliser cet objet.'
