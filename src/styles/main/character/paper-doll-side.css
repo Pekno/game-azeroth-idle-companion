@@ -1,5 +1,5 @@
 /* Beside the paper doll, in the dialog's border (ui/character.ts): the Dungeon Set (« Tenue de donjon », ui/wishlist.ts
-   setBlock, from 60) with the wishlist's stars, then the reputations, the mount and the rares' collection. */
+   setBlock, from 60) with the wishlist's stars. */
 .cset{margin-top:8px;padding-top:6px;border-top:1px solid #2a3142;font-size:12px;line-height:1.3}
 .cset.none{color:var(--muted)}
 .cset .csh{display:block;margin-bottom:4px;color:#ffd100;font-size:13px}
@@ -14,13 +14,14 @@
 .csp.own .css{color:#5fbf5a}
 .csp:not(.own) .csi{filter:grayscale(.85) brightness(.75)}
 .cset .csf{margin-top:4px;font-size:11px;color:var(--muted)}
-/* the reputations with the zones' factions, and the mount: laid out like the Dungeon Set's block */
-.creps{margin-top:8px;padding-top:6px;border-top:1px solid #2a3142;font-size:12px;line-height:1.3}
+/* the reputations with the zones' factions, and the mount: the frame's third tab, a dark panel over the paper doll as the honor's */
+.crepp{position:absolute;box-sizing:border-box;padding:8px 10px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#5a4a2a transparent;background:rgba(5,5,7,.98);text-shadow:0 1px 0 #000}
+.creps{font-size:12px;line-height:1.3}
 .creps .csh,.ccomb .csh,.ccons .csh{display:block;margin-bottom:4px;color:#ffd100;font-size:13px}
 .creps .csf,.ccons .csf{margin-top:4px;font-size:11px;color:var(--muted)}
-.csidep .creps,.csidep .ccomb,.csidep .ccons{margin-top:8px;padding:6px 8px;font-size:12px;line-height:1.3;border:var(--dlg-in) solid transparent;border-image:var(--dlg) var(--dlg-sl) / var(--dlg-w) round;background:rgba(5,5,7,.96) padding-box;image-rendering:pixelated;text-shadow:0 1px 0 #000}
-/* before 60, no Dungeon Set above: the reputations open the panel */
-.csidep .creps:first-child,.csidep .ccomb:first-child,.csidep .ccons:first-child{margin-top:0}
+.csidep .ccomb,.csidep .ccons{margin-top:8px;padding:6px 8px;font-size:12px;line-height:1.3;border:var(--dlg-in) solid transparent;border-image:var(--dlg) var(--dlg-sl) / var(--dlg-w) round;background:rgba(5,5,7,.96) padding-box;image-rendering:pixelated;text-shadow:0 1px 0 #000}
+/* the panel's first block sits at its top */
+.csidep .ccomb:first-child,.csidep .ccons:first-child{margin-top:0}
 .crep{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:6px;min-height:28px}
 .crep .cri{display:flex;line-height:0}
 .crep .crm{display:flex;flex-direction:column;min-width:0;line-height:1.2}

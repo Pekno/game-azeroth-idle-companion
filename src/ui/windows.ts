@@ -44,7 +44,7 @@ import type { CraftId } from '../content/types.ts';
 import { hideTip, placeTip, showTip } from './tooltip.ts';
 import { winShown, winWhy } from './unlocks.ts';
 import { nextSort } from './sort.ts';
-import type { AdvTab, App, GuildSortCol, RecruitSortCol, WinId } from './types.ts';
+import type { AdvTab, App, CharTab, GuildSortCol, RecruitSortCol, WinId } from './types.ts';
 import { bindGoal, goalWin, openGoal } from './goal.ts';
 import type { GoalContext } from './goal-model.ts';
 import { bindMap, MAP_K, mapFramed, pickZone, resetMapView } from './worldmap.ts';
@@ -729,7 +729,7 @@ export function bindWindowClicks(app: App): void {
     }
     const ct = target.closest<HTMLElement>('[data-ctab]');
     if (ct) {
-      app.ui.charTab = ct.dataset.ctab === 'honor' ? 'honor' : 'doll';
+      app.ui.charTab = (ct.dataset.ctab ?? 'doll') as CharTab;
       renderWin(app, 'wChar');
       return;
     }

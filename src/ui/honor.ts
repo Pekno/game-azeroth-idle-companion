@@ -5,8 +5,9 @@ import { heroSide } from '../sim/loot-conditions.ts';
 import { statOf } from '../sim/stats.ts';
 import { thousands } from '../sim/text.ts';
 import type { Player } from '../sim/types.ts';
+import type { Rect } from '../assets/types.ts';
 import type { Art } from '../assets/index.ts';
-import { artImg, at, esc, FRAME_K } from './kit.ts';
+import { artImg, at, esc } from './kit.ts';
 import { thisWeek } from './raid.ts';
 import type { App } from './types.ts';
 
@@ -108,30 +109,29 @@ export function honorRows(player: Pick<Player, 'honor'>, side: Side, weekId: str
 
 const cell = (r: HonorRow): string => `<div class="cs"${r.tip ? ` data-ctip="${esc(r.tip)}"` : ''}><span>${esc(r.label)}</span><b>${esc(r.value)}</b></div>`;
 
-/** The honor panel over the paper doll's area of the frame `f`: from the slot columns' outer edges, under the level line down to the weapons' row. */
-export function honorPanel(app: App, f: Art): string {
-  const g = app.game;
-  const p = g.player;
+/** The paper doll's area of the frame `f`: from the slot columns' outer edges, under the level line down to the weapons' row. */
+export function panelRect(f: Art): Rect {
   const A = f.areas;
   const left = A.head![0]!;
   const right = A.hands![0]! + A.hands![2]!;
   const top = A.level![1]! + A.level![3]!;
   const bottom = A.weapon![1]! + A.weapon![3]!;
+  return [left, top, right - left, bottom - top];
+}
+
+/** The honor panel over the paper doll's area of the frame `f`. */
+export function honorPanel(app: App, f: Art): string {
+  const g = app.game;
+  const p = g.player;
   const m = honorRows(p, heroSide(g), thisWeek(), Date.now(), statOf(g, 'honorKills'));
   const badgeId = `pvpRank:${m.rank}`;
   // The badge only when the client's picture is in the atlas: no stand-in, the slot collapses.
   const badge = m.rank > 0 && hasArt(badgeId) ? `<span class="hbadge">${artImg(art(badgeId), 'hbadgeimg')}</span>` : '';
   const sections = m.sections.map((s) => `<div class="hsec"><div class="csh">${esc(s.head)}</div>${s.rows.map(cell).join('')}</div>`).join('');
   return (
-    `<div class="chonor" style="${at([left, top, right - left, bottom - top])}">` +
+    `<div class="chonor" style="${at(panelRect(f))}">` +
     `<div class="hrank">${badge}<span class="hname">${esc(m.rankLine)}</span></div>` +
     `<div class="bar hbar"><i style="width:${Math.round(m.fill * 100)}%"></i><span>${esc(m.barLabel)}</span></div>` +
     `<div class="hnext">${esc(m.next)}</div>${sections}<div class="hreset">${esc(m.reset)}</div></div>`
   );
-}
-
-/** The tabs under the frame (« Personnage », « Honneur »). */
-export function charTabsBar(app: App, f: Art): string {
-  const t = (id: 'doll' | 'honor', label: string): string => `<button class="cat ftab${app.ui.charTab === id ? ' on' : ''}" data-ctab="${id}" role="tab" aria-selected="${app.ui.charTab === id}">${label}</button>`;
-  return `<div class="ftabs" role="tablist" style="top:${f.height * FRAME_K - 9}px">${t('doll', 'Personnage')}${t('honor', 'Honneur')}</div>`;
 }

@@ -201,13 +201,13 @@ export const HERO: Record<(typeof HERO_TIPS)[number], Lesson> = {
         },
         {
           lit: ['#wChar .cstats'],
-          text: 'Sous la poupée, les *statistiques* de ton héros. À droite de la fenêtre : ses chiffres de combat, ses réputations et ses élixirs. Passe sur un chiffre : il s’explique.',
+          text: 'Sous la poupée, les *statistiques* de ton héros. À droite de la fenêtre : ses chiffres de combat et ses élixirs. Passe sur un chiffre : il s’explique.',
           demo: { point: ['#wChar .cstats'] },
         },
         {
-          lit: ['#wChar .ftabs'],
-          text: 'L’onglet *Honneur* montre ton rang JcJ et ton honneur de la semaine ; « Personnage » te ramène à la poupée.',
-          demo: { point: ['#wChar .ftab[data-ctab="honor"]'] },
+          lit: ['#wChar .ptabs'],
+          text: 'L’onglet *Honneur* montre ton rang JcJ et ton honneur de la semaine, *Réputation* tes factions et ta monture ; « Personnage » te ramène à la poupée.',
+          demo: { point: ['#wChar .ptab[data-ctab="honor"]'] },
         },
       ],
     }),

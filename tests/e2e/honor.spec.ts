@@ -4,7 +4,8 @@ import { CONFIG } from '../../src/sim/config.ts';
 
 /*
  * The « Honneur » tab of the character window and the rank's title: a hero with his honor set through window.__ga (rank 4 mid-week, then
- * no rank at 9 kills, then rank 10), the rows' texts, no cell sticking out of its panel, the window's box the same on both tabs, the rank's
+ * no rank at 9 kills, then rank 10), the rows' texts, no cell sticking out of its panel, the window's box the same on the three tabs
+ * (the frame's own painted ones, the third the reputations), the rank's
  * badge beside its name (none without a rank), a later `week` command's settle
  * line in the chat and « Semaine dernière », and the title on the hero's plate. Screenshots at 1152 and 1512 wide.
  */
@@ -57,7 +58,7 @@ for (const width of [1152, 1512]) {
     const win = page.locator('#wChar');
     await expect(win.locator('.csprite')).toBeVisible();
     const dollBox = await box(page);
-    await expect(win.locator('.ftabs [data-ctab="honor"]')).toBeVisible();
+    await expect(win.locator('.ptabs [data-ctab="honor"]')).toBeVisible();
     await win.locator('[data-ctab="honor"]').click();
     const panel = win.locator('.chonor');
     await expect(panel).toBeVisible();
@@ -100,6 +101,16 @@ for (const width of [1152, 1512]) {
     expect(await cellsFit(page)).toEqual([]);
     expect(await box(page)).toEqual(dollBox);
     await page.screenshot({ path: `${SHOTS}/42-honor-rank10-${width}.png` });
+
+    // The third painted tab: the reputations in the same place, nothing added to the window.
+    await win.locator('[data-ctab="reputation"]').click();
+    await expect(win.locator('.ptabs [data-ctab="reputation"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(win.locator('.crepp .creps')).toContainText('Réputations');
+    await expect(win.locator('.csidep .creps')).toHaveCount(0);
+    await expect(win.locator('.chonor')).toHaveCount(0);
+    await expect(win.locator('.ptab')).toHaveText(['Personnage', 'Honneur', 'Réputation']);
+    expect(await box(page)).toEqual(dollBox);
+    await page.screenshot({ path: `${SHOTS}/44-char-reputation-${width}.png` });
 
     // The doll again, the title in the frame's own title.
     await win.locator('[data-ctab="doll"]').click();
