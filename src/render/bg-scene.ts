@@ -176,6 +176,7 @@ export function bgFightIn(game: Game, fight: BgFight, scene: BgScene, c: Choreo)
       const u = fight.combat.units.get(id);
       return u ? { hp: u.alive ? u.hp : 0, max: u.stats.hpMax } : null;
     },
+    casting: (id) => fight.combat.units.get(id)?.casting ?? null,
     spell: (id) => spells[id],
     slotOf: (id) => {
       const l = spells[id]?.line;

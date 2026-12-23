@@ -13,7 +13,7 @@ import { HERO_ID } from '../sim/combat-party.ts';
 import type { Fight, Unit } from '../sim/combat/types.ts';
 import type { Mate } from '../sim/types.ts';
 import { emergencyView } from '../sim/hand.ts';
-import { isInstantFor } from '../sim/combat/spells.ts';
+import { castProgress, isInstantFor } from '../sim/combat/spells.ts';
 import { activePosture } from '../sim/posture.ts';
 import { bagRoom } from '../sim/road.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -189,28 +189,35 @@ export function barFrame(app: App): void {
 }
 
 /** The hero's last cast the bar showed, and the end that is held on screen after it (castEndOf): a flash (`done`) or a red « Interrompu » (`broken`). */
-let shown: { until: number; key: unknown } | null = null;
+let shown: { cast: ShownCast; until: number; key: unknown } | null = null;
 let ending: { kind: CastEnd; until: number } | null = null;
 const END_HOLD_MS = { done: 250, broken: 500 } as const;
+/** Until when (real time, ms) the bar flashes a step back: a hit delayed the cast or cut the channel. */
+let pushedUntil = 0;
+const PUSHED_MS = 200;
+
+type ShownCast = { spell: SpellDef | null; until: number; start: number; full?: number; channel?: boolean };
 
 /**
  * The cast bar: the hero's cast (its spell's French name, the fill from its start to its end), a channel drains instead of filling.
- * When the cast goes away (`key`: the fight or the zone cast it ran in, its clock `now`), the bar holds its end: full and flashing for
+ * A hit's pushback
+ * steps the fill back with a short flash. When the cast goes away (`key`: the fight or the zone cast it ran in, its clock `now`), the bar holds its end: full and flashing for
  * 250 ms at its end, red and « Interrompu » for 500 ms when it was cut short.
  */
-function castFrame(app: App, c: { spell: SpellDef | null; until: number; start: number; channel?: boolean } | null, now: number, key: unknown = null): void {
+function castFrame(app: App, c: ShownCast | null, now: number, key: unknown = null): void {
   const el = document.getElementById('castbar');
   if (!el) return;
   if (!c || c.until <= c.start) {
     const last = shown;
     shown = null;
     if (last) {
-      const kind = castEndOf(last, last.key === key && key !== null ? now : null);
+      // The cast itself, not the end last shown: a channel a hit cut short ends between two frames, and that is no interrupt.
+      const kind = castEndOf(last.cast, last.key === key && key !== null ? now : null);
       if (kind) ending = { kind, until: performance.now() + END_HOLD_MS[kind] };
     }
     if (ending && performance.now() < ending.until) {
       if (el.hidden) el.hidden = false;
-      el.classList.remove('channel');
+      el.classList.remove('channel', 'pushed');
       el.classList.toggle('done', ending.kind === 'done');
       el.classList.toggle('broken', ending.kind === 'broken');
       $('castf').style.width = '100%';
@@ -220,17 +227,20 @@ function castFrame(app: App, c: { spell: SpellDef | null; until: number; start: 
       return;
     }
     ending = null;
-    el.classList.remove('done', 'broken');
+    el.classList.remove('done', 'broken', 'pushed');
     if (!el.hidden) el.hidden = true;
     return;
   }
   ending = null;
-  shown = { until: c.until, key };
+  // The sim moves the end of the very cast it is running: only a hit does.
+  if (shown?.cast !== c) pushedUntil = 0;
+  else if (c.until !== shown.until) pushedUntil = performance.now() + PUSHED_MS;
+  shown = { cast: c, until: c.until, key };
   el.classList.remove('done', 'broken');
-  const p = Math.min(1, Math.max(0, (now - c.start) / (c.until - c.start)));
   if (el.hidden) el.hidden = false;
   el.classList.toggle('channel', !!c.channel);
-  $('castf').style.width = `${((c.channel ? 1 - p : p) * 100).toFixed(1)}%`;
+  el.classList.toggle('pushed', performance.now() < pushedUntil);
+  $('castf').style.width = `${(castProgress(c, now) * 100).toFixed(1)}%`;
   const tame = (key as { tame?: string } | null)?.tame;
   const name = c.spell ? spellName(app.game.content, c.spell) : `Apprivoiser ${tame ? (app.game.content.creatures[tame]?.name ?? '') : ''}`.trim();
   const t = $('castt');
