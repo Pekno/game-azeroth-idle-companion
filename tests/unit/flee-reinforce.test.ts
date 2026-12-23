@@ -284,6 +284,41 @@ describe('the scene: a fleer leaves the screen in escapeMs', () => {
   });
 });
 
+describe('the scene: a retreating member leaves by the left edge', () => {
+  it('goes from where it stood to past the left edge in exactly the run, at both view widths', async () => {
+    const { retreatShift, RETREAT_OUT_X } = await import('../../src/render/combat.ts');
+    const ms = CONFIG.zone.retreat.runMs;
+    for (const spot of [168, 250]) {
+      expect(retreatShift(spot, RETREAT_OUT_X, 0, ms)).toBe(spot);
+      expect(retreatShift(spot, RETREAT_OUT_X, ms / 2, ms)).toBeGreaterThan(0);
+      expect(retreatShift(spot, RETREAT_OUT_X, ms / 2, ms)).toBeLessThan(spot);
+      expect(retreatShift(spot, RETREAT_OUT_X, ms, ms)).toBeLessThan(0);
+      expect(retreatShift(spot, RETREAT_OUT_X, ms * 3, ms)).toBe(RETREAT_OUT_X);
+    }
+  });
+
+  it('reads the run from the fight’s units: under way, over once left, none otherwise, a pet with its owner', async () => {
+    const { retreatProgress } = await import('../../src/render/combat.ts');
+    const ms = CONFIG.zone.retreat.runMs;
+    const units = new Map<string, object>([
+      ['runs', { side: 'party', runUntil: 1000 + ms }],
+      ['stays', { side: 'party' }],
+      ['gone', { side: 'party', left: true }],
+      ['pet', { side: 'party', kind: 'pet', owner: 'runs' }],
+      ['foe', { side: 'foe' }],
+    ]);
+    const fight = { units } as unknown as Parameters<typeof retreatProgress>[0];
+    expect(retreatProgress(fight, 'runs', 1000)).toBe(0);
+    expect(retreatProgress(fight, 'runs', 1000 + ms / 2)).toBeCloseTo(0.5, 9);
+    expect(retreatProgress(fight, 'pet', 1000 + ms / 2)).toBeCloseTo(0.5, 9);
+    expect(retreatProgress(fight, 'runs', 1000 + ms * 2)).toBe(1);
+    expect(retreatProgress(fight, 'gone', 0)).toBe(1);
+    expect(retreatProgress(fight, 'stays', 1000)).toBe(-1);
+    expect(retreatProgress(fight, 'foe', 1000)).toBe(-1);
+    expect(retreatProgress(fight, 'nobody', 1000)).toBe(-1);
+  });
+});
+
 describe('the scene: an elite fight with reinforcements', () => {
   it('gives every foe a spot, the elite keeping the middle one', async () => {
     const { foeSpots } = await import('../../src/render/road-pack.ts');
