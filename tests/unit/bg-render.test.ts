@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { floraOf, initFloraInfo, initSheetTiming } from '../../src/assets/sheets.ts';
-import { BG_SCENE, allyPose, allySpots, bgFightIn, bgRoad, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
+import { BG_SCENE, allyPose, allySpots, bgFightIn, bgRoad, heroLies, heroStands, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
 import { Choreo } from '../../src/render/combat.ts';
 import { FxDirector } from '../../src/render/fx-director.ts';
 import { ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, setViewWidth } from '../../src/render/stage.ts';
@@ -187,6 +187,20 @@ describe('the hero’s own NPCs in his fight (Alterac Valley)', () => {
     }
     setViewWidth(384);
   }, 60000);
+});
+
+describe('a hero who falls in a match', () => {
+  it('lies where they were last drawn standing, and plays the fall from the first frame down', () => {
+    const me = {};
+    expect(heroLies(me, 100)).toBeUndefined();
+    heroStands(me, 210, 190);
+    heroStands(me, 244, 186);
+    expect(heroLies(me, 1000)).toEqual({ x: 244, feet: 186, since: 0 });
+    expect(heroLies(me, 1600)).toEqual({ x: 244, feet: 186, since: 600 });
+    // (Raised and fallen again: a new fall.)
+    heroStands(me, 90, 190);
+    expect(heroLies(me, 5000)).toEqual({ x: 90, feet: 190, since: 0 });
+  });
 });
 
 describe('the ground of a match', () => {

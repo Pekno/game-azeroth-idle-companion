@@ -13,10 +13,12 @@ const Q = '?seed=42';
 const hero = () => heroSave({ level: 10, zone: 'zone:14', settings: { autoTravel: true } });
 /** A night elf in Teldrassil: a dead one is a wisp. */
 const elf = () => heroSave({ level: 10, zone: 'zone:141', race: 'elfe-de-la-nuit', cls: 'Druide', gender: 'f', spells: null, settings: { autoTravel: true } });
+// (A melee hero, fighting at the monster's side and not in his slot: where he falls is where the body must stay, issue #572.)
+const melee = () => heroSave({ level: 10, zone: 'zone:14', cls: 'Guerrier', spells: null, settings: { autoTravel: true } });
 const phase = (page: Page) => page.evaluate(() => (window as any).__ga.game.zone.phase as string);
 
 /** Waits for a zone fight, then fells the hero in it (a hair of life, every foe on them: the sim's `fell` helper, in the page). */
-async function fell(page: Page, healer: boolean): Promise<void> {
+async function fell(page: Page, healer: boolean, inContact = false): Promise<void> {
   // The partner joins before the pull, so the fight gives her a unit.
   if (healer) {
     await page.evaluate(() => {
@@ -25,6 +27,8 @@ async function fell(page: Page, healer: boolean): Promise<void> {
     });
   }
   await expect.poll(() => phase(page), { timeout: 60_000, intervals: [20] }).toBe('fight');
+  // The run in to the monster's side takes under a second and a half of the fight.
+  if (inContact) await page.waitForFunction(() => (window as any).__ga.game.zone.fight?.t >= 1500, undefined, { timeout: 60_000, polling: 'raf' });
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const me = g.group[0];
@@ -48,10 +52,10 @@ async function fell(page: Page, healer: boolean): Promise<void> {
 test('a zone wipe opens the release popup and its recap, the button sends the ghost', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = watchErrors(page);
-  await boot(page, { 'groupe-aleatoire-v4': hero() }, Q);
+  await boot(page, { 'groupe-aleatoire-v4': melee() }, Q);
   await inZone(page);
   await setSpeed(page, 1);
-  await fell(page, false);
+  await fell(page, false, true);
   // The death itself (issue #572): the body where he stood, the monsters walking off to the right. The sim is frozen at least 900 game ms
   // after the screen leaves them on the road (they set off at 600 ms), in the page, so no round trip lets them leave the view.
   await page.waitForFunction(() => {

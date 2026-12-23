@@ -222,6 +222,22 @@ function roadOf(match: object, time: number, walking: boolean): number {
   return r.px;
 }
 
+/** Where the hero was last drawn standing in a match, and since when (game ms) they have been drawn down (view state only). */
+const HERO_SPOTS = new WeakMap<object, { x: number; feet: number; fellAt: number }>();
+
+/** The hero's spot on a frame that draws them standing. */
+export function heroStands(me: object, x: number, feet: number): void {
+  HERO_SPOTS.set(me, { x, feet, fellAt: -1 });
+}
+
+/** Where a hero who fell lies, and for how long they have been drawn down: their fall takes the fight's scene with it, not their spot. */
+export function heroLies(me: object, time: number): { x: number; feet: number; since: number } | undefined {
+  const s = HERO_SPOTS.get(me);
+  if (!s) return undefined;
+  if (s.fellAt < 0) s.fellAt = time;
+  return { x: s.x, feet: s.feet, since: time - s.fellAt };
+}
+
 /** The enemy NPCs, as the arena draws a monster: they strike, flash when struck, fall, the one in front named for the target frame. */
 function drawNpcs(g: Ctx2D, game: Game, fight: BgFight, scene: BgScene, frame: NonNullable<ReturnType<Choreo['step']>>, now: number, list: Array<{ feet: number; draw: () => void }>, plates: ZoneView['plates']): void {
   const npcs = bgNpcFoes(game, fight, scene);
@@ -314,6 +330,8 @@ export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   let party: Fighter[];
   let frame = null as ReturnType<Choreo['step']> | null;
   let fin: FightIn | null = null;
+  const dead = !h.scene && h.me.state === 'dead';
+  const lain = dead ? heroLies(h.me, game.time) : undefined;
   if (h.scene && h.fight) {
     ({ fin, party } = bgFightIn(game, h.fight, h.scene, v.choreo));
     frame = v.choreo.step(fin);
@@ -322,20 +340,21 @@ export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   } else {
     // Alone: the hero's own Mate (the group stays what it was on the road), in the front slot.
     const me = game.group.find((m) => m.me) ?? meMate(game, game.hero.role);
-    const [home, feet] = [ARENA_HOME[ALONE], FEET[ALONE]];
+    const [home, feet] = lain ? [lain.x, lain.feet] : [ARENA_HOME[ALONE], FEET[ALONE]];
     party = [{ mate: me, spec: fightSpec(game, me, false, me.role), home, feet, spells: [] }];
     v.choreo.idle();
   }
   v.fx.step(frame, party);
 
-  const dead = !h.scene && h.me.state === 'dead';
   const list: Array<{ feet: number; draw: () => void }> = [];
   for (const d of nearDrawables(zoneId, road)) list.push({ feet: d.feet, draw: () => d.draw(g) });
   party.forEach((p, k) => {
     const m = p.mate;
     const act = frame?.acts.get(m);
     const fallen = dead && m.me ? true : act?.pose === 'lying';
-    const x = Math.round(fallen ? p.home : (act?.x ?? p.home));
+    // (The fallen lie where they fell: the choreography keeps them there.)
+    const x = Math.round(act?.x ?? p.home);
+    if (m.me && !fallen) heroStands(h.me, x, p.feet);
     const hidden = !fallen && !!frame && memberHidden(game, m) && !frame.seen?.has(m);
     const sheep = !fallen && act?.morph !== undefined ? { display: act.morph } : null;
     // A druid keeps their beast's form out of a fight too, as on the road.
@@ -343,7 +362,8 @@ export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     let pose: Pose = fallen ? 'lying' : (act?.pose ?? 'ready');
     // Out of a fight: walking along the ground, or standing (the preparation, a wait at a base).
     if (!act && !fallen) pose = walking ? 'walk' : 'idle';
-    const down = act?.pose === 'lying' ? act : undefined;
+    // (Out of a fight, a hero who just fell still plays the fall.)
+    const down = act?.pose === 'lying' ? act : m.me && lain ? { pose: 'lying' as const, frame: 0, x, tint: 'none' as const, since: lain.since } : undefined;
     const fr = fallen ? (form ? formDeadFrame(form, down) : down ? actFrame(p.spec, down) : LYING_HELD)
       : !act ? (walking ? (form ? frameByDistance(road, monsterClip(form.display, 'walk').px || STRIDE_PX, k) : frameByDistance(road, strideOf(p.spec.sheet), k, POSE_FRAMES.walk)) : 0)
         : (m.pet || sheep) && form ? petFrame(form, act, now, k) : form ? formFrame(form, act, act.frame ?? 0) : actFrame(p.spec, act);
@@ -351,7 +371,7 @@ export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     const worn: Tint = act?.tint ?? 'none';
     const tint: Tint = veil?.shadow && worn === 'none' ? 'shadow' : worn;
     if (m.me && !fallen) v.fx.levelUp(v.ding, x, p.feet);
-    if (fallen && frame?.rezzing.includes(m)) v.fx.rez(m.name, p.home, p.feet);
+    if (fallen && frame?.rezzing.includes(m)) v.fx.rez(m.name, x, p.feet);
     list.push({
       feet: p.feet,
       draw: () => {
