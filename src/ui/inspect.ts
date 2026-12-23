@@ -19,7 +19,7 @@ import type { ClassId, Gear, Gender, Role, Trait } from '../sim/types.ts';
 import type { Art } from '../assets/index.ts';
 import type { TalentTab } from '../content/types.ts';
 import { DOLL_SLOTS } from '../sim/types.ts';
-import { dollSlot } from './character.ts';
+import { dollSlot, paintedTabs } from './character.ts';
 import { contactMate } from './profile.ts';
 import { groupOf, profileBody, profileHead, profileSubject, type ProfileSubject } from './profile-tab.ts';
 import { traitTags } from './overlays.ts';
@@ -36,7 +36,8 @@ import { contentItem } from './wishlist.ts';
  * The inspect window: the client's Inspect, a read-only paper doll of someone the hero meets: a teammate in the zone, a
  * dungeon or a raid, a guild member (a recruit before the charter). It is the character window's frame (ui/character.ts) with their face, their
  * name, their class and level, their real items on the slots (their tooltips), their sprite, and their sheet: the five
- * stats, life, power, armor, damage, gear score and average item level. It offers nothing the hero's own window does (no
+ * stats, life, power, armor, damage, gear score and average item level. Its tabs sit on the three painted tabs of that frame
+ * (the Talents and Profil pages, on other frames, keep buttons under theirs). It offers nothing the hero's own window does (no
  * equip, no respec, no drag, no Dungeon Set, reputations or mount). Its third tab, « Profil », is their whole profile (ui/profile-tab.ts) on the client's
  * « looking for more » frame. It sends no command: it only reads the game, and reads
  * a person's gear without making it (sim/mate-gear.ts peekGear), so looking at someone never changes a fight or a replay.
@@ -169,14 +170,21 @@ function inspectFramed(app: App, p: Person, build: Build): string {
     slots +
     `<div class="cmodel" style="${at(A.model)}"><div class="xtitle">${p.guild ? `<div style="color:${p.guildOwn ? '#40fb40' : '#fff'}">${esc(`<${p.guild}>`)}</div>` : ''}${p.tag ? `<div style="color:#ffd100">${esc(p.tag)}</div>` : ''}${p.known.length ? `<div class="ctags">${traitTags(g, p.known)}</div>` : ''}<div class="csrole">${im(RL[p.role].ic, 11)} ${esc([RL[p.role].n, buildLine(build)].filter(Boolean).join(' · '))}</div></div>${img}</div>` +
     `<div class="cstats" style="${at(A.stats)}">${sheetBlock(g, p, who)}</div>` +
-    tabsBar(g, p, f)
+    paintedTabs('itab', tabList(g, p), page)
   );
 }
 
-/** The tabs under the frame, drawn as the other windows' (ui/talents.ts): « Personnage », « Talents » and, for someone with a profile, « Profil ». */
+/** The window's tabs: « Personnage », « Talents » and, for someone with a profile, « Profil ». */
+function tabList(g: Game, p: Person): Array<readonly [id: NonNullable<typeof page>, label: string]> {
+  const tabs: Array<readonly [NonNullable<typeof page>, string]> = [['doll', 'Personnage'], ['talents', 'Talents']];
+  if (profileSubject(g, p.name)) tabs.push(['profile', 'Profil']);
+  return tabs;
+}
+
+/** The talent and the finder's frames' tabs under them, drawn as the other windows' (ui/talents.ts): charFrame paints its own. */
 function tabsBar(g: Game, p: Person, f: Art): string {
   const t = (id: typeof page, label: string): string => `<button class="cat ftab${page === id ? ' on' : ''}" data-itab="${id}" role="tab" aria-selected="${page === id}">${label}</button>`;
-  return `<div class="ftabs" role="tablist" style="top:${f.height * FRAME_K - 9}px">${t('doll', 'Personnage')}${t('talents', 'Talents')}${profileSubject(g, p.name) ? t('profile', 'Profil') : ''}</div>`;
+  return `<div class="ftabs" role="tablist" style="top:${f.height * FRAME_K - 9}px">${tabList(g, p).map(([id, label]) => t(id, label)).join('')}</div>`;
 }
 
 /** The tree shown in the Talents tab: the one picked, else the one with the most points. */

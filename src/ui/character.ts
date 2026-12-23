@@ -31,12 +31,13 @@ import { gameSet, gameWish, setOf } from '../sim/sets.ts';
 import type { Item } from '../sim/types.ts';
 import { racialRows } from './racial-rows.ts';
 import { setBlock } from './wishlist.ts';
-import { charTabsBar, honorPanel } from './honor.ts';
+import { honorPanel, panelRect } from './honor.ts';
 
 /*
  * The character window (C), on the client's paper doll frame: the hero's face in the ring, the name in the title bar
  * and the level line under it, 9 slots down the left side and 8 down the right (the shirt and the tabard wells included), the weapons' 3 below, the hero's sprite in the model's place and the numbers under it; beside the frame, in
- * the dialog's border, the Dungeon Set (from 60), the reputations, the mount and the rares' collection.
+ * the dialog's border, the combat numbers, the Dungeon Set (from 60) and the consumables. The buttons are the three tabs the frame's picture draws
+ * at its bottom: « Personnage » (the paper doll), « Honneur » (ui/honor.ts) and « Réputation » (the factions, the mount and the rares' collection).
  */
 
 const SOLO_LINE: Record<string, string> = { heal: 'tu te soignes entre deux coups', tank: 'tu encaisses mieux les coups', dps: 'tu abats les monstres plus vite' };
@@ -88,8 +89,7 @@ function collectionRows(g: Game): Array<{ z: ZoneDef; c: Collection }> {
 }
 
 /**
- * Beside the paper doll, the side panel has little height left under the Dungeon Set and the reputations: the
- * collection is one line at the reputations' foot (« Collection : <zone> 2/6 · zones complètes 2/38 »), each zone's
+ * The rares' collection is one line at the reputations' foot (« Collection : <zone> 2/6 · zones complètes 2/38 »), each zone's
  * count in its tooltip.
  */
 function collectionLine(g: Game): string {
@@ -240,6 +240,27 @@ const setCls = (g: Game, it: Item): string => {
   return it.id && gameWish(g).extras.some((x) => x.item === it.id) ? ' set wx' : '';
 };
 
+/* ---------- the frame's own bottom tabs ---------- */
+
+/** The three tabs charFrame's picture draws at its bottom, in frame units: the first is drawn a unit higher, open onto the body. */
+const PAINTED_TABS: readonly Rect[] = [[6, 434 / 3, 36, 9], [43, 437 / 3, 36, 8], [239 / 3, 437 / 3, 36, 8]];
+
+/** A button over each painted tab, from the left; `attr` names the data attribute its click is read by (the inspect window's « Profil » is the third, shown for someone with a profile). */
+export function paintedTabs(attr: 'ctab' | 'itab', tabs: ReadonlyArray<readonly [id: string, label: string]>, on: string): string {
+  const [first, , last] = PAINTED_TABS;
+  const box: Rect = [first![0], first![1], last![0] + last![2] - first![0], first![3]];
+  const buttons = tabs.map(([id, label], i) => {
+    const [x, y, w, h] = PAINTED_TABS[i]!;
+    return `<button class="ptab${id === on ? ' on' : ''}" data-${attr}="${id}" role="tab" aria-selected="${id === on}" style="${at([x - box[0], y - box[1], w, h])}">${label}</button>`;
+  });
+  return `<div class="ptabs" role="tablist" style="${at(box)}">${buttons.join('')}</div>`;
+}
+
+const charTabs = (app: App): string => paintedTabs('ctab', [['doll', 'Personnage'], ['honor', 'Honneur'], ['reputation', 'Réputation']], app.ui.charTab);
+
+/** « Réputation »: the factions' block over the paper doll's area, as the honor panel; its rows scroll when they run past it. */
+const reputationPanel = (g: Game, f: Art): string => `<div class="crepp qscroll" style="${at(panelRect(f))}">${factionsBlock(g, collectionLine(g))}</div>`;
+
 /* ---------- the game's paper doll ---------- */
 
 /**
@@ -288,10 +309,10 @@ export function charFramed(app: App, f: Art): string {
     frameTitle(A.title, esc(titled(heroSide(g), heroRank(p), p.name))) +
     frameClose('wChar', A.close) +
     `<div class="clevel" style="${at(A.level)}"><span style="color:${col}">${esc(g.hero.clsName)}</span>&nbsp;${esc(g.hero.raceName.toLowerCase())} de niveau ${p.level}</div>`;
-  // The Dungeon Set (from 60, `showsSet`) and the reputations beside the sheet, in the dialog's border: the frame has no room for them.
-  const side = `<div class="csidep" style="left:${f.width * FRAME_K + 8}px">${combatBlock(g)}${setBlock(g)}${factionsBlock(g, collectionLine(g))}${buffsBlock(g)}</div>`;
-  // « Honneur »: the honor panel in place of the slots, the model and the stats; the rest of the window stays as it is.
-  if (app.ui.charTab === 'honor') return head + honorPanel(app, f) + side + charTabsBar(app, f);
+  // The combat numbers, the Dungeon Set (from 60, `showsSet`) and the consumables beside the sheet, in the dialog's border: the frame has no room for them.
+  const side = `<div class="csidep" style="left:${f.width * FRAME_K + 8}px">${combatBlock(g)}${setBlock(g)}${buffsBlock(g)}</div>`;
+  // « Honneur » and « Réputation »: their panel in place of the slots, the model and the stats; the rest of the window stays as it is.
+  if (app.ui.charTab !== 'doll') return head + (app.ui.charTab === 'honor' ? honorPanel(app, f) : reputationPanel(g, f)) + side + charTabs(app);
   const slots = DOLL_SLOTS.map((k) => (k === 'tabard' && !p.equipment.tabard && p.tabard ? repTabardSlot(g, p.tabard, A[k], glow) : dollSlot(g, k, A[k], glow))).join('');
   // The hero as the scenes draw them, zoomed, where the game shows its model, over the racial's lines and the checkbox.
   const hero = actorSprite(heroSpec(g.content, p), 'idle', 0, { front: true }).c;
@@ -302,6 +323,6 @@ export function charFramed(app: App, f: Art): string {
     `<div class="cmodel" style="${at(A.model)}">${crestOf(g)}${titleLines(g)}${sprite}${racialsBlock(g)}${roleLine(g)}${autoEquip(g, true)}</div>` +
     `<div class="cstats" style="${at(A.stats)}">${statsBlock(g)}</div>` +
     side +
-    charTabsBar(app, f)
+    charTabs(app)
   );
 }
