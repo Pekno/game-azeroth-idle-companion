@@ -173,7 +173,7 @@ export function fightStart(g: Game): void {
   const roll = packRoll(g, r);
   // The quest's ambush is spent once the pack is rolled (packRoll reads it, and leaves it).
   if (task) task.ambush = false;
-  const { pick: mob, elite, mobs, obj, line, rareNode, label, inc, who, level, rank, party, units, pack, levels } = roll;
+  const { pick: mob, elite, mobs, obj, line, rareNode, label, inc, who, level, rank, ambush, party, units, pack, levels } = roll;
   // A pro or a carry in the group (a carry lifts the party: CONFIG.combat.mods; a pro is found out on their first fight, a carry on arrival).
   for (const m of g.group.filter((m) => m.traits.includes('pro'))) know(g, m, 'pro');
   if (inc === 'leeroy') {
@@ -203,6 +203,8 @@ export function fightStart(g: Game): void {
     rng: r.fork(),
     party,
     foes,
+    // The pull from range (combat/opener.ts): not on monsters already fighting (an ambush, a pack that falls on the group, an escort's or a gathering's).
+    opener: !ambush && !pack && obj !== 'escort' && obj !== 'gather',
     log: g.combat.logOn,
     logMax: CONFIG.combat.logMax,
     potion: potionPocket(g),

@@ -22,6 +22,8 @@ function wiped(seed = 5): Game {
     if (i > 20000) throw new Error('no fight');
     g.step();
   }
+  // (The monsters outlast the opener, which would kill one before its blow.)
+  for (const u of g.zone.fight!.combat.foes) u.hp = u.base.hpMax = u.stats.hpMax = 1e7;
   hurt(g, g.group[0], 0.001);
   for (let i = 0; !mourning(g); i++) {
     if (i > 5000) throw new Error(`no mourn (${g.zone.phase})`);

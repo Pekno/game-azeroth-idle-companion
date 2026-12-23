@@ -221,7 +221,9 @@ describe('a stone on its cooldown', () => {
     }
     // Cast first (ready), then the hour has not gone by: on foot.
     expect(ways).toEqual(['hearth', 'walk', 'walk']);
-    // Within the hour (Classic's cooldown) it is ready again.
+    // Within the hour (Classic's cooldown) it is ready again. (A track too long to end meanwhile: an outing that ended by itself once the stone is ready would cast it again.)
+    g.zone.track = Array.from({ length: 5000 }, () => ({ kind: 'fight' as const }));
+    g.zone.outing = 0;
     for (let t = 0; hearthLeftMs(g) > 0; t += 1000) {
       expect(t).toBeLessThanOrEqual(COOLDOWN);
       g.step(1000);
