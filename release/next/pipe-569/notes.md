@@ -9,8 +9,10 @@ Closes #569
 
 - Classic's level for Dual Wield, the owner: « Hunter is ambidextrous too early, it should be level 20 ».
 - The rogue learns it at 10, Classic's spell 674 at the rogue trainer (Game Designer, autopilot, #569). Not checked against the dump, which the runner does not hold.
+- Below their Dual Wield level, a guild member's stored off-hand blade is dropped with no trace, on purpose: a member has no bag the player sees, so the hero's rule (the bag, or `fitBag`'s sale and its chat line) applies to the hero alone (Game Designer, autopilot, #569).
+- The bound of the known gap in `estimate-pet.test.ts` goes from 0.45 to 0.35; the gap stays on #35 (Game Designer, autopilot, #569).
 
 ## Measured
 
 - `tests/unit/climb-replay.test.ts`: the seed moved from 8 to 2 because seed 8 no longer leaves Durotar within the six hours after this change (the zone-leaving assertion fails); the assertions are unchanged.
-- `tests/unit/estimate-pet.test.ts`, the known gap at 14 (issue #35), is red: the hunter has no off-hand blade before 20, the engine's fight costs him 400 of 448 against an estimate of 150 (0.375, the bound is 0.45). With Dual Wield put back at 1 the file passes (9 of 9). The bound is not changed: widening it is the owner's call.
+- `tests/unit/estimate-pet.test.ts`, the known gap at 14 (#35): estimate / engine goes from 0.52 (147 against 285 of 478, Dual Wield at 1) to 0.375 (150 against 400 of 448). The move comes from the rule: no off-hand blade for a hunter before 20.

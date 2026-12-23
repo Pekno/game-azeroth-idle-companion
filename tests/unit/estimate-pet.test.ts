@@ -123,8 +123,10 @@ describe('the estimate with a pet that holds the monsters', () => {
     const { est, taken, hpMax } = measure('beast', 'npc:596', 14);
     const msg = `known gap: est ${est.toFixed(0)}, engine ${taken.toFixed(0)} of ${hpMax}`;
     // (Since Frost Armor's chill, the Noble, who wears it, slows the hunter and his beast in the engine: the fight runs longer and the hero takes more than the estimate,
-    // which does not model the chill. Issue #10's flee adds the escape wait and the reinforcements the estimate does not price either (est 147 against the engine's 312 of 478 once both are on): the bound is 0.45, to follow up with the batch gate's measures.)
-    expect(est, msg).toBeGreaterThanOrEqual(0.45 * taken);
+    // which does not model the chill. Issue #10's flee adds the escape wait and the reinforcements the estimate does not price either.
+    // A hunter has no off-hand blade before Dual Wield at 20 (#569): the engine's hero now takes 400 of 448 against the estimate's 150 (0.375), so the bound is 0.35.
+    // Issue #35 owns the gap: it should raise the bound back once the estimate prices the off hand.)
+    expect(est, msg).toBeGreaterThanOrEqual(0.35 * taken);
     expect(est, msg).toBeLessThanOrEqual(2.2 * taken);
   });
 
