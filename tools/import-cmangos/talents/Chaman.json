@@ -10,7 +10,6 @@
   "16268:0": {"name": "Parry", "fx": [{"k": "script", "id": "shaman.parry", "v": [1]}]},
   "16269": {"name": "Two-Handed Axes and Maces", "fx": [{"k": "wear", "kinds": ["axe", "mace"], "hand": "two"}]},
   "17485:0": {"name": "Ancestral Knowledge", "fx": [{"k": "script", "id": "shaman.ancestralKnowledge", "v": "e0"}]},
-  "29062:0": {"name": "Eye of the Storm", "none": "pushback", "why": "The proc gives Focused Casting, 100 % resistance to spell pushback, which the game does not model (a hit never delays a cast)."},
   "29192:0": {"name": "Improved Weapon Totems", "fx": [{"k": "mod", "op": "auraValue", "pct": true, "fam": 11, "mask": "8589934592", "v": "e0"}]},
   "29192:1": {"name": "Improved Weapon Totems", "fx": [{"k": "mod", "op": "allEffects", "pct": true, "fam": 11, "mask": "17179869184", "v": "e1"}]},
   "29206:0": {"name": "Healing Way", "fx": [{"k": "proc", "on": "cast", "chance": "e0", "spell": "e0.trigger", "fam": 11, "mask": "64"}]}

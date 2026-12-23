@@ -115,6 +115,8 @@ export const MOD_OPS: Readonly<Record<number, SpellModOp>> = {
   14: 'cost', 15: 'critDamage', 16: 'hit', 18: 'procChance', 22: 'dot', 24: 'coef',
   // SPELLMOD_MULTIPLE_VALUE: the spell's EffectMultipleValue, a percent (Improved Mana Shield's change to the mana a point of damage costs).
   27: 'multipleValue',
+  // SPELLMOD_NOT_LOSE_CASTING_TIME: how much less of a cast or channel a hit takes off (CONFIG.combat.pushback).
+  9: 'pushbackResist',
 };
 
 /**
@@ -208,6 +210,7 @@ export const AURA_MAP: Readonly<Record<number, AuraRule>> = {
   118: { kind: 'healingTakenPct', pct: true }, // MOD_HEALING_PCT
   136: { kind: 'healDonePct', pct: true }, // MOD_HEALING_DONE_PERCENT (Power Infusion)
   132: { kind: 'powMaxPct', pct: true }, // MOD_INCREASE_ENERGY_PERCENT (Arcane Mind: the maximum mana in percent)
+  149: { kind: 'pushbackResist', pct: true }, // REDUCE_PUSHBACK (Concentration Aura's kind, Focused Casting: a class spell only, a creature's stays unmodeled: `aura()`)
   123: { kind: 'spellPen' }, // MOD_TARGET_RESISTANCE (Arcane Subtlety: its points are negative, the resistance the target loses)
   179: { kind: 'critTaken', pct: true }, // MOD_ATTACKER_SPELL_CRIT_CHANCE (Winter's Chill: on the target, misc = the schools' mask)
   116: { kind: 'hpRegen' }, // MOD_REGEN_DURING_COMBAT
@@ -257,7 +260,7 @@ export const AURA_MAP: Readonly<Record<number, AuraRule>> = {
 };
 
 /** The auras of AURA_MAP that only a class spell plays: a creature's spell that holds one stays as it was before the map knew them (the part dropped and counted). */
-const CLASS_ONLY_AURAS: ReadonlySet<number> = new Set([28, 64, 74, 115]);
+const CLASS_ONLY_AURAS: ReadonlySet<number> = new Set([28, 64, 74, 115, 149]);
 
 /**
  * The AuraKind an aura plays as, from its map entry refined by its miscvalue: MOD_DAMAGE_DONE (13) is spell power over a magic
@@ -977,6 +980,10 @@ export class SpellParser {
       def.channelMs = duration.ms;
       def.castMs = 0;
     }
+    // Pushback: a cast whose InterruptFlags lack SPELL_INTERRUPT_FLAG_PUSH_BACK (0x02), a channel whose ChannelInterruptFlags lack
+    // CHANNEL_FLAG_DELAY (0x4000), never loses time to a hit. (A test's mini dump without the column says nothing: the spell is pushed back.)
+    const [flags, bit] = def.channelMs ? ['ChannelInterruptFlags', 0x4000] as const : ['InterruptFlags', 0x2] as const;
+    if ((def.channelMs || def.castMs > 0) && this.d.spells.has(flags) && (this.n(r, flags) & bit) === 0) def.steady = true;
     if (dodgedReactive) def.reactive = 'dodged';
     // CasterAuraState 1 (AURA_STATE_DEFENSE): usable after the caster dodged, parried or blocked (Revenge).
     else if (this.n(r, 'CasterAuraState') === 1) def.reactive = 'defended';

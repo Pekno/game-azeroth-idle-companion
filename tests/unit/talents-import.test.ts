@@ -4,7 +4,10 @@ import { assertClient } from '../../src/assets/client.ts';
 import { talentArrowId, talentBgId, talentBranchId, TALENT_ART_IDS, TALENT_BRANCHES, TALENT_ARROWS, TALENT_RANK_ID } from '../../src/assets/talents.ts';
 import type { SpellDef, TalentDef } from '../../src/content/types.ts';
 import { cutSlice, talentBackground, TALENT_BACKGROUND, compose } from '../../tools/lib/ui-spec.ts';
-import { readHandTables, type HandEntry } from '../../tools/import-cmangos/talents.ts';
+import { classifyEffects, readHandTables, type HandEntry } from '../../tools/import-cmangos/talents.ts';
+import { Cols } from '../../tools/import-cmangos/cols.ts';
+import { SpellParser, type SpellClient } from '../../tools/import-cmangos/spells.ts';
+import type { Value } from '../../tools/import-cmangos/sql.ts';
 import { atlasTwin, CLIENT, CONTENT } from './helpers/content.ts';
 import { pictureSize } from '../../src/assets/types.ts';
 
@@ -280,3 +283,62 @@ describe('the talents’ pictures', () => {
   });
 });
 
+
+describe('spell pushback in the import (issue #579)', () => {
+  const table = (columns: string[], rows: Value[][]) => new Cols({ columns, rows });
+  const EFFECT = ['Effect', 'EffectDieSides', 'EffectBaseDice', 'EffectRealPointsPerLevel', 'EffectBasePoints', 'EffectImplicitTargetA', 'EffectImplicitTargetB', 'EffectApplyAuraName', 'EffectAmplitude', 'EffectMiscValue', 'EffectItemType', 'EffectTriggerSpell', 'EffectPointsPerComboPoint', 'EffectRadiusIndex', 'EffectChainTarget', 'EffectMultipleValue', 'DmgMultiplier'];
+  const COLUMNS = [
+    'Id', 'SpellName', 'Rank1', 'Attributes', 'AttributesEx', 'CastingTimeIndex', 'DurationIndex', 'RangeIndex', 'SpellFamilyName', 'SpellFamilyFlags', 'EquippedItemClass', 'InterruptFlags', 'ChannelInterruptFlags',
+    ...[1, 2, 3].flatMap((j) => EFFECT.map((e) => `${e}${j}`)),
+  ];
+  const spell = (o: Record<string, Value>): Value[] => COLUMNS.map((c) => o[c] ?? (c === 'SpellName' || c === 'Rank1' ? '' : c === 'EquippedItemClass' ? -1 : 0));
+  const client: SpellClient = {
+    castTimes: { columns: ['ID', 'Base', 'PerLevel', 'Minimum'], rows: [{ ID: '1', Base: '0', PerLevel: '0', Minimum: '0' }, { ID: '16', Base: '1500', PerLevel: '0', Minimum: '1500' }] },
+    durations: { columns: ['ID', 'Duration', 'DurationPerLevel', 'MaxDuration'], rows: [{ ID: '31', Duration: '8000', DurationPerLevel: '0', MaxDuration: '8000' }] },
+    ranges: { columns: ['ID', 'RangeMax'], rows: [{ ID: '4', RangeMax: '30,30' }] },
+    radii: { columns: ['ID', 'Radius'], rows: [] },
+    misc: { columns: ['ID', 'SpellID', 'SpellIconFileDataID'], rows: [] },
+    manifest: { columns: ['ID', 'FilePath', 'FileName'], rows: [] },
+    enchantments: { columns: ['ID'], rows: [] },
+  };
+  const parser = (rows: Value[][], columns = COLUMNS) =>
+    new SpellParser(
+      {
+        spells: table(columns, rows.map((r) => columns.map((c) => r[COLUMNS.indexOf(c)]))),
+        chain: table(['spell_id', 'prev_spell', 'first_spell', 'rank', 'req_spell'], []),
+        bonus: table(['entry', 'direct_bonus', 'dot_bonus', 'ap_bonus', 'ap_dot_bonus', 'comments'], []),
+        threat: table(['entry', 'Threat', 'multiplier', 'ap_bonus'], []),
+        creatureSpells: table(['entry', 'setId', 'spell1'], []),
+      },
+      client,
+    );
+  const bolt = (id: number, extra: Record<string, Value>) =>
+    spell({ Id: id, SpellName: 'Fixture Bolt', RangeIndex: 4, CastingTimeIndex: 16, Effect1: 2, EffectBasePoints1: 9, EffectDieSides1: 1, EffectBaseDice1: 1, EffectImplicitTargetA1: 6, ...extra });
+  const channel = (id: number, extra: Record<string, Value>) => bolt(id, { AttributesEx: 0x4, CastingTimeIndex: 1, DurationIndex: 31, ...extra });
+
+  it('marks a cast or a channel a hit never delays, and nothing on a dump without the columns', () => {
+    const rows = [bolt(1, { InterruptFlags: 0xf }), bolt(2, { InterruptFlags: 0xd }), channel(3, { ChannelInterruptFlags: 0x7c0c }), channel(4, { ChannelInterruptFlags: 0x3c0c, InterruptFlags: 0xf }), bolt(5, { CastingTimeIndex: 1 })];
+    const p = parser(rows);
+    expect([1, 2, 3, 4, 5].map((id) => p.parse(id, { strict: true })!.steady)).toEqual([undefined, true, undefined, true, undefined]);
+    const bare = parser(rows, COLUMNS.filter((c) => !c.endsWith('InterruptFlags')));
+    expect([2, 4].map((id) => bare.parse(id, { strict: true })!.steady)).toEqual([undefined, undefined]);
+  });
+
+  it('reads the resist talents: an op 9 modifier is a `mod`, aura 149 a `stat`, neither « none »', () => {
+    // A passive of two effects on a mage's bolt: a flat op 9 over its family mask (aura 107), and the resist aura (149).
+    const talent = spell({
+      Id: 9, SpellName: 'Fixture Soul', Attributes: 0x40, SpellFamilyName: 3,
+      Effect1: 6, EffectApplyAuraName1: 107, EffectMiscValue1: 9, EffectItemType1: 1, EffectBasePoints1: 34, EffectDieSides1: 1, EffectBaseDice1: 1, EffectImplicitTargetA1: 1,
+      Effect2: 6, EffectApplyAuraName2: 149, EffectBasePoints2: 69, EffectDieSides2: 1, EffectBaseDice2: 1, EffectImplicitTargetA2: 1,
+    });
+    const p = parser([talent, bolt(1, { SpellFamilyName: 3, SpellFamilyFlags: 1, InterruptFlags: 0xf })]);
+    p.parse(1, { strict: true });
+    const none = table(['entry'], []);
+    const classes = { Mage: { lines: [{ line: 'Fixture Bolt', ranks: [{ id: 1 }] }] } } as unknown as Parameters<typeof classifyEffects>[2]['classes'];
+    const out = classifyEffects(p, [p.describe(9)], { src: { affect: none, procEvent: none, petAuras: none }, classes, cls: 'Mage' }).map((o) => o.outcome);
+    expect(out).toMatchObject([
+      { tag: 'mod', fx: [{ k: 'mod', op: 'pushbackResist', fam: 3, mask: '1', v: [35] }] },
+      { tag: 'stat', fx: [{ k: 'stat', aura: 'pushbackResist', v: [70] }] },
+    ]);
+  });
+});
