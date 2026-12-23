@@ -416,6 +416,12 @@ export interface Unit {
   /** The fight's clock when the unit joined it (a foe's: threat.ts mindHold times a damage dealer's opening wait from it). */
   enteredAt?: number;
   rotation: Resolved[];
+  /** The spells that help this person break off a fight (retreat.ts `retreatKit`), set only for a zone fight's party (combat-party.ts `buildParty` with `retreat`). */
+  kit?: Resolved[];
+  /** A party unit running away: the fight's clock when its run ends. */
+  runUntil?: number;
+  /** Out of the fight alive: it ran away. */
+  left?: boolean;
   /** What it plays first while in stealth, then `rotation`: the bar arranged in stealth (sim/trainer.ts heroStealthRotation). */
   stealthRotation?: Resolved[] | null;
   ai?: CreatureAi;

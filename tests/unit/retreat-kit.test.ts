@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { buildParty } from '../../src/sim/combat-party.ts';
 import { retreatKind, retreatKit } from '../../src/sim/combat/retreat.ts';
+import { Game } from '../../src/sim/game.ts';
 import type { ClassId } from '../../src/sim/types.ts';
-import { CONTENT } from './helpers/content.ts';
+import { CONTENT, trainedSave } from './helpers/content.ts';
 
 /*
  * The retreat kit (#573) of the real classes, every rank known at level 60.
@@ -46,5 +48,25 @@ describe('retreat kit', () => {
     expect(retreatKit(CONTENT, 'Mage', everyRank('Mage'), nova[0].level - 1).map((r) => r.line)).not.toContain('Frost Nova');
     const held = retreatKit(CONTENT, 'Mage', [nova[0].id], 60);
     expect(held.map((r) => r.spell.id)).toEqual([nova[0].id]);
+  });
+});
+
+describe('the party’s units', () => {
+  const mage = (): Game => new Game({ content: CONTENT, seed: 573, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Mage', role: 'dps' }), level: 30 } });
+
+  it('hold their retreat kit when the pull asks for it', () => {
+    const { hero } = buildParty(mage(), null, { retreat: true });
+    expect(hero.kit?.map((r) => r.line)).toContain('Frost Nova');
+  });
+
+  it('hold a partner’s too, by the ranks their rotation is resolved with', () => {
+    const g = mage();
+    g.group.push({ name: 'Ami', cls: 'Mage', race: 'humain', gender: 'm', role: 'dps', traits: [], known: [], hp: 100, mana: 100, level: 30 });
+    const mate = buildParty(g, null, { retreat: true }).party[1];
+    expect(mate.kit?.map((r) => r.line)).toContain('Frost Nova');
+  });
+
+  it('hold none otherwise', () => {
+    expect(buildParty(mage(), null).hero.kit).toBeUndefined();
   });
 });
