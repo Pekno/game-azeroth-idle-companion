@@ -142,7 +142,7 @@
       }
     },
     "Voleur": {
-      "color": "#fff468", "dualWield": 1,
+      "color": "#fff468", "dualWield": 10,
       "hero": {
         "nameF": "Voleuse", "desc": "Rapide et sournois, il frappe là où ça fait mal et disparaît dans l’ombre.", "armor": "Cuir", "power": "energy", "roles": ["dps"],
         "specs": { "dps": { "name": "Combat", "stats": { "agi": 1, "str": 0.6, "sta": 0.4 }, "armor": 0.5 } },

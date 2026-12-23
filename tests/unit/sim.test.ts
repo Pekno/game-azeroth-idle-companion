@@ -14,6 +14,8 @@ import { fingerprint, replay, simulate, type PilotOptions } from '../../src/sim/
 import { canPlay, heroKit, mateLook, playableClasses, racesFor } from '../../src/sim/hero.ts';
 import { bestSlot, canWear, fitSlots, gearK, isUpgrade, score, wearLevel } from '../../src/sim/items.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
+import { heroHands } from '../../src/sim/poisons.ts';
+import { bagRoom } from '../../src/sim/road.ts';
 import { heroSpec } from '../../src/render/actor.ts';
 import { runDrops } from '../../src/sim/wishlist.ts';
 import { spawnRoll } from '../../src/sim/loot.ts';
@@ -949,10 +951,9 @@ describe('paper doll', () => {
     expect(fitSlots(offOnly, w.content, 'Mage', 60)).toEqual([]);
   });
 
-  it('Dual Wield is learned at 20 by the hunter and the warrior, at 1 by the rogue: no off-hand weapon or swing before', () => {
+  it('Dual Wield is learned at 20 by the hunter and the warrior, at 10 by the rogue: no off-hand weapon or swing before', () => {
     const blade = item({ name: 'Lame test', kind: 'sword', hand: 'one', use: ['Chasseur'], quality: 'green', level: 16, dmg: { min: 5, max: 9, speed: 2 } });
     const offOnly = item({ name: 'Gauchère', kind: 'dagger', slot: 'offhand', hand: 'off', use: ['Chasseur'], quality: 'green', level: 16 });
-    expect(fitSlots(blade, CONTENT, 'Voleur', 1)).toEqual(['weapon', 'offhand']);
     for (const cls of ['Chasseur', 'Guerrier'] as const) {
       expect(fitSlots(blade, CONTENT, cls, 19)).toEqual(['weapon']);
       expect(fitSlots(blade, CONTENT, cls, 20)).toEqual(['weapon', 'offhand']);
@@ -979,6 +980,43 @@ describe('paper doll', () => {
     expect(young.equipment.offhand).toBeUndefined();
     expect(young.bag.map((i) => i.name)).toContain('Lame test');
     expect(createPlayer(g.content, { ...save, level: 20 }).equipment.offhand?.name).toBe('Lame test');
+  });
+
+  it('a rogue learns Dual Wield at 10: no off-hand weapon, swing or poison hand before', () => {
+    const blade = item({ name: 'Lame test', kind: 'dagger', hand: 'one', use: ['Voleur'], quality: 'green', level: 5, dmg: { min: 3, max: 6, speed: 1.8 } });
+    const g = heroGame(1, 'Voleur');
+    g.player.equipment.weapon = item({ name: 'Droite', kind: 'dagger', hand: 'one', use: ['Voleur'], level: 5, dmg: { min: 3, max: 6, speed: 1.8 } });
+    g.player.equipment.offhand = blade;
+    g.player.level = 9;
+    expect(fitSlots(blade, CONTENT, 'Voleur', 9)).toEqual(['weapon']);
+    expect(heroUnitOf(g).stats.offHand).toBeNull();
+    expect(heroHands(g).off).toBe(false);
+    g.player.level = 10;
+    expect(fitSlots(blade, CONTENT, 'Voleur', 10)).toEqual(['weapon', 'offhand']);
+    expect(heroUnitOf(g).stats.offHand).not.toBeNull();
+    expect(heroHands(g).off).toBe(true);
+  });
+
+  it('a returning save below the level with a full bag loses no blade without a trace', () => {
+    const g = heroGame(1, 'Chasseur', 'nain');
+    const main = item({ name: 'Droite', kind: 'axe', hand: 'one', use: ['Chasseur'] });
+    const blade = item({ name: 'Lame test', kind: 'sword', hand: 'one', use: ['Chasseur'], quality: 'green', level: 16, price: 100 });
+    const load = (price: number) => {
+      const filler = Array.from({ length: CONFIG.player.bagSize }, (_, i) => item({ name: `Babiole ${i}`, price }));
+      const save = { ...toSave(g.player), level: 19, gold: 0, bag: filler, equipment: { weapon: main, offhand: blade } };
+      const back = new Game({ seed: 1, content: CONTENT, save });
+      return { p: back.player, room: bagRoom(back), chat: JSON.stringify(back.takeEvents()) };
+    };
+    // The blade is the cheapest: sold, with its chat line.
+    const sold = load(10_000);
+    expect(sold.p.equipment.offhand).toBeUndefined();
+    expect(sold.p.bag.length).toBe(sold.room);
+    expect(sold.p.bag.map((i) => i.name)).not.toContain('Lame test');
+    expect(sold.chat).toContain('Sac plein');
+    expect(sold.chat).toContain('Lame test');
+    expect(sold.p.gold).toBeGreaterThan(0);
+    // Something else is cheaper: the blade stays in the bag.
+    expect(load(1).p.bag.map((i) => i.name)).toContain('Lame test');
   });
 
   it('rings fill the free finger first, then replace the weaker one', () => {
