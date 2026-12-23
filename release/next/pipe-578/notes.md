@@ -21,14 +21,21 @@ Closes #578
 
 ## Measured
 
-The full top 15 models per zone with their shares are in the census comment of 2026-12-23 on issue #578, and spike 2's pieces per scene and frame times per variant in its report there. Only the figures below are copied (from the approved plan, the review and spike 2's spec, `tests/e2e/spike578.spec.ts` on `spike/578-2`): the full lists and the pieces per scene were not in the build's brief. Of the pieces per scene, only « 5-13 trees » is kept.
+The census comment of 2026-12-23 on issue #578 holds the full top 15 models per zone with their shares and atlas marks; spike 2's report there holds its pieces per scene and frame times. The top 15 lists are not copied here (only each zone's first and fifteenth model): the text of the census comment was not in the build's brief. Of spike 2's pieces per scene, only « 5-13 trees » is kept. The figures below come from the approved plan, the review and spike 2's spec (`tests/e2e/spike578.spec.ts` on `spike/578-2`).
 
-| Zone | Placements | Distinct models | Covered by the flora atlas | Trees | Bushes | Rocks |
-|---|---|---|---|---|---|---|
-| Elwynn Forest | 14,865 | 399 | 13.1 % | 19.7 % | 39.7 % | 8.8 % |
-| Durotar | 18,470 | 773 | 6.4 % | 15.2 % | 38.4 % | 8.6 % |
+| Zone | Placements | Distinct models | Covered by the flora atlas |
+|---|---|---|---|
+| Elwynn Forest | 14,865 | 399 | 13.1 % |
+| Durotar | 18,470 | 773 | 6.4 % |
 
-The category columns are shares of all the zone's placements. The first and fifteenth models of each zone's top 15:
+Shares of all the zone's placements by category:
+
+| Zone | Bushes | Other | Trees | Rocks | Grass/clutter | Critters/birds | Buildings & props |
+|---|---|---|---|---|---|---|---|
+| Elwynn Forest | 39.7 % | 26.0 % | 19.7 % | 8.8 % | 3.4 % | 2.1 % | 0.5 % |
+| Durotar | 38.4 % | 34.5 % | 15.2 % | 8.6 % | 0.5 % | 2.0 % | 0.8 % |
+
+The first and fifteenth models of each zone's top 15:
 
 | Zone | 1st model | 15th model |
 |---|---|---|
