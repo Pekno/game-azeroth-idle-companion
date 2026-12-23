@@ -772,6 +772,50 @@ describe('the monsters on their own: casting, shooting, standing back, fleeing',
   });
 });
 
+describe('a retreat: the hero runs off left, the monster after him follows or walks back', () => {
+  const RUN = 6000;
+  /** The mage is after from the start (the first monster walks to her, 183), and runs from 3 s. */
+  const script = (keeps: boolean) => (t: number): Partial<FightIn> => ({
+    victim: (id) => (id === 'foe0' ? 'hero' : id === 'foe1' ? 'm:Bouclidur' : 'foe0'),
+    retreating: (id) => (id === 'hero' && t >= 3000 ? Math.min(1, (t - 3000) / RUN) : -1),
+    chases: () => keeps,
+    reach: 15,
+  });
+  const run = (keeps: boolean) => {
+    const h = trio();
+    const frames: Array<{ t: number; fr: FightFrame }> = [];
+    for (let t = 0; t <= 3000 + RUN + 16; t += 16) frames.push({ t, fr: h.choreo.step(h.base(t, script(keeps)(t))) });
+    return { h, at: (t: number) => frames.find((f) => f.t >= t)!.fr };
+  };
+
+  it('runs on the walk row, facing left, past the edge by the run’s end', () => {
+    const { h, at } = run(true);
+    const mid = at(6000).acts.get(h.hero)!;
+    expect(mid).toMatchObject({ pose: 'walk', left: true });
+    expect(mid.x).toBeGreaterThan(0);
+    expect(mid.x).toBeLessThan(168);
+    expect(at(3000 + RUN).acts.get(h.hero)!.x).toBeLessThan(0);
+  });
+
+  it('has a monster that keeps up follow at the runner’s pace', () => {
+    const { h, at } = run(true);
+    const fr = at(6000);
+    expect(fr.foes[0].x).toBeCloseTo(fr.acts.get(h.hero)!.x + 15, 0);
+    expect(fr.foes[0]).toMatchObject({ walking: true, right: false });
+  });
+
+  it('has one that is slowed, rooted or has lost him stand, then walk back to its spot over the second half', () => {
+    const { at } = run(false);
+    expect(at(2900).foes[0].x).toBeCloseTo(183, 0);
+    expect(at(3000 + RUN / 2 - 100).foes[0].x).toBeCloseTo(183, 0);
+    const back = at(3000 + RUN * 0.75).foes[0];
+    expect(back.x).toBeGreaterThan(190);
+    expect(back.x).toBeLessThan(210);
+    expect(back).toMatchObject({ walking: true, right: true });
+    expect(at(3000 + RUN).foes[0].x).toBeCloseTo(216, 0);
+  });
+});
+
 /* ---------- a Polymorph: the sheep ---------- */
 
 describe('a Polymorph is drawn as the sheep, a lag after its record, and it wanders side to side', () => {
