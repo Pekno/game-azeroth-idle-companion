@@ -18,7 +18,7 @@ import { rareUp } from '../rares.ts';
 import { mateBite, mealBite, noMeal } from '../road.ts';
 import { stepWaitMs, roadK } from '../mount.ts';
 import type { MealKind } from '../types.ts';
-import type { ZoneState, ZoneTask } from './types.ts';
+import type { ZonePhase, ZoneState, ZoneTask } from './types.ts';
 import { nextLine, deliverOnly, objectiveText, giveUp, putOffTask } from './quests.ts';
 import { endOuting, finishObjective, hubStart, logExpire, logWork } from './log.ts';
 import { ensureLeg, finishLeg, heroAt, realWalks, tallyTime, vendorStop } from './walk.ts';
@@ -274,6 +274,17 @@ export function zoneReset(g: Game): void {
   g.touch('party', 'pops', 'tracker');
 }
 
+/**
+ * A pause out of combat that no other rule heals: the loot window, a quest giver or any other event, a cast (a gathering included),
+ * the night's legs, a trip to another zone (on top of the rest the road gives: travel.ts), the wait for a resurrection (the fallen get
+ * nothing) and an open Town window. The walk (`wait`) regenerates in its own case, a meal (`rest`) has its own rates. A fight met on a
+ * trip is in none of these phases (`come`, `fight`, `die`), so it regenerates nothing.
+ */
+function standsStill(phase: ZonePhase, shopping: boolean): boolean {
+  if (phase === 'rest') return false;
+  return shopping || phase === 'loot' || phase === 'event' || phase === 'cast' || phase === 'inn' || phase === 'travel' || phase === 'fallen';
+}
+
 export function zoneStep(g: Game, dt: number): void {
   const z = g.zone;
   // The armor upgrades that came in during a fight are worn once it is over (player.ts wearWaiting).
@@ -281,8 +292,11 @@ export function zoneStep(g: Game, dt: number): void {
   dressCommission(g);
   const P = Z.pace;
   tallyTime(g, dt);
-  // An open « Sur la route » moment holds the walk, the timers and the regen (moments.ts).
-  if (z.moment) return momentStep(g, dt);
+  // An open « Sur la route » moment holds the walk and the timers (moments.ts), not the regeneration: the pause is for the player (#571).
+  if (z.moment) {
+    walkRegen(g, dt);
+    return momentStep(g, dt);
+  }
   // At the innkeeper's, the night waits for the player (or the window's timer).
   const shopping = z.shop !== null;
   if (z.shop) {
@@ -313,9 +327,11 @@ export function zoneStep(g: Game, dt: number): void {
     else if (homeFull(g)) startInn(g, 'full');
     else if (homeWorn(g)) startInn(g, 'worn');
   }
+  // The world does not stop while the hero does (#571): the timed pauses regenerate as the walk does.
+  if (standsStill(z.phase, shopping)) walkRegen(g, dt);
   switch (z.phase) {
     case 'wait':
-      // A town order's window is open: the walk waits for it (neither the road nor the regeneration counts).
+      // A town order's window is open: the walk waits for it (the road does not count; the regeneration does, above).
       if (shopping) break;
       // A town order's window closed: the step it was is over, the outing goes on.
       if (afterShop.delete(z)) {
