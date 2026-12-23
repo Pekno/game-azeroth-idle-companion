@@ -292,6 +292,7 @@ function fightIn(game: Game, f: ZoneFight, party: readonly Fighter[], mobX: numb
       const u = f.combat.units.get(id);
       return u ? { hp: u.alive ? u.hp : 0, max: u.stats.hpMax } : null;
     },
+    casting: (id) => f.combat.units.get(id)?.casting ?? null,
     spell: (id) => spells[id],
     slotOf: (id) => {
       const line = spells[id]?.line;

@@ -10,4 +10,6 @@
 /* the end of a cast: a short flash on the full bar, or red and « Interrompu » when it was cut short (ui/menubar.ts castFrame, ui/cast-end.ts) */
 .castbar.done .cfill i{animation:castdone 250ms ease-out}
 .castbar.broken .cfill i{background:linear-gradient(#ff6a5a,#b3150a)}
+/* a hit delayed the cast or cut the channel (pushback): the fill keeps its colour and gets a bright edge for a moment */
+.castbar.pushed .cfill i{box-shadow:inset -3px 0 0 #fff8d8,inset 0 2px 0 #fff8d8,inset 0 -2px 0 #fff8d8}
 @keyframes castdone{from{filter:brightness(2)}to{filter:brightness(1)}}

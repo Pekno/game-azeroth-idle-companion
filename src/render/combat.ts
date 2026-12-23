@@ -6,6 +6,7 @@ import type { Mate } from '../sim/types.ts';
 import type { ActorSpec, Tint } from './actor.ts';
 import { POSE_FRAMES, type Pose } from './body.ts';
 import { atRange, shooter } from '../sim/combat/range.ts';
+import { castProgress } from '../sim/combat/spells.ts';
 import type { Fight, Unit } from '../sim/combat/types.ts';
 import { CONFIG } from '../sim/config.ts';
 import { ARENA_FLOOR, CENTER_X, FOE_MAX_X, W as VIEW_W } from './stage.ts';
@@ -80,6 +81,8 @@ export interface FightIn {
   foeUnits: ReadonlyMap<string, number>;
   /** A unit's life from the engine (null: not in the fight). */
   hp: (unitId: string) => UnitLife | null;
+  /** The cast or channel a unit is running (null: none). A hit moves its end (pushback): the caster's pose follows. Missing: poses keep their record's times. */
+  casting?: (unitId: string) => { spell: { id: number }; start: number; until: number; full: number; channel?: boolean } | null;
   /** The spell of a record (its id), and the slot of the hero's bar its line sits on (null: none). */
   spell: (id: number) => SpellDef | undefined;
   slotOf: (spellId: number) => number | null;
@@ -1096,6 +1099,7 @@ export class Choreo {
     this.backing = false;
     const foeId = [...f.foeUnits].reduce<string[]>((a, [id, i]) => ((a[i] = id), a), []);
     this.placeFoes(f, byUnit, foeId);
+    this.applyPushback(f);
     this.applyMorph(f);
     this.placeParty(f, over);
 
@@ -1143,7 +1147,9 @@ export class Choreo {
       const fc = this.foeCast[i];
       const fl = this.flees[i];
       const inCast = alive && !fl && !!fc && t >= fc.from && t < fc.to;
-      const prog = inCast ? clamp01((t - fc!.from) / Math.max(1, fc!.to - fc!.from)) : -1;
+      // (An enemy player a hit delayed steps back as the cast bar does; a channel's pose runs on from its start.)
+      const live = inCast ? f.casting?.(foeId[i] ?? '') : null;
+      const prog = !inCast ? -1 : live && !live.channel ? castProgress(live, t) : clamp01((t - fc!.from) / Math.max(1, fc!.to - fc!.from));
       // A sheep neither lunges, swings nor casts: it only wanders on its walk row.
       out.foes.push({
         x, feet, dx: attacking && !sheeped ? (right ? 3 : -3) : 0, attacking: attacking && !sheeped, swing: attacking && !sheeped && span > 0 ? clamp01((t - a!.from) / span) : -1,
@@ -1350,6 +1356,26 @@ export class Choreo {
     let n = this.tags.get(o);
     if (n === undefined) this.tags.set(o, (n = ++this.nextTag));
     return n;
+  }
+
+  /** A cast a hit delayed, or a channel it cut: the caster's pose ends where the engine now ends it, not where its record said. */
+  private applyPushback(f: FightIn): void {
+    if (!f.casting) return;
+    for (const id of [...f.units.keys(), ...f.foeUnits.keys()]) {
+      const c = f.casting(id);
+      if (!c || c.until === c.start + c.full) continue;
+      // (A heal over time's own heal is drawn only near its cast's landing: that moves too.)
+      const noted = `${id}:${c.spell.id}`;
+      if (this.recentCast.has(noted)) this.recentCast.set(noted, c.until);
+      const foe = f.foeUnits.get(id);
+      if (foe !== undefined) {
+        const held = this.foeCast[foe];
+        if (held && !held.shoot && held.from === c.start) held.to = c.until;
+        continue;
+      }
+      const a = this.actions.get(id)?.findLast((x) => x.from === c.start);
+      if (a) Object.assign(a, { land: c.until, fire: c.until, until: c.until + FLICK });
+    }
   }
 
   private act(id: string, a: Action): void {
