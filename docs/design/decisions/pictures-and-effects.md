@@ -168,10 +168,17 @@ Part of the design docs (docs/design.md).
   - the wide buildings (dwarf, dwarfWet and tauren trainers, the tauren registrar) are swapped for smaller client buildings, never scaled down, each at most one screen (504 px) wide;
   - there is no stable sign: the client has none, and nothing is drawn.
 
+- **A dead night elf is a wisp** (the owner, 2026-12-22, issue #574: « Import the elf's wisp for when they are dead »).
+  It is played by pixelfx's `arcane/spirit-wisp`, not baked: the client turns the ghost into creature display 1825, whose wisp is particle emitters, which the bake does not draw (tried on the owner's PC, 2026-12-23: a dark square, or a 3-pixel dot).
+  All night elves are wisps, mates included, found by Wisp Spirit's racial (Game Designer, autopilot, #574).
+  Only the road draws a ghost body, so only the road changes (`docs/ui/fx-and-scenes.md`).
+
 ## Rejected
 
 - Personal names for the Town's people (2026-11-30, the owner, #8: « Names: no. Keep the titles »).
   Why: a generated name would be invented content, and the dump has no French sub-titles.
+- Baking the night elf's wisp ghost (creature display 1825) into a sheet.
+  Why: the wisp the player sees is the model's particles, which the bake does not draw; the game's `arcane/spirit-wisp` effect has the look. 23 Dec 2026 (issue #574).
 - Browsing Wowhead's ~33,000 icons to download them, or hotlinking its pictures.
   Why: the client gives the same files offline at 64x64, and a pixelized Blizzard icon is still derived from Blizzard. 21 Oct 2026.
 - Lengthening the wait between two steps (0.7 s to about 1.5 s) to show more road: costs about 7 % of XP per minute in solo.

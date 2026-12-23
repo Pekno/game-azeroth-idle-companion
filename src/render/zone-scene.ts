@@ -57,6 +57,7 @@ import { comingPack, foeSpots, packAlpha, packX, pvpOrder, trackPack } from './r
 import { gatheredNode, nodeAlpha, NODE_VANISH_MS, nodeX, trackNodes } from './road-nodes.ts';
 import { drawSteed, MONSTER_FRAMES, monsterClip, nodeSheetSprite, riderClip, riderSheetSprite, steedClip, steedSheetSprite, steedWidth } from './sheet.ts';
 import { drawFlightTown } from './town-flight.ts';
+import { GhostWisps, isWispGhost } from './ghost-wisp.ts';
 import { YARD } from './dummy-yard.ts';
 import { SWIM_EASE_MS, waitK, DOCK_ARRIVE_MS, ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
 import { zoneCenters } from './world-map.ts';
@@ -339,6 +340,11 @@ export const frameOf = (m: Mate, owners: readonly Mate[]): number => {
 
 export const nameOf = (game: Game, m: Mate): string => (m.me ? game.player.name : m.name);
 
+/** The night elves' ghosts on the road (`drawZone` opens each frame). The hero's key can't be a mate's: a mate may share their name. */
+const ghostWisps = new GhostWisps();
+const HERO_WISP = 'hero';
+const mateWisp = (m: Mate): string => `mate:${m.name}`;
+
 /**
  * Death in the zone: the camera follows the hero's ghost from the inn (the run's start), the road scrolling under it at the
  * walk's pace (`ghostBackPx`, the road still to run) with the legs in step; the bodies lie at their place on the road and
@@ -355,16 +361,24 @@ function drawGhostRun(g: Ctx2D, game: Game, party: readonly Fighter[], road: num
   // The near ground's grass stands lower than any body: over them, and gray with the world.
   drawNear(g, sceneZoneOf(v.scene, game), road);
   desaturate(g);
-  drawHeroGhost(g, party, ghostRoadMs(game) * ROAD_SPEED - back, now);
+  drawHeroGhost(g, game, party, ghostRoadMs(game) * ROAD_SPEED - back, now);
 }
 
-/** The hero's ghost walks in its slot, its stride and walk cycle those of the group's walk: `ran` px of road run since the inn. */
-function drawHeroGhost(g: Ctx2D, party: readonly Fighter[], ran: number, now: number): void {
+/**
+ * The hero's ghost walks in its slot, its stride and walk cycle those of the group's walk: `ran` px of road run since the inn.
+ * A night elf's is a wisp.
+ */
+function drawHeroGhost(g: Ctx2D, game: Game, party: readonly Fighter[], ran: number, now: number): void {
   const p = party.find((f) => f.mate.me && !f.mate.pet);
   if (!p) return;
-  g.globalAlpha = 0.75;
-  drawActor(g, p.spec, 'walk', frameByDistance(ran, strideOf(p.spec.sheet), 0, POSE_FRAMES.walk), p.home, p.feet, { tint: 'ghost' });
-  g.globalAlpha = 1;
+  if (isWispGhost(game.content, game.player.race)) {
+    ghostWisps.place(HERO_WISP, p.home, p.feet, p.feet - headTop(p.spec, p.feet));
+    ghostWisps.draw(g);
+  } else {
+    g.globalAlpha = 0.75;
+    drawActor(g, p.spec, 'walk', frameByDistance(ran, strideOf(p.spec.sheet), 0, POSE_FRAMES.walk), p.home, p.feet, { tint: 'ghost' });
+    g.globalAlpha = 1;
+  }
   heroArrow(g, p.home, headTop(p.spec, p.feet), now);
 }
 
@@ -378,22 +392,35 @@ function desaturate(g: Ctx2D): void {
   g.fillRect(0, 0, W, H);
 }
 
-/** The ghosts of `dead` (members of `party`) walk in from the west over the last stretch of a run of `run` ms at `t`, reaching their bodies at its end. */
-function drawGhosts(g: Ctx2D, party: readonly Fighter[], dead: readonly Fighter[], run: number, t: number, now: number): void {
+/**
+ * The ghosts of `dead` (members of `party`) walk in from the west over the last stretch of a run of `run` ms at `t`, reaching their
+ * bodies at its end. A night elf's is a wisp.
+ */
+function drawGhosts(g: Ctx2D, game: Game, party: readonly Fighter[], dead: readonly Fighter[], run: number, t: number, now: number): void {
   const walk = Math.min(2400, run);
   const left = run - t;
   if (left > walk) return;
   const q = 1 - Math.max(0, left) / walk;
   g.globalAlpha = 0.75;
+  // (The hero's arrow goes over their wisp, so it waits for the wisps to be drawn.)
+  let arrow: { x: number; y: number } | null = null;
   dead.forEach((p, k) => {
     // From the west end of the visible path (the chat covers the rest).
     const from = GHOST_FROM_X - party.indexOf(p) * GHOST_STEP;
     const x = Math.round(from + (p.home - from) * q);
     const feet = p.feet - 2 - ((((now / 300) | 0) + k) % 2);
+    if (isWispGhost(game.content, p.mate.me ? game.player.race : p.mate.race)) {
+      ghostWisps.place(p.mate.me ? HERO_WISP : mateWisp(p.mate), x, feet, p.feet - headTop(p.spec, p.feet));
+      if (p.mate.me) arrow = { x, y: headTop(p.spec, feet) };
+      return;
+    }
     drawActor(g, p.spec, 'ghost', clockAt(p.spec, 'ghost', now, 300, k), x, feet, { tint: 'ghost' });
     if (p.mate.me) heroArrow(g, x, headTop(p.spec, feet), now);
   });
   g.globalAlpha = 1;
+  ghostWisps.draw(g);
+  const at = arrow as { x: number; y: number } | null;
+  if (at) heroArrow(g, at.x, at.y, now);
 }
 
 /**
@@ -450,9 +477,9 @@ function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView
   if (heroGhost(game)) {
     desaturate(g);
     // The hero's ghost walks the road: no ghost walking in over the last stretch.
-    return drawHeroGhost(g, party, ghostRoadMs(game) * ROAD_SPEED - back, now);
+    return drawHeroGhost(g, game, party, ghostRoadMs(game) * ROAD_SPEED - back, now);
   }
-  drawGhosts(g, party, party.filter((p) => p.mate.hp <= 0 && !p.mate.pet), run, z.t, now);
+  drawGhosts(g, game, party, party.filter((p) => p.mate.hp <= 0 && !p.mate.pet), run, z.t, now);
 }
 
 /** Under this speed on the ground (px per game ms), a monster walking in stands still: the road brings it. */
@@ -552,6 +579,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   v.plates.length = 0;
   v.impacts.length = 0;
   v.presses.length = 0;
+  ghostWisps.begin(now, v.fx.pace);
   const z = game.zone;
   const w = v.walk;
   stepWalk(w, game);
