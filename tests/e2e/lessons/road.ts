@@ -37,7 +37,18 @@ export const ROAD_STAGING: Record<(typeof ROAD_TIPS)[number], Staging> = {
     stage: (page) => until(page, () => !!document.querySelector('#tracker .tkq') && [...document.querySelectorAll('#tracker .ob')].some((e) => (e.textContent ?? '').startsWith('Éloignement'))),
   },
   wGoal: fresh,
-  wQuest: { save: () => heroSave(), stage: (page) => until(page, () => (window as any).__ga.game.zone.log.length > 0 && document.getElementById('wGiver')!.hidden === true) },
+  // No road moment up either: its frame lies over the journal. (Frozen in the page, in the frame that sees it: none can open in between.)
+  wQuest: {
+    save: () => heroSave(),
+    stage: (page) => until(page, () => {
+      const ga = (window as any).__ga;
+      // (The frame as drawn too: frozen right after a moment is answered, it stays on screen.)
+      const frame = document.getElementById('roadMoment');
+      const ok = ga.game.zone.log.length > 0 && !ga.game.zone.moment && (!frame || frame.hidden) && document.getElementById('wGiver')!.hidden === true;
+      if (ok) ga.setSpeed(0);
+      return ok;
+    }),
+  },
   // A rare put on the road right under the walk, the outing's clock moved back and the budget fresh, until the frame is up.
   moment: {
     save: tenth,

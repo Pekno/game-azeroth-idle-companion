@@ -209,6 +209,12 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
     expect(b[1] + b[3]).toBeLessThanOrEqual(scr.w + 1);
     expect(b[2] + b[4]).toBeLessThanOrEqual(scr.h + 1);
   });
+  // The hero is back on the road behind the board: a road moment may have opened over its tabs. Its ✕ takes the default.
+  const moment = page.locator('#roadMoment');
+  if (await moment.isVisible()) {
+    await moment.locator('#rmX').click();
+    await expect(moment).toBeHidden();
+  }
   for (const [t, cls] of [['alliance', 'alliance'], ['horde', 'horde']] as const) {
     await board.locator(`[data-bgtab="${t}"]`).click();
     const names = board.locator('.bsrow:not(.bshd) .name');
