@@ -13,6 +13,8 @@ Closes #574
 - No facing and the effect's default `light`; the hero's yellow arrow stays above the wisp.
 - Only the road draws a ghost body, so dungeons, raids and battlegrounds are unchanged and the changelog names only the run back.
 - The player frame is unchanged: the portrait keeps the hero's face and the life bar reads « Fantôme » (Game Designer, autopilot, #574).
+- `tools/workflow/scope.ts` has one line for `src/render/ghost-wisp.ts` (e2e `death-release`, `story-zone`, `wide`) that no plan step named: `workflow-scope.test.ts` requires a rule for every source file.
+- « The UI and scenes topic page » of the plan is `docs/design/decisions/pictures-and-effects.md`.
 
 ## Rejected
 
