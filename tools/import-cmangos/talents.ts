@@ -189,14 +189,14 @@ export function planTalents(parser: SpellParser, src: TalentSources): TalentPlan
 /* ---------- the gate ---------- */
 
 /** The spell modifier ops the game has no mechanic for (the explicit list). 5 RANGE: the sim reads a spell's `range` only to tell a melee spell (0), never to gate a cast, so a longer reach changes nothing. */
-const NONE_OPS: Readonly<Record<number, NoMechanic>> = { 9: 'pushback', 6: 'radius', 12: 'moveSpeed', 5: 'range', 28: 'dispelResist' };
-/** The auras the game has no mechanic for. 149 RESIST_PUSHBACK; 31 / 129 a run speed (no positions in a fight); 154 a stealth level. */
-const NONE_AURAS: Readonly<Record<number, NoMechanic>> = { 149: 'pushback', 31: 'moveSpeed', 129: 'moveSpeed', 154: 'stealth', 16: 'stealth', 17: 'stealth' };
+const NONE_OPS: Readonly<Record<number, NoMechanic>> = { 6: 'radius', 12: 'moveSpeed', 5: 'range', 28: 'dispelResist' };
+/** The auras the game has no mechanic for. 31 / 129 a run speed (no positions in a fight); 154 a stealth level. */
+const NONE_AURAS: Readonly<Record<number, NoMechanic>> = { 31: 'moveSpeed', 129: 'moveSpeed', 154: 'stealth', 16: 'stealth', 17: 'stealth' };
 /** The AURA_MAP kinds a passive talent plays as a `stat`: the rest of the map is the spells' own (a dot, a stun, a proc trigger). */
 const STAT_KINDS: ReadonlySet<AuraKind> = new Set<AuraKind>([
   'stat', 'statPct', 'resist', 'armor', 'armorPct', 'armorBasePct', 'resistPct', 'hp', 'hpPct', 'powMax', 'powMaxPct', 'spellPen', 'spellPower', 'meleePower', 'healing', 'ap', 'rap',
   'damageDonePct', 'damageTakenPct', 'damageTakenFlat', 'healingTakenPct', 'haste', 'rangedHaste', 'castSpeed', 'parry', 'dodge', 'block',
-  'blockValue', 'mechResist', 'damageVsType', 'crit', 'spellCrit', 'hit', 'spellHit', 'skill', 'manaRegen', 'manaRegenPct', 'castRegen', 'hpRegen', 'powerCostPct', 'threatPct', 'threatFlat',
+  'blockValue', 'mechResist', 'damageVsType', 'crit', 'spellCrit', 'hit', 'spellHit', 'skill', 'manaRegen', 'manaRegenPct', 'castRegen', 'hpRegen', 'powerCostPct', 'threatPct', 'threatFlat', 'pushbackResist',
 ]);
 
 /** PROC_FLAG_* (SpellMgr.h) the mapping reads. */
