@@ -227,10 +227,10 @@ test('the profile’s lesson waits behind the member’s, one at a time', async 
   await boot(page, { 'groupe-aleatoire-v4': STAGING['wGuild.member'].save() }, Q);
   await inZone(page);
   await setSpeed(page, 0);
-  // Only the two stay unseen (`only` keeps the guild's held-back ones, so they are marked here).
-  await page.evaluate((ids) => {
-    for (const id of ids) (window as any).__ga.tips.seen.add(id);
-  }, TIP_IDS.filter((id) => id !== 'wGuild.member' && id !== 'wInspect.profile'));
+  // A hero past level 1 has every lesson seen: these two are made unseen again, the others stay.
+  await page.evaluate(() => {
+    for (const id of ['wGuild.member', 'wInspect.profile']) (window as any).__ga.tips.seen.delete(id);
+  });
   if (await page.locator('#tourVeil').count()) await page.keyboard.press('Escape');
   await page.keyboard.press('o');
   await page.locator('#wGuild .grow[data-gsel]').first().click();
