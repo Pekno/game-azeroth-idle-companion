@@ -8,7 +8,7 @@ Closes #578
 ## Rejected
 
 - Raw counted ADT shares of a zone's doodads used as the flora pieces' weights (Game Designer, autopilot, 2026-12-23, #578).
-  - A counted share treats every small rock or palm like a large one. One scene holds only 5-13 trees, so a model at 7 % (Durotar's `tree01`) disappears.
+  - A counted share treats every small rock or palm like a large one. One scene holds only 5-13 trees, so a model at 7 % of the spike's tree weight (Durotar's `tree01`) disappears.
   - Folding the missing models into the existing pieces removes signature pieces (`cactus01`).
   - Palms take 80 % of the tree weight the spike gave Durotar's pieces (810 of 1,012), probably from the coast.
   - The large rock pieces (60-90 px) change the picture far more than their share suggests.
@@ -46,7 +46,7 @@ Spike 2's variants: **A** today's scene; **B** the counted weights; **C** the co
 
 Today's layers in `flora.json`, which A and B use: the gap between two back-row trees is 30-64 px in Elwynn and 78-143 px in Durotar (a `[min, max]` distance, not a count); Elwynn has 12 bushes, 4 rocks and 80 grass, Durotar 8 bushes, 7 rocks and 55 grass. C's rescaled values are not copied.
 
-The weights B and C gave the pieces (the counts folded into the existing pieces; their sums are not the census's category totals):
+B and C gave the pieces the same weights, below (the counts folded into the existing pieces; their sums are not the census's category totals). C also rescaled the layer counts:
 
 - Elwynn: `treemid01` 893, `canopy01` 441, `canopy02` 448, `canopy03` 279, `pine01` 70, `bush01` / `bush03` / `bush04` 796 each, `rock01` 614, `rock03` 543, `stump01` 64.
 - Durotar: `palm01` 440, `palm02` 370, `tree01` 70, `tree03` 132, `bush01` 394, `bush03` 192, `cactus01` 0.01, `rock01` 185, `rock04` 230, `rock06` 227, `rock07` 183.
