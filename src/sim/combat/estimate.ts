@@ -9,6 +9,7 @@ import { refresh, removeAura } from './auras.ts';
 import { isBoss, pullLine } from './rotation.ts';
 import { rageConversion, regenOf } from './power.ts';
 import { reactMs } from './lock.ts';
+import { openerFor, pullerOf } from './opener.ts';
 import { shooter, wanding } from './range.ts';
 import { castTime, categoryCooldownMs, cooldownMs, cost, durationMs, FORM_BITS, formAllows, ownCooldownMs } from './spells.ts';
 import { CASTER_DPS } from './stats.ts';
@@ -893,6 +894,28 @@ export function foeParts(f: Unit, victim: Unit, t: number, atRange: boolean): { 
   return { total: ranged * m.ranged.dps + melee * (k * m.melee.dps + white * (1 - m.melee.castShare * k)), off, active };
 }
 
+/** The puller's opener cast time in seconds (opener.ts, issue #576), 0 for an instant one; null when nobody opens. */
+function openerCast(party: readonly Unit[], foes: readonly Unit[]): number | null {
+  const puller = pullerOf(party);
+  const foe = foes.find((f) => f.alive);
+  const spell = puller && foe ? openerFor(null, puller, foe) : null;
+  return puller && spell ? castTime(puller, spell) / 1000 : null;
+}
+
+/** The puller's opener cast time in seconds, 0 with no opener. */
+export const openerSec = (party: readonly Unit[], foes: readonly Unit[]): number => openerCast(party, foes) ?? 0;
+
+/**
+ * The seconds a pulled fight's monsters do nothing to the party (fight.ts openPull, wakePack): the opener's cast, then their walk
+ * (closeMs) unless one stands back and casts from where it is; 0 with no opener. Every fight priced is taken to be pulled so, an ambush
+ * or a pack included (they are not: an optimism).
+ */
+function freeSec(party: readonly Unit[], foes: readonly Unit[]): number {
+  const cast = openerCast(party, foes);
+  if (cast === null) return 0;
+  return cast + (foes.some((f) => f.alive && f.spellModel?.standOff) ? 0 : K.closeMs / 1000);
+}
+
 export function ttk(party: readonly Unit[], foes: readonly Unit[]): number {
   const others = Math.max(0, foes.filter((f) => f.alive).length - 1);
   const t = withOthers(others, () => withTotems(party, () => withMend(party, foes, () => ttkOf(party, foes))));
@@ -1090,6 +1113,8 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
   });
   // The share of the time the monster's victim is held: a Polymorph or its like (stats.ts SpellPhase.hold). A root is not priced: a shooter shoots on, his Mend Pet too, and the engine's beast keeps the monster through the Noble's Chains of Ice (the seeds cast it at 12-17 s on a beast that is still the victim at 25 s).
   const hold = (wi: number): number => Math.min(0.9, rate[wi].hold);
+  // (A pull from range: the first monster starts its walk once the opener is cast.)
+  const open = openerSec(party, foes);
   const race = (scale: number, phase: number, dk = 1): { shares: number[]; channelS: number; casts: number; late: number; petHp: number } => {
     let lastFeign = -Infinity;
     // (The pet falls when its life does, under the monsters' blows and the channels' heal; the monster is on the hero from then on, and the fight's rest is his.)
@@ -1113,7 +1138,7 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
       const lost = units.map(() => 0);
       const prev = [...w.base];
       // (The first monster walks to its victim: closeMs, then its first swing at a phase of its own; the later ones are already there.)
-      let check = w.a + (w.first ? CONFIG.combat.closeMs / 1000 : 0) + phase * w.swing;
+      let check = w.a + (w.first ? open + CONFIG.combat.closeMs / 1000 : 0) + phase * w.swing;
       for (const st of w.steps) {
         if (st.y - st.dt >= deadAt - 1e-9) continue;
         alive += st.dt;
@@ -1335,7 +1360,10 @@ export function fightCost(party: readonly Unit[], foes: readonly Unit[], heroId?
     const side = petSideOf(party, live, hero, t, back);
     let dmg = 0;
     if (!side) {
-      for (const f of live) dmg += foeDamage(f, hero, t, back);
+      // A pull from range: the monsters deal nothing while the opener is cast and they walk in. (Not with a pet: the opener puts the
+      // monster on the caster before the pet may act, so the hero gets no such free time there.)
+      const fought = Math.max(0, t - freeSec(party, live));
+      for (const f of live) dmg += foeDamage(f, hero, fought, back);
     } else {
       // The pet falls at `life / pace` seconds if that is within the fight; the hero takes the whole of the rest. (With the pet's heal played in the race, the race says when it falls.)
       const rate = side.onPet / Math.max(1e-9, t);
