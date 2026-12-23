@@ -246,6 +246,9 @@ Part of the design docs (docs/design.md).
   Why: spike 2 measured that 600×434 (the world map's size) fits in no layout and 592×429 leaves 1-2 px above the action bar; 580×420 keeps about 9 px. The chat stays hidden until the map is closed (one CSS line to undo). 15 Dec 2026 (issue #424, Game Designer, autopilot).
 - The map and the minimap draw the route line of a zone change's walk (the way home before the flight, the route's walk legs to a master, a dock or a Town), ending on the destination's icon; the taxi icon (gray until the master is learned, white after) marks a walk to a master.
   A departure from Classic, which draws no route line. Asked by the owner on 2026-12-15 (#415); the walk's words are « En route vers le maître de vol ».
+- A person's whole profile is Inspect's third tab, « Profil », on the client's finder frame (`lfgFrame`, the one frame of Inspect's width with a scroll list); it is read-only and redraws live.
+  The guild and recruit panes keep their actions and the facts those buttons depend on, with « Profil complet » for the rest; the stranger's frameless `#wProfile` is removed, and the lesson « Le profil d’un joueur » teaches the tab.
+  The owner, 2026-12-22: « rework the window or just add it as another tab on his inspect window ? We'll need to add new onboarding of this feature once reworked ». The frame and the split of facts are the Game Designer's (autopilot, #577). 23 Dec 2026 (issue #577).
 
 ## Rejected
 
