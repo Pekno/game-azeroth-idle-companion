@@ -210,7 +210,10 @@ export function frameForm(game: Game, m: Mate, onRoad: boolean): FoeSpec | null 
 }
 
 /** Anyone in a group: the hero with their gear, a teammate with their class's kit. */
-export const specOf = (game: Game, m: Mate): ActorSpec => (m.me ? heroSpec(game.content, game.player) : mateSpec(game.content, m));
+export const specOf = (game: Game, m: Mate): ActorSpec => (m.me ? heroSpec(game.content, game.player) : mateSpec(game.content, atHeroLevel(game, m)));
+
+/** A mate with no level of their own (the zone's strangers and partners) is at the hero's: their second blade follows it. */
+export const atHeroLevel = (game: Game, m: Mate): Mate => ({ ...m, level: m.level ?? game.player.level });
 
 /**
  * A person of the world (the quest giver, the escorted villager, the Town's people), drawn from the baked sheet of their
