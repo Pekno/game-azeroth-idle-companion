@@ -296,12 +296,14 @@ export const heroSave = (c: Ctx, cls: ClassId, race: string, zone?: string) => {
  */
 export interface Tally {
   deaths: number;
+  /** The fights the hero got away from (#573). */
+  retreats: number;
   failed: number;
   out: number;
   left: number;
   full: number;
 }
-export const TALLY: Array<[keyof Tally, RegExp]> = [['deaths', /^Tu es mort/], ['failed', /^Tu renonces à la quête/], ['out', /^Plus de provisions/], ['left', /^Sac plein : tu laisses/], ['full', /^Sac plein : .*pour rentrer/]];
+export const TALLY: Array<[keyof Tally, RegExp]> = [['deaths', /^Tu es mort/], ['retreats', /^Tu t’échappes/], ['failed', /^Tu renonces à la quête/], ['out', /^Plus de provisions/], ['left', /^Sac plein : tu laisses/], ['full', /^Sac plein : .*pour rentrer/]];
 
 /** What the junk waiting in the bag will fetch at the inn (a run's window may end before it). */
 export const junk = (g: Game): number => g.player.bag.reduce((s, it) => s + (isJunk(g, it) ? worth(it) : 0), 0);
@@ -499,7 +501,7 @@ export function zoneSeed(c: Ctx, policy: InvitePolicy, run: ZoneRun, s: number):
   const bill0 = repairBill(g);
   let groupTicks = 0;
   let ticks = 0;
-  const t: Tally = { deaths: 0, failed: 0, out: 0, left: 0, full: 0 };
+  const t: Tally = { deaths: 0, retreats: 0, failed: 0, out: 0, left: 0, full: 0 };
   const step = 1000;
   const pilot: PilotOptions = { acceptInvites: policy !== 'none', ...run.pilot };
   // What an ordinary fight pays (coins and loot for the innkeeper), measured as it ends: not a quest's, a rare's or an
@@ -569,6 +571,7 @@ export function zoneAgg(seeds: ZoneSeed[], mins: number) {
     spent,
     repairs,
     deaths: per10('deaths'),
+    retreats: per10('retreats'),
     failed: per10('failed'),
     out: per10('out'),
     left: per10('left'),
@@ -1640,8 +1643,8 @@ export interface ClimbSeed {
   side: string;
   /** By bracket: the XP points that came from a quest's turn-in, from the zone's kills and other sources, and from a dungeon run. */
   xp: Array<{ quest: number; kill: number; dungeon: number }>;
-  /** By bracket: quests completed, quests given up, the given-up ones by objective kind, the quests put off (no room in the bag, no gold for the cost, a skull) and the hero's deaths (stat `deaths`, every fight). */
-  quests: Array<{ done: number; gaveUp: number; gaveUpBy: Record<string, number>; putOff: number; deaths: number; packFights: number; packDeaths: number; tripDeaths: number; tripGaveUp: number; trainTrips: number }>;
+  /** By bracket: quests completed, quests given up, the given-up ones by objective kind, the quests put off (no room in the bag, no gold for the cost, a skull), the hero's deaths (stat `deaths`, every fight) and retreats (stat `retreats`). */
+  quests: Array<{ done: number; gaveUp: number; gaveUpBy: Record<string, number>; putOff: number; deaths: number; retreats: number; packFights: number; packDeaths: number; tripDeaths: number; tripGaveUp: number; trainTrips: number }>;
   /**
    * By bracket (the quest log, 2026-12-06): the seconds played in the zone, the sum of the log's size each of them (the average is sum / sec), its peak, the giver steps that did something, the quests handed in,
    * the kills that paid a quest and the kills that paid two or more.
@@ -1730,7 +1733,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   let brokeNights = 0;
   const pvp: PvpBracket[] = BRACKETS.map(() => ({ min: 0, fights: 0, wins: 0, deaths: 0, hk: 0, honor: 0, fightS: 0, ghostS: 0 }));
   const xp: ClimbSeed['xp'] = BRACKETS.map(() => ({ quest: 0, kill: 0, dungeon: 0 }));
-  const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0, deaths: 0, packFights: 0, packDeaths: 0, tripDeaths: 0, tripGaveUp: 0, trainTrips: 0 }));
+  const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0, deaths: 0, retreats: 0, packFights: 0, packDeaths: 0, tripDeaths: 0, tripGaveUp: 0, trainTrips: 0 }));
   const logs: ClimbSeed['log'] = BRACKETS.map(() => ({ sec: 0, sum: 0, peak: 0, hubs: 0, handedIn: 0, credited: 0, shared: 0 }));
   let tally = { hubs: 0, handedIn: 0, credited: 0, shared: 0 };
   const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0, hearths: 0 }));
@@ -1810,6 +1813,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
     for (let k = 0; k < 5; k++) {
       const [q0, u0, r0, x0, inRun0] = [statOf(g, 'questsDone'), statOf(g, 'questsGivenUp'), statOf(g, 'dungeonsDone'), totalXp(g.player.level, g.player.xp), g.mode !== 'zone'];
       const [po0, h0, wh0, de0, tt0] = [statOf(g, 'questsPutOff'), statOf(g, 'hearths'), statOf(g, 'walksHome'), statOf(g, 'deaths'), statOf(g, 'trainTrips')];
+      const rt0 = statOf(g, 'retreats');
       const f0 = g.zone.fight;
       simulate(g, 1000, pilot);
       opts.watch?.(g);
@@ -1831,6 +1835,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       quests[bi].putOff += statOf(g, 'questsPutOff') - po0;
       quests[bi].trainTrips += statOf(g, 'trainTrips') - tt0;
       quests[bi].deaths += statOf(g, 'deaths') - de0;
+      quests[bi].retreats += statOf(g, 'retreats') - rt0;
       // The packs (#499): read off the fight on the zone at the second's two ends (a pack's fight is seen once, by its object). The step is one simulated second: a pack fight that starts and ends inside one step is never counted, so the count is a floor (a pack's fight lasts several seconds).
       const f1 = g.zone.fight;
       const packOf = (f: typeof f1): boolean => (f?.pack?.length ?? 0) >= 2;
@@ -2896,7 +2901,7 @@ export function offlineSeed(c: Ctx, s: number): OfflineSeed {
   // Live: the zone's pilot, a minute at a time, counted the balance script's way (deaths from the chat).
   const l = heroGame({ seed: s, content: c.content, save: up.fresh() });
   const g0 = l.player.gold;
-  const t2: Tally = { deaths: 0, failed: 0, out: 0, left: 0, full: 0 };
+  const t2: Tally = { deaths: 0, retreats: 0, failed: 0, out: 0, left: 0, full: 0 };
   const got: Record<Quality, number> = { gray: 0, white: 0, green: 0, blue: 0, purple: 0 };
   for (let m = 0; m < CONFIG.offline.capMs; m += MIN) {
     simulate(l, MIN, { acceptInvites: false });

@@ -85,6 +85,15 @@ describe('how much is caught up', () => {
 });
 
 describe('what runs in absence', () => {
+  it('a run that retreats counts it (#573), beside the deaths', () => {
+    // (A level-25 mage in greens in Ashenvale: pulls it breaks off from, Frost Nova first.)
+    const save = { ...HARD, cls: 'Mage', equipment: dollOf(CONTENT, 'Mage', 25, 'green') };
+    const g = new Game({ content: CONTENT, seed: 3, save });
+    const r = catchUp(g, 2 * H)!;
+    expect(r.retreats).toBeGreaterThan(0);
+    expect(r.retreats).toBe(statOf(g, 'retreats'));
+  });
+
   it('with « Donjons en mon absence » off: no dungeon and no raid, a queue is left, nothing is queued, a run under way is not caught up', () => {
     const g = new Game({ content: CONTENT, seed: 4, save: { ...zoneOnly(defaultSave(CONTENT)), level: 18, zone: 'zone:40' } });
     g.dispatch({ type: 'startQueue', roles: ['heal'], dungeons: [], random: true });
