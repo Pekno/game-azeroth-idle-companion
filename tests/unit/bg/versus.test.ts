@@ -78,7 +78,8 @@ describe('a fight without versus', () => {
   });
 });
 
-const PINNED: Array<[string, number]> = [['wipe', 9900], ['wipe', 9900], ['wipe', 9981.50269491598]];
+// Re-recorded for #579 (the casts' pushback: the party's casts are delayed by the foes' blows; the results are the same, the fights longer).
+const PINNED: Array<[string, number]> = [['wipe', 13284.188949107192], ['wipe', 16437.643973506056], ['wipe', 14081.50269491598]];
 
 describe('prey', () => {
   const fightOf = (versus: boolean) => {

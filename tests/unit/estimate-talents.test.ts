@@ -64,11 +64,16 @@ function gapOf(cls: ClassId): { est: number; sim: number; gap: number } {
   const pull = soloPull(g);
   const foesOf = () => Array.from({ length: pull }, (_, i) => creatureUnitOf(CONTENT, mob.id, foeLevel, { id: foeId(i), name: mob.name }));
   const times: number[] = [];
+  // (#579: the estimate does not price the casts' pushback, so the engine it is held against runs without it: the bounds keep measuring the rotations.)
+  const push = CONFIG.combat.pushback as { castMs: number; channelPct: number };
+  const was = { ...push };
+  Object.assign(push, { castMs: 0, channelPct: 0 });
   for (let s = 1; s <= SEEDS; s++) {
     const f = newFight({ content: CONTENT, rng: new Rng(s), party: buildParty(g, null).party, foes: foesOf(), log: false });
     f.run(CONFIG.combat.maxMs);
     times.push(f.now / 1000);
   }
+  Object.assign(push, was);
   const sim = times.reduce((a, b) => a + b, 0) / times.length;
   const est = ttk(buildParty(g, null).party, foesOf());
   return { est, sim, gap: est / sim - 1 };

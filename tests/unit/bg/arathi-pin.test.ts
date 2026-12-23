@@ -39,10 +39,10 @@ const pin = (seed: number, level: number): string => {
 // Re-recorded on 2026-12-21, the level 60 seeds and those of level 25 that moved (issue #549: a player raised while the fight he fell in goes on keeps the fight he joined next).
 // Re-recorded on 2026-12-18 but seed 1 at level 25, which did not move (issue #492: a DPS shaman pulls with Lightning Bolt, cast at each enemy no blow has reached, so the Horde's fights move). Seed 1 at level 60 was re-recorded on 2026-12-14 (issue #345: a fight the hero fell in is no longer his once he is seated in another, so it is no longer stepped every tick). The level-60 pins were re-recorded with the Alterac Valley import (#236: its 44 goods join the gear a level-60 person is weighed against). Re-recorded on 2026-12-12 (issue #275, the last one at an own base stays; before that 2026-12-08, #225, the hunter's pet): a hunter on a team has a tameable beast of the zone, not the race's, so the match's counters move.
 describe('Arathi Basin, pinned before the engine changes', () => {
-  it('seed 1, level 25', () => { expect(pin(1, 25)).toMatchInlineSnapshot(`"18a58488"`); }, 600_000);
-  it('seed 2, level 25', () => { expect(pin(2, 25)).toMatchInlineSnapshot(`"af106a26"`); }, 600_000);
-  it('seed 3, level 25', () => { expect(pin(3, 25)).toMatchInlineSnapshot(`"9bf95e6d"`); }, 600_000);
-  it('seed 1, level 60', () => { expect(pin(1, 60)).toMatchInlineSnapshot(`"616fec2a"`); }, 600_000);
-  it('seed 2, level 60', () => { expect(pin(2, 60)).toMatchInlineSnapshot(`"c6d304d5"`); }, 600_000);
-  it('seed 3, level 60', () => { expect(pin(3, 60)).toMatchInlineSnapshot(`"1647954f"`); }, 600_000);
+  it('seed 1, level 25', () => { expect(pin(1, 25)).toMatchInlineSnapshot(`"0addb709"`); }, 600_000);
+  it('seed 2, level 25', () => { expect(pin(2, 25)).toMatchInlineSnapshot(`"2667d157"`); }, 600_000);
+  it('seed 3, level 25', () => { expect(pin(3, 25)).toMatchInlineSnapshot(`"eff6af36"`); }, 600_000);
+  it('seed 1, level 60', () => { expect(pin(1, 60)).toMatchInlineSnapshot(`"47a3be44"`); }, 600_000);
+  it('seed 2, level 60', () => { expect(pin(2, 60)).toMatchInlineSnapshot(`"ca9c0f91"`); }, 600_000);
+  it('seed 3, level 60', () => { expect(pin(3, 60)).toMatchInlineSnapshot(`"3ee1fd0e"`); }, 600_000);
 });

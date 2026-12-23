@@ -805,7 +805,8 @@ describe('a battleground night in absence', () => {
 
   it('a match outlasting the end is forfeited past the overrun, so the catch-up ends', () => {
     // (Seed 1 since 2026-12-18, issue #497: the camps are the clusters of whole-yard points, the hour of zone play before the night drew other fights, and seed 5's match was won inside the ten minutes; the other eight seeds tried (1 to 9) outlast the end, as the test needs.)
-    const g = nightGame(60, 1);
+    // (Seed 2 since #579: the casts' pushback moved the fights and seeds 1 and 8 no longer outlast it; 2 to 7, 9 and 10 do.)
+    const g = nightGame(60, 2);
     // The night opens an hour in: the absence ends ten minutes into its first match; the overrun is cut to a minute so the
     // match is still going when it is out.
     const was = O.dungeons.overrunMs;

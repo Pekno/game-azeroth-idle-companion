@@ -16,7 +16,8 @@ import { CONTENT, game, saveWith } from './helpers/content.ts';
 // horizon a test can play; over the band nothing pays him there and he leaves within five hours). 6 game hours since #481 (on the route the hero, who has no quest in Durotar and grinds there, leaves it in his fifth hour with « Sacs pleins » on by default; by the eighth someone else has killed the rare again). Seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
 // Seed 6 since #514 (1 before): this Alliance healer in the Horde's Durotar leaves it in 2 seeds of 8, before and after the path skirts every camp, and seed 1 is no longer one of them.
 // Seed 8 since #545 (6 before): the real chests move the walk, and of seeds 1 to 10 only 8 still leaves Durotar within the 6 hours.
-const SEED = 8;
+// Seed 1 since #579 (8 before): with the casts' pushback seed 8 no longer leaves Durotar within the 6 hours.
+const SEED = 1;
 const START = 'zone:14';
 const HOURS = 6;
 const RARE_LEFT_MS = 5 * 60_000;
@@ -76,7 +77,8 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-19, step 3 of #499: the pools' limits keep only their standing members up (and draw them on the spawn stream), the old record being: 499f16190561091560d735aff2536573b18b66f9.
     // Re-recorded on 2026-12-20, #499 with the factions of #535: a walk meets only what attacks the hero on sight, a pack is one faction's call for help, a pack the group would not pull and what killed him are gone around, the old record being: 060b04fd691194fac97f9377b9d17f2987ce830f.
     // Re-recorded on 2026-12-21, #532: a giver passed by, a stranger under attack and an arrival hurt raise road moments (the pilot lets each time out to its default), the old record being: 3fa54589d238a5195629385096646cdff03011d9.
-    expect(hash(g)).toBe('be0f943f93fe516545c8fea2e6d315a3d7aa24ca');
+    // Re-recorded for #579 on the casts' pushback (a balance move), seed 1 instead of 8, the old record being: be0f943f93fe516545c8fea2e6d315a3d7aa24ca.
+    expect(hash(g)).toBe('289a0776826db232768177a700e5fa5a2dcf0c7f');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {
