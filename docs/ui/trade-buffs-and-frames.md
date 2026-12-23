@@ -102,7 +102,7 @@ Part of the UI and rendering docs (docs/ui.md).
   It redraws live: it is compared by its own markup (the head and the body), checked every quarter second, so a change of loyalty or of « Avec toi » shows while it is open and nothing else redraws it; the scroll is kept for the same person.
   **Opening:** « Inspecter » in the unit menu (above), on the doll or the tab already open for that person; « Profil » in the same menu and « Profil complet » in the guild and recruit panes, on the Profil tab (`openInspect(app, name, 'profile')`).
   A pet, the hero and someone who left the group are nobody (nothing opens).
-  It sits on the right of the screen (left 598 px) so the guild window and the party frames stay visible, apart from the `ui.win` windows;
+  It sits on the right of the screen (left 785 px) so the guild window and the party frames stay visible, apart from the `ui.win` windows;
   it closes with its ×, Escape, `closeAll`, and by itself when the person is gone (checked every 250 ms by `refreshInspect`, which also redraws it when their level or gear changes, and the Profil tab when what it shows does).
   The guild window's gear score tooltip adds the member's average item level.
 
