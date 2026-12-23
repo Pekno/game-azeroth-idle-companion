@@ -4,7 +4,8 @@
 - The importer reads the never-delayed spells (`SpellDef.steady`) and the resist talents and auras (`pushbackResist`).
 - Refs #579: the world's re-import is the owner's local step. Until then every player cast can be pushed (Slam included) and the resist talents do nothing; the changelog line about those talents belongs to that landing.
 
-- Tests moved by the new rule (all pass with pushback off): the Arathi, road-PvP and climb-replay pins re-recorded; new seeds for the climb replay (1), the forfeited night (2) and the Alterac stall (1); a weaker enemy in the « stops at the middle » duel; no bound or assertion widened.
+- Tests moved by the new rule (all pass with pushback off): the Arathi, road-PvP and climb-replay pins re-recorded; new seeds for the climb replay (1), the forfeited night (2) and the Alterac tower count (moved from 3 to 1); a weaker enemy in the « stops at the middle » duel.
+- The estimate tests measure the fight as played, pushback on. Widened bounds: priest 0.25 → 0.39, druid 0.14 → 0.27, shaman 0.1 → 0.25, mage 0.15 → 0.24, and the mage vs Kobold Geomancer pair's upper bound 1.35 → 1.75.
 - Two e2e setups fixed, assertions unchanged: the `wQuest` lesson and the battleground score board failed the same way on the base `03b72c0`, a « Sur la route » frame lying over the journal or the board.
 
 ## Decisions
@@ -14,17 +15,29 @@
 - The cap is `until` ≤ now + full (the core's `m_timer` ≤ `m_casttime`), not the spec's « start + full », which would forbid every pushback (Game Designer, autopilot, #579).
 - The spell flag is inverted (`steady`: never delayed), so the committed world is pushable without a re-import.
 - The numbers (500 ms, 25 %) are CMaNGOS's as recalled; the re-import step checks them against `Spell.cpp`, and the source wins.
-- `combat/estimate.ts` does not model pushback: the estimate is not the fight.
+- `combat/estimate.ts` does not price pushback; the estimate tests' bounds widen to the fight as played (Game Designer, autopilot, #579).
 
 ## Open
 
-- The estimate does not price pushback, and it is now further from the engine for casters (#579): at 58, time to kill is under the engine's by 38 % (priest), 26 % (druid), 23 % (shaman) and 22 % (mage); mage vs Kobold Geomancer at 7 reads 1.73 times the damage taken (one delayed Frostbolt lets the Fire Blast end the fight early). `estimate-talents` and that one pair of `estimate-ranged` now compare with pushback off. Should the estimate price it, or are wider bounds wanted?
+- Follow-up for the owner: price pushback in the estimate (no issue filed yet). A climb or healer move beyond noise makes it urgent: casters pull slightly too much until then (#579).
 - Recorded, not tuned (#579), for the owner to read: the casters kill more slowly (mage +26 % and priest, druid +22 to +25 % seconds to kill at their worst level below), the mage at 58 wins 87.5 % of its fights against 100 % (2 deaths an hour against 0), and the priest at 45 loses 24 % of its life a fight against 15 %.
 - Recorded, not tuned (#579), for the owner to read: the 1→60 climb's one move beyond the noise is the time the mount saves, −10.8 % → −5.6 % (the climb with it 265.9 → 279.2 h).
 
 - A « Sur la route » moment can open over the battleground's score board (seen on `main` at `03b72c0`): should a moment wait until the board is closed? Not changed here; no issue filed yet.
 
 ## Measured
+
+Estimate against engine at 58, time to kill (est / engine − 1, 12 seeds, pushback on):
+
+| Class | Gap | Bound |
+|---|---|---|
+| Priest | −37.8 % | 0.25 → 0.39 |
+| Druid | −26.0 % | 0.14 → 0.27 |
+| Shaman | −23.2 % | 0.1 → 0.25 |
+| Mage | −22.2 % | 0.15 → 0.24 |
+| Warlock | +9.8 % | 0.15, unchanged |
+
+Damage taken, mage vs Kobold Geomancer at 7: est 179, engine 104 (16 seeds). The climb below is as played, so it already includes the effect of the under-pricing (the casters' deaths and rests).
 
 `combat`, `dungeons` and `climb`, this branch (`f41eaf5`) against its base `03b72c0`, same seeds, on the pipeline's runners. The talents' resist is not in it (the world is not re-imported).
 
