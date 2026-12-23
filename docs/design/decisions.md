@@ -113,6 +113,7 @@ Every idea turned down or tried and removed, one line each, with the page that h
 - Classic's exact micro-menu with its useless buttons greyed (`ui-and-windows.md`)
 - The keyring and the latency bar on the bottom bar (`ui-and-windows.md`)
 - Keeping the left-click box on a bag item (`ui-and-windows.md`)
+- Baking the night elf's wisp ghost into a sheet (`pictures-and-effects.md`)
 - Browsing Wowhead's ~33,000 icons to download them, or hotlinking its pictures (`pictures-and-effects.md`)
 - Lengthening the wait between two steps (0.7 s to about 1.5 s) to show more road: costs about 7 % of XP per minute in solo (`pictures-and-effects.md`)
 - Monster and group walking toward each other at a calm pace (`pictures-and-effects.md`)
