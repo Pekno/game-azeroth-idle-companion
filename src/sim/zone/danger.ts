@@ -17,7 +17,7 @@ const Z = CONFIG.zone;
  * The zones the hero died out of (`CONFIG.zone.death.outingMax` deaths in one outing), by the level he was, and the deaths of the outing under way. Not read from the save (a reload forgets them, which is
  * only a second chance). A zone is lost until he has gained `quest.backLevels` levels, the rule of a quest given up (#281).
  */
-const scars = new WeakMap<Game, { outing: number; lost: Map<string, number>; zone: string; progress: number; dry: number; at: number[] }>();
+const scars = new WeakMap<Game, { outing: number; lost: Map<string, number>; zone: string; progress: number; dry: number; at: { t: number; w: number }[] }>();
 const scarOf = (g: Game) => {
   let s = scars.get(g);
   if (!s) scars.set(g, (s = { outing: 0, lost: new Map(), zone: '', progress: 0, dry: 0, at: [] }));
@@ -48,24 +48,35 @@ export const geared = (g: Game, z: ZoneDef): boolean => !underGeared(g.gearScore
 
 /** The hero died in a fight of the outing (of a trip's walk through `zone`): after `death.outingMax` of them the outing is over (the hearthstone's trip home) and the zone is lost to the planner (true when the cap was reached). */
 export function noteOutingDeath(g: Game, zone: string = g.player.zone): boolean {
-  const s = scarOf(g);
   // An order pending here counts its own deaths (saved with it: a reload keeps the count) and ends at the outing's third (issue #500).
   const o = g.player.mapOrder;
   const ordered = !!o && o.zone === g.player.zone;
   if (ordered && ++o.deaths >= Z.death.outingMax) endOrder(g, 'deaths');
+  return noteSetback(g, zone, 1, 'Tu es mort trop souvent ici : tu rentres, et tu iras ailleurs.');
+}
+
+/** A retreat from a lost fight (#573) weighs `retreat.deathWeight` of a death toward the same cap; an order's count stays its deaths alone. */
+export function noteOutingRetreat(g: Game, zone: string = g.player.zone): boolean {
+  return noteSetback(g, zone, Z.retreat.deathWeight, 'Tu as trop souvent battu en retraite ici : tu rentres, et tu iras ailleurs.');
+}
+
+function noteSetback(g: Game, zone: string, w: number, line: string): boolean {
+  const s = scarOf(g);
   // On a route the deaths that count are those of the last `death.outingWindowMs` of game time: a route's outing lasts an hour or more where a rolled one lasted 10 to 20 minutes, the span the cap was sized on.
   const routed = g.zone.routeTrack !== null && g.zone.track === g.zone.routeTrack;
   if (routed) {
-    s.at = s.at.filter((t) => g.time - t < Z.death.outingWindowMs);
-    s.at.push(g.time);
-    s.outing = s.at.length;
-    if (s.outing < Z.death.outingMax) return false;
-  } else if (++s.outing < Z.death.outingMax) return false;
+    s.at = s.at.filter((x) => g.time - x.t < Z.death.outingWindowMs);
+    s.outing = s.at.reduce((n, x) => n + x.w, 0);
+    s.at.push({ t: g.time, w });
+  }
+  const before = s.outing;
+  s.outing += w;
+  if (s.outing < Z.death.outingMax) return false;
   s.lost.set(zone, g.player.level);
-  if (s.outing === Z.death.outingMax) noteGuard(g, 'guardDeaths');
+  if (before < Z.death.outingMax) noteGuard(g, 'guardDeaths');
   if (g.zone.hearth) return true;
   g.zone.hearth = true;
-  g.say('Tu es mort trop souvent ici : tu rentres, et tu iras ailleurs.', 'orange');
+  g.say(line, 'orange');
   g.touch('tracker');
   return true;
 }

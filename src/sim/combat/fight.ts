@@ -547,6 +547,8 @@ class FightImpl implements Fight {
   /** Fills the meters' active time. */
   private settle(): void {
     for (const u of this.units.values()) if (u.alive) u.meter.activeMs = this.now;
+    // (The foes give up a chase: none is left running, feared or not.)
+    if (this.over === 'fled') for (const f of this.foes) if ((f.fleeUntil ?? 0) > this.now) f.fleeUntil = this.now;
   }
 
   private sched(at: number, kind: EvKind, unit: Unit, extra?: { aura?: Aura; n?: number; spell?: SpellDef; drop?: TotemDrop; late?: boolean }): void {

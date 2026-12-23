@@ -5,10 +5,19 @@ import type { Unit } from '../combat/types.ts';
 import { HERO_ID } from '../combat-party.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
+import { stat } from '../stats.ts';
+import { noteOutingRetreat } from './danger.ts';
+import { closeFight, fallenLine, goAround, packNames } from './fight.ts';
+import { lootDone } from './loot.ts';
+import { startMourn } from './mourn.ts';
+import { markStep } from './step.ts';
+import { rezzer } from './trip.ts';
+import { held } from './tripfight.ts';
 
 /*
  * The decision to break off a lost zone fight (#573): each member reads the pre-pull estimate (`fightCost`) during the fight, reacts
  * after their mastery's time, reads it again and leaves (`Fight.retreat`). The hero and the mates run the same code.
+ * `retreatEnd` is what a fight nobody is left in costs.
  */
 
 const R = CONFIG.zone.retreat;
@@ -65,4 +74,51 @@ export function retreatCheck(g: Game, f: ZoneFight): void {
     }
     if (f.combat.over) return;
   }
+}
+
+/**
+ * The fight ended 'fled': the foes give up. No XP, coins, loot, quest or honor count, and no spawn point goes down; the pack on the way
+ * is gone around, an escort starts over, and the retreat weighs on the zone's death cap. A member who fell still needs raising.
+ */
+export function retreatEnd(g: Game, f: ZoneFight): void {
+  const z = g.zone;
+  closeFight(g, f);
+  if (g.group[0].hp > 0) {
+    const many = (f.pack?.length ?? 1) > 1;
+    g.say(`Tu t’échappes : ${f.pack ? packNames(f.pack) : f.name} ${many ? 'abandonnent' : 'abandonne'} la poursuite.`, 'gold');
+  } else {
+    for (const u of f.combat.party) if (u.left && u.kind !== 'pet') g.say(`${f.units.get(u.id)?.name ?? u.name} s’échappe.`, 'gold');
+  }
+  stat(g, 'retreats');
+  g.emit({ type: 'retreat' });
+  goAround(g, f, g.group[0].hp > 0 ? 'Tu' : 'Une fois relevé, tu');
+  // An escort starts over: its ambushes are fought again.
+  const t = f.obj ? z.task : null;
+  if (t && f.line >= 0 && t.plan.goals[f.line].kind === 'escort') t.got[f.line] = 0;
+  const trip = held(g);
+  const capped = noteOutingRetreat(g, trip ? z.travel!.fight?.pack?.[0]?.zone : undefined);
+  z.t = 0;
+  g.touch('party', 'tracker', 'hud');
+  // At the cap a trip is given up (the hearthstone home), as after a death.
+  if (trip && capped) {
+    g.emit({ type: 'tripFight', died: false, gaveUp: true });
+    z.travel = null;
+    z.task = null;
+    g.say('Tu abandonnes le voyage.', 'orange');
+    g.touch('save');
+  } else if (!trip && !f.obj) markStep(g);
+  // Someone lies dead: as after a fight won (fightEnd).
+  if (g.group.some((m) => m.hp <= 0)) {
+    if (g.group[0].hp <= 0 && !rezzer(g)) {
+      startMourn(g);
+      return;
+    }
+    z.phase = 'fallen';
+    z.t = 0;
+    fallenLine(g);
+    return;
+  }
+  // (The abandoned trip leaves no step to close: the group stands on the road and the hearthstone takes it home.)
+  if (trip && capped) z.phase = 'wait';
+  else lootDone(g);
 }
