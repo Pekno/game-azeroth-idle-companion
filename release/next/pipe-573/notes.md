@@ -21,6 +21,7 @@ Closes #573
 ## Open
 - Time to level rises on the zones' rates (51-60: +26.7 %, 41-50: +11.7 %, 1-60: 419 → 453 h). Recorded as a follow-up, not tuned.
 - Priests and paladins (and rogues and druids) have no instant snare in their kit: their retreat is a run under the foes' swings. A follow-up, not tuned. The climb's bands mix the races' classes, so it does not measure them apart.
+- The catch-up does not replay the live game's dungeon-finder nights exactly: it queues for dungeons and the test's live pilot never does. A retreat is not the cause: with seed 11 and the finder on, the two games part at about second 17, with retreats switched off too. The town-night test covers the case with the finder off only. No issue is opened for it yet.
 
 ## Measured
 The pipeline's measure of `c622ab3` against `03b72c0` (`climb`, `zone`, `zone-grouped`, same seeds, 8 for the climb). The `offline` block did not run.
