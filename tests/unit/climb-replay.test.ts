@@ -81,7 +81,8 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-22 on Dual Wield learned at 20 (issue #569: a gameplay change to the gear of hunters and warriors), seed 2 instead of 8, the old record being: be0f943f93fe516545c8fea2e6d315a3d7aa24ca.
     // Re-recorded for #579 on the casts' pushback (a balance move) on top of #569, the old record being: 9d2b5eafd7fa0c7e2bacfbf87b373d8f6695aa0c.
     // Re-recorded on 2026-12-24 on the pull from range (issue #576: a zone fight's opener is cast on a monster not yet fighting) on top of #569 and #579, the old record being: e881fb117161026967d56212770249c94b0808ba.
-    expect(hash(g)).toBe('f42391f9ff3ffdd53be5454f916dc4aff652263a');
+        // Re-recorded on 2026-12-24 on the estimate pricing the pull's free time (issue #576: a petless caster's fight costs less, so pull sizes and the rest floor move), on top of #569 and #579, the old record being: f42391f9ff3ffdd53be5454f916dc4aff652263a.
+    expect(hash(g)).toBe('56380b287ab72722230bccb9e2c3d06c2ab205b7');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

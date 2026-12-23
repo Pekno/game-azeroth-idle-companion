@@ -180,8 +180,9 @@ describe('a pull of skulls only', () => {
     const zd = zoneOf(content);
     for (const m of zd.mobs) if (!m.rank || m.rank === 'normal') m.level = [40, 40];
     const g = hero(7, 3, content);
-    // Only the skulls are left of the zone's normal monsters (a few of the dump's are harmless even at 40).
-    zd.mobs = zd.mobs.filter((m) => (m.rank && m.rank !== 'normal') || skullFoe(g, m));
+    // Only the skulls are left of the zone's normal and rare monsters (a few of the dump's are harmless even at 40, and with the mage's
+    // opener priced, issue #576, a rare of 12 is under the skull's bar).
+    zd.mobs = zd.mobs.filter((m) => (m.rank && m.rank !== 'normal' && m.rank !== 'rare') || skullFoe(g, m));
     const wild = eligibleMobs(zd, 3, false, g.player);
     expect(wild.length).toBeGreaterThan(1);
     const cost = (m: MobDef): number => foeCost(g, m.id, Math.min(m.level[1], Math.max(m.level[0], 3)));

@@ -16,11 +16,15 @@ export function pullerOf(party: readonly Unit[]): Unit | null {
   return people.find((u) => u.alive && u.role === 'dps' && openersOf(u)) ?? null;
 }
 
-/** The spell `u` opens with on `foe`: the first listed line it holds, may cast now and the foe does not refuse (the rotation's immunity rules), or null. */
-export function openerFor(fight: Fight, u: Unit, foe: Unit): SpellDef | null {
+/** The fight as it stands before the pull, for the estimate, which has none: time 0, nobody after anybody. */
+const beforeFight = { now: 0, foes: [], units: new Map() } as unknown as Fight;
+
+/** The spell `u` opens with on `foe`: the first listed line it holds, may cast now and the foe does not refuse (the rotation's immunity rules), or null. `fight`: null before there is one. */
+export function openerFor(fight: Fight | null, u: Unit, foe: Unit): SpellDef | null {
+  const at = fight ?? beforeFight;
   for (const line of openersOf(u) ?? []) {
     const r = u.rotation.find((x) => x.line === line);
-    if (r && canCast(u, r.spell, fight) && refusal(u, r.spell, 'always', foe, fight) === 0) return r.spell;
+    if (r && canCast(u, r.spell, at) && refusal(u, r.spell, 'always', foe, at) === 0) return r.spell;
   }
   return null;
 }

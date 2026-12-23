@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { openerSec } from '../../src/sim/combat/estimate.ts';
 import { openerFor, pullerOf } from '../../src/sim/combat/opener.ts';
 import type { CreatureDef } from '../../src/content/types.ts';
-import { castTime, creatureUnit, newFight, petRotation, petUnit, type Fight, type Unit } from '../../src/sim/combat/index.ts';
+import { castTime, creatureUnit, fightCost, newFight, petRotation, petUnit, type Fight, type Unit } from '../../src/sim/combat/index.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -168,6 +169,49 @@ describe('the pull: the monster waits for the opener', () => {
       expect(firstAct(f, 'wolf')).toBeGreaterThanOrEqual(at + CONFIG.combat.closeMs);
       expect(f.log.filter((r) => r.by === 'hero' && r.t < at + CONFIG.combat.closeMs && melee.has(r.spell))).toEqual([]);
     }
+  });
+});
+
+describe('the estimate prices the free time', () => {
+  const worg = (): Unit => creatureUnit(CONTENT, creatureNamed('Mottled Worg'), 12, { id: 'wolf' });
+  /** `fn` with no opener in the config (restored after). */
+  const without = <T,>(key: string, fn: () => T): T => {
+    const openers = CONFIG.combat.openers as Record<string, readonly string[]>;
+    const held = openers[key];
+    delete openers[key];
+    try {
+      return fn();
+    } finally {
+      openers[key] = held;
+    }
+  };
+
+  it('the opener’s cast time, and none for a warrior or an empty mana bar', () => {
+    const h = hero('Mage', 12);
+    expect(openerSec([h], [worg()])).toBe(castTime(h, h.rotation.find((r) => r.line === 'Frostbolt')!.spell) / 1000);
+    expect(openerSec([h], [worg()])).toBeGreaterThan(0);
+    expect(openerSec([hero('Guerrier', 12)], [worg()])).toBe(0);
+    h.mana = 0;
+    expect(openerSec([h], [worg()])).toBe(0);
+  });
+
+  it('a mage’s fight costs less with the opener than without it, a warrior’s the same', () => {
+    const cost = (cls: string): number => fightCost([hero(cls, 12)], [worg()]);
+    expect(cost('Mage')).toBeLessThan(without('Mage:dps', () => cost('Mage')));
+    expect(cost('Guerrier')).toBe(without('Mage:dps', () => cost('Guerrier')));
+  });
+
+  it('the mage’s estimated cost is within 15 % of the life lost in 50 pulled fights', () => {
+    let lost = 0;
+    for (let seed = 1; seed <= 50; seed++) {
+      const h = hero('Mage', 12);
+      const f = newFight({ content: CONTENT, rng: new Rng(seed), party: [h], foes: [worg()], log: false, opener: true });
+      expect(f.run()).toBe('win');
+      lost += 1 - h.hp / h.stats.hpMax;
+    }
+    const est = fightCost([hero('Mage', 12)], [worg()]);
+    const sim = lost / 50;
+    expect(Math.abs(est / sim - 1), `est ${est.toFixed(3)}, sim ${sim.toFixed(3)}`).toBeLessThan(0.15);
   });
 });
 
