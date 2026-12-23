@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CONFIG } from '../../src/sim/config.ts';
 import { boot, heroSave, inZone, setSpeed, watchErrors, SHOTS } from './playthrough/fixture.ts';
 
 /*
  * The « Libérer l'esprit » popup (issue #224): a zone wipe holds the hero dead, the popup opens with its countdown, the recap pane
  * lists the last hits, the button sends the ghost; a death left alone releases by itself; a won fight with a partner healer shows
- * the resurrection's cast. (The death's lesson, played on the popup, is tests/e2e/lessons.spec.ts's.) Screenshots (death-release*) land in
+ * the resurrection's cast. (The death's lesson, played on the popup, is tests/e2e/lessons.spec.ts's.) Screenshots (death-fall-*, death-release*) land in
  * test-results/screens/. Any page error fails the test.
  */
 
@@ -49,15 +50,30 @@ test('a zone wipe opens the release popup and its recap, the button sends the gh
   await inZone(page);
   await setSpeed(page, 1);
   await fell(page, false);
-  // The death itself (issue #572): the body where he stood, the monsters walking off to the right. The sim frozen for the shots.
-  await expect.poll(() => phase(page), { timeout: 30_000, intervals: [20] }).toBe('mourn');
-  await page.waitForTimeout(1500);
-  await setSpeed(page, 0);
-  expect(await page.evaluate(() => (window as any).__ga.view.walk.behind.filter((b: any) => b.what.kind === 'leaver').length)).toBeGreaterThan(0);
+  // The death itself (issue #572): the body where he stood, the monsters walking off to the right. The sim is frozen at least 900 game ms
+  // after the screen leaves them on the road (they set off at 600 ms), in the page, so no round trip lets them leave the view.
+  await page.waitForFunction(() => {
+    const ga = (window as any).__ga;
+    if (!ga.view.walk.behind.some((b: any) => b.what.kind === 'leaver' && ga.game.time - b.what.from >= 900)) return false;
+    ga.setSpeed(0);
+    return true;
+  }, undefined, { timeout: 30_000, polling: 'raf' });
   for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
     await page.setViewportSize({ width: w, height: 720 });
     await page.waitForTimeout(400);
-    await page.screenshot({ path: `${SHOTS}/death-release-fall-${label}.png` });
+    // A monster is still in the view (`leaverPx` of render/walk.ts, on the leaver's spot on the road).
+    const seen = await page.evaluate((speed) => {
+      const ga = (window as any).__ga;
+      const walk = ga.view.walk;
+      const width = (document.querySelector('#sc') as HTMLCanvasElement).width;
+      return walk.behind.filter((b: any) => {
+        if (b.what.kind !== 'leaver') return false;
+        const x = b.x + b.at - walk.x + Math.max(0, ga.game.time - b.what.from - 600) * speed;
+        return x > 0 && x < width;
+      }).length;
+    }, CONFIG.zone.pace.mobSpeed);
+    expect(seen).toBeGreaterThan(0);
+    await page.screenshot({ path: `${SHOTS}/death-fall-${label}.png` });
   }
   await setSpeed(page, 1);
   const pop = page.locator('#releasePop');
