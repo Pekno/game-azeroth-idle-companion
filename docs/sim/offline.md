@@ -75,3 +75,6 @@ Outside a calendar night the catch-up starts no match (`offline.ts` never sets t
 ## No clicks in the absence (issue #483)
 
 The catch-up sends no `interruptNow` or `emergency`: a hero away plays at the automatic margin (its Maîtrise's reaction, the rule's 30 % threshold), a little less safe than one watched. The dungeons block's hand arm measures the gap with a bot that clicks at once, a Voleur at 18 (an upper bound): 1.63 → 1.67 wipes a run, 9.75 → 10.68 people fallen a run, 325 → 324 XP a minute, which is within the seeds' noise. Nothing about away play changes.
+## Retreats in the absence (#573)
+
+The catch-up plays the zone's retreats as the live game does (`zone-fights.md`, « The retreat from a lost fight »). `OfflineReport.retreats` counts the `retreat` events, beside `deaths`, and the summary's Quêtes cell says « N retraites » after the deaths, only when there are some.
