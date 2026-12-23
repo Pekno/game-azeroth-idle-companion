@@ -60,7 +60,7 @@ import { drawSteed, MONSTER_FRAMES, monsterClip, nodeSheetSprite, riderClip, rid
 import { drawFlightTown } from './town-flight.ts';
 import { GhostWisps, isWispGhost } from './ghost-wisp.ts';
 import { YARD } from './dummy-yard.ts';
-import { SWIM_EASE_MS, waitK, DOCK_ARRIVE_MS, ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, leaverPx, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
+import { SWIM_EASE_MS, waitK, DOCK_ARRIVE_MS, ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, leaverPx, GHOST_REACH_PX, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
 import { zoneCenters } from './world-map.ts';
 
 /** How far the group walks west (left, into the dark) on its way to the inn, and back. */
@@ -398,9 +398,6 @@ function drawGhostRun(g: Ctx2D, game: Game, party: readonly Fighter[], road: num
   drawHeroGhost(g, game, party, ghostRoadMs(game) * ROAD_SPEED - back, back, now, v);
 }
 
-/** Over the last stretch of the run (px of road) the hero's ghost goes from its slot to its body. */
-const GHOST_REACH_PX = 120;
-
 /**
  * The hero's ghost walks in its slot, its stride and walk cycle those of the group's walk: `ran` px of road run since the inn, `back` still to run.
  * A night elf's is a wisp.
@@ -483,12 +480,13 @@ function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView
   const shift = Math.round(back);
   for (const b of w.behind) {
     if (b.what.kind === 'corpse') drawCorpse(g, b.what, behindX(w, b) + shift, b.feet, game.time);
-    else if (b.what.kind === 'body') drawBody(g, b.what, behindX(w, b) + shift, b.feet, game.time);
+    else if (b.what.kind === 'body' && !b.what.leaving) drawBody(g, b.what, behindX(w, b) + shift, b.feet, game.time);
   }
   const list: Array<{ feet: number; draw: () => void }> = [];
   for (const b of w.behind) {
     const it = b.what;
     if (it.kind === 'leaver') list.push({ feet: b.feet - 0.5, draw: () => drawLeaver(g, it, behindX(w, b) + shift, b.feet, game.time, now) });
+    if (it.kind === 'body' && it.leaving) list.push({ feet: b.feet - 0.5, draw: () => drawBody(g, it, behindX(w, b) + shift, b.feet, game.time) });
   }
   for (const d of nearDrawables(sceneZoneOf(v.scene, game), w.x - back)) list.push({ feet: d.feet, draw: () => d.draw(g) });
   party.forEach((p, k) => {
@@ -546,17 +544,19 @@ const SURF_BAND = 46;
 const NEAR_SHORE_PX = 12;
 
 /**
- * What the group leaves on the road: the bodies of a fight won, the quest giver who stays by it,
+ * (Exported for its test.) What the group leaves on the road: the bodies of a fight won, the quest giver who stays by it,
  * the open chest. They keep their spot on the ground and go by as the group walks on.
  */
-function leaveOnRoad(game: Game, w: WalkView, mobX: number, choreo: Choreo, v: ZoneView, draining: boolean): void {
+export function leaveOnRoad(game: Game, w: WalkView, mobX: number, choreo: Choreo, v: ZoneView, draining: boolean): void {
   const z = game.zone;
   const F = z.fight;
   // (A fight won whose last missile is still in the air is still drawn: its bodies are left once it has landed.)
   const won = !!F && F.combat.over === 'win' && z.phase !== 'come' && z.phase !== 'fight' && z.phase !== 'die' && z.phase !== 'dead' && !draining;
+  // A PvP wipe: the enemy players still standing walk off as the monsters that won do, the ones killed lie where they fell.
+  const wiped = !!F?.pvp && F.combat.over !== 'win' && z.phase === 'mourn';
   // Enemy players who rode off (the fight ended with them alive) leave the screen to the right.
   const fled = !!F?.pvp && !F.combat.over && z.phase !== 'come' && z.phase !== 'fight' && z.phase !== 'die' && z.phase !== 'dead';
-  if (F?.pvp && (won || fled) && F !== w.left) {
+  if (F?.pvp && (won || fled || wiped) && F !== w.left) {
     w.left = F;
     const specs = pvpSpecs(game, F);
     foeSpots(mobX, F).forEach(([x, feet], i) => {
@@ -573,7 +573,7 @@ function leaveOnRoad(game: Game, w: WalkView, mobX: number, choreo: Choreo, v: Z
       const road = e && alive ? roadShapeOf(game, e) : null;
       const form = pet ? { display: pet.display } : road?.beast ?? (road?.steed ? undefined : (enemyFormOf(game, e!) ?? undefined));
       const fell = game.time - (since >= 0 ? since : choreo.follows(F) ? 0 : CORPSE_MS / 2);
-      if (alive) leaveBehind(w, { kind: 'body', spec, form, steed: road?.steed ?? undefined, fell: game.time, fled: true }, at, feet);
+      if (alive) leaveBehind(w, { kind: 'body', spec, form, steed: road?.steed ?? undefined, fell: game.time, fled: true, leaving: wiped }, at, feet);
       // (A beast's body lies as a monster's does.)
       else if (form) leaveBehind(w, { kind: 'corpse', spec: form, fell, of: F }, at, feet);
       else leaveBehind(w, { kind: 'body', spec: specs[i], fell }, at, feet);
@@ -1363,26 +1363,29 @@ function pvpPet(g: Ctx2D, pet: { name: string }, form: FoeSpec, fa: FoeAct | und
   });
 }
 
-/** An enemy player's body on the road: lying where they fell, fading; one who fled rides off to the right, fading. */
+/** An enemy player's body on the road: lying where they fell, fading; one who fled rides off to the right, fading (`leaving`, after a wipe: stands a moment, then goes, unfaded). */
 function drawBody(g: Ctx2D, it: Extract<BehindWhat, { kind: 'body' }>, x: number, feet: number, time: number): void {
   const since = time - it.fell;
   if (it.fled) {
-    const px = x + since * FLED_SPEED;
-    g.globalAlpha = Math.max(0, 1 - since / FLED_MS);
+    const gone = it.leaving ? leaverPx(since) : since * FLED_SPEED;
+    const px = x + gone;
+    // (One leaving after a wipe stands until it sets off.)
+    const moving = gone > 0;
+    g.globalAlpha = it.leaving ? 1 : Math.max(0, 1 - since / FLED_MS);
     const key = it.steed && it.spec.sheet ? it.spec.sheet.key : null;
     if (key) {
       // (Its sheet still loading, the rider is not drawn this frame.)
-      const ride = riderSheetSprite(key, it.steed!, 'move', frameByDistance(since * FLED_SPEED, riderClip(key, it.steed!, 'move').px, 0), {});
+      const ride = riderSheetSprite(key, it.steed!, moving ? 'move' : 'idle', moving ? frameByDistance(gone, riderClip(key, it.steed!, 'move').px, 0) : 0, {});
       if (ride) {
         shadow(g, px, feet, Math.min(40, Math.max(16, Math.round(ride.c.width * 0.7))));
         g.drawImage(ride.c, Math.round(px - ride.ax), Math.round(feet - ride.ay));
       }
     } else if (it.form && foeBox(it.form)) {
       shadow(g, px, feet, foeShadow(it.form));
-      drawFoe(g, it.form, 'walk', frameByDistance(since * FLED_SPEED, monsterClip(it.form.display, 'walk').px || STRIDE_PX, 0, MONSTER_FRAMES), px, feet, { right: true });
+      drawFoe(g, it.form, moving ? 'walk' : 'idle', moving ? frameByDistance(gone, monsterClip(it.form.display, 'walk').px || STRIDE_PX, 0, MONSTER_FRAMES) : 0, px, feet, { right: true });
     } else if (!it.form) {
       shadow(g, px, feet);
-      drawActor(g, it.spec, 'walk', frameByDistance(since * FLED_SPEED, strideOf(it.spec.sheet), 0, POSE_FRAMES.walk), px, feet, { left: false });
+      drawActor(g, it.spec, moving ? 'walk' : 'ready', moving ? frameByDistance(gone, strideOf(it.spec.sheet), 0, POSE_FRAMES.walk) : 0, px, feet, { left: false });
     }
   } else {
     g.globalAlpha = corpseAlpha(since);

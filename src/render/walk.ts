@@ -58,8 +58,8 @@ export const MAX_DT = 500;
  */
 export type BehindWhat =
   | { kind: 'corpse'; spec: FoeSpec; fell: number; of: ZoneFight }
-  /** An enemy player killed (lying, fading: no loot) or fled (`fled`: off to the right, fading, on their mount, as their beast or on foot; a pet in its own shape): `fell` is when. */
-  | { kind: 'body'; spec: ActorSpec; form?: FoeSpec; steed?: number; fell: number; fled?: boolean }
+  /** An enemy player killed (lying, fading: no loot) or fled (`fled`: off to the right, fading, on their mount, as their beast or on foot; a pet in its own shape): `fell` is when. `leaving`: one of those who won a wipe, who walks off as the monsters do, without fading. */
+  | { kind: 'body'; spec: ActorSpec; form?: FoeSpec; steed?: number; fell: number; fled?: boolean; leaving?: boolean }
   /** A monster still standing after a wipe: it walks off to the right from `from` (game ms). `i` offsets the pack's frames. */
   | { kind: 'leaver'; spec: FoeSpec; from: number; i: number }
   | { kind: 'giver'; spec: ActorSpec } | { kind: 'chest' } | { kind: 'node'; display: number }
@@ -381,8 +381,9 @@ export function stepWalk(w: WalkView, g: Game): void {
   w.looted = z.phase === 'loot' || (w.looted && z.phase === 'wait');
   w.behind = w.behind.filter((b) => {
     const it = b.what;
-    if (it.kind === 'body' && it.fled) return g.time - it.fell < FLED_MS;
-    if (it.kind === 'leaver') return behindX(w, b) + leaverPx(g.time - it.from) < W + LEAVER_HALF_PX;
+    const gone = (since: number) => behindX(w, b) + leaverPx(since) >= W + LEAVER_HALF_PX;
+    if (it.kind === 'body' && it.fled) return it.leaving ? !gone(g.time - it.fell) : g.time - it.fell < FLED_MS;
+    if (it.kind === 'leaver') return !gone(g.time - it.from);
     if (it.kind === 'stranger') {
       const x = behindX(w, b);
       return x > -STRANGER_HALF_PX && x < W + STRANGER_HALF_PX;
@@ -394,6 +395,9 @@ export function stepWalk(w: WalkView, g: Game): void {
 /** How long enemy players who fled stay in sight, riding off (game ms), and how fast they go (px per ms). */
 export const FLED_MS = 1800;
 export const FLED_SPEED = 0.05;
+
+/** Over the last stretch of the ghost's run (px of road) the hero's ghost goes from its slot to its body. */
+export const GHOST_REACH_PX = 120;
 
 /** The monsters that won stand this long over the body (game ms), then walk off at their charge's pace (px per ms). */
 export const LEAVER_WAIT_MS = 600;

@@ -4,3 +4,6 @@ Closes #572
 
 - A fallen member (hero, mate, pet) stays on the spot they fell on, in the fight, after it and during the ghost run, and the fall plays there.
 - After a wipe the monsters still standing walk off to the right (zone and arena); the killed ones lie where they fell.
+- The same after a PvP wipe: the enemy players still standing walk off (mount, beast or on foot) without fading; those who only fled a long fight ride off and fade, as before.
+- `GHOST_REACH_PX` sits in `walk.ts` beside the other road timings.
+- The arena keeps its leavers: they walk on past the canvas’s right edge and are not dropped from the list, which only draws them off screen.
