@@ -170,19 +170,26 @@ test('a dead night elf mate walks in as a wisp after a won fight', async ({ page
     g.group.push({ ...g.group[0], me: false, race: 'elfe-de-la-nuit', gender: 'f', role: 'dps', name: 'Sylwen', temp: true, questsLeft: 9, traits: [], hp: 100 });
   });
   await setSpeed(page, 8);
-  await expect.poll(() => phase(page), { timeout: 60_000, intervals: [20] }).toBe('fight');
+  // A ranged hero opens with a cast (#576): the foes are engaged only once the pull has landed and each holds a victim.
+  await page.waitForFunction(() => {
+    const z = (window as any).__ga.game.zone;
+    if (z.phase !== 'fight' || z.fight.combat.pulledAt === null) return false;
+    const f = z.fight;
+    // A foe with no unit yet is not engaged.
+    return f.foeIds.every((id: unknown) => f.combat.units.get(id)?.target != null);
+  }, undefined, { timeout: 60_000, polling: 'raf' });
   // Only the mate falls, with a hair of life and the foes on her; the hero cannot die, nor the foes before she is down.
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const f = g.zone.fight;
     for (const fid of f.foeIds) {
       const foe = f.combat.units.get(fid);
-      foe.hp = foe.stats.maxHp = foe.base.maxHp = 1e9;
+      foe.hp = foe.stats.hpMax = foe.base.hpMax = 1e9;
     }
     for (const [id, x] of f.units) {
       const u = f.combat.units.get(id);
       if (x === g.group[0]) {
-        u.hp = u.stats.maxHp = u.base.maxHp = 1e9;
+        u.hp = u.stats.hpMax = u.base.hpMax = 1e9;
       } else if (x.name === 'Sylwen') {
         u.hp = 1e-6;
         u.base.damageTaken.all = u.stats.damageTaken.all = 1e6;
