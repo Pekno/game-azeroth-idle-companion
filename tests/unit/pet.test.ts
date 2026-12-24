@@ -129,9 +129,11 @@ describe("the hunter's pet", () => {
     const g = fighter();
     const pet = petOf(g)!;
     const food0 = g.player.supplies.food;
+    // (The pet is hurt as the first fight ends, before the meal is decided: the walk to the camp would mend it, and since the pull from
+    // range, #576, the fights leave it too little hurt to call for a meal.)
+    runUntil(g, () => g.zone.phase === 'die', 10 * MIN);
     pet.hp = 20;
-    // (10 minutes since step 9 of #481: the pet is hurt in the first fight, and the route's hunt walks to its camp before it.)
-    runUntil(g, () => g.zone.phase === 'rest', 10 * MIN);
+    runUntil(g, () => g.zone.phase === 'rest');
     expect(g.player.supplies.food).toBeLessThan(food0);
     const hp0 = pet.hp;
     runUntil(g, () => g.zone.phase !== 'rest');

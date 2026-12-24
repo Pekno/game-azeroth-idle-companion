@@ -216,10 +216,10 @@ describe('a channel cut short', () => {
   });
 });
 
-/** A level 14 mage alone in Westfall, with fights ahead of them. */
+/** A level 14 mage alone in Westfall, with fights ahead of them. (Seed 32: with the pull from range, #576, seed 31 dies, and only the offline pilot releases.) */
 function westfall(): Game {
   const save = trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Mage' });
-  const g = new Game({ content: CONTENT, seed: 31, combatLog: true, save: { ...save, level: 14, zone: 'zone:40', equipment: dollOf(CONTENT, 'Mage', 14, 'green') } });
+  const g = new Game({ content: CONTENT, seed: 32, combatLog: true, save: { ...save, level: 14, zone: 'zone:40', equipment: dollOf(CONTENT, 'Mage', 14, 'green') } });
   g.settings.invitePolicy = 'none';
   g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   g.takeEvents();
