@@ -1641,7 +1641,8 @@ class FightImpl implements Fight {
       if (through > 0) {
         to.struck = true;
         this.breakOnDamage(to);
-        if (kind !== 'periodic' && to.casting && pushable(to) && !to.casting.spell.steady) this.pushback(to);
+        // (A unit's own blow, a reflected spell, delays its cast but never shortens its channel.)
+        if (kind !== 'periodic' && to.casting && pushable(to) && !to.casting.spell.steady && !(by === to && to.casting.channel)) this.pushback(to);
       }
       if (total >= 1 && to.kind !== 'totem') this.onBlow?.(by, to);
       if (this.stones.length) this.useStones(to, school);

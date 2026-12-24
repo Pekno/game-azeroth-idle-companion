@@ -144,7 +144,9 @@ describe('a cast pushed back', () => {
       u.stats.pushbackResist = 70;
       const { until } = u.casting!;
       blow(f, d, u);
-      if (u.casting!.until > until) pushed++;
+      if (u.casting!.until === until) continue;
+      expect(u.casting!.until - until).toBe(1000);
+      pushed++;
     }
     expect(pushed / seeds).toBeGreaterThan(0.26);
     expect(pushed / seeds).toBeLessThan(0.34);
@@ -252,6 +254,20 @@ describe('a channel cut short', () => {
       return s.u.casting!.until - s.t0;
     });
     expect(ends).toEqual([7000, 6200, 5600, 5200, 5000, 4800]);
+  });
+
+  it('the caster’s own blow (a reflected missile) takes nothing off their channel, where it still delays their cast', () => {
+    const spell = missiles();
+    const s = setup(spell);
+    s.f.advance(s.t0 + 500);
+    blow(s.f, s.u, s.u);
+    expect(s.u.casting?.until).toBe(s.t0 + spell.channelMs!);
+    expect(s.u.casting?.pushbacks).toBeUndefined();
+
+    const cast = setup(slow());
+    cast.f.advance(cast.t0 + 1200);
+    blow(cast.f, cast.u, cast.u);
+    expect(cast.u.casting?.until).toBe(cast.t0 + 4000);
   });
 
   it('a tick due at the new end still lands', () => {

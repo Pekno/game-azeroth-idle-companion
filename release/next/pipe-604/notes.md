@@ -35,3 +35,14 @@ The `combat`, `dungeons` and `climb` blocks, this branch (`813e417`) against its
 - `dungeons`: 30 of 102 metrics moved, in both directions, on small counts. Wailing Caverns (`dungeon:36`) wipes 0.14 → 0.33 a run, the cost of a wipe 36.3 → 23.1 copper, repairs 41.4 → 32.7 copper a run.
 - `climb`: one metric beyond the noise, the first mount's gain (-2.4 % → -0.6 % of the climb). 13 metrics are new and 28 gone (swum zones, ways home, quests given up: rows that exist only when a seed meets them).
 - Inside the noise but leaning slower, 8 seeds in the 300 h cap: median level reached 56.0 → 53.9, minutes per level at 41-50 555.8 → 611.8, and the report no longer gives a 51-60 figure (base 585.3). With dungeons, 1-60 is 253.5 → 252.0 h.
+
+The `bosses` block, from QA's run against the same base (5 fights a row):
+
+| Measure | Base | Branch |
+|---|---|---|
+| Sir Zeliek (Naxxramas), skill 80: wins of 5 | 3 | 0 |
+| Sir Zeliek, mastery 50: wins of 5 / fight | 1 / 368 s | 0 / 463 s |
+
+## Open
+
+- Sir Zeliek's simulated wins fall to 0 of 5 with Classic's pushback: whether the fight wants a retune is the owner's call (no issue filed yet).
