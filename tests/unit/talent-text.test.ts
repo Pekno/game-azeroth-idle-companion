@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lineOf } from '../../src/content/index.ts';
 import type { TalentDef } from '../../src/content/types.ts';
 import { FALLBACK_TEXT, noMechanicLine, NO_MECHANIC_TEXT, SCRIPT_TEXT, scriptsWithoutText, talentText } from '../../src/ui/talent-text.ts';
 import { NO_MECHANICS } from '../../src/content/types.ts';
@@ -291,12 +292,27 @@ describe('the sentences: active talents', () => {
   });
 });
 
+describe('the sentences of the pushback resist (issue #604: a chance to ignore the hit, not a shorter delay)', () => {
+  const made = (fx: TalentDef['fx']): string[] => talentText(CONTENT, { id: 9300, tab: 9004, tier: 0, col: 3, name: 'Test Focus', icon: 'ability_rogue_ambush', ranks: [99_300], fx }, 1);
+
+  it('a talent’s stat', () => {
+    expect(made([{ k: 'stat', aura: 'pushbackResist', v: [70] }])).toEqual(['Te donne 70 % de chances que les dégâts subis ne retardent pas ton incantation.']);
+  });
+
+  it('a talent’s modifier names its spells', () => {
+    const fireball = CONTENT.spells[lineOf(CONTENT, 'Mage', 'Fireball').ranks[0].id];
+    const [line] = made([{ k: 'mod', op: 'pushbackResist', fam: fireball.family!, mask: fireball.familyFlags!, v: [35] }]);
+    expect(line).toMatch(/^Te donne 35 % de chances que les dégâts subis ne retardent pas l’incantation d.+\.$/);
+    expect(line).toContain('Boule de feu');
+  });
+});
+
 describe('the sentences: what the game does not play', () => {
   it('a talent with no effect says what it does, then why the game has no mechanic for it', () => {
     expect(text('Improved Sap', 3)).toBe('Ton Assommer a une chance de ne pas te sortir du camouflage.');
     expect(noMechanicLine(named('Improved Sap'))).toBe('Sans effet dans ce jeu : le sort qu’il modifie n’est pas dans le jeu.');
     // (Improved Arcane Missiles has its effect since the world's re-import after #579: its sentence is its modifier's.)
-    expect(text('Improved Arcane Missiles', 5)).toBe('Réduit de 100 % le temps d’incantation de Projectiles des arcanes perdu en subissant des dégâts.');
+    expect(text('Improved Arcane Missiles', 5)).toBe('Te donne 100 % de chances que les dégâts subis ne retardent pas l’incantation de Projectiles des arcanes.');
     expect(noMechanicLine(named('Improved Arcane Missiles'))).toBeNull();
     expect(noMechanicLine(named('Pathfinding'))).toBe('Sans effet dans ce jeu : il n’y a pas de vitesse de déplacement en combat.');
   });

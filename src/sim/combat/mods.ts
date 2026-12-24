@@ -65,7 +65,7 @@ export interface SpellMods {
   periodMs: number;
   /** Percent more of the spell's EffectMultipleValue (op `multipleValue`, pct: Improved Mana Shield). No reader yet. */
   multiplePct: number;
-  /** Percent points less of the time a hit takes off the cast (op `pushbackResist`, flat or percent: CONFIG.combat.pushback). */
+  /** The percent chance to ignore a hit's pushback (op `pushbackResist`, flat or percent: combat/pushback.ts). */
   pushbackResist: number;
 }
 

@@ -57,6 +57,7 @@ const SETUPS: Setup[] = [
 // (Moved on 2026-11-23, the authored instance routes, issue #231: the Molten Core and Zul'Gurub fights moved with the world's creatures and the gear the raid parties are offered; the zone, Deadmines and Pillager fights did not.)
 // (Moved on 2026-11-30, Frost Armor's chill, issue #28: the Defias Pillager wears Frost Armor, so a melee blow on him now lays Chilled on his attacker. Checked pin by pin with `meleeTakenTriggers.lines` emptied: the Voleur, Paladin and Druide pins return to their old values exactly, and the Guerrier's never moved (its warrior's blows land on the Pillager, but the chill is a chance roll and none came up in that fight); the Guerrier + Mage, Molten Core and Zul'Gurub groups hold mages, who wear the armor too.)
 // (Moved by spell pushback, issue #579: a hit on a player-like caster now delays their cast; every pin that moved returns to its old value with the hook in `Fight.strike` off.)
+// (Moved by issue #604, the pushback's CMaNGOS numbers: 1000 ms then less, not 500; every pin that moved returns to its old value with the sim of the commit before.)
 // (PIN_IMMUNITY_REPLAY=1 prints them: a pin moves only for a change that is not about immunities, and that change says why.)
 // (Moved on 2026-11-15, the raid walls, issues #14 and #156: a creature's melee counts its attack power once, so the Pillager fights deal other blows on the same stream; the druid's cat plays its form's passive; the three boss fights also follow the forms' passives, the areas' reach and the cones' angles.)
 const PINNED: Record<string, [number, number, number]> = {
@@ -64,13 +65,13 @@ const PINNED: Record<string, [number, number, number]> = {
   // (Moved on 2026-12-02, the re-import of the world (39 more items, 51 more creatures, the patrols, Elemental Fire and Onyxia's breaths as scripted spells): the mates' gear and the raid fights moved with it (the raids again once the patrols had real paths); the zone and the nine class fights did not. The Deadmines' Cookie no longer flees in it: see `foe`.)
   "Deadmines: five against Rhahk'Zor and Cookie": [424, 4283582917, -805175852],
   // (Moved on 2026-12-13, the import of Alterac Valley, issue #236: its 44 goods join the gear the raid parties are offered, so the two raid fights moved; the others did not.)
-  'Molten Core: twelve against Baron Geddon': [1091, 3955001348, -2080668994],
-  "Zul'Gurub: ten against Bloodlord Mandokir": [582, 2183381472, -53034086],
+  'Molten Core: twelve against Baron Geddon': [1315, 1196137453, -136373387],
+  "Zul'Gurub: ten against Bloodlord Mandokir": [582, 1010490057, 578801584],
   'Guerrier at 30 against a Defias Pillager': [33, 3063778354, 376070902],
   'Mage at 30 against a Defias Pillager': [25, 3558936484, 440012100],
   'Prêtre at 30 against a Defias Pillager': [21, 2824800972, 440012101],
   'Voleur at 30 against a Defias Pillager': [34, 4177064863, 312129708],
-  'Chasseur at 30 against a Defias Pillager': [26, 82468978, 376070906],
+  'Chasseur at 30 against a Defias Pillager': [27, 1649251586, 1007906576],
   'Démoniste at 30 against a Defias Pillager': [27, 1548051702, 440012104],
   'Paladin at 30 against a Defias Pillager': [34, 2367025732, -255764762],
   // (Re-pinned: the damage shaman now swings in melee and plays the Enhancement bar, #12; again on 2026-12-18, #492: he pulls with Lightning Bolt.)

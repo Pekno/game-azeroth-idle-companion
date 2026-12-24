@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { lineOf } from '../../src/content/index.ts';
 import { Game } from '../../src/sim/game.ts';
 import { conditionText, describe as describeSpell, effectSummary } from '../../src/ui/spell-text.ts';
-import { spellPhrases } from '../../src/ui/aura-text.ts';
+import { auraPhrase, spellPhrases } from '../../src/ui/aura-text.ts';
+import type { SpellEffectDef } from '../../src/content/types.ts';
 import { totemPages, totemRows } from '../../src/ui/spellbook-model.ts';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 
@@ -17,6 +18,14 @@ const plain = { cost: 0, castMs: 0, channel: false, cooldownMs: 0, crit: 0, effe
 const says = (cls: string, line: string): string[] => describeSpell(spell(cls, line), plain);
 
 describe('a spell’s aura lines', () => {
+  it('a pushback resist is a chance, in both forms of its phrase (issue #604)', () => {
+    const e: Extract<SpellEffectDef, { kind: 'aura' }> = { kind: 'aura', aura: 'pushbackResist', target: 'self', min: 70, max: 70, perLevel: 0 };
+    expect(auraPhrase({ ...spell('Mage', 'Fireball'), durationMs: 0, effects: [e] }, e)).toEqual({
+      inf: 'donner 70 % de chances que les dégâts subis ne retardent pas l’incantation',
+      pres: 'Donne 70 % de chances que les dégâts subis ne retardent pas l’incantation',
+    });
+  });
+
   it('a damage bonus and an armor cut say so; a fear immunity is not an invulnerability', () => {
     const lines = says('Guerrier', 'Death Wish');
     expect(lines).toContain('Augmente de 20 % les dégâts physiques que tu infliges pendant 30 s.');

@@ -115,7 +115,7 @@ export const MOD_OPS: Readonly<Record<number, SpellModOp>> = {
   14: 'cost', 15: 'critDamage', 16: 'hit', 18: 'procChance', 22: 'dot', 24: 'coef',
   // SPELLMOD_MULTIPLE_VALUE: the spell's EffectMultipleValue, a percent (Improved Mana Shield's change to the mana a point of damage costs).
   27: 'multipleValue',
-  // SPELLMOD_NOT_LOSE_CASTING_TIME: how much less of a cast or channel a hit takes off (CONFIG.combat.pushback).
+  // SPELLMOD_NOT_LOSE_CASTING_TIME: the percent chance that a hit pushes the cast or channel back by nothing (combat/pushback.ts).
   9: 'pushbackResist',
 };
 

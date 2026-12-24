@@ -93,7 +93,8 @@ describe('the target frame of a match', () => {
 
 describe('the enemy NPCs of the hero’s fight (Alterac Valley)', () => {
   it('are asked by their creature’s display id and take the places after the enemy players in the choreography', () => {
-    const g = new Game({ seed: 21, content: CONTENT, save: structuredClone(saveWith({ level: 60 })), combatLog: true });
+    const g = new Game({ seed: 22, content: CONTENT, save: structuredClone(saveWith({ level: 60 })), combatLog: true });
+    // (Seed 22, 21 before issue #604: the pushback's numbers moved the match and at 21 the hero's fights meet no enemy NPC.)
     g.dispatch({ type: 'bgQueue', bg: 'bg:1' });
     for (let i = 0; i < 6 * 60 && g.mode !== 'bg'; i++) {
       g.advance(1000);

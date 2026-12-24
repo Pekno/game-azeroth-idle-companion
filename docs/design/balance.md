@@ -235,7 +235,7 @@ The pace moves per race (the old traits were small, the real ones are not) and i
 
 ## Spell pushback (`config/combat.ts`, issue #579)
 
-`pushback.castMs` 500 (a hit delays a cast by 0.5 s) and `pushback.channelPct` 25 (a hit takes a quarter of a channel's base duration): CMaNGOS `Spell::Delayed` / `Spell::DelayedChannel`, as recalled, not yet read in `Spell.cpp` (to check at the world's next import; the source wins). Casters kill and heal more slowly under fire: Classic's rule, recorded and not tuned back.
+`pushback` `firstMs` 1000, `stepMs` 200, `floorMs` 200 (the 1st to 5th pushback of a cast or channel takes 1000, 800, 600, 400, 200 ms, then 200 ms each): CMaNGOS, read in the source (`Spell.h:826`, `Spell.cpp:6807-6880`; issue #604 replaced the 500 ms and 25 % recalled for #579). The pushback resist is a chance to ignore a hit. Casters kill and heal more slowly under fire: Classic's rule, recorded and not tuned back.
 
 ## The hunter pet families (issue #225)
 

@@ -51,11 +51,11 @@ export const combat = {
   /** Where a unit's first swing lands after the pull, drawn per unit so the party doesn't swing as one. */
   firstSwingMs: [0, 500],
   /**
-   * Spell pushback (CMaNGOS `Spell::Delayed` / `Spell::DelayedChannel`): a hit taken during a cast delays it `castMs`, one taken during a
-   * channel takes `channelPct` percent of the channel's base duration off; the unit's pushback resist lowers both. As recalled of
-   * mangos-classic: `Spell.cpp` was not read here, to check against it before the world's re-import (issue #579).
+   * Spell pushback (CMaNGOS `Spell::GetNextDelayAtDamageMsTime`, `Spell.h:826`; `Spell::Delayed` / `Spell::DelayedChannel`,
+   * `Spell.cpp:6807-6880`): the first pushback of a cast or channel takes `firstMs`, each one after it `stepMs` less, never under `floorMs`.
+   * The unit's pushback resist is a chance to ignore a hit, not a cut of these.
    */
-  pushback: { castMs: 500, channelPct: 25 },
+  pushback: { firstMs: 1000, stepMs: 200, floorMs: 200 },
   /** The crit multipliers: melee and ranged blows, spells, heals. */
   critMult: { melee: 2, spell: 1.5, heal: 1.5 },
   /** The white ranged blow of a hunter is the dump's Auto Shot (spell 75: SpellFamilyName 9, SpellFamilyFlags 1): the talents' modifiers (Mortal Shots) meet it by these. */

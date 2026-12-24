@@ -340,7 +340,8 @@ Part of the design docs (docs/design.md).
 
 - **Spell pushback** (issue #579): a hit taken while casting delays a player's cast and shortens their channel, as in Classic, with CMaNGOS's numbers; the resist talents and auras work (owner, 22 Dec 2026: « when a mob is fighting you it's not decasting your spell casting bar as it should »).
   Players only (the hero, mates, enemy players), never monsters, pets or totems: the issue's « casting monsters » is read as Classic does it (`Spell::Delayed` returns for any other caster). A wish for pushable monsters is a new `decision` issue. (Game Designer, autopilot, #579)
-  A delayed cast never has more left than its full time (`until` ≤ now + full, the core's `m_timer` ≤ `m_casttime`); no cap on the number of hits, no mastery, no random number. (Game Designer, autopilot, #579)
+  The numbers (issue #604, read in CMaNGOS's source, which wins over #579's recalled 500 ms and 25 %): 1000, 800, 600, 400, 200 ms for a cast's or a channel's 1st to 5th pushback, then 200 ms; the resist is a chance to ignore the hit, rolled on a side stream of the fight.
+  A delayed cast never has more left than its full time (`until` ≤ now + full, the core's `m_timer` ≤ `m_casttime`); no cap on the number of hits, no mastery. (Game Designer, autopilot, #579)
 
 ## Rejected
 
