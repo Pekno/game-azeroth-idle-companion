@@ -213,8 +213,7 @@ describe('a stone on its cooldown', () => {
   });
 
   it('a string of short outings walks home every other time, and a long one ends on a ready stone', () => {
-    // (Seed 9: with the retreat (#573) seed 8's hour ends an outing as the stone comes ready, which casts it before the test's own way home.)
-    const g = heroGame(9);
+    const g = heroGame(8);
     const ways: string[] = [];
     for (let k = 0; k < 3; k++) {
       ways.push(...legs(goHome(g)));

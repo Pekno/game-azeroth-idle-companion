@@ -253,6 +253,7 @@ Part of the design docs (docs/design.md).
   2. The run is sure only with a slow, a root or a threat drop: otherwise the foes in melee keep their swings, and he may die on the way.
   3. A retreat counts as a third of a death toward the outing's death cap.
   4. Each member decides and leaves alone, by the same code.
+  5. The low-life retreat needs a way to get away: a member with no ready root, slow or drop fights a melee foe out (the session, for the owner, 2026-12-24, #573). The add call (the estimate over 1.5 times his pool) is made by everyone; a speed spell (Sprint) alone is no way to get away.
 
   Also (Game Designer, autopilot, #573): only instant spells of the class's kit are used; the leash is the run (`runMs` at Classic's run speed), with no distance of its own; a retreat from a quest's target is not a try toward `quest.maxDeaths`; `retreats` is a new statistic.
 

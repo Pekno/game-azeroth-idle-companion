@@ -118,6 +118,40 @@ describe('the call to retreat', () => {
     expect(said(g)).toEqual([]);
   });
 
+  it('is not made under the life threshold by a member with no way to get away, held by a melee foe', () => {
+    const { g, f, u } = start(1, { cls: 'Druide' });
+    expect(u.kit?.length ?? 0).toBe(0);
+    for (const x of liveFoes(f)) x.target = u.id;
+    setShare(u, 0.2);
+    expect(costOf(f, u)).toBeGreaterThan(0.2);
+    at(g, f, 20);
+    expect(f.retreatAt).toBeUndefined();
+    at(g, f, 20 + reactMs(u));
+    expect(u.runUntil).toBeUndefined();
+  });
+
+  it('is made under the life threshold by a member whose kit holds a ready root, in the same spot', () => {
+    const { g, f, u } = start(1, { cls: 'Mage' });
+    expect(u.kit?.some((r) => r.spell.name === 'Frost Nova')).toBe(true);
+    // (The fight has not run: its first global cooldown is still on.)
+    u.gcdUntil = 0;
+    for (const x of liveFoes(f)) x.target = u.id;
+    setShare(u, 0.2);
+    expect(costOf(f, u)).toBeGreaterThan(0.2);
+    at(g, f, 20);
+    expect(f.retreatAt?.has('hero')).toBe(true);
+  });
+
+  it('is still made for the added foes by a member with no way to get away', () => {
+    const { g, f, u } = start(1, { cls: 'Druide', level: LEVEL - 8 });
+    for (const x of liveFoes(f)) x.target = u.id;
+    at(g, f, 20);
+    for (let i = 0; i < 20 && costOf(f, u) <= R.cost; i++) { const x = addFoe(f, LEVEL + 3); x.target = u.id; }
+    expect(costOf(f, u)).toBeGreaterThan(R.cost);
+    at(g, f, 20 + R.checkMs);
+    expect(f.retreatAt?.has('hero')).toBe(true);
+  });
+
   it('is not even estimated for a healthy hero against the same foes', () => {
     const { g, f } = start(2);
     // (The pull itself was priced with it.)

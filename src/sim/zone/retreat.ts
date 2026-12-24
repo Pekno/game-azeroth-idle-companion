@@ -1,6 +1,8 @@
 import type { ZoneFight } from './types.ts';
 import { fightCost } from '../combat/estimate.ts';
 import { reactMs } from '../combat/lock.ts';
+import { retreatKind } from '../combat/retreat.ts';
+import { canCast, readyAt } from '../combat/spells.ts';
 import type { Unit } from '../combat/types.ts';
 import { HERO_ID } from '../combat-party.ts';
 import { CONFIG } from '../config.ts';
@@ -22,6 +24,17 @@ import { held } from './tripfight.ts';
 
 const R = CONFIG.zone.retreat;
 
+/** Whether a living foe in melee targets him: the one case where a member with nothing to get away with fights it out. */
+function heldInMelee(f: ZoneFight, u: Unit): boolean {
+  return f.combat.foes.some((x) => x.alive && x.target === u.id && x.mode !== 'ranged');
+}
+
+/** Whether his kit has a root, slow or threat drop ready (a speed alone, Sprint, does not get him away from a foe on him). */
+function canGetAway(f: ZoneFight, u: Unit): boolean {
+  const now = f.combat.now;
+  return !!u.kit?.some((r) => ['root', 'slow', 'drop'].includes(retreatKind(r.spell) as string) && readyAt(u, r.spell, now) <= now && canCast(u, r.spell, f.combat));
+}
+
 /** Whether the estimate says this member's fight is lost, on the life everyone has now. */
 function lostFight(f: ZoneFight, u: Unit): boolean {
   const { party, foes } = f.combat;
@@ -29,7 +42,10 @@ function lostFight(f: ZoneFight, u: Unit): boolean {
   const running = new Set(party.filter((p) => p.alive && p.runUntil !== undefined).map((p) => p.id));
   const live = party.filter((p) => p.alive && !running.has(p.id) && !(p.owner !== undefined && running.has(p.owner)));
   const lost = fightCost(live, foes.filter((x) => x.alive), u.id);
-  return (u.hp / u.stats.hpMax < R.life && lost > u.hp / u.stats.hpMax) || lost > R.cost;
+  const share = u.hp / u.stats.hpMax;
+  // Under the life threshold he leaves only with a way to get away: with none, held by a melee foe, he fights it out as a Classic player without a snare does.
+  const low = share < R.life && lost > share && (canGetAway(f, u) || !heldInMelee(f, u));
+  return low || lost > R.cost;
 }
 
 /** Whether a foe came in, or the foes' total life rose, since the last read (the first read only takes the mark). */

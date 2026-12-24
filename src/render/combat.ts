@@ -118,6 +118,7 @@ export interface FightIn {
    * pet) hold at home, until the pull and the blows then on their way to it have landed. Missing: none.
    */
   idles?: (unitId: string) => boolean;
+  /**
    * How far a party unit's retreat is, 0..1 (1: it has left the fight), or -1: it does not run (`retreatProgress`). A runner is
    * drawn on its run row, facing left, going out past the left edge over the run. Missing: nobody retreats.
    */

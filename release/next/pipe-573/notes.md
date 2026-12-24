@@ -12,6 +12,7 @@ Closes #573
 - (Game Designer, autopilot, #573) A retreat is a third of a death toward the outing's cap; each member decides and leaves alone.
 - (Game Designer, autopilot, #573) Instant spells only; the leash is the run; a retreat from a quest target is not a try; a new `retreats` statistic.
 - (Game Designer, autopilot, #573) The estimate is read in a fight only for a member under 25 % life or when the foes changed.
+- The low-life retreat needs a way to get away: a member with no ready root, slow or drop fights a melee foe out (the session, for the owner, 2026-12-24, #573). A speed entry (Sprint) alone is no way; the add call (cost over 1.5 times his pool) stays for everyone. It narrows choice 2(a) of the spec and does not overturn it: it keeps the route's walks going, as a level-6 Druid with only Entangling Roots (a cast) died twice to a Skullthumper (`route-progress` seed 7).
 - The retreat kit is read from the class's lines and their effects. Not in it: Wing Clip, Sprint, Vanish, Blink, Dash and Ghost Wolf (no class line holds them), so rogues, priests, paladins and druids run unslowed (`tests/unit/retreat-kit.test.ts`).
 
 ## Rejected
