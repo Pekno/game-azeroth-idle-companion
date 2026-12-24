@@ -11,7 +11,7 @@ import { diminish, drCategoryOf, isPvp, noteDrEnd } from './diminishing.ts';
 import { applyAura, auraKey, stackCap, groupRulesOf, crowdOf, crowdSpell, refresh, removeAura } from './auras.ts';
 import { absorb, absorbBonus, armorReduction, coefficient, healAmount, mitigate, pctMult, pointsRange, scalingLevel, spellDamage, spellPoints, takenFlat, weaponBlow, weaponDamage } from './damage.ts';
 import { damageMult, emptyUnitMods, enchantNumbers, healBonus, matches, modAurasOn, modded, modsOf, NO_MODS, ppmChance } from './mods.ts';
-import { castDelayMs, channelCutMs, pushable, pushbackResist } from './pushback.ts';
+import { pushable, pushbackMs, pushbackResist, resisted } from './pushback.ts';
 import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy, refusesAura, refusesEffect, refusesSpell, refusesTaunt, chargedWard } from './immunity.ts';
 import { energyTick, focusTick, gain, manaTick, rageFromDamage, rageTaken, spend, takePower, usesPower } from './power.ts';
 import { lockSchool, lockTail, pacifiedUntil, reactMs } from './lock.ts';
@@ -184,6 +184,8 @@ class FightImpl implements Fight {
   /** The chain growth's cap (salt « chai »), branched the same way: a fight with no growing chain replays as before. */
   private chainRng: Rng;
   private fleeRng: Rng;
+  /** The pushback resist rolls (a side stream: they never advance the fight's). */
+  private pushbackRng: Rng;
   lastBlow = 0;
   lastTaken = 0;
   /** What the blow a script is told of (`fire`'s hit events) took off its victim: kept apart from `lastTaken`, which a sweep or a poison after the blow rewrites (Blade Flurry's copy reads it). */
@@ -245,6 +247,7 @@ class FightImpl implements Fight {
     this.procRng = o.rng.branch(0x7072_6f63);
     this.chainRng = o.rng.branch(0x6368_6169);
     this.fleeRng = o.rng.branch(0x666c_6565);
+    this.pushbackRng = o.rng.branch(0x7075_7368);
     this.pickKey = o.pickKey;
     this.minding = o.minding ?? true;
     this.versus = o.versus ?? false;
@@ -1287,14 +1290,17 @@ class FightImpl implements Fight {
     }
   }
 
-  /** A hit taken while casting (pushback.ts): the cast ends later, never further off than its full time; a channel ends sooner. */
+  /**
+   * A hit taken while casting (pushback.ts): unless resisted, the cast ends later, never further off than its full time; a channel ends sooner.
+   * A pushback the cap swallows still counts in the cast's series, as in the core.
+   */
   private pushback(u: Unit): void {
     const c = u.casting;
     if (!c) return;
-    const resist = pushbackResist(u, c.spell);
-    const until = c.channel
-      ? Math.max(this.now, c.until - channelCutMs(c.spell, resist))
-      : Math.min(c.until + castDelayMs(resist), this.now + c.full);
+    if (resisted(pushbackResist(u, c.spell), this.pushbackRng)) return;
+    const ms = pushbackMs(c.pushbacks ?? 0);
+    c.pushbacks = (c.pushbacks ?? 0) + 1;
+    const until = c.channel ? Math.max(this.now, c.until - ms) : Math.min(c.until + ms, this.now + c.full);
     if (c.channel ? until >= c.until : until <= c.until) return;
     c.until = until;
     // The `castEnd` already queued no longer matches `until` and is dropped (onCastEnd).

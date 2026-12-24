@@ -83,7 +83,8 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-24 on the pull from range (issue #576: a zone fight's opener is cast on a monster not yet fighting) on top of #569 and #579, the old record being: e881fb117161026967d56212770249c94b0808ba.
     // Re-recorded on 2026-12-24 on the estimate pricing the pull's free time (issue #576: a petless caster's fight costs less, so pull sizes and the rest floor move), on top of #569 and #579, the old record being: f42391f9ff3ffdd53be5454f916dc4aff652263a.
     // Re-recorded on 2026-12-24 on the pull from range's review (issue #576: a puller's own weapon waits for the pull, so a Druid's first swing falls after it), on top of #569 and #579, the old record being: 56380b287ab72722230bccb9e2c3d06c2ab205b7.
-    expect(hash(g)).toBe('c353a28697a41a0960f3cde44445db8dc07e046d');
+    // Re-recorded on 2026-12-24 on the pushback's CMaNGOS numbers (issue #604, a balance move), the old record being: c353a28697a41a0960f3cde44445db8dc07e046d.
+    expect(hash(g)).toBe('25c4dd7f2e581e960804c32ea5e6c94a4794b921');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

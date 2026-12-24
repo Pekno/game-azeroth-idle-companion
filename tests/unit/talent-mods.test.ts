@@ -786,18 +786,19 @@ describe('a fight with no talent replays record for record', () => {
   // (Moved on 2026-11-30, Frost Armor's chill, issue #28: a mage in a party, and a Defias Pillager, wear Frost Armor, so a melee blow on them lays Chilled on the attacker; the fights that meet an armor wearer moved, the others did not. The same cause moved the Pillager pins of immunity-replay.test.ts, checked there with the chill off.)
   // (Moved on 2026-12-02, the re-import of the world: 39 more items (43 new, 4 gone) change the gear the mates are offered, and the patrols' loot tables what a raid party can reach, so the Deadmines, Molten Core and Zul'Gurub fights moved; the two raid groups also hold a Démoniste, who has Fear as a class line since issue #139 (5782, 6213, 6215). The zone fight and the nine class fights did not.)
   // (Moved by spell pushback, issue #579: a hit on a player-like caster now delays their cast; every pin that moved returns to its old value with the hook in `Fight.strike` off.)
+  // (Moved by issue #604, the pushback's CMaNGOS numbers: 1000 ms then less, not 500; every pin that moved returns to its old value with the sim of the commit before.)
   // (PIN_TALENT_MODS=1 prints them.)
   // (Moved on 2026-11-23, the authored instance routes, issue #231: the Molten Core and Zul'Gurub fights moved with the world's creatures and the gear raid parties are offered.)
   const PINNED: Record<string, [number, number, number]> = {
     'zone: a Guerrier and a Mage against two Defias Pillagers': [89, 3102435260, 1128212657],
     "Deadmines: five against Rhahk'Zor and Cookie": [446, 1992354182, 394554291],
-    'Molten Core: twelve against Baron Geddon': [1595, 151266501, 1920652014], // (Moved with Alterac Valley's goods, #236: 44 more items in the peers a person's gear is weighed against.)
-    "Zul'Gurub: ten against Bloodlord Mandokir": [1215, 848775132, -809421353],
+    'Molten Core: twelve against Baron Geddon': [1595, 3858021134, 1920652014], // (Moved with Alterac Valley's goods, #236: 44 more items in the peers a person's gear is weighed against.)
+    "Zul'Gurub: ten against Bloodlord Mandokir": [1182, 4087775604, 142120302],
     'Guerrier/1': [48, 3530788821, 248188489], 'Guerrier/2': [39, 4205644995, 943965357], 'Guerrier/3': [36, 1445613033, 1575801028],
     'Mage/1': [25, 1742062630, 440012080], 'Mage/2': [28, 362034554, 440012081], 'Mage/3': [28, 1217305776, 440012082],
     'Prêtre/1': [20, 3646809474, 1071847750], 'Prêtre/2': [21, 3616832518, 440012081], 'Prêtre/3': [21, 1311672546, 440012082],
     'Voleur/1': [29, 1282885293, 1575801026], 'Voleur/2': [23, 2677787275, -1455494929], 'Voleur/3': [26, 1114778311, 1575801028],
-    'Chasseur/1': [26, 77199762, 376070883], 'Chasseur/2': [26, 1774027074, 376070884], 'Chasseur/3': [26, 2254654898, 376070885],
+    'Chasseur/1': [27, 1114117133, 1007906553], 'Chasseur/2': [27, 1680997632, 1007906554], 'Chasseur/3': [30, 3323610937, 1575801028],
     'Démoniste/1': [26, 677528616, 1071847750], 'Démoniste/2': [36, 4033431365, -1455494929], 'Démoniste/3': [27, 1167121323, 440012082],
     'Paladin/1': [32, 633883434, -1455494930], 'Paladin/2': [27, 2033876852, -823659259], 'Paladin/3': [32, 1639211721, -255764785],
     // (Chaman re-pinned: the damage shaman now swings in melee and plays the Enhancement bar, #12; again on 2026-12-18, #492: he pulls with Lightning Bolt.)

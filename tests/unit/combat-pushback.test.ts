@@ -1,12 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { refresh, type Fight, type Unit } from '../../src/sim/combat/index.ts';
 import { meleeTable } from '../../src/sim/combat/table.ts';
-import { castDelayMs, channelCutMs, pushable, pushbackResist } from '../../src/sim/combat/pushback.ts';
+import { pushable, pushbackMs, pushbackResist, resisted } from '../../src/sim/combat/pushback.ts';
 import { compileTalents } from '../../src/sim/combat/mods.ts';
 import type { SpellDef, TalentDef } from '../../src/content/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
+import { Rng } from '../../src/sim/rng.ts';
 import { simulate } from '../../src/sim/headless.ts';
 import { OFFLINE_PILOT } from '../../src/sim/offline.ts';
 import { CONTENT, trainedSave } from './helpers/content.ts';
@@ -47,16 +47,16 @@ function landedAt(s: ReturnType<typeof setup>): number[] {
 }
 
 describe('a cast pushed back', () => {
-  it('a 3 s cast hit at 1.2 s ends at 3.5 s and lands once', () => {
+  it('a 3 s cast hit at 1.2 s ends at 4 s and lands once', () => {
     const s = setup(slow());
     expect(s.u.casting?.full).toBe(3000);
     s.f.advance(s.t0 + 1200);
     blow(s.f, s.d, s.u);
-    expect(s.u.casting?.until).toBe(s.t0 + 3500);
-    s.f.advance(s.t0 + 3499);
+    expect(s.u.casting?.until).toBe(s.t0 + 4000);
+    s.f.advance(s.t0 + 3999);
     expect(s.u.casting).not.toBeNull();
     expect(s.landed()).toHaveLength(0);
-    expect(landedAt(s)).toEqual([3500]);
+    expect(landedAt(s)).toEqual([4000]);
   });
 
   it('is never left with more to go than its full time', () => {
@@ -67,16 +67,43 @@ describe('a cast pushed back', () => {
     expect(landedAt(s)).toEqual([3200]);
   });
 
-  it('two hits add a second', () => {
+  it('two hits add 1 s, then 0.8 s', () => {
     const s = setup(slow());
     s.f.advance(s.t0 + 1200);
     blow(s.f, s.d, s.u);
     s.f.advance(s.t0 + 2000);
     blow(s.f, s.d, s.u);
-    expect(landedAt(s)).toEqual([4000]);
+    expect(landedAt(s)).toEqual([4800]);
   });
 
-  it('a talent’s resist shortens the delay, and with the auras’ is capped at all of it', () => {
+  it('a delay the cap swallows still counts in the series', () => {
+    const s = setup(slow());
+    s.f.advance(s.t0 + 200);
+    blow(s.f, s.d, s.u);
+    s.f.advance(s.t0 + 1500);
+    blow(s.f, s.d, s.u);
+    expect(s.u.casting?.until).toBe(s.t0 + 4000);
+  });
+
+  it('six hits add 1000, 800, 600, 400, 200 and 200 ms; the next cast starts the series again', () => {
+    expect([0, 1, 2, 3, 4, 5, 20].map(pushbackMs)).toEqual([1000, 800, 600, 400, 200, 200, 200]);
+    const s = setup({ ...slow(), castMs: 10_000 });
+    const ends = [1500, 2500, 3500, 4000, 4500, 5000].map((at) => {
+      s.f.advance(s.t0 + at);
+      blow(s.f, s.d, s.u);
+      return s.u.casting!.until - s.t0;
+    });
+    expect(ends).toEqual([11_000, 11_800, 12_400, 12_800, 13_000, 13_200]);
+    expect(landedAt(s)).toEqual([13_200]);
+    s.d.idle = false;
+    s.f.castNow(s.u, slow(), s.d);
+    s.f.advance(s.f.now + 1500);
+    const until = s.u.casting!.until;
+    blow(s.f, s.d, s.u);
+    expect(s.u.casting!.until - until).toBe(1000);
+  });
+
+  it('a talent’s resist, with the auras’ added to it, is a chance capped at 100 %: at 100 nothing is ever delayed', () => {
     const c = structuredClone(withTalents());
     const def: TalentDef = { id: 9300, tab: 9004, tier: 0, col: 3, name: 'Test Focus', icon: 'ability_rogue_ambush', ranks: [99_300], fx: [{ k: 'mod', op: 'pushbackResist', fam: 99, mask: '1', v: [70] }] };
     c.talents[def.id] = def;
@@ -87,16 +114,56 @@ describe('a cast pushed back', () => {
     expect(pushbackResist(u, spell)).toBe(70);
     // The modifier is for its family only.
     expect(pushbackResist(u, slow())).toBe(0);
-    expect(castDelayMs(70)).toBe(150);
-    expect(castDelayMs(100)).toBe(0);
     u.stats.pushbackResist = 20;
     expect(pushbackResist(u, spell)).toBe(90);
     u.stats.pushbackResist = 45;
     expect(pushbackResist(u, spell)).toBe(100);
-    const s = setup(spell, { caster: caster() });
+    const sure = caster();
+    const s = setup(spell, { caster: sure });
+    refresh(sure);
+    sure.stats.pushbackResist = 30;
     s.f.advance(s.t0 + 1200);
-    blow(s.f, s.d, s.u);
-    expect(landedAt(s)).toEqual([3150]);
+    for (let i = 0; i < 50; i++) blow(s.f, s.d, s.u);
+    expect(s.u.casting?.until).toBe(s.t0 + 3000);
+    expect(s.u.casting?.pushbacks).toBeUndefined();
+    expect(landedAt(s)).toEqual([3000]);
+  });
+
+  it('a 70 % resist lets about 30 % of the hits delay, the others pushing nothing, over many seeds', () => {
+    let pushed = 0;
+    const seeds = 1000;
+    for (let seed = 1; seed <= seeds; seed++) {
+      const u = hero('Mage', 60);
+      u.rotation = [];
+      const d = dummy(60);
+      const f = fightOf([u], [d], seed, false);
+      f.advance(1000);
+      f.castNow(u, slow(), d);
+      d.idle = true;
+      f.advance(f.now + 1200);
+      u.stats.pushbackResist = 70;
+      const { until } = u.casting!;
+      blow(f, d, u);
+      if (u.casting!.until > until) pushed++;
+    }
+    expect(pushed / seeds).toBeGreaterThan(0.26);
+    expect(pushed / seeds).toBeLessThan(0.34);
+  });
+
+  it('the resist is rolled on a side stream: the fight’s own stays where it was', () => {
+    const s = setup(slow());
+    const { rng } = s.f as unknown as { rng: Rng };
+    s.u.stats.pushbackResist = 50;
+    s.f.advance(s.t0 + 1200);
+    const next = vi.spyOn(rng, 'next');
+    const before = rng.state;
+    (s.f as unknown as { pushback(u: Unit): void }).pushback(s.u);
+    expect(rng.state).toBe(before);
+    expect(next).not.toHaveBeenCalled();
+    // And a unit with no resist draws nothing at all.
+    const none = new Rng(1);
+    expect(resisted(0, none)).toBe(false);
+    expect(none.state).toBe(new Rng(1).state);
   });
 
   it('a creature, a pet and a totem are never pushed; an enemy player is', () => {
@@ -149,7 +216,7 @@ describe('a swing that does not land', () => {
   it('a miss or a dodge pushes nothing, where the same swing landed does', () => {
     expect(swung('miss')).toBe(3000);
     expect(swung('dodge')).toBe(3000);
-    expect(swung('hit')).toBe(3500);
+    expect(swung('hit')).toBe(4000);
   });
 });
 
@@ -158,15 +225,14 @@ describe('a channel cut short', () => {
   const blizzard = () => rankOf('Mage', 'Blizzard');
   const holds = (s: ReturnType<typeof setup>, spell: SpellDef) => [s.u, s.d].some((x) => x.auras.some((a) => a.spell === spell));
 
-  it('a hit takes a quarter off, the auras come off at the new end and the later ticks are lost', () => {
+  it('a hit takes a second off, the auras come off at the new end and the later ticks are lost', () => {
     const spell = missiles();
     const whole = setup(spell);
     whole.f.advance(whole.t0 + 20_000);
     const s = setup(spell);
-    expect(channelCutMs(spell, 0)).toBe(spell.channelMs! / 4);
     s.f.advance(s.t0 + 500);
     blow(s.f, s.d, s.u);
-    const end = s.t0 + spell.channelMs! * 0.75;
+    const end = s.t0 + spell.channelMs! - 1000;
     expect(s.u.casting?.until).toBe(end);
     s.f.advance(end - 1);
     expect(holds(s, spell)).toBe(true);
@@ -175,7 +241,17 @@ describe('a channel cut short', () => {
     expect(holds(s, spell)).toBe(false);
     s.f.advance(s.t0 + 20_000);
     expect(whole.landed()).toHaveLength(5);
-    expect(s.landed()).toHaveLength(3);
+    expect(s.landed()).toHaveLength(4);
+  });
+
+  it('six hits take off the same 1000, 800, 600, 400, 200 and 200 ms as they add to a cast', () => {
+    const s = setup(blizzard());
+    s.f.advance(s.t0 + 500);
+    const ends = Array.from({ length: 6 }, () => {
+      blow(s.f, s.d, s.u);
+      return s.u.casting!.until - s.t0;
+    });
+    expect(ends).toEqual([7000, 6200, 5600, 5200, 5000, 4800]);
   });
 
   it('a tick due at the new end still lands', () => {
@@ -183,9 +259,9 @@ describe('a channel cut short', () => {
     const s = setup(spell);
     s.f.advance(s.t0 + 500);
     blow(s.f, s.d, s.u);
-    expect(s.u.casting?.until).toBe(s.t0 + 6000);
+    expect(s.u.casting?.until).toBe(s.t0 + 7000);
     s.f.advance(s.t0 + 20_000);
-    expect(s.landed(['periodic', 'resist']).map((r) => r.t - s.t0)).toEqual([1000, 2000, 3000, 4000, 5000, 6000]);
+    expect(s.landed(['periodic', 'resist']).map((r) => r.t - s.t0)).toEqual([1000, 2000, 3000, 4000, 5000, 6000, 7000]);
   });
 
   it('an unshortened channel keeps its tick count', () => {
@@ -208,7 +284,7 @@ describe('a channel cut short', () => {
     const spell = missiles();
     const s = setup(spell);
     s.f.advance(s.t0 + 500);
-    for (let i = 0; i < 5; i++) blow(s.f, s.d, s.u);
+    for (let i = 0; i < 13; i++) blow(s.f, s.d, s.u);
     expect(s.u.casting?.until).toBe(s.f.now);
     s.f.advance(s.f.now);
     expect(s.u.casting).toBeNull();
@@ -257,8 +333,3 @@ it('an absence pushes a cast back as a watched fight does', () => {
   expect(gone.every((c) => c.took > c.full)).toBe(true);
   expect(gone).toEqual(watched);
 }, 60_000);
-
-it('the rule draws no random number', () => {
-  const src = readFileSync(new URL('../../src/sim/combat/pushback.ts', import.meta.url), 'utf8');
-  expect(src).not.toMatch(/Rng|rng/);
-});

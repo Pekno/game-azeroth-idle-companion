@@ -38,7 +38,8 @@ const BOUND: Record<ClassId, number> = {
   // The estimate prices damage lines only. Left as measured; a follow-up issue (see the notes' ## Open).
   // Re-recorded (#5 step 6): the tauren's invented +8.7 % damage is gone, so the engine's druid is slower by that share: est -12.8 % under the engine, the bound 0.14.
   // (#579: the estimate does not price the casts' pushback: est -26.0 % under the engine, the bound 0.27, was 0.14.)
-  Druide: 0.27,
+  // (#604: the pushback's CMaNGOS numbers: est -33.3 %, the bound 0.34.)
+  Druide: 0.34,
   Guerrier: 0.05,
   // (#579: the casts' pushback, unpriced: est -22.2 % under the engine, the bound 0.24, was 0.15.)
   Mage: 0.24,
@@ -46,9 +47,11 @@ const BOUND: Record<ClassId, number> = {
   // Step 8: the priest's -21.1 % is the same engine choice: Smite 0.39 a cast a second in the engine (168 damage a second) against 0.50 in the estimate (214),
   // the missing 0.1 s of every second going to Renew (0.22 a second, on itself). Shadowform, Mind Flay and Spirit Tap are not in a build-0 rotation. Left as measured.
   // (#579: the casts' pushback, unpriced: est -37.8 % under the engine, the bound 0.39, was 0.25.)
-  'Prêtre': 0.39,
+  // (#604: the pushback's CMaNGOS numbers: est -39.1 %, the bound 0.40.)
+  'Prêtre': 0.40,
   // (#579: the casts' pushback, unpriced: est -23.2 % under the engine, the bound 0.25, was 0.1.)
-  Chaman: 0.25,
+  // (#604: the pushback's CMaNGOS numbers: est -25.1 % under the engine, the bound 0.26.)
+  Chaman: 0.26,
   // The rogue's finisher cycle (step 6) brought it from +54.2 % to +29.9 %, the scripts of step 7 (Relentless Strikes, Ruthlessness, Blade Flurry) to +27.2 %.
   // The target (0.30): what is left is the engine's own rotation (the builder and finishers it casts from the energy left, the engine's points wasted at the cap), which the cycle prices as the ideal one.
   Voleur: 0.33,

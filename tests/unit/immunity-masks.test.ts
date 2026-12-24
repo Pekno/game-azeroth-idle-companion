@@ -32,12 +32,12 @@ const FROSTBOLT = rankOf('Mage', 'Frostbolt');
 const FIREBALL = rankOf('Mage', 'Fireball');
 
 /** Casts `spell` from `caster` at `foe` in a fresh fight and returns it. */
-function cast(caster: Unit, foe: Unit, spell: SpellDef, seed = 3): Fight {
+function cast(caster: Unit, foe: Unit, spell: SpellDef, seed = 3, ms = 4000): Fight {
   const f = fightOf([caster], [foe], seed);
   caster.mana = caster.manaMax;
   caster.pow = caster.powMax;
   f.castNow(caster, spell, foe);
-  f.advance(f.now + 4000);
+  f.advance(f.now + ms);
   return f;
 }
 
@@ -78,12 +78,13 @@ describe('a creature MechanicImmuneMask', () => {
     const slow = FROSTBOLT.effects.find((e) => e.kind === 'aura') as { mech?: number };
     expect(slow.mech).toBe(11);
     const foe = foeOf(withMasks(bitOf(11)));
-    const f = cast(hero('Mage', 60, 'dps', []), foe, FROSTBOLT, 5);
+    // (8 s, not 4: the foe's swings push the Frostbolt back, issue #604.)
+    const f = cast(hero('Mage', 60, 'dps', []), foe, FROSTBOLT, 5, 8000);
     expect(records(f, 'immune', foe.id).length).toBeGreaterThan(0);
     expect(foe.auras.some((a) => a.kind === 'slow')).toBe(false);
     expect(foe.hp).toBeLessThan(1e8);
     const free = foeOf(withMasks());
-    cast(hero('Mage', 60, 'dps', []), free, FROSTBOLT, 5);
+    cast(hero('Mage', 60, 'dps', []), free, FROSTBOLT, 5, 8000);
     expect(free.auras.some((a) => a.kind === 'slow')).toBe(true);
   });
 
