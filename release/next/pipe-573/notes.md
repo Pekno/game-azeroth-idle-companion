@@ -16,6 +16,7 @@ Closes #573
 - The retreat kit is read from the class's lines and their effects. Not in it: Wing Clip, Sprint, Vanish, Blink, Dash and Ghost Wolf (no class line holds them), so rogues, priests, paladins and druids run unslowed (`tests/unit/retreat-kit.test.ts`).
 - Tests that stage a death or a wipe (`death-recap`, `death-release`, `guild` wipe quitter/tryharder, `sim` quest given up) now stand and fight to the end with `noRetreat()` (`tests/unit/helpers/fight.ts`: `life = 0`, `cost = Infinity`, put back when the test ends, the way `flee-reinforce` already did). Staging, not a game fault: since #576 a pull's foes are not yet engaged for about a second, so a mage a hair from death (Frost Nova ready) or the survivors of a felled group read the fight as lost and break off before the first blow, as the rule intends. What each test asserts is unchanged (the session, for the owner, 2026-12-24, #573).
 - `offline` « three weeks away » takes ≈ 21 s on main (over the 20 s default on a loaded PC) and ≈ 32 s with the retreat's estimate: its timeout is 60 s (the session, for the owner, 2026-12-24, #573).
+- `route-progress`: a level's hero carries that level's bags, and a window is extended while training trips keep coming: staging, as the greens of `dollOf` (the session, for the owner, 2026-12-24).
 
 ## Rejected
 - A free run with unslowed foes landing no blow.
