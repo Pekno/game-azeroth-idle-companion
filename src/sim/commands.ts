@@ -308,8 +308,6 @@ export type Command =
    * frame, nothing.
    */
   | { type: 'roadChoice'; id: number; pick: RoadPick }
-  /** The UI's screen has a window or a veil over it (`on`), or no longer has: no « Sur la route » moment is raised meanwhile (#588). */
-  | { type: 'screenCovered'; on: boolean }
   | { type: 'acceptQuest' }
   | { type: 'completeQuest' }
   /**
@@ -505,7 +503,6 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'lootAll': return lootAll(g);
     case 'setLootPolicy': return setLootPolicy(g, c.policy);
     case 'roadChoice': return roadChoice(g, c.id, c.pick);
-    case 'screenCovered': g.zone.covered = c.on === true; return;
     case 'acceptQuest': return acceptQuest(g);
     case 'completeQuest': return completeQuest(g);
     case 'guildAway': return offlineMembers(g, c.hours);

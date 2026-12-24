@@ -103,7 +103,6 @@ export function createZone(g: Game): ZoneState {
     routeTrack: null,
     metPts: new Set(),
     moment: null,
-    covered: false,
     aroundMs: 0,
     roads: { raised: 0, lastAt: -Infinity, seq: 0, givers: new Set() },
     lastGainAt: 0,

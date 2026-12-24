@@ -384,8 +384,6 @@ export interface ZoneState {
   metPts: Set<number>;
   /** The open road moment (the walk, the timers and the regen stand still), else null. Runtime. */
   moment: RoadMoment | null;
-  /** A window or a veil is over the screen (the UI's `screenCovered`): no road moment is raised meanwhile. Runtime. */
-  covered: boolean;
   /** The time (ms) a « Contourner » pick adds to the next leg planned; ensureLeg moves it onto the leg. Runtime. */
   aroundMs: number;
   /** This outing's moments: raised, the game clock of the last, the next id. Runtime. */
