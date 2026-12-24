@@ -282,6 +282,8 @@ describe('a channel cut short', () => {
 
   it('hit until nothing is left, it ends at once', () => {
     const spell = missiles();
+    // 4500 ms left at the first hit, and 13 hits take off 1000 + 800 + 600 + 400 + 9 × 200 = 4600.
+    expect(spell.channelMs).toBe(5000);
     const s = setup(spell);
     s.f.advance(s.t0 + 500);
     for (let i = 0; i < 13; i++) blow(s.f, s.d, s.u);
