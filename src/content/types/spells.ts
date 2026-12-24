@@ -56,7 +56,7 @@ export const AURA_KINDS = [
   // A racial's or a talent's resistance to a mechanic (Hardiness: stun; `misc` the mechanic's id, the points the chance in percent) and its damage bonus against a creature type
   // (Beast Slaying: `misc` the creature-type mask, bit CreatureDef.ctype - 1, the points a percent).
   'mechResist', 'damageVsType',
-  // What a hit takes off the unit's cast, in percent points less (MOD_PUSHBACK resist, aura 149: CONFIG.combat.pushback; 100 or more: nothing is delayed).
+  // The percent chance to ignore a hit's pushback (MOD_PUSHBACK resist, aura 149: combat/pushback.ts; 100 or more: nothing is delayed).
   'pushbackResist',
 ] as const;
 export type AuraKind = (typeof AURA_KINDS)[number];

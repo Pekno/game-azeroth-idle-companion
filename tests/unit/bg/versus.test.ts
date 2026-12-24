@@ -79,7 +79,8 @@ describe('a fight without versus', () => {
 });
 
 // Re-recorded for #579 (the casts' pushback: the party's casts are delayed by the foes' blows; the results are the same, the fights longer).
-const PINNED: Array<[string, number]> = [['wipe', 13284.188949107192], ['wipe', 16437.643973506056], ['wipe', 14081.50269491598]];
+// Again for #604 (the pushback's CMaNGOS numbers: two of the three fights' lengths move, the results do not).
+const PINNED: Array<[string, number]> = [['wipe', 13284.188949107192], ['wipe', 11200], ['wipe', 17581.50269491598]];
 
 describe('prey', () => {
   const fightOf = (versus: boolean) => {
