@@ -295,8 +295,9 @@ describe('the sentences: what the game does not play', () => {
   it('a talent with no effect says what it does, then why the game has no mechanic for it', () => {
     expect(text('Improved Sap', 3)).toBe('Ton Assommer a une chance de ne pas te sortir du camouflage.');
     expect(noMechanicLine(named('Improved Sap'))).toBe('Sans effet dans ce jeu : le sort qu’il modifie n’est pas dans le jeu.');
-    expect(text('Improved Arcane Missiles', 5)).toBe('Te donne une chance de ne pas être retardé quand tu subis des dégâts en canalisant Projectiles des arcanes.');
-    expect(noMechanicLine(named('Improved Arcane Missiles'))).toBe('Sans effet dans ce jeu : les sorts ne sont jamais retardés par les coups reçus.');
+    // (Improved Arcane Missiles has its effect since the world's re-import after #579: its sentence is its modifier's.)
+    expect(text('Improved Arcane Missiles', 5)).toBe('Réduit de 100 % le temps d’incantation de Projectiles des arcanes perdu en subissant des dégâts.');
+    expect(noMechanicLine(named('Improved Arcane Missiles'))).toBeNull();
     expect(noMechanicLine(named('Pathfinding'))).toBe('Sans effet dans ce jeu : il n’y a pas de vitesse de déplacement en combat.');
   });
 

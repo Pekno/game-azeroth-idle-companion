@@ -56,8 +56,9 @@ describe('the shaman’s talents', () => {
 
   it('marks what the game lacks with its reason', () => {
     const none = (name: string) => talents.find((t) => t.name === name)!.none ?? [];
-    expect(none('Eye of the Storm')).toEqual(['pushback']);
-    expect(none('Healing Focus')).toEqual(['pushback']);
+    // Pushback is played since the world's re-import after #579: Eye of the Storm procs Focused Casting, Healing Focus resists.
+    expect(none('Eye of the Storm')).toEqual([]);
+    expect(none('Healing Focus')).toEqual([]);
     expect(none('Two-Handed Axes and Maces')).toEqual([]);
     expect(none('Storm Reach')).toEqual(['range']);
     expect(none('Totemic Mastery')).toEqual(['radius']);

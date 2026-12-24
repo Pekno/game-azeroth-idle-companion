@@ -42,7 +42,8 @@ describe('the priest’s talents compile', () => {
     for (const t of talents) expect(t.fx.length || t.none?.length || t.line, t.name).toBeTruthy();
     // What has no mechanic here, with its reason.
     const none = (n: string) => byName(n).none;
-    expect(none('Martyrdom')).toEqual(['pushback']);
+    // Martyrdom procs Focused Casting on a crit taken since the world's re-import after #579.
+    expect(none('Martyrdom')).toBeUndefined();
     expect(none('Lightwell')).toEqual(['other']);
     // Unbreakable Will (aura 117) is played now, as a mechanic resistance on the stats: it has no reason left.
     expect(none('Unbreakable Will')).toBeUndefined();

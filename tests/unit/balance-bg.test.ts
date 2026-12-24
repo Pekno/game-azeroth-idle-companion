@@ -123,9 +123,9 @@ describe('the bg block', () => {
   it('plays Alterac Valley as the Horde with the seat limit set for the seed and put back', () => {
     const cls = c.content.hero.defaultClass;
     const old = CONFIG.bg.av.bossSeats;
-    const seed = avSeed(c, cls, 1, 1, { horde: true, bossSeats: 20, capH: 1 });
+    const seed = avSeed(c, cls, 1, 2, { horde: true, bossSeats: 20, capH: 1 });
     expect(CONFIG.bg.av.bossSeats).toBe(old);
-    // A match still going at the cap (no general down, Classic's rule: #537) is reported as cut, with no win and no length. (Capped at an hour: at the block's six, seed 1's ends since #549.)
+    // A match still going at the cap (no general down, Classic's rule: #537) is reported as cut, with no win and no length. (Capped at an hour, on seed 2: seed 1's ends inside the hour since the resist talents came with the world's re-import after #579.)
     expect(seed.matches).toHaveLength(1);
     expect(seed.matches[0]!.cut).toBe(true);
     expect(seed.hours).toBeGreaterThanOrEqual(1);
