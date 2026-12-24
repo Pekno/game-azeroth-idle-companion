@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { floraOf, initFloraInfo, initSheetTiming } from '../../src/assets/sheets.ts';
-import { BG_SCENE, allyPose, allySpots, bgFightIn, bgRoad, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
+import { BG_SCENE, allyPose, allySpots, bgFightIn, bgRoad, foesGone, foesLeave, foesStand, heroLies, heroStands, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
 import { Choreo } from '../../src/render/combat.ts';
 import { FxDirector } from '../../src/render/fx-director.ts';
 import { ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, setViewWidth } from '../../src/render/stage.ts';
@@ -187,6 +187,38 @@ describe('the hero’s own NPCs in his fight (Alterac Valley)', () => {
     }
     setViewWidth(384);
   }, 60000);
+});
+
+describe('a hero who falls in a match', () => {
+  it('lies where they were last drawn standing, and plays the fall from the first frame down', () => {
+    const me = {};
+    expect(heroLies(me, 100)).toBeUndefined();
+    heroStands(me, 210, 190);
+    heroStands(me, 244, 186);
+    expect(heroLies(me, 1000)).toEqual({ x: 244, feet: 186, since: 0 });
+    expect(heroLies(me, 1600)).toEqual({ x: 244, feet: 186, since: 600 });
+    // (Raised and fallen again: a new fall.)
+    heroStands(me, 90, 190);
+    expect(heroLies(me, 5000)).toEqual({ x: 90, feet: 190, since: 0 });
+  });
+});
+
+describe('the enemies of a hero who falls in a match', () => {
+  it('walk off to the right from where they stood, the dead left out, until they are off the canvas', () => {
+    setViewWidth(384);
+    const me = {};
+    let dead = false;
+    const stands = (x: number, alive: () => boolean) => ({ x, feet: 190, alive, leave: (from: number) => ({ kind: 'leaver' as const, spec: { display: 1 }, from, i: 0 }) });
+    expect(foesLeave(me, 100)).toEqual([]);
+    foesStand(me, [stands(200, () => true), stands(300, () => !dead), stands(250, () => false)]);
+    expect(foesLeave(me, 1000).map((l) => [l.x, l.what])).toEqual([200, 300].map((x) => [x, { kind: 'leaver', spec: { display: 1 }, from: 1000, i: 0 }]));
+    // (Who is left was settled on the first frame down.)
+    dead = true;
+    expect(foesLeave(me, 1100)).toHaveLength(2);
+    expect(foesLeave(me, 60_000)).toEqual([]);
+    foesGone(me);
+    expect(foesLeave(me, 60_000)).toEqual([]);
+  });
 });
 
 describe('the ground of a match', () => {

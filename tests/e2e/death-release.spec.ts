@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CONFIG } from '../../src/sim/config.ts';
 import { boot, heroSave, inZone, setSpeed, watchErrors, SHOTS } from './playthrough/fixture.ts';
 
 /*
  * The « Libérer l'esprit » popup (issue #224): a zone wipe holds the hero dead, the popup opens with its countdown, the recap pane
  * lists the last hits, the button sends the ghost; a death left alone releases by itself; a won fight with a partner healer shows
- * the resurrection's cast. (The death's lesson, played on the popup, is tests/e2e/lessons.spec.ts's.) Screenshots (death-release*) land in
+ * the resurrection's cast. (The death's lesson, played on the popup, is tests/e2e/lessons.spec.ts's.) Screenshots (death-fall-*, death-release*) land in
  * test-results/screens/. Any page error fails the test.
  */
 
@@ -12,10 +13,12 @@ const Q = '?seed=42';
 const hero = () => heroSave({ level: 10, zone: 'zone:14', settings: { autoTravel: true } });
 /** A night elf in Teldrassil: a dead one is a wisp. */
 const elf = () => heroSave({ level: 10, zone: 'zone:141', race: 'elfe-de-la-nuit', cls: 'Druide', gender: 'f', spells: null, settings: { autoTravel: true } });
+// (A melee hero, fighting at the monster's side and not in his slot: where he falls is where the body must stay, issue #572.)
+const melee = () => heroSave({ level: 10, zone: 'zone:14', cls: 'Guerrier', spells: null, settings: { autoTravel: true } });
 const phase = (page: Page) => page.evaluate(() => (window as any).__ga.game.zone.phase as string);
 
 /** Waits for a zone fight, then fells the hero in it (a hair of life, every foe on them: the sim's `fell` helper, in the page). */
-async function fell(page: Page, healer: boolean): Promise<void> {
+async function fell(page: Page, healer: boolean, inContact = false): Promise<void> {
   // The partner joins before the pull, so the fight gives her a unit.
   if (healer) {
     await page.evaluate(() => {
@@ -24,6 +27,8 @@ async function fell(page: Page, healer: boolean): Promise<void> {
     });
   }
   await expect.poll(() => phase(page), { timeout: 60_000, intervals: [20] }).toBe('fight');
+  // The run in to the monster's side takes under a second and a half of the fight.
+  if (inContact) await page.waitForFunction(() => (window as any).__ga.game.zone.fight?.t >= 1500, undefined, { timeout: 60_000, polling: 'raf' });
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const me = g.group[0];
@@ -47,10 +52,36 @@ async function fell(page: Page, healer: boolean): Promise<void> {
 test('a zone wipe opens the release popup and its recap, the button sends the ghost', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = watchErrors(page);
-  await boot(page, { 'groupe-aleatoire-v4': hero() }, Q);
+  await boot(page, { 'groupe-aleatoire-v4': melee() }, Q);
   await inZone(page);
   await setSpeed(page, 1);
-  await fell(page, false);
+  await fell(page, false, true);
+  // The death itself (issue #572): the body where he stood, the monsters walking off to the right. The sim is frozen at least 900 game ms
+  // after the screen leaves them on the road (they set off at 600 ms), in the page, so no round trip lets them leave the view.
+  await page.waitForFunction(() => {
+    const ga = (window as any).__ga;
+    if (!ga.view.walk.behind.some((b: any) => b.what.kind === 'leaver' && ga.game.time - b.what.from >= 900)) return false;
+    ga.setSpeed(0);
+    return true;
+  }, undefined, { timeout: 30_000, polling: 'raf' });
+  for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
+    await page.setViewportSize({ width: w, height: 720 });
+    await page.waitForTimeout(400);
+    // A monster is still in the view (`leaverPx` of render/walk.ts, on the leaver's spot on the road).
+    const seen = await page.evaluate((speed) => {
+      const ga = (window as any).__ga;
+      const walk = ga.view.walk;
+      const width = (document.querySelector('#sc') as HTMLCanvasElement).width;
+      return walk.behind.filter((b: any) => {
+        if (b.what.kind !== 'leaver') return false;
+        const x = b.x + b.at - walk.x + Math.max(0, ga.game.time - b.what.from - 600) * speed;
+        return x > 0 && x < width;
+      }).length;
+    }, CONFIG.zone.pace.mobSpeed);
+    expect(seen).toBeGreaterThan(0);
+    await page.screenshot({ path: `${SHOTS}/death-fall-${label}.png` });
+  }
+  await setSpeed(page, 1);
   const pop = page.locator('#releasePop');
   await expect(pop).toBeVisible({ timeout: 30_000 });
   await expect(pop).toContainText('Libération automatique dans');

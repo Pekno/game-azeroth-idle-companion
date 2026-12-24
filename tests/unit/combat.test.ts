@@ -605,6 +605,23 @@ describe('the choreography plays the engine’s records', () => {
   });
 });
 
+describe('a member who falls in a fight', () => {
+  it('lies where they stood: the body follows no monster and does not go back to its slot', () => {
+    const h = trio();
+    h.rec({ t: 100, kind: 'hit', by: 'm:Bouclidur', to: 'foe0', amount: 5 });
+    const before = play(h, 0, 1500);
+    const stood = before[before.length - 1].frame.acts.get(h.tank)!.x;
+    expect(stood).not.toBe(h.party[0].home);
+    h.life['m:Bouclidur'].hp = 0;
+    h.rec({ t: 1516, kind: 'fall', by: 'foe0', to: 'm:Bouclidur' });
+    // The monsters walk off to the other victims: the body stays.
+    h.foes[0][0] += 60;
+    const after = play(h, 1516, 3000);
+    for (const f of after) expect(f.frame.acts.get(h.tank)!.x).toBe(stood);
+    expect(after[after.length - 1].frame.acts.get(h.tank)!.pose).toBe('lying');
+  });
+});
+
 describe('the monsters on their own: casting, shooting, standing back, fleeing', () => {
   type Mode = 'ranged' | 'melee' | 'flee';
   const modes = (m: (t: number) => Mode) => (t: number): Partial<FightIn> => ({ mode: (id) => (id === 'foe0' ? m(t) : 'melee'), victim: (id) => (id.startsWith('foe') ? 'hero' : 'foe0') });

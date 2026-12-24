@@ -652,7 +652,7 @@ interface Memo {
   rush?: boolean;
   /** Where a melee stood on the frame before, once in contact: they hold it while the monster is within reach, on either side. */
   x?: number;
-  /** Where they stood on the frame before. */
+  /** Where they were drawn on the frame before: their retreat begins there, and a fallen one stays there. */
   stood?: number;
   /** Their retreat: where it began and where it has got to (kept once begun: one who dies on the way lies there). */
   ran?: { from: number; x: number };
@@ -1173,6 +1173,12 @@ export class Choreo {
         trod = from - x;
         left = true;
       } else if (memo.ran) x = memo.ran.x;
+      // The body stays where they fell: it follows no monster, nor goes back to their slot.
+      else if (out(m) && memo.stood !== undefined) {
+        x = memo.stood;
+        walking = false;
+        if (memo.x !== undefined) memo.x = x;
+      }
       memo.stood = x;
       memo.at = t;
       this.places.set(m, { x, walking, trod, left });
@@ -1316,7 +1322,7 @@ export class Choreo {
       const tint: Tint = m === f.afk ? 'grey' : 'none';
       if (this.isDown(m, f)) {
         if (!this.downAt.has(m)) this.downAt.set(m, t === this.startT ? -Infinity : t);
-        out.acts.set(m, { pose: 'lying', frame: 0, x: memo.ran?.x ?? p.home, tint, since: Math.max(0, t - this.downAt.get(m)!) });
+        out.acts.set(m, { pose: 'lying', frame: 0, x: this.places.get(m)?.x ?? p.home, tint, since: Math.max(0, t - this.downAt.get(m)!) });
         continue;
       }
       const { x, walking, trod, left: walkLeft } = this.places.get(m) ?? { x: p.home, walking: false, trod: 0, left: false };
