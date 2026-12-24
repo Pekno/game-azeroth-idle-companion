@@ -1,5 +1,6 @@
-/* The « Sur la route » frame (ui/road-moment.ts): the confirmation popup's look, centred over the scene, clear of the party and target frames. */
-.pop.roadmoment{position:absolute;left:calc(50% - 215px);top:74px;width:430px;z-index:41;gap:8px;padding:10px 12px;text-align:center;font-size:14px;box-sizing:border-box}
+/* The « Sur la route » frame (ui/road-moment.ts): the confirmation popup's look, centred over the scene, clear of the party and target frames.
+   Above the other pop-ups (z 15), under every window (z 20) and the veil (z 25): a window the player opens covers it (#588). */
+.pop.roadmoment{position:absolute;left:calc(50% - 215px);top:74px;width:430px;z-index:16;gap:8px;padding:10px 12px;text-align:center;font-size:14px;box-sizing:border-box}
 .pop.roadmoment .h{font-size:16px;position:relative}
 .pop.roadmoment .rmx{position:absolute;right:0;top:-2px;background:none;border:0;color:inherit;font:inherit;font-size:16px;cursor:pointer;padding:0 4px}
 .pop.roadmoment .rml{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

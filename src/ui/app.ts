@@ -723,6 +723,11 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   /** Where the sim's clock stands (performance.now). */
   let simAt = performance.now();
 
+  /** Is a window the player opened, or a veil, over the screen? It then covers the « Sur la route » frame. */
+  function frameCovered(): boolean {
+    return !!ui.win || ui.bag || inspectOpen() || !$('veil').hidden || notesOpen() || gameMenuOpen();
+  }
+
   /**
    * Plays the real time since the sim last played, at the game's speed, and returns the game ms played: a window in
    * the background may get few frames, and each plays all the time since the last. Nothing while a catch-up plays or
@@ -992,7 +997,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     }
     // The client's question goes first (« Non »), then an item's card, over whatever it was opened from.
     if (e.key === 'Escape' && (closeDropdown() || closeConfirm() || closeUnitMenu() || closeItemCard())) return;
-    if (e.key === 'Escape' && roadMomentDefault(app)) return;
+    // (A window over the frame is what Escape closes first.)
+    if (e.key === 'Escape' && !frameCovered() && roadMomentDefault(app)) return;
     if (e.key === 'Escape' && closeOutingSummary()) return;
     if (e.key === 'Escape') {
       // As in the client, Escape closes whatever is open, and with nothing open it opens the Game Menu. A prompt on the

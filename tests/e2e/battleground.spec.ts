@@ -190,11 +190,7 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
   await setSpeed(page, 8);
   await expect(board).toBeVisible({ timeout: 600_000 });
   await setSpeed(page, 0);
-  // A « Sur la route » frame can open over the board: closed by its ✕ (the default answer). The sim is frozen, so no other opens;
-  // the wait is for the frame's own redraw, a few times a second.
-  await page.waitForTimeout(500);
-  if (await page.locator('#rmX').isVisible()) await page.locator('#rmX').click();
-  await expect(page.locator('#roadMoment')).toBeHidden();
+  // A « Sur la route » frame still open lies under the board (#588): nothing to answer, the board's clicks below reach it.
   await expect(board.locator('#bgsclose')).toHaveText('Quitter le champ de bataille');
   await expect(board).toContainText(/(L'Alliance|La Horde) gagne/);
   await expect(board.locator('.bsfoot')).toContainText('Honneur gagné');
@@ -214,12 +210,7 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
     expect(b[1] + b[3]).toBeLessThanOrEqual(scr.w + 1);
     expect(b[2] + b[4]).toBeLessThanOrEqual(scr.h + 1);
   });
-  // The hero is back on the road behind the board: a road moment may have opened over its tabs. Its ✕ takes the default.
-  const moment = page.locator('#roadMoment');
-  if (await moment.isVisible()) {
-    await moment.locator('#rmX').click();
-    await expect(moment).toBeHidden();
-  }
+  // The hero is back on the road behind the board: a road moment that opens now lies under the board (#588), so the tabs' clicks below reach the board.
   for (const [t, cls] of [['alliance', 'alliance'], ['horde', 'horde']] as const) {
     await board.locator(`[data-bgtab="${t}"]`).click();
     const names = board.locator('.bsrow:not(.bshd) .name');
