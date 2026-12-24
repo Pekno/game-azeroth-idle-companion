@@ -23,4 +23,4 @@ The `combat`, `dungeons` and `climb` blocks, this branch (`813e417`) against its
 - `combat`: those 4 of 378 metrics are the only ones beyond the seeds' noise.
 - `dungeons`: 30 of 102 metrics moved, in both directions, on small counts. Wailing Caverns (`dungeon:36`) wipes 0.14 → 0.33 a run, the cost of a wipe 36.3 → 23.1 copper, repairs 41.4 → 32.7 copper a run.
 - `climb`: one metric beyond the noise, the first mount's gain (-2.4 % → -0.6 % of the climb). 13 metrics are new and 28 gone (swum zones, ways home, quests given up: rows that exist only when a seed meets them).
-- Inside the noise but leaning slower, 8 seeds in the 300 h cap: median level reached 56.0 → 53.9, minutes per level at 41-50 555.8 → 611.8, and the median seed no longer gets a 51-60 figure. With dungeons, 1-60 is 253.5 → 252.0 h.
+- Inside the noise but leaning slower, 8 seeds in the 300 h cap: median level reached 56.0 → 53.9, minutes per level at 41-50 555.8 → 611.8, and the report no longer gives a 51-60 figure (base 585.3). With dungeons, 1-60 is 253.5 → 252.0 h.
