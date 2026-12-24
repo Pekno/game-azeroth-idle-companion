@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
-import { hurt } from './helpers/fight.ts';
+import { hurt, noRetreat } from './helpers/fight.ts';
 import { dollOf } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -18,6 +18,8 @@ function wiped(seed = 5): Game {
   const save = trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Mage' });
   const g = new Game({ seed, content: CONTENT, save: { ...save, zone: 'zone:40', level: 18, equipment: dollOf(CONTENT, 'Mage', 18, 'blue') } });
   g.settings.invitePolicy = 'none';
+  // (Staging: a mage a hair from death would break off with Frost Nova, #573; these tests are about the mourn of a death.)
+  noRetreat();
   for (let i = 0; g.zone.phase !== 'fight'; i++) {
     if (i > 20000) throw new Error('no fight');
     g.step();

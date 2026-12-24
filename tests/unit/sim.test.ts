@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { trainedSave } from './helpers/content.ts';
 // This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
 import { NO_POSITIONS as CONTENT, cloneFlat as cloneContent, djFlat as djOf } from './helpers/no-positions.ts';
-import { crushRun, hurt } from './helpers/fight.ts';
+import { crushRun, hurt, noRetreat } from './helpers/fight.ts';
 import { dollOf, veteranSave } from './helpers/gear.ts';
 import { asKill, doneBefore, entries, holdTask, normalMob, taskOf } from './helpers/quests.ts';
 import { questEntry } from '../../src/sim/quests.ts';
@@ -196,6 +196,8 @@ describe('zone', () => {
     const plan = planQuest(g, asKill(quest, normalMob(zd)));
     Object.assign(g.zone, { track: [{ kind: 'objective', plan }, { kind: 'fight' }, { kind: 'fight' }], outing: 0, task: null });
     holdTask(g, taskOf(plan, [], { ready: false }), false);
+    // (Staging: a mage a hair from death would break off with Frost Nova, #573; this test is about the quest given up by a death.)
+    noRetreat();
     const die = () => {
       runUntil(g, () => g.zone.phase === 'fight');
       hurt(g, g.group[0], 0.001);
@@ -335,6 +337,8 @@ describe('zone', () => {
     doneBefore(g, zd, mine, k);
     // (Grey to the hero a level on, it is taken by hand: the test is about where a quest given up waits.)
     g.player.questChoice[questEntry(mine[k])] = 'take';
+    // (Staging: a mage a hair from death would break off with Frost Nova, #573; this test is about where a quest given up by a death waits.)
+    noRetreat();
     const giveUp = () => {
       const plan = planQuest(g, asKill(mine[k], normalMob(zd)));
       Object.assign(g.zone, { track: [{ kind: 'objective', plan }, { kind: 'fight' }, { kind: 'fight' }], outing: 0, task: null });

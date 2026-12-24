@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { dj, trainedSave, openDoors } from './helpers/content.ts';
 // This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
 import { NO_POSITIONS as CONTENT } from './helpers/no-positions.ts';
-import { fell, hurt } from './helpers/fight.ts';
+import { fell, hurt, noRetreat } from './helpers/fight.ts';
 import { dollOf, veteranSave } from './helpers/gear.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -700,6 +700,8 @@ describe('partial deaths in the zone', () => {
       // (A warrior: a partner mage casts Fireball from level 1 and would kill the monster before the blows that fell the group.)
       const { g, f } = fightWith([[role, 'Fuyard', { traits, cls: 'Guerrier' }], ['heal', 'Lumina']]);
       outlast(f);
+      // (Staging: the survivors of a felled group would break off, #573; this test is about who leaves after a wipe. Set again at each pass, put back with the test.)
+      noRetreat();
       vi.spyOn(g.rng.zone, 'chance').mockReturnValue(roll);
       reset(g);
       const m = g.group[1];
@@ -714,6 +716,8 @@ describe('partial deaths in the zone', () => {
   it('a wipe: a tryharder leaves at its lever (once, the first whose roll succeeds), a casual one stays; the tag is learned', () => {
     const { g, f } = fightWith([['dps', 'Presse', { traits: ['tryhard'] }], ['dps', 'Calme', { traits: ['tryhard', 'casual'] }]]);
     outlast(f);
+    // (Staging: the survivors of a felled group would break off, #573; this test is about who leaves after a wipe.)
+    noRetreat();
     const chance = vi.spyOn(g.rng.zone, 'chance').mockReturnValue(true);
     reset(g);
     const [me, a, b] = g.group;

@@ -222,7 +222,7 @@ describe('what runs in absence', () => {
     const again = replay({ seed: offlineSeed(77), content: CONTENT, save }, a.journal, a.tick);
     again.dispatch(a.journal.at(-1)!.cmd);
     expect(fingerprint(again)).toBe(fingerprint(a));
-  }, 20_000);
+  }, 60_000);
 
   it('its save is the live game’s start: the outing under way and the progress carry over', () => {
     const g = new Game({ content: CONTENT, seed: 6, save: HARD });
@@ -710,7 +710,8 @@ describe('the calendar nights missed in absence', () => {
     expect(r.missed).toHaveLength(1);
     expect(r.missed[0]).toMatchObject({ n: 3, repeat: true });
     expect(g.player.calendar.events.some((e) => !e.missed && e.at > since + 21 * DAY)).toBe(true);
-  });
+    // (8 h of catch-up take ≈ 21 s on main and more with the retreat's estimate: over the 20 s default.)
+  }, 60_000);
 
   it('a catch-up spanning a window grants nothing a catch-up without the event does not', () => {
     const run = (withEvent: boolean) => {

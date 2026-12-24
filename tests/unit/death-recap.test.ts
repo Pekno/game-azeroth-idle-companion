@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
-import { hurt } from './helpers/fight.ts';
+import { hurt, noRetreat } from './helpers/fight.ts';
 import { dollOf } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -59,6 +59,8 @@ describe('the death recap', () => {
       g.step();
     }
     expect(g.deathRecap).toBeNull();
+    // (Staging: a mage a hair from death would break off the pull with Frost Nova, #573; this test is about the recap of a death.)
+    noRetreat();
     hurt(g, g.group[0], 0.001);
     for (let i = 0; !mourning(g); i++) {
       if (i > 5000) throw new Error('no mourn');
