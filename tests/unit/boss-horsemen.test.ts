@@ -451,9 +451,12 @@ describe('the Four Horsemen: the 8-tank rotation (issue #194)', () => {
       expect(first[id].rests, id).toBe(true);
       expect(first[id].holds ?? null).toBeNull();
       expect(marksOn(f, first[id])[MARK[id]]).toBe(3);
-      // The taunt: the Horseman is on the new tank, whose threat is the top.
+      // The taunt: the Horseman is on the new tank, whose threat tops every tank's. (A damage dealer's hit of the same tick can
+      // land after the taunt and pass it, without reaching the 130 % that would pull the Horseman.)
       expect(boss[id].target, id).toBe(second[id].id);
-      expect(Math.max(...boss[id].threat.values())).toBe(boss[id].threat.get(second[id].id));
+      const mine = boss[id].threat.get(second[id].id)!;
+      for (const u of f.party) if (u.role === 'tank') expect(boss[id].threat.get(u.id) ?? 0).toBeLessThanOrEqual(mine);
+      expect(Math.max(...boss[id].threat.values())).toBeLessThan(mine * 1.1);
     }
     const st = f.encounter!.state as unknown as { handovers: unknown[] };
     expect(st.handovers.length).toBe(4);
