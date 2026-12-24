@@ -56,13 +56,12 @@ const subject = (m: RoadMoment): string => (m.kind === 'camp' ? 'les joueurs enn
 
 /**
  * Raises the moment the node at `z.outing` makes on the walk just planned to it (called from the zone step's `wait` phase). One timed frame at a time: not
- * while an invite, an offer, a loot window, the night's shop, a trip, the release popup or a finder proposal is open, not while the UI's screen is covered by a
- * window or a veil (`screenCovered`), and not with no budget left: the node then
+ * while an invite, an offer, a loot window, the night's shop, a trip, the release popup or a finder proposal is open, and not with no budget left: the node then
  * plays as it does without moments. Marks the node asked, nothing is drawn.
  */
 export function raiseMoment(g: Game): boolean {
   const z = g.zone;
-  if (g.mode !== 'zone' || z.covered || z.moment || z.travel || z.hearth || z.shop || z.invite || z.offer || g.loot || mourning(g)) return false;
+  if (g.mode !== 'zone' || z.moment || z.travel || z.hearth || z.shop || z.invite || z.offer || g.loot || mourning(g)) return false;
   if (g.queue?.phase === 'prop' || g.bgQueue?.phase === 'prop') return false;
   const node = z.track[z.outing];
   const leg = z.leg;
