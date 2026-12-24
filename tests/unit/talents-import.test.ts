@@ -88,7 +88,7 @@ describe('the talent trees of the world', () => {
     expect(named('Guerrier', 'Tactical Mastery')).toMatchObject({ fx: [{ k: 'script', id: 'warrior.tacticalMastery', v: [5, 10, 15, 20, 25] }] });
     expect(named('Prêtre', 'Spirit of Redemption')).toMatchObject({ fx: [{ k: 'script', id: 'priest.spiritOfRedemption', v: [1] }] });
     const codes = new Set(talents.flatMap((t) => t.none ?? []));
-    expect([...codes].sort()).toEqual(['dispelResist', 'moveSpeed', 'noSpell', 'other', 'pushback', 'radius', 'range', 'stealth']);
+    expect([...codes].sort()).toEqual(['dispelResist', 'moveSpeed', 'noSpell', 'other', 'radius', 'range', 'stealth']);
   });
 
   it('send every modifier to a spell the class has, and every proc to a spell of the world', () => {
