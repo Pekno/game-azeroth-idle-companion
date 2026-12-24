@@ -190,11 +190,7 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
   await setSpeed(page, 8);
   await expect(board).toBeVisible({ timeout: 600_000 });
   await setSpeed(page, 0);
-  // A « Sur la route » frame can open over the board: closed by its ✕ (the default answer). The sim is frozen, so no other opens;
-  // the wait is for the frame's own redraw, a few times a second.
-  await page.waitForTimeout(500);
-  if (await page.locator('#rmX').isVisible()) await page.locator('#rmX').click();
-  await expect(page.locator('#roadMoment')).toBeHidden();
+  // A « Sur la route » frame still open lies under the board (#588): nothing to answer, the board's clicks below reach it.
   await expect(board.locator('#bgsclose')).toHaveText('Quitter le champ de bataille');
   await expect(board).toContainText(/(L'Alliance|La Horde) gagne/);
   await expect(board.locator('.bsfoot')).toContainText('Honneur gagné');
