@@ -4,6 +4,12 @@ Part of the design docs (docs/design.md).
 
 ## Decided
 
+- **A ranged class pulls with a cast** (issue #576). The owner, 2026-12-22: « usualy it's the player that does the attack first, it rarely bodypull as a ranged class, so it gets the upper hand by casting the first spell for free… free where the mob is not fighting ». The plan's four choices were approved by the Game Designer on the owner's behalf (Game Designer, autopilot, #576):
+  - **Who opens:** Mage, Warlock, Priest, Druid (when the current form can cast the opener), Hunter and DPS Shaman, in a zone pull with no tank. Melee, groups with a tank, ambushes, packs, escorts, gathering, PvP, dungeons and raids start as before. The same code serves the hero and the mates.
+  - **With what:** a short cast from `combat.openers`. **Pyroblast, the owner's example, is left out**: it is in no entry, so a mage opens with Frostbolt (Fireball before learning it). A 6 s cast would need an invented gate for the fights it is not worth; the issue names Frostbolt as an opener too. The owner can ask for it back.
+  - **The walk** (`closeMs`) starts when the opener's cast ends: the cast is free. This is more generous than CMaNGOS, where the walk overlaps the spell's flight.
+  - **The pet, the demon and the other party members** join when the monster enters combat.
+
 - Three talent rules are played the same for the hero, the partners and enemy players (#28; the owner accepted each recommendation, 2026-11-30; the Game Designer's autopilot restated them):
   - **Frost Armor's chill:** the whole Chilled aura (6136) as the dump has it; the attack-speed slow is played, the movement slow is laid but has no effect; it does not feed Frostbite; slows from different spells sum as the stacker does, with no exclusion invented.
   - **Tactical Mastery:** Classic's cap, a stance change leaves the warrior at most the talent's 5 to 25 rage (0 without it); no stance dancing; faithful, with a small effect.

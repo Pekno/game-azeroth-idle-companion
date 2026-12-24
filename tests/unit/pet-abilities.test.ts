@@ -235,9 +235,12 @@ describe('Sacrifice in the zone', () => {
     const combat = g.zone.fight!.combat;
     const owner = combat.party.find((u) => u.id === 'hero')!;
     const vw = combat.party.find((u) => u.kind === 'pet')!;
+    // (The pull is over first, on monsters that outlast it: it gives each monster its victim.)
+    for (const foe of combat.foes) foe.hp = foe.base.hpMax = foe.stats.hpMax = 1e7;
+    for (let i = 0; i < 400 && combat.pulledAt === null; i++) g.step();
     // The warlock is hurt and the monsters are on her, with more threat than the Voidwalker will ever have.
     owner.hp = owner.stats.hpMax * 0.5;
-    for (const foe of combat.foes) { foe.hp = foe.stats.hpMax = 1e7; foe.target = 'hero'; foe.threat.set('hero', 1e7); foe.targetSince = combat.now; }
+    for (const foe of combat.foes) { foe.target = 'hero'; foe.threat.set('hero', 1e7); foe.targetSince = combat.now; }
     for (let i = 0; i < 400 && vw.alive; i++) g.step();
     expect(vw.alive).toBe(false);
     expect(owner.auras.some((a) => a.kind === 'absorb' && a.spell.line === 'Sacrifice')).toBe(true);

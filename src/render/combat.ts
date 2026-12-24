@@ -113,6 +113,11 @@ export interface FightIn {
    * (sim/combat/range.ts) for a monster. Missing or null: melee.
    */
   mode?: (unitId: string) => 'ranged' | 'melee' | 'flee' | null;
+  /**
+   * A monster not fighting yet (the pull from range: the sim's `Unit.idle` on a foe): it stands at its spot, and the party's melee (the
+   * pet) hold at home, until the pull and the blows then on their way to it have landed. Missing: none.
+   */
+  idles?: (unitId: string) => boolean;
   /** Where each shaman's totem is planted (render/slots.ts fightTotems), by unit id: a record by a totem is drawn from there. */
   totems?: ReadonlyMap<string, readonly [number, number]>;
   /** The melee hold where they stood once it is over: the scene walks them back itself (the zone's party moves). */
@@ -672,6 +677,10 @@ export class Choreo {
   /** Each monster's walk: how far it has shifted from its spot (left to its victim, right to stand back or flee), and the ease under way. */
   private shifts: number[] = [];
   private eases: Array<Ease | null> = [];
+  /** Per monster, until when it stands for the pull (`heldBack`): Infinity while the engine has it idle, null when it doesn't. */
+  private holds: Array<number | null> = [];
+  /** Per monster held for the pull, the frame the engine woke it (-1 while idle; none: never held, or its walk has begun). */
+  private wokeAt: number[] = [];
   /** Each monster's ground covered (px, summed) and where it stood when its walk began: its legs follow the difference. */
   private paths: number[] = [];
   private pathAt: number[] = [];
@@ -774,6 +783,8 @@ export class Choreo {
     this.fell = f.foes.map(() => -1);
     this.shifts = f.foes.map(() => 0);
     this.eases = f.foes.map(() => null);
+    this.holds = f.foes.map(() => null);
+    this.wokeAt = [];
     this.paths = f.foes.map(() => 0);
     this.pathAt = f.foes.map(() => 0);
     this.moving = f.foes.map(() => false);
@@ -858,6 +869,7 @@ export class Choreo {
       this.fell[i] = -1;
       this.shifts[i] = off;
       this.eases[i] = { key: 'enter', from: off, to: 0, at: f.t, dur: f.closeMs ?? 2000 };
+      this.holds[i] = null;
       this.paths[i] = 0;
       this.pathAt[i] = 0;
       this.moving[i] = true;
@@ -895,7 +907,13 @@ export class Choreo {
       const prev = this.shifts[i] ?? 0;
       const mode = f.mode?.(foeId[i] ?? '') ?? 'melee';
       let shift: number;
-      if (mode === 'flee') {
+      if (this.heldBack(f, i, foeId[i] ?? '')) {
+        // (The walk in starts from this ease when the hold ends, on that frame's clock.)
+        this.eases[i] = { key: 'idle', from: prev, to: prev, at: t, dur: 0 };
+        this.moving[i] = false;
+        this.back[i] = false;
+        shift = prev;
+      } else if (mode === 'flee') {
         let fl = this.flees[i];
         if (!fl) {
           const out = Math.max(prev, fleeOutShift(spot, VIEW_W));
@@ -928,7 +946,12 @@ export class Choreo {
           // Against a melee victim (or none) it holds where it is, back at its spot from a stand or a flee.
           else to = this.resume[i] ?? Math.min(cur, 0);
           this.resume[i] = null;
-          e = this.eases[i] = { key, from: cur, to, at: this.eases[i] ? t : 0, dur: mode === 'ranged' && to > cur ? STEP_BACK_MS : closeMs };
+          // (After the pull's hold, the walk is shortened by the missile's time: it arrives as its first blow shows, `closeMs` after
+          // the engine woke it, LAG_MS later like every blow.)
+          const woke = this.wokeAt[i];
+          const late = woke === undefined || woke < 0 ? 0 : Math.max(0, t - woke - LAG_MS);
+          delete this.wokeAt[i];
+          e = this.eases[i] = { key, from: cur, to, at: this.eases[i] ? t : 0, dur: mode === 'ranged' && to > cur ? STEP_BACK_MS : closeMs - late };
           this.pathAt[i] = this.paths[i];
         }
         shift = this.easeAt(e, t);
@@ -941,6 +964,27 @@ export class Choreo {
       this.shifts[i] = shift;
     }
     this.fx = f.foes.map((s, i) => this.fellX[i] ?? s[0] + (this.shifts[i] ?? 0));
+  }
+
+  /**
+   * Whether a monster still stands for the pull: while the engine has it idle, then until the blows queued on it at the pull (the
+   * opener's, its missile included) have landed on screen.
+   */
+  private heldBack(f: FightIn, i: number, id: string): boolean {
+    if (f.idles?.(id)) {
+      this.holds[i] = Infinity;
+      this.wokeAt[i] = -1;
+      return true;
+    }
+    let until = this.holds[i];
+    if (until === null || until === undefined) return false;
+    if (until === Infinity) {
+      this.wokeAt[i] = f.t;
+      until = this.holds[i] = this.queue.reduce((m, q) => (q.rec.to === id ? Math.max(m, q.due) : m), f.t);
+    }
+    if (f.t < until) return true;
+    this.holds[i] = null;
+    return false;
   }
 
   /** Where the fight's `after` stood when its last blow landed (the melee's walk back starts there), or -1. */
@@ -984,7 +1028,7 @@ export class Choreo {
         // walks off. The fight over, they walk back home from where they stood (or hold there, for the scene to walk them).
         // Each runs to the monster it fights (the front one when it fights none), and follows it when it runs away.
         const own = this.ownFoe(f, m);
-        const waits = !over && this.unseenFoe(own);
+        const waits = !over && (this.unseenFoe(own) || this.holds[own] === Infinity || (this.holds[own] ?? 0) > t);
         // A fleer past the edge: they stop at their reach of it (any other monster, a reinforcement walking in included, is where it stands).
         const foeX0 = this.fx[own] ?? f.foes[0]?.[0] ?? p.home + 30;
         const foeX = this.flees[own] ? Math.min(foeX0, FOE_MAX_X) : foeX0;
@@ -992,7 +1036,7 @@ export class Choreo {
         const prev = memo.x ?? p.home;
         const spot = prev <= foeX ? (this.chase[own] ? foeX - d : Math.max(prev, foeX - d)) : Math.min(prev, foeX + d);
         if (waits) {
-          // The only foe they could run to is hidden: they hold their slot, and run in when it shows.
+          // The only foe they could run to is hidden, or not pulled yet: they hold their slot, and run in when it shows or is pulled.
           x = p.home;
           memo.meleeAt = t;
         } else if (over && f.stay) x = memo.x ?? spot;

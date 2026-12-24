@@ -309,6 +309,7 @@ function fightIn(game: Game, f: ZoneFight, party: readonly Fighter[], mobX: numb
     victim: (id) => f.combat.units.get(id)?.target ?? null,
     closeMs: CONFIG.combat.closeMs,
     morph: morphLook(game),
+    idles: (id) => f.combat.units.get(id)?.idle ?? false,
     mode: (id) => {
       const u = f.combat.units.get(id);
       return u ? (f.pvp ? pvpMode(f.combat, u) : foeMode(f.combat, u)) : null;
