@@ -18,7 +18,6 @@ import type { ContactSave, FormerSave, Gender, GuildMember, Mate, Trait } from '
 import { CRAFTS, type CraftSkillId } from '../content/types.ts';
 import { isBadTrait, isGoodTrait } from '../sim/types.ts';
 import { contentItem } from './wishlist.ts';
-import { dateText } from './achievements.ts';
 import { ceilingWord, claimLine, classMedal, coins, esc, EVAL_COLOR, evalMark, imPx, gsColor, MASTERY_PVP_TIP, MASTERY_TIP, masteryShown, masteryWord, mindLine, plural, QC, RL } from './kit.ts';
 import { dropdown, type DdOption } from './dropdown.ts';
 import { nextRaid } from '../sim/raid.ts';
@@ -179,34 +178,45 @@ function sinceText(g: Game, at: number): string {
   return a ? (a.startsWith('il y a ') ? `depuis ${a.slice(7)}` : a) : '';
 }
 
-/** « À l’essai · depuis 2 h » and its « Titulariser » button: what the trial is and what the full membership changes. */
-function trialBlock(g: Game, m: GuildMember): string {
+/** « À l’essai · depuis 2 h »: what the trial is and what the full membership changes. */
+export function trialText(g: Game, m: GuildMember): string {
   const since = sinceText(g, m.since ?? 0);
   const [le, il] = m.gender === 'f' ? ['la', 'elle'] : ['le', 'il'];
   return (
     `<div class="ph">À l’essai${since ? ` · ${since}` : ''}</div>` +
-    `<div class="pdim">Titularise-${le} pour qu’${il} compte dans la renommée de guilde ; ${le} rejeter ne coûte rien.</div>` +
-    `<div class="pbtn"><button class="qpb inl" data-titularise="${esc(m.name)}">Titulariser</button></div>`
+    `<div class="pdim">Titularise-${le} pour qu’${il} compte dans la renommée de guilde ; ${le} rejeter ne coûte rien.</div>`
   );
 }
 
-/** « Offre de « G » »: the rival guild's offer, the minutes left, the bar under which they go, and « Lui parler ». */
-function courtBlock(g: Game, m: GuildMember): string {
+const trialButton = (m: GuildMember): string => `<div class="pbtn"><button class="qpb inl" data-titularise="${esc(m.name)}">Titulariser</button></div>`;
+
+/** « Offre de « G » »: the rival guild's offer, the minutes left and the bar under which they go; '' for a member no one courts. */
+export function courtText(g: Game, m: GuildMember): string {
   const c = g.player.guild.courtship;
   if (!c || c.name !== m.name) return '';
   const P = CONFIG.rivals.poach;
   const bar = courtBar(m);
   const min = Math.max(1, Math.ceil(c.left / 60_000));
-  const why = talkBlock(g);
   const late = !c.talked && !m.traits.includes('loyal') && m.loyalty < bar && m.loyalty + P.talkLoyalty < bar;
   return (
     `<div class="ph">Offre de « ${esc(c.by)} »</div>` +
     `<div class="pdim">Décision dans ${min} min. Sous ${bar} de loyauté, ${m.gender === 'f' ? 'elle' : 'il'} part.</div>` +
-    (late ? `<div class="pbad">Trop tard : même avec +${P.talkLoyalty}, ${m.gender === 'f' ? 'elle' : 'il'} reste sous ${bar}.</div>` : '') +
+    (late ? `<div class="pbad">Trop tard : même avec +${P.talkLoyalty}, ${m.gender === 'f' ? 'elle' : 'il'} reste sous ${bar}.</div>` : '')
+  );
+}
+
+/** « Lui parler » under the offer, with why it can't be done. */
+function talkButton(g: Game): string {
+  const P = CONFIG.rivals.poach;
+  const why = talkBlock(g);
+  return (
     `<div class="pbtn"><button class="qpb inl" data-talk="1"${why ? ' disabled' : ''}>Lui parler (+${P.talkLoyalty} loyauté, ${money(P.talkCost)})</button></div>` +
     (why ? `<div class="pbad">${esc(why)}</div>` : '')
   );
 }
+
+/** Where an evaluation stands, the word after its bar and under the pane's mastery: once known it stays; else it goes on while `running`. */
+export const evalWord = (known: boolean, running: boolean): string => (known ? 'connue' : running ? 'en cours' : 'à l’arrêt');
 
 /** One Maîtrise's row by the evaluation's stage: the number and its bar only once known. */
 function masteryRow(label: string, tip: string, ms: ReturnType<typeof masteryShown>): string {
@@ -220,7 +230,7 @@ function masteryRow(label: string, tip: string, ms: ReturnType<typeof masterySho
  * the word's threshold, each one's « Évaluation » bar, and the rates of what moves them. The JcE evaluation needs a slot (`audit`);
  * the JcJ one goes on by itself once the slot runs or the JcE one is known, from the road's PvP fights.
  */
-function masteryRows(g: Game, m: GuildMember, ms: ReturnType<typeof masteryShown>): string {
+export function masteryRows(g: Game, m: GuildMember, ms: ReturnType<typeof masteryShown>): string {
   const A = CONFIG.guild.audit;
   const insight = Math.floor(m.insight ?? 0);
   const insightPvp = Math.floor(m.insightPvp ?? 0);
@@ -229,9 +239,9 @@ function masteryRows(g: Game, m: GuildMember, ms: ReturnType<typeof masteryShown
   const knownPvp = masteryKnown(m, 'pvp');
   const evalTip = 'L’évaluation : tu apprends la maîtrise de quelqu’un en jouant avec lui, sur la route, en donjon et en raid.';
   const evalTipPvp = 'L’évaluation JcJ : tu apprends sa maîtrise JcJ en combattant des joueurs avec lui sur la route.';
-  const evalRow = stat('Évaluation', `${insight} %`, insight, known ? '#4cc75a' : EVAL_COLOR, evalTip, known ? 'connue' : m.audit ? 'en cours' : 'à l’arrêt');
+  const evalRow = stat('Évaluation', `${insight} %`, insight, known ? '#4cc75a' : EVAL_COLOR, evalTip, evalWord(known, !!m.audit));
   const runsPvp = !!m.audit || known;
-  const evalPvp = stat('Évaluation', `${insightPvp} %`, insightPvp, knownPvp ? '#4cc75a' : EVAL_COLOR, evalTipPvp, knownPvp ? 'connue' : runsPvp ? 'en cours' : 'à l’arrêt');
+  const evalPvp = stat('Évaluation', `${insightPvp} %`, insightPvp, knownPvp ? '#4cc75a' : EVAL_COLOR, evalTipPvp, evalWord(knownPvp, runsPvp));
   const rates = m.audit
     ? dim(`route ${comma(A.roadPerMin)} %/min · boss +${A.dungeonBoss} % · raid +${A.raidBoss} % · combat JcJ +${A.pvpFight} %`)
     : runsPvp && !knownPvp ? dim(`combat JcJ +${A.pvpFight} %`) : '';
@@ -249,14 +259,22 @@ export function mindBlock(m: GuildMember): string {
   return `<div class="ptag">• <b>Profil</b><span class="pdim"> — ${esc(mindLine(mind))}</span></div>`;
 }
 
-/** One training line of the pane's block: its price, time and gain, or the refusal in red (prefixed by its kind), and the button when it can go. */
-function trainLine(g: Game, m: GuildMember, kind: MasteryKind): string {
+/** One training line: its price, time and gain, or the refusal in red (prefixed by its kind); `tail` (the pane's button) ends the line when it can go. */
+export function trainText(g: Game, m: GuildMember, kind: MasteryKind, tail = ''): string {
   const label = kind === 'pvp' ? 'JcJ' : 'JcE';
   const why = trainBlock(g, m.name, kind);
   if (why) return `<div class="pbad">${label} : ${esc(why)}</div>`;
   // From the range on the price and the gain are read off the range's middle: « environ ».
   const about = masteryKnown(m, kind) ? '' : 'environ ';
-  return `<div>${label} : ${about}${coins(trainPrice(g, m, kind))} · ${Math.round(trainMs(m) / 60000)} min · ${about}+${comma(trainGain(m, kind))} <button class="qpb inl" data-train="${esc(m.name)}" data-kind="${kind}">Entraîner</button></div>`;
+  return `<div>${label} : ${about}${coins(trainPrice(g, m, kind))} · ${Math.round(trainMs(m) / 60000)} min · ${about}+${comma(trainGain(m, kind))}${tail}</div>`;
+}
+
+const trainButton = (m: GuildMember, kind: MasteryKind): string => ` <button class="qpb inl" data-train="${esc(m.name)}" data-kind="${kind}">Entraîner</button>`;
+
+/** The training under way, else a line a kind, each written by `line`. */
+export function trainingRows(m: GuildMember, line: (kind: MasteryKind) => string): string {
+  if (m.train) return `<div>En entraînement : ${trainMin(m)} min · +${comma(m.train.gain)} de maîtrise ${m.train.kind === 'pvp' ? 'JcJ' : 'JcE'}</div>`;
+  return line('pve') + line('pvp');
 }
 
 /** « Commander… » under a member's « Métiers »: opens the trade window on the Guild tab, on the first craft of theirs with a recipe to order. */
@@ -265,27 +283,15 @@ function orderButton(g: Game, m: GuildMember): string {
   return craft ? `<div class="pblock"><button class="gorder" data-act="orderOpen" data-craft="${craft}" data-member="${esc(m.name)}">Commander…</button></div>` : '';
 }
 
-/** The picked member's profile (a recruit's before the charter). */
-export function memberProfile(g: Game, m: GuildMember): string {
-  const founded = g.player.guild.founded;
-  const st = stateOf(m);
-  const known = m.known ?? m.traits;
+/** A member's gear score against the one advised at their level, with their average item level once they have gear. */
+export function memberGearRows(g: Game, m: GuildMember): string {
   const rec = recommendedGs(m.level);
   const ilvl = m.gear ? averageItemLevel(g.content, m.gear) : 0;
-  const insight = m.insight ?? 0;
-  const ms = masteryShown(m, insight);
-  const train = m.train ? Math.round(100 * (1 - m.train.left / Math.max(1, trainMs(m)))) : 0;
+  return stat('Équipement', m.gs, (m.gs / rec) * 100, gsColor(m.gs, rec), GS_TIP) + dim(`conseillé ${rec}${ilvl ? ` · niv. d’objet ${Math.round(ilvl)}` : ''}`);
+}
 
-  const state =
-    `<div title="${esc(st.text)}"><span class="pdot" style="background:${st.color}"></span> ${esc(st.text)}${g.player.companion === m.name ? ' · avec toi' : ''} · <span class="pdim">${esc(assiduity(m))}</span></div>` +
-    (m.train ? pbar(train, '#c58bff') : '');
-
-  const numbers =
-    stat('Équipement', m.gs, (m.gs / rec) * 100, gsColor(m.gs, rec), GS_TIP) +
-    dim(`conseillé ${rec}${ilvl ? ` · niv. d’objet ${Math.round(ilvl)}` : ''}`) +
-    masteryRows(g, m, ms) +
-    stat('Loyauté', Math.round(m.loyalty), m.loyalty, loyaltyColor(m), `${driftLine(g)} Sous ${CONFIG.guild.leaveBelowLoyalty}, ils s’en vont.`, esc(driftShort(g)));
-
+/** What a member did with the hero: the counts, then the items they won and the last three of them. */
+export function doneWithYou(g: Game, m: GuildMember): string {
   const items = (m.got ?? [])
     .slice(-3)
     .map((id) => contentItem(g, id))
@@ -293,31 +299,50 @@ export function memberProfile(g: Game, m: GuildMember): string {
     .map((it) => `<img class="pitem" src="${itemIcon(it)}" alt="" data-tip="1" data-pid="${esc(it.id ?? "")}" style="border-color:${QC[it.quality]}">`)
     .join('');
   const nGot = m.got?.length ?? 0;
-  const withYou =
+  return (
     `<div>${plural(m.runs ?? 0, 'donjon')} · ${plural(m.raids ?? 0, 'raid')} · ${m.bosses ?? 0} boss</div>` +
-    `<div class="pgot">${nGot} objet${nGot > 1 ? 's' : ''} gagné${nGot > 1 ? 's' : ''}${items}</div>` +
-    `<div>${founded ? 'Membre' : 'Recrue'} depuis le ${dateText(m.since)}</div>`;
+    `<div class="pgot">${nGot} objet${nGot > 1 ? 's' : ''} gagné${nGot > 1 ? 's' : ''}${items}</div>`
+  );
+}
 
-  let training = '';
-  if (founded) {
-    if (m.train) training = `<div>En entraînement : ${trainMin(m)} min · +${comma(m.train.gain)} de maîtrise ${m.train.kind === 'pvp' ? 'JcJ' : 'JcE'}</div>`;
-    else training = trainLine(g, m, 'pve') + trainLine(g, m, 'pvp');
-  }
+/** « Profil complet » under a pane: the whole profile, on Inspect's « Profil » tab (ui/profile-tab.ts). */
+const profileButton = (name: string): string =>
+  block('', `<div class="pbtn"><button class="qpb inl" data-inspect="${esc(name)}" data-inspect-tab="profile">Profil complet</button></div>`);
+
+/**
+ * The picked member's pane (a recruit's before the charter): what its buttons depend on (the state, the note, the trial, a rival's
+ * offer, the loyalty, the JcE mastery and its evaluation, the trainings, the order), then « Profil complet » for the rest.
+ */
+export function memberProfile(g: Game, m: GuildMember): string {
+  const founded = g.player.guild.founded;
+  const st = stateOf(m);
+  const known = m.known ?? m.traits;
+  const ms = masteryShown(m, m.insight ?? 0);
+  const train = m.train ? Math.round(100 * (1 - m.train.left / Math.max(1, trainMs(m)))) : 0;
+  const leave = `Sous ${CONFIG.guild.leaveBelowLoyalty}, ils s’en vont.`;
+
+  const state =
+    `<div title="${esc(st.text)}"><span class="pdot" style="background:${st.color}"></span> ${esc(st.text)}${g.player.companion === m.name ? ' · avec toi' : ''} · <span class="pdim">${esc(assiduity(m))}</span></div>` +
+    (m.train ? pbar(train, '#c58bff') : '');
+
+  const numbers =
+    stat('Loyauté', Math.round(m.loyalty), m.loyalty, loyaltyColor(m), `${driftLine(g)} ${leave}`, esc(driftShort(g))) +
+    dim(leave) +
+    `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise JcE</span><b class="pword">${esc(ms.text)}</b></div>` +
+    dim(`Évaluation : ${evalWord(masteryKnown(m), !!m.audit)}`);
+
+  const training = founded ? trainingRows(m, (kind) => trainText(g, m, kind, trainButton(m, kind))) : '';
 
   return (
     `<div class="pblock">${identity(g, { name: m.name, cls: m.cls, race: m.race, gender: m.gender, level: m.level, role: m.role, star: evalMark(m) + star(g, known, m.traits) })}</div>` +
     block('', state) +
     noteBlock(m.name, m.note) +
-    (founded && m.trial ? block('', trialBlock(g, m)) : '') +
-    (founded && g.player.guild.courtship?.name === m.name ? block('', courtBlock(g, m)) : '') +
+    (founded && m.trial ? block('', trialText(g, m) + trialButton(m)) : '') +
+    (founded && g.player.guild.courtship?.name === m.name ? block('', courtText(g, m) + talkButton(g)) : '') +
     block('', numbers) +
-    // « Avec toi » (three short lines) comes before the professions and the tags, whose number varies: it never falls below the pane's fold
-    // (the two Maîtrise rows made the numbers taller, so the professions moved under it).
-    block(founded ? 'Avec toi' : 'Recrue · signera la charte', withYou) +
-    professionsBlock(g, m) +
+    (founded ? block('Entraînement', training) : '') +
     orderButton(g, m) +
-    block('Étiquettes', mindBlock(m) + tagList(g, m.traits, known, 'Aucune')) +
-    (founded ? block('Entraînement', training) : '')
+    profileButton(m.name)
   );
 }
 
@@ -467,7 +492,7 @@ export function ago(g: Game, at: number): string {
 }
 
 /** Where and when you met: « Croisé en donjon : The Deadmines, il y a 2 h · 3 fois ». */
-function metLine(g: Game, c: ContactSave): string {
+export function metLine(g: Game, c: ContactSave): string {
   const met = c.met;
   const parts: string[] = [];
   if (met) {
@@ -480,68 +505,57 @@ function metLine(g: Game, c: ContactSave): string {
 }
 
 /** « Candidat : dit oui. », « Peut-être : 51 % de chances. » or the refusal in red. */
-const verdictLine = (g: Game, e: Entry, refusal: string | null): string =>
+export const verdictLine = (g: Game, e: Entry, refusal: string | null): string =>
   refusal ? `<div class="pbad">✗ ${esc(refusal)}</div>` : `<div style="color:#4cc75a">${e.applicant ? 'Candidat : dit oui.' : `Peut-être : ${Math.round(contactChance(g, e.c) * 100)} % de chances.`}</div>`;
 
-/** The picked contact's (or applicant's) profile, ending with the verdict. */
+/** The two Maîtrise rows of someone outside the guild, as far as the evaluation they had goes (none for a contact or a stranger: « ? » and what they say of themselves). */
+export function outsideMasteryRows(g: Game, p: { name: string; traits: Trait[]; gender: Gender; insight?: number; insightPvp?: number }): string {
+  const ms = masteryShown(p, p.insight ?? 0);
+  const claim = ms.stage === 'unknown' ? dim(esc(claimLine(g, { name: p.name, traits: p.traits, gender: p.gender }))) : '';
+  return masteryRow('Maîtrise JcE', MASTERY_TIP, ms) + claim + masteryRow('Maîtrise JcJ', MASTERY_PVP_TIP, masteryShown(p, p.insightPvp ?? 0, 'pvp'));
+}
+
+/** A contact's gear score against the one advised at their level (as seen). */
+export function seenGearRows(g: Game, c: ContactSave): string {
+  const gs = gsOf(g, c);
+  const rec = recommendedGs(c.level);
+  return stat('Équipement', gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) + dim(`conseillé ${rec} (vu)`);
+}
+
+/** The picked contact's (or applicant's) pane: who they are, where you met and the verdict; the rest is behind « Profil complet ». */
 export function contactProfile(g: Game, e: Entry): string {
   const c = e.c;
   const look = mateLook(g.content, g.player.race, c.name, c.cls);
-  const gs = gsOf(g, c);
-  const rec = recommendedGs(c.level);
   const refusal = declineReason(g, e);
   const met = metLine(g, c);
 
   const where = (e.applicant ? '<div>Candidat : cherche une guilde</div>' : '') + (met ? `<div>${met}</div>` : '') + (!e.applicant && !met ? '<div class="pgrey">Contact</div>' : '');
-  const numbers =
-    stat('Équipement', gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) +
-    dim(`conseillé ${rec} (vu)`) +
-    // Nobody outside the guild is read: only what they say of themselves.
-    `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise JcE</span><b class="pword">${masteryShown(c, 0).text}</b></div>` +
-    dim(esc(claimLine(g, { name: c.name, traits: c.traits, gender: look.gender }))) +
-    `<div class="pstat" title="${esc(MASTERY_PVP_TIP)}"><span class="plab">Maîtrise JcJ</span><b class="pword">${masteryShown(c, 0, 'pvp').text}</b></div>`;
-  const verdict = verdictLine(g, e, refusal);
 
   return (
     `<div class="pblock">${identity(g, { name: c.name, cls: c.cls, race: look.race, gender: look.gender, level: c.level, role: c.role, star: star(g, c.known, c.traits) })}</div>` +
     block('', where) +
-    block('Verdict', verdict) +
-    block('', numbers) +
-    professionsBlock(g, c) +
-    // Their tags are all saved: the unseen ones count as « à découvrir », as a member's do.
-    block('Étiquettes vues', tagList(g, c.traits, c.known, 'Aucune vue'))
+    block('Verdict', verdictLine(g, e, refusal)) +
+    profileButton(c.name)
   );
 }
 
 /* ---------- a former member ---------- */
 
-/** A former member's profile: who they were and when they left, the hero's note, the verdict, the gear and the mastery as far as the evaluation they had goes, the tags seen. */
+/** « Ancien membre : rejeté à l’essai il y a 2 h ». */
+export function formerLine(g: Game, c: FormerSave): string {
+  const when = ago(g, c.left);
+  return `Ancien membre : ${c.was === 'trial' ? 'rejeté à l’essai' : 'retiré avant la charte'}${when ? ` ${when}` : ''}`;
+}
+
+/** A former member's pane: who they were and when they left, the hero's note and the verdict; the rest is behind « Profil complet ». */
 export function formerProfile(g: Game, c: FormerSave): string {
   const look = mateLook(g.content, g.player.race, c.name, c.cls);
   const e: Entry = { c, applicant: false, former: true };
-  const gs = gsOf(g, c);
-  const rec = recommendedGs(c.level);
-  const when = ago(g, c.left);
-  const was = `Ancien membre : ${c.was === 'trial' ? 'rejeté à l’essai' : 'retiré avant la charte'}${when ? ` ${when}` : ''}`;
-  const ms = masteryShown(c, c.insight ?? 0);
-  const mastery =
-    ms.value !== null
-      ? stat('Maîtrise JcE', Math.round(ms.value), ms.value, '#8fb4ff', MASTERY_TIP, esc(masteryWord(ms.value)))
-      : `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise JcE</span><b class="pword">${esc(ms.text)}</b></div>`;
-  const ps = masteryShown(c, c.insightPvp ?? 0, 'pvp');
-  const mastery2 =
-    ps.value !== null
-      ? stat('Maîtrise JcJ', Math.round(ps.value), ps.value, '#8fb4ff', MASTERY_PVP_TIP, esc(masteryWord(ps.value)))
-      : `<div class="pstat" title="${esc(MASTERY_PVP_TIP)}"><span class="plab">Maîtrise JcJ</span><b class="pword">${esc(ps.text)}</b></div>`;
-  const claim = ms.stage === 'unknown' ? dim(esc(claimLine(g, { name: c.name, traits: c.traits, gender: look.gender }))) : '';
-  const numbers = stat('Équipement', gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) + dim(`conseillé ${rec} (vu)`) + mastery + claim + mastery2;
   return (
     `<div class="pblock">${identity(g, { name: c.name, cls: c.cls, race: look.race, gender: look.gender, level: c.level, role: c.role, star: star(g, c.known, c.traits) })}</div>` +
-    block('', `<div>${esc(was)}</div>`) +
+    block('', `<div>${esc(formerLine(g, c))}</div>`) +
     noteBlock(c.name, c.note) +
     block('Verdict', verdictLine(g, e, declineReason(g, e))) +
-    block('', numbers) +
-    professionsBlock(g, c) +
-    block('Étiquettes vues', tagList(g, c.traits, c.known, 'Aucune vue'))
+    profileButton(c.name)
   );
 }

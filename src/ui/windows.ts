@@ -19,7 +19,6 @@ import { toggleGameMenu } from './game-menu.ts';
 import { guildFramed } from './guild.ts';
 import { bindHelp, helpFramed } from './help.ts';
 import { closeInspect, openInspect } from './inspect.ts';
-import { closeProfile } from './stranger.ts';
 import { closeBgMap, toggleBgMap } from './bg-map.ts';
 import { closeUnitMenu } from './unit-menu.ts';
 import { letGo } from './hold.ts';
@@ -141,7 +140,6 @@ export function closeAll(app: App): void {
   $('wGiver').hidden = true;
   letGo();
   closeInspect();
-  closeProfile();
   closeBgMap(app);
   closeUnitMenu();
   app.ui.win = null;
@@ -726,7 +724,7 @@ export function bindWindowClicks(app: App): void {
     }
     const insp = target.closest<HTMLElement>('[data-inspect]');
     if (insp) {
-      openInspect(app, insp.dataset.inspect!);
+      openInspect(app, insp.dataset.inspect!, insp.dataset.inspectTab === 'profile' ? 'profile' : undefined);
       return;
     }
     const ct = target.closest<HTMLElement>('[data-ctab]');

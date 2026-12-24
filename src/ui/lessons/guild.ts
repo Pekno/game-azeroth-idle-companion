@@ -3,6 +3,7 @@ import { CONFIG } from '../../sim/config.ts';
 import { charterPrice } from '../../sim/guild.ts';
 import { durationText, money } from '../../sim/text.ts';
 import { tzAt } from '../calendar.ts';
+import { closeInspect, inspectedName, inspectOpen, inspectPage, openInspect } from '../inspect.ts';
 import { cellOf, dayIndex, dayKey, dayState, defaultDay, keyOfIndex } from '../calendar-model.ts';
 import type { Target } from '../tour.ts';
 import { guildAvailable } from '../trade-orders.ts';
@@ -86,6 +87,40 @@ function eventShown(app: App): boolean {
   const day = pickedDay(app);
   const ev = cellOf(g.player.calendar.events, day);
   return !!ev && !ev.done && !ev.missed;
+}
+
+const PROFILE_BTN = '#wGuild [data-inspect-tab="profile"]';
+const PROFILE_LIST = '#wInspect .iprolist';
+
+/** The contacts, candidates and former members: those the recruit tab's pane shows. */
+const contactsOf = (app: App): Array<{ name: string }> => {
+  const gd = app.game.player.guild;
+  return [...(founded(app) ? gd.applicants : []), ...[...gd.contacts].reverse(), ...gd.former];
+};
+
+/**
+ * Whose profile the lesson shows: the one already open on the Profil tab, else the one picked in the window's tab, else the first member or contact.
+ * `tab` is the Guilde tab whose pane holds their « Profil complet », null for a stranger of the group (no pane).
+ */
+function profileOf(app: App): { name: string | null; tab: 'roster' | 'recruit' | null } {
+  const isMember = (n: string | null | undefined): boolean => !!n && !!app.game.member(n);
+  const isContact = (n: string | null | undefined): boolean => !!n && contactsOf(app).some((c) => c.name === n);
+  const open = inspectPage() === 'profile' ? inspectedName() : null;
+  if (open) return { name: open, tab: isMember(open) ? 'roster' : isContact(open) ? 'recruit' : null };
+  const { guildSel, recruitSel, guildTab } = app.ui;
+  const picked = (guildTab === 'recruit' ? [recruitSel, guildSel] : [guildSel, recruitSel]).find((n) => isMember(n) || isContact(n));
+  const name = picked ?? app.game.members[0]?.name ?? contactsOf(app)[0]?.name ?? null;
+  return { name, tab: isMember(name) ? 'roster' : name ? 'recruit' : null };
+}
+
+/** The Inspect window on their Profil tab; the lesson's end puts back what the player had. */
+function profileAt(app: App, stage: Stage, name: string): void {
+  const was = inspectedName();
+  const page = inspectPage();
+  stage.change(
+    () => openInspect(app, name, 'profile'),
+    () => (was && page ? openInspect(app, was, page) : closeInspect()),
+  );
 }
 
 const upcoming = (app: App): boolean => app.game.player.calendar.events.some((e) => !e.done && !e.missed);
@@ -197,11 +232,11 @@ export const GUILD: Record<(typeof GUILD_TIPS)[number], Lesson> = {
           {
             before: () => guildAt(app, stage, 'roster', { guildSel: app.ui.guildSel ?? (app.game.members.find((m) => m.trial) ?? app.game.members[0])?.name ?? null }),
             lit: [PANE],
-            text: `Son profil : équipement, ce que tu as fait avec lui, ses métiers, ses étiquettes et sa *loyauté*. Sous ${G.leaveBelowLoyalty}, il quitte la guilde.`,
+            text: `Le volet montre son état, sa *loyauté* (sous ${G.leaveBelowLoyalty}, il quitte la guilde) et sa maîtrise. Le reste est dans « *Profil complet* ».`,
           },
           {
             lit: [PANE],
-            text: 'Sa *maîtrise* est cachée : JcE (donjon, raid) et JcJ (contre les joueurs). Tu l’apprends en jouant avec lui : « ? », puis un mot, une fourchette, enfin le chiffre.',
+            text: 'Sa *maîtrise* est cachée : JcE (donjon, raid), et JcJ dans « Profil complet ». Tu l’apprends en jouant avec lui : « ? », un mot, une fourchette, puis le chiffre.',
           },
           {
             lit: [foot(1)],
@@ -268,7 +303,7 @@ export const GUILD: Record<(typeof GUILD_TIPS)[number], Lesson> = {
           },
           {
             lit: [PANE],
-            text: 'Choisis quelqu’un : à droite, où tu l’as croisé, son équipement, ses étiquettes et le *verdict* : « dit oui », un pourcentage de chances, ou ce qui le fera refuser.',
+            text: 'Choisis quelqu’un : à droite, où tu l’as croisé et le *verdict* (oui, un pourcentage, ou ce qui fera refuser). « Profil complet » montre le reste.',
           },
           {
             lit: [foot(0)],
@@ -278,6 +313,39 @@ export const GUILD: Record<(typeof GUILD_TIPS)[number], Lesson> = {
           {
             lit: [INFO],
             text: 'Un refus dit pourquoi : *Renommée* trop basse, guilde pleine, ou « a décliné » (pas redemandé tout de suite). Le réglage « Recrutement » d’Aventure (A) invite à ta place.',
+          },
+        ],
+      };
+    },
+  },
+  'wInspect.profile': {
+    title: 'Le profil d’un joueur',
+    about: '« Profil complet » ouvre l’onglet Profil d’Inspecter : tout ce que tu sais d’un membre, d’une recrue, d’un contact ou d’un inconnu du groupe.',
+    on: () => shown(PROFILE_BTN) || (inspectOpen() && inspectPage() === 'profile'),
+    locked: (app) => lockedWin('wGuild')(app) ?? (app.game.members.length || contactsOf(app).length ? null : 'Quand tu as une recrue'),
+    tour: (app, stage) => {
+      const { name, tab } = profileOf(app);
+      return {
+        steps: [
+          {
+            before: () => guildAt(app, stage, tab!, tab === 'roster' ? { guildSel: name } : { recruitSel: name }),
+            lit: [PROFILE_BTN],
+            text: 'Le volet garde ce dont ses boutons ont besoin. « *Profil complet* » ouvre tout le reste, dans la fenêtre Inspecter.',
+            demo: { point: [PROFILE_BTN] },
+            when: () => !!tab,
+          },
+          {
+            before: () => profileAt(app, stage, name!),
+            lit: ['#wInspect .iprohead'],
+            text: `En haut, qui c’est pour toi. Pour un membre, sa *loyauté* : sous ${CONFIG.guild.leaveBelowLoyalty}, il quitte la guilde.`,
+          },
+          {
+            lit: [() => all(`${PROFILE_LIST} .pblock`).find((b) => /Évaluation/.test(b.textContent ?? '')) ?? document.querySelector(PROFILE_LIST)],
+            text: 'Pourquoi l’ouvrir : l’*évaluation* d’un membre révèle sa maîtrise, l’entraînement l’améliore, et sa loyauté dit s’il restera pour en profiter.',
+          },
+          {
+            lit: ['#wInspect .ftabs'],
+            text: '*Personnage*, *Talents* et *Profil* : ici, tu regardes seulement. Les boutons qui agissent restent dans la fenêtre Guilde.',
           },
         ],
       };

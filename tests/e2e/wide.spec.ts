@@ -55,7 +55,7 @@ test('the login and the creation fill a 21:9 screen', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('the guild window, Inspect and a stranger’s profile sit side by side, clear of the party frames and of each other, on a 21:9 screen', async ({ page }) => {
+test('the guild window and Inspect’s Profil tab sit side by side, clear of the party frames and of each other, at 21:9 and at 16:9', async ({ page }) => {
   test.setTimeout(150_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -84,12 +84,12 @@ test('the guild window, Inspect and a stranger’s profile sit side by side, cle
   await expect(page.locator('#party .pf:not(.ppet)')).toHaveCount(2);
   await page.keyboard.press('o');
   await page.locator('#wGuild .grow').first().click();
-  await page.locator('#wGuild [data-inspect]').click();
+  await page.locator('#wGuild [data-inspect]:not([data-inspect-tab])').click();
   await page.locator('#party .pf:not(.ppet)').first().locator('.pfn').click({ button: 'right' });
   await page.locator('#unitMenu .umi', { hasText: 'Profil' }).click();
-  await expect(page.locator('#wProfile')).toBeVisible();
-  await expect(page.locator('#wInspect')).toBeVisible();
-  const boxes = await page.evaluate(() => {
+  await expect(page.locator('#wInspect [data-itab="profile"]')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#wInspect .ftitle')).toContainText('Soigne');
+  const measure = () => page.evaluate(() => {
     const scr = document.getElementById('screen')!;
     const K = scr.getBoundingClientRect().width / scr.offsetWidth;
     const r = (e: Element) => { const b = e.getBoundingClientRect(); return { l: b.left / K, r: b.right / K, b: b.bottom / K }; };
@@ -97,19 +97,81 @@ test('the guild window, Inspect and a stranger’s profile sit side by side, cle
       width: scr.offsetWidth,
       party: Math.max(...[...document.querySelectorAll('#party .pf, #party .cmd')].map((e) => r(e).r)),
       guild: r(document.getElementById('wGuild')!),
-      profile: r(document.getElementById('wProfile')!),
       inspect: r(document.getElementById('wInspect')!),
     };
   });
+  const boxes = await measure();
   expect(boxes.width).toBe(1512);
   expect(boxes.guild.l).toBeGreaterThanOrEqual(boxes.party);
-  // On a wide screen the profile goes right of Inspect (ui/stranger.ts place): clear of the guild window, inside the screen.
-  expect(boxes.profile.l).toBeGreaterThanOrEqual(boxes.inspect.r - 0.5);
-  expect(boxes.profile.r).toBeLessThanOrEqual(boxes.width);
   expect(boxes.inspect.l).toBeGreaterThanOrEqual(boxes.guild.r - 0.5);
-  expect(boxes.profile.b).toBeLessThanOrEqual(648);
+  expect(boxes.inspect.r).toBeLessThanOrEqual(boxes.width);
+  expect(boxes.inspect.b).toBeLessThanOrEqual(648);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/30-wide-guild-inspect-profile.png` });
+  // At 16:9 too, Inspect stays off the guild window: its pane's foot stays reachable.
+  await page.setViewportSize({ width: 1152, height: 648 });
+  await expect.poll(async () => (await measure()).width).toBe(1152);
+  const narrow = await measure();
+  expect(narrow.inspect.l).toBeGreaterThanOrEqual(narrow.guild.r - 0.5);
+  expect(narrow.inspect.r).toBeLessThanOrEqual(narrow.width);
+  await page.screenshot({ path: `${SHOTS}/30-narrow-guild-inspect-profile.png` });
+
+  // The tab's two fullest cases, at both widths: a member with a long « Avec toi » (and a trial, a training, a rival's offer),
+  // then an applicant with a verdict. Nothing runs off sideways, and the head's lines all stay inside its band.
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    (window as any).__ga.setSpeed(0);
+    g.player.guild.founded = true;
+    g.player.guild.name = 'Les Gardiens du Crépuscule';
+    const items = (Object.values(g.content.items) as any[]).filter((i) => i.quality === 'blue' || i.quality === 'purple').slice(0, 14).map((i) => i.id);
+    const m = g.player.guild.members.find((x: any) => x.name === 'Bouclidur');
+    Object.assign(m, { runs: 148, raids: 37, bosses: 912, got: items, since: Date.now(), trial: true, insight: 37, insightPvp: 12, audit: true, traits: ['pro', 'mentor', 'loyal', 'nolife'], known: ['pro', 'mentor', 'loyal'] });
+    g.player.guild.courtship = { name: 'Bouclidur', by: 'Les Chevaliers de l’Aube d’Argent', left: 540_000 };
+    g.player.guild.applicants.push({ name: 'Tourbillonne', cls: 'Guerrier', role: 'tank', level: 60, traits: ['pro', 'mentor', 'nolife'], known: ['pro', 'mentor'], times: 12, bosses: 34, met: { how: 'dungeon', where: 'Blackrock Depths', at: 0 } });
+    g.touch('party', 'guild');
+  });
+  /** The tab's boxes that are wider than their room, and the head's lines below its band. */
+  const overflows = () => page.evaluate(() => {
+    const out: string[] = [];
+    const head = document.querySelector('#wInspect .iprohead')!;
+    for (const e of [head, ...document.querySelectorAll('#wInspect .iprolist, #wInspect .iprolist *, #wInspect .iprohead *')] as HTMLElement[]) {
+      if (e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push(`${e.className || e.tagName}: ${e.textContent!.slice(0, 40)}`);
+    }
+    const box = head.getBoundingClientRect();
+    for (const e of head.children) {
+      const r = e.getBoundingClientRect();
+      if (r.top < box.top - 1 || r.bottom > box.bottom + 1) out.push(`head: ${e.textContent!.slice(0, 40)}`);
+    }
+    return out;
+  });
+  const shoot = async (file: string) => {
+    await page.locator('#wInspect .iprolist').evaluate((e) => (e.scrollTop = 0));
+    await page.mouse.move(5, 5);
+    await page.screenshot({ path: `${SHOTS}/${file}.png` });
+  };
+  /** Both widths, each shot at the top of the list and at its foot. */
+  const bothWidths = async (name: string) => {
+    for (const [w, h, screen] of [[1280, 720, 1152], [1680, 720, 1512]] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      await expect.poll(async () => (await measure()).width).toBe(screen);
+      expect(await overflows(), `${name} at ${screen}`).toEqual([]);
+      await shoot(`${name}-${screen}`);
+      await page.locator('#wInspect .iprolist').evaluate((e) => (e.scrollTop = e.scrollHeight));
+      await page.screenshot({ path: `${SHOTS}/${name}-foot-${screen}.png` });
+    }
+  };
+  // Their row is still picked from above: a click on a picked row would drop the pick.
+  await page.locator('#wGuild [data-inspect-tab="profile"]').click();
+  await expect(page.locator('#wInspect .ftitle')).toContainText('Bouclidur');
+  await expect(page.locator('#wInspect .iprolist')).toContainText('912 boss');
+  await expect(page.locator('#wInspect .iprolist .pitem')).toHaveCount(3);
+  await bothWidths('inspect-profile');
+  await page.locator('#wGuild [data-gtab="recruit"]').click();
+  await page.locator('#wGuild .grow', { hasText: 'Tourbillonne' }).click();
+  await page.locator('#wGuild [data-inspect-tab="profile"]').click();
+  await expect(page.locator('#wInspect .ftitle')).toContainText('Tourbillonne');
+  await expect(page.locator('#wInspect .iprolist')).toContainText('Verdict');
+  await bothWidths('inspect-profile-applicant');
   expect(errors).toEqual([]);
 });
 

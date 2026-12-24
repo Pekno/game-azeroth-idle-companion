@@ -110,7 +110,8 @@ export function playTour(host: HTMLElement, tour: Tour, onEnd: (skipped: boolean
   if (tourOpen() || head < 0) return false;
   tour.steps[head]!.before?.();
   // What it lights first sits under another window (a quest giver's, over the journal just opened): not now, the lesson waits.
-  if ((tour.steps[head]!.lit ?? []).some((t) => { const el = resolve(t); return !!el && behind(el); })) return false;
+  // (Under the fold of a scrolling pane is not behind: it is scrolled in first.)
+  if ((tour.steps[head]!.lit ?? []).some((t) => { const el = resolve(t); if (el) scrollIn(el); return !!el && behind(el); })) return false;
   const steps = tour.steps.filter((s, k) => k === head || (k > head && (!s.when || s.when())));
   const veil = document.createElement('div');
   veil.className = 'tourveil';

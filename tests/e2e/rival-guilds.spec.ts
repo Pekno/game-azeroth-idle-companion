@@ -201,6 +201,10 @@ test('a courted member shows the minutes on the row and « Lui parler » in the 
     await expect(page.locator('#wGuild [data-talk]')).toBeEnabled();
     await page.screenshot({ path: `${SHOTS}/25-guild-courted-${w}.png` });
   }
+  // « Profil complet » opens the whole profile, the offer among it, as text.
+  await page.locator('#wGuild [data-inspect-tab="profile"]').click();
+  await expect(page.locator('#wInspect .iprolist')).toContainText('Offre de « Les Veilleurs »');
+  await page.locator('#wInspect [data-inspect-close]').last().click();
   await page.locator('#wGuild [data-talk]').click();
   await expect.poll(() => page.evaluate((n) => (window as any).__ga.game.member(n).loyalty, name)).toBe(35);
   await expect(page.locator('#wGuild [data-talk]')).toBeDisabled();

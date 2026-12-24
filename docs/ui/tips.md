@@ -38,7 +38,7 @@ The lessons are the UI's alone: no sim event, no journal entry, no config number
 - **Under the fold.** A lit control inside a scrolling pane is scrolled into it before the step is placed (`scrollIn`: the nearest scrolling ancestor, its top when it is taller than the pane); a tester was shown an empty patch where a pane's « Annuler » sat under the fold.
 - **A click on the dimmed screen** goes nowhere, and the bubble's button flashes: a tester clicked the window behind a lesson and wondered why nothing happened.
 - **A live popup** (`Tour.live`, set by the lessons of the popups that wait on the player: the invitation, the ready dialog, the loot rolls, the road moment, the recruit offer, the raid night): a click on one of its buttons ends the lesson (seen) and presses the button. Everywhere else a lesson stays a demonstration: a lit « Exclure » is never pressed through it.
-- **In front, or not now.** A lesson does not start while what its first step lights sits behind something else (`behind`: the element at the middle of the control is neither it, a part of it nor around it; a piece of the HUD that lets clicks through is not judged). A quest giver's window sits over the other windows: a journal opened under it gets its lesson once the giver is answered. `playTour` returns false, `playLesson` closes what the step had opened, and an `on` lesson simply tries again at the next reading.
+- **In front, or not now.** A lesson does not start while what its first step lights sits behind something else (`behind`: the element at the middle of the control is neither it, a part of it nor around it; a piece of the HUD that lets clicks through is not judged; a control under the fold of a scrolling pane is scrolled in first, it is not behind). A quest giver's window sits over the other windows: a journal opened under it gets its lesson once the giver is answered. `playTour` returns false, `playLesson` closes what the step had opened, and an `on` lesson simply tries again at the next reading.
 - **For the tests**, the veil says what a step asked for and found: `data-want` and `data-got` (the lit targets declared and found), `data-hid` (how many of them sit behind a window: a hole there would show the window), `data-miss` (a hand target that is not on screen).
 
 ## When a lesson plays (`ui/tips-model.ts`, `tipsFrame` in `ui/app.ts`)
@@ -94,7 +94,7 @@ A roster saved without `tipsSeen`, or with an id of the former tips in it, is se
 
 - `tests/unit/tips.test.ts` (the scheduler), `unlocks.test.ts` (what is held back, lessons off), `help.test.ts` (every lesson's text rules, exactly one trigger, the themes, Aide's page), `save/tips.test.ts` (the sanitizer).
 - `tests/e2e/lessons.spec.ts` plays **every lesson** as Aide replays it, at 1152 and 1512 wide, on the scene `tests/e2e/lessons/<theme>.ts` sets for it (the hero, the popup or the window it needs): each step must light what it declares, point its hand at a control that is there, and keep its bubble on the screen and off what it lights; what a lesson opened is closed again. One screenshot a step (`lesson-<id>-<step>-<width>.png`).
-- `tests/e2e/lessons-flow.spec.ts` plays the moments on `?tips=1`: a new hero's first two lessons and the hold, the level-1 screen, a window's lesson at its first opening (the pointer at rest) and never again, level 10's buttons one at a time, a waiting popup answered through its lesson, Aide's replay, its box and « Tout revoir ».
+- `tests/e2e/lessons-flow.spec.ts` plays the moments on `?tips=1`: a new hero's first two lessons and the hold, the level-1 screen, a window's lesson at its first opening (the pointer at rest) and never again, level 10's buttons one at a time, a waiting popup answered through its lesson, the profile's lesson waiting behind the member's (one at a time), Aide's replay, its box and « Tout revoir ».
 - While writing a lesson: `npx vite --config vite.lessons.config.ts` serves the source with no hot reload on port 5184, and `npx playwright test -c playwright.lessons.config.ts tests/e2e/lessons.spec.ts -g "« <id> »"` plays one against it, with no build.
 
 ## The lessons
@@ -131,6 +131,7 @@ A roster saved without `tipsSeen`, or with an id of the former tips in it, is se
 | La guilde | `town.guild` | on: the Town's Registre tab |
 | | `recruitOffer` | on: the offer to recruit a mate who leaves |
 | | `wGuild`, `wGuild.recruit`, `wGuild.calendar`, `wGuild.rank` | on: the Guilde window on that tab |
+| | `wInspect.profile` | on: « Profil complet » on screen in the Guilde window, or Inspect's « Profil » tab open, whichever comes first; locked until the guild window opens and the hero has a recruit or a contact |
 | | `wGuild.member` | on: a member picked |
 | | `wGuild.renown` | due: the guild earned its first Renommée |
 | | `wGuild.plan` | on: the calendar's form |

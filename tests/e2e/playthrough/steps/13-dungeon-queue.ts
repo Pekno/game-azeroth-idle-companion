@@ -114,32 +114,22 @@ export async function dungeonQueue(ctx: Ctx): Promise<void> {
   await inspect.locator('[data-inspect-close]').click();
   await expect(inspect).toBeHidden();
 
-  // « Profil »: the member pane's blocks for a stranger, in a small window left of Inspect so both can be open together. No mastery, only « ? » and their words.
-  const profile = page.locator('#wProfile');
+  // « Profil »: Inspect's third tab on a stranger, read-only. No mastery, only « ? » and their words.
   await frame.locator('.pfn').click({ button: 'right' });
   await page.locator('#unitMenu .umi', { hasText: 'Profil' }).click();
-  await expect(profile).toBeVisible();
-  await expect(profile.locator('.strh')).toContainText(mateName);
-  await expect(profile.locator('.pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
-  await expect(profile).toContainText(/Dit d(e lui|’elle)-même : «/);
-  await expect(profile).toContainText('Avec toi');
-  await expect(profile).toContainText('Recrutement');
-  await expect(profile).toContainText('Étiquettes');
+  await expect(inspect).toBeVisible();
+  await expect(inspect.locator('[data-itab="profile"]')).toHaveClass(/\bon\b/);
+  await expect(inspect.locator('.ftitle')).toContainText(mateName);
+  await expect(inspect.locator('.pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
+  await expect(inspect).toContainText(/Dit d(e lui|’elle)-même : «/);
+  await expect(inspect).toContainText('Avec toi');
+  await expect(inspect).toContainText('Recrutement');
+  await expect(inspect).toContainText('Étiquettes');
+  await expect(inspect.locator('[data-act]')).toHaveCount(0);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/04-dungeon-profile.png` });
-  await profile.locator('[data-profile-inspect]').click();
-  await expect(inspect).toBeVisible();
-  await expect(profile).toBeVisible();
-  const boxes = await page.evaluate(() => {
-    const K = document.getElementById('screen')!.getBoundingClientRect().width / document.getElementById('screen')!.offsetWidth;
-    const r = (id: string) => { const b = document.getElementById(id)!.getBoundingClientRect(); return { l: b.left / K, r: b.right / K }; };
-    return { profile: r('wProfile'), inspect: r('wInspect') };
-  });
-  expect(boxes.profile.r).toBeLessThanOrEqual(boxes.inspect.l + 0.5);
-  await page.screenshot({ path: `${SHOTS}/04-dungeon-profile-inspect.png` });
-  await inspect.locator('[data-inspect-close]').click();
-  await profile.locator('.strf [data-profile-close]').click();
-  await expect(profile).toBeHidden();
+  await inspect.locator('[data-inspect-close]').last().click();
+  await expect(inspect).toBeHidden();
 
   // A fight turns the dungeon to side view (the map's frame steps aside), then back to the map.
   await expect.poll(() => page.evaluate(() => {

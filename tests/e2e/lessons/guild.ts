@@ -43,7 +43,7 @@ const contacts = [
 ];
 
 /** A hero with a founded guild: members (one on trial, one a crafter), contacts and a candidate. */
-const guildSave = () =>
+export const guildSave = () =>
   heroSave({
     name: 'Commandeur', race: 'humain', gender: 'm', cls: 'Guerrier', level: LEVEL, zone: 'zone:12', spells: null, gold: 50_000, settings: { autoTravel: false },
     guild: { founded: true, name: 'Les Conseillers', tier: 1, places: 1, renown: 100, members: people, contacts, applicants: [{ name: 'Tourbillon', cls: 'Guerrier', role: 'tank', level: LEVEL, traits: [], known: [] }] },
@@ -106,6 +106,7 @@ export const GUILD_STAGING: Record<(typeof GUILD_TIPS)[number], Staging> = {
   'wGuild.member': { save: guildSave },
   'wGuild.renown': { save: guildSave },
   'wGuild.recruit': { save: guildSave },
+  'wInspect.profile': { save: guildSave },
   'wGuild.calendar': { save: guildSave },
   'wGuild.plan': { save: guildSave },
   'wGuild.event': planned,

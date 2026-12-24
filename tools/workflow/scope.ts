@@ -113,10 +113,10 @@ export const SCOPE: readonly ScopeRule[] = [
 
   /* ---------- UI: windows and their styles ---------- */
   { paths: ['src/ui/guild.ts', 'src/ui/recruit.ts', 'src/ui/sort.ts', 'src/ui/profile.ts', 'src/styles/main/guild/guild.css'], e2e: ['story-guild', 'rival-guilds'], why: 'the guild window (the guild story holds its steps) and the other guilds' },
-  { paths: ['src/ui/inspect.ts', 'src/ui/inspect-build.ts'], e2e: ['story-guild', 'story-dungeon', 'rival-guilds'], why: 'the Inspect window, which shows another guild, and its Talents tab' },
+  { paths: ['src/ui/inspect.ts', 'src/ui/inspect-build.ts', 'src/ui/profile-tab.ts', 'src/styles/main/inspect-profile/inspect-profile.css'], e2e: ['story-guild', 'story-dungeon', 'rival-guilds'], why: 'the Inspect window, which shows another guild, its Talents tab and its Profil tab' },
   { paths: ['src/ui/talent-tree.ts'], e2e: ['talents', 'story-guild', 'story-dungeon'], why: 'the talent tree drawn by the talent window and the Inspect window' },
   { paths: ['src/ui/sheet-tips.ts'], e2e: ['character-sheets', 'story-dungeon', 'story-windows'], why: 'the character sheets’ cells: the ellipsis and their tooltips' },
-  { paths: ['src/ui/unit-menu.ts', 'src/ui/stranger.ts', 'src/styles/main/unit-frames/unit-menu.css', 'src/styles/main/stranger-profile/stranger-profile.css'], e2e: ['story-guild', 'story-dungeon', 'rival-guilds', 'raid', 'queue-eye'], why: 'the unit menu, on the party frames, the raid seats and the guild rows, and its « Profil » window' },
+  { paths: ['src/ui/unit-menu.ts', 'src/styles/main/unit-frames/unit-menu.css'], e2e: ['story-guild', 'story-dungeon', 'rival-guilds', 'raid', 'queue-eye'], why: 'the unit menu, on the party frames, the raid seats and the guild rows, and its « Profil » window' },
   { paths: ['src/ui/raid.ts', 'src/ui/raid-frames.ts', 'src/styles/main/raid/raid.css', 'src/styles/main/raid/raid-frames.css'], e2e: ['raid', 'wipe-rest', 'dungeon-ten'], why: 'the raid card and the raid frames (a ten-player dungeon shows them too)' },
   { paths: ['src/sim/queue.ts', 'src/ui/queue-indicator.ts', 'src/ui/queue-model.ts', 'src/ui/run-tracker.ts'], e2e: ['dungeon-ten', 'story-dungeon', 'queue-eye'], why: 'the finder’s seats, its queue indicator and the run tracker of a dungeon made for ten' },
   { paths: ['src/styles/main/group/ready-check.css', 'src/styles/main/group/dungeon-ready.css', 'src/ui/queue-indicator.ts'], e2e: ['story-dungeon', 'rival-guilds'], why: 'the dungeon queue, the proposal and the ready check (the dungeon story)' },

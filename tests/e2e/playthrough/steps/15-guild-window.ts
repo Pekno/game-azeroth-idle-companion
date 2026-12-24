@@ -104,21 +104,13 @@ export async function guildWindow(ctx: Ctx): Promise<void> {
   await expect(guildWin.locator('.grow')).toHaveCount(total);
   await expect(guildWin.locator('.ghide')).not.toContainText('masqué');
   await page.evaluate((n) => { const m = (window as any).__ga.game.member(n); m.online = true; (window as any).__ga.game.touch('guild'); }, pickedName);
-  await expect(guildWin.locator('.gpane')).toContainText('Avec toi');
-  await expect(guildWin.locator('.gpane')).toContainText('Étiquettes');
-  // The « Avec toi » block starts inside the pane's visible box, without a scroll.
-  const inPane = await guildWin.locator('.gpane').evaluate((pane) => {
-    const p = pane.getBoundingClientRect();
-    const h = [...pane.querySelectorAll('.ph')].find((e) => e.textContent === 'Avec toi')!.getBoundingClientRect();
-    return { top: h.top >= p.top, bottom: h.bottom <= p.bottom + 0.5 };
-  });
-  expect(inPane).toEqual({ top: true, bottom: true });
-  // « Équipement », « Évaluation » (the mastery is hidden until evaluated: « ? » and the claim) and « Loyauté » read on one line, the word after the bar, inside the pane.
-  await expect(guildWin.locator('.gpane .pafter')).toHaveCount(3);
-  await expect(guildWin.locator('.gpane')).toContainText('Évaluation');
+  // The short pane: the loyalty and its threshold, the mastery word (hidden until evaluated: « ? ») and « Profil complet »; the rest is Inspect's « Profil » tab.
+  await expect(guildWin.locator('.gpane')).toContainText('ils s’en vont.');
+  await expect(guildWin.locator('.gpane .pafter')).toHaveCount(1);
+  await expect(guildWin.locator('.gpane')).toContainText('Évaluation :');
   await expect(guildWin.locator('.gpane .pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
-  await expect(guildWin.locator('.gpane .pstat', { hasText: 'Maîtrise JcJ' })).toHaveText(/Maîtrise JcJ\s*\?/);
-  await expect(guildWin.locator('.gpane')).toContainText(/Dit d(e lui|’elle)-même : «/);
+  await expect(guildWin.locator('.gpane [data-inspect-tab="profile"]')).toHaveText('Profil complet');
+  await expect(guildWin.locator('.gpane')).not.toContainText('Avec toi');
   const inside = await guildWin.locator('.gpane .pafter').first().evaluate((e) => e.getBoundingClientRect().right <= e.closest('.gpane')!.getBoundingClientRect().right);
   expect(inside).toBe(true);
   await page.mouse.move(5, 5);
@@ -143,7 +135,7 @@ export async function guildWindow(ctx: Ctx): Promise<void> {
   await firstRow.locator('.gl').nth(1).hover();
   // The gear score's tooltip gives the recommended one (and the average item level for a member with gear).
   await expect(guildWin.locator('.gl span[title*="Conseillé à son niveau"]').first()).toBeAttached();
-  await guildWin.locator('[data-inspect]').click();
+  await guildWin.locator('[data-inspect]:not([data-inspect-tab])').click();
   const inspectGuild = page.locator('#wInspect');
   await expect(inspectGuild).toBeVisible();
   await expect(guildWin).toBeVisible();
@@ -157,6 +149,17 @@ export async function guildWindow(ctx: Ctx): Promise<void> {
   await expect(inspectGuild.locator('.ttree')).toBeVisible();
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-inspect-talents.png` });
+  // The « Profil » tab: who they are on the frame's band, every block in its one scrolling list, read-only.
+  await inspectGuild.locator('[data-itab="profile"]').click();
+  await expect(inspectGuild.locator('[data-itab="profile"]')).toHaveClass(/\bon\b/);
+  await expect(inspectGuild.locator('.iprohead')).toContainText(memberName);
+  await expect(inspectGuild.locator('.iprohead')).toContainText('ils s’en vont');
+  await expect(inspectGuild.locator('.iprolist .pstat', { hasText: 'Évaluation' }).first()).toBeVisible();
+  await expect(inspectGuild.locator('.iprolist button, .iprolist input')).toHaveCount(0);
+  // The head holds on its band: nothing of it under the list.
+  expect(await inspectGuild.locator('.iprohead').evaluate((h) => h.scrollHeight - h.clientHeight)).toBeLessThanOrEqual(0);
+  await page.mouse.move(5, 5);
+  await page.screenshot({ path: `${SHOTS}/inspect-profile.png` });
   await inspectGuild.locator('[data-itab="doll"]').click();
   await inspectGuild.locator('[data-inspect-close]').click();
   await expect(inspectGuild).toBeHidden();

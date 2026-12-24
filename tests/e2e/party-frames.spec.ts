@@ -102,21 +102,22 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
   await expect(page.locator('#unitMenu')).toBeHidden();
   await expect(page.locator('#party .pf:not(.ppet)')).toHaveCount(2, { timeout: 15_000 });
 
-  // « Profil »: a partner who is nobody's member opens the small window (« ? » for the mastery, the quests left, the verdict);
-  // a member of the guild opens the guild window on their row.
+  // « Profil »: Inspect's « Profil » tab, for a partner who is nobody's member (« ? » for the mastery, the quests left, the verdict)
+  // and for a member of the guild alike (no guild window).
   await page.locator('#party .pf:not(.ppet)').first().locator('.pfn').click({ button: 'right' });
   await page.locator('#unitMenu .umi', { hasText: 'Profil' }).click();
-  const profile = page.locator('#wProfile');
-  await expect(profile).toBeVisible();
-  await expect(profile.locator('.strh')).toContainText('Soigne');
-  await expect(profile).toContainText(/Encore \d quêtes? avec toi/);
-  await expect(profile.locator('.pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
-  await expect(profile).toContainText('« ninja » vu');
-  await expect(profile).toContainText('✗');
+  const inspect = page.locator('#wInspect');
+  await expect(inspect).toBeVisible();
+  await expect(inspect.locator('[data-itab="profile"]')).toHaveClass(/\bon\b/);
+  await expect(inspect.locator('.ftitle')).toContainText('Soigne');
+  await expect(inspect).toContainText(/Encore \d quêtes? avec toi/);
+  await expect(inspect.locator('.pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
+  await expect(inspect).toContainText('« ninja » vu');
+  await expect(inspect).toContainText('✗');
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/party-profile.png` });
-  await profile.locator('.strx').click();
-  await expect(profile).toBeHidden();
+  await inspect.locator('[data-inspect-close]').last().click();
+  await expect(inspect).toBeHidden();
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     g.player.guild.members.push({ name: 'Bouclidur', cls: 'Guerrier', role: 'tank', race: 'humain', gender: 'f', level: 20, loyalty: 60, gs: 120, xp: 0, traits: [], dkp: 0, online: true, nextToggle: 1e12 });
@@ -124,12 +125,12 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
   });
   await page.locator('#party .pf:not(.ppet)').nth(1).locator('.pfn').click({ button: 'right' });
   await page.locator('#unitMenu .umi', { hasText: 'Profil' }).click();
-  await expect(page.locator('#wGuild')).toBeVisible();
-  await expect(page.locator('#wGuild .ftitle')).toHaveText('Guilde');
-  await expect(page.locator('#wGuild .grow.on')).toHaveAttribute('data-gsel', 'Bouclidur');
-  await expect(page.locator('#wGuild .gpane')).toContainText('Bouclidur');
-  await expect(profile).toBeHidden();
+  await expect(inspect.locator('[data-itab="profile"]')).toHaveClass(/\bon\b/);
+  await expect(inspect.locator('.ftitle')).toContainText('Bouclidur');
+  await expect(inspect.locator('.iprohead')).toContainText('Loyauté');
+  await expect(page.locator('#wGuild')).toBeHidden();
   await page.keyboard.press('Escape');
+  await expect(inspect).toBeHidden();
   await page.mouse.move(5, 5);
 
   // A debuff in a fight wears the client's border in its dispel's color.
