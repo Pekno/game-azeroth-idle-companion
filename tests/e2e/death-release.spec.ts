@@ -170,10 +170,13 @@ test('a dead night elf mate walks in as a wisp after a won fight', async ({ page
     g.group.push({ ...g.group[0], me: false, race: 'elfe-de-la-nuit', gender: 'f', role: 'dps', name: 'Sylwen', temp: true, questsLeft: 9, traits: [], hp: 100 });
   });
   await setSpeed(page, 8);
-  // A ranged hero opens with a cast (#576): the foes are engaged only once the pull has landed, and take their victim then.
+  // A ranged hero opens with a cast (#576): the foes are engaged only once the pull has landed and each holds a victim.
   await page.waitForFunction(() => {
     const z = (window as any).__ga.game.zone;
-    return z.phase === 'fight' && z.fight.combat.pulledAt !== null;
+    if (z.phase !== 'fight' || z.fight.combat.pulledAt === null) return false;
+    const f = z.fight;
+    // A foe with no unit yet is not engaged.
+    return f.foeIds.every((id: unknown) => f.combat.units.get(id)?.target != null);
   }, undefined, { timeout: 60_000, polling: 'raf' });
   // Only the mate falls, with a hair of life and the foes on her; the hero cannot die, nor the foes before she is down.
   await page.evaluate(() => {
