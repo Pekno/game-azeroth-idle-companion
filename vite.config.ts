@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
 import { bakeApi } from './tools/bake-models/api.ts';
 import { dungeonRoutesApi } from './tools/dungeon-routes/api.ts';
+import { handPointsApi } from './tools/hand-points/api.ts';
 import { GAME_VERSION } from './src/ui/changelog.ts';
 
 /** The baked sheets (src/assets/sheets/), by their path (Windows or not). */
@@ -26,8 +27,8 @@ export default defineConfig({
     __GAME_COMMIT__: JSON.stringify(commit()),
     __GAME_BUILT__: JSON.stringify(new Date().toISOString().slice(0, 10)),
   },
-  // The workshop's bake and dungeon routes APIs, dev server only.
-  plugins: [bakeApi(), dungeonRoutesApi()],
+  // The workshop's bake, dungeon routes and hand points APIs, dev server only.
+  plugins: [bakeApi(), dungeonRoutesApi(), handPointsApi()],
   // local/ holds gigabytes of exports and raw inputs: nothing there is worth watching.
   server: { watch: { ignored: ['**/local/**'] } },
   build: {

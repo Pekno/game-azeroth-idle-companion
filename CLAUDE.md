@@ -125,7 +125,7 @@ Feature work runs on GitHub, as a pipeline of personas (`docs/commands/pipeline.
 
 | Command | Use |
 |---|---|
-| `npm run dev` | Dev server on :5173. The prototype is served at `/prototype/`, the sprite workshop at `/workshop.html` (in English, in tabs: Characters, Assets, Zones, Scenes; with, in dev only, its Bake tab and bake buttons: edit a hero's look, find a creature of the game, re-export or re-bake a sheet, through `tools/bake-models/api.ts`) |
+| `npm run dev` | Dev server on :5173. The prototype is served at `/prototype/`, the sprite workshop at `/workshop.html` (in English, in tabs: Characters, Assets, Zones, Scenes; with, in dev only, its Bake tab and bake buttons: edit a hero's look, find a creature of the game, re-export or re-bake a sheet, through `tools/bake-models/api.ts`; and its Hands tab: each race × gender's casting hand point, through `tools/hand-points/api.ts`) |
 | `npm run check` | `tsc` on everything, then `tsconfig.sim.json`: `sim/`, `content/`, the save migrations and `save/sanitize/` must compile with **no DOM and no Node types** |
 | `npm test` | Vitest (`tests/unit`, ≈ 2,600 tests on the real world and pictures, ≈ 60 s), from a cwd whose drive letter is upper case (`C:\…`: PowerShell after `Set-Location`) |
 | `npm run e2e` | Playwright (`tests/e2e`): builds the one game, serves it on :4173 and plays it at ×4 and ×8; fails on any `pageerror`. The screenshots, in `test-results/screens/`, show the client's frames: look at them after a UI change |

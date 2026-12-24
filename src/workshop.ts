@@ -21,6 +21,7 @@ import { createBakeTab, probeBake, startBakeEvents } from './workshop/bake.ts';
 import { createCharactersTab } from './workshop/characters.ts';
 import { crossingsTab } from './workshop/crossings.ts';
 import { dungeonsTab } from './workshop/dungeons.ts';
+import { createHandsTab, probeHands } from './workshop/hands.ts';
 import { scenesTab } from './workshop/scenes.ts';
 import { startShell, type Tab } from './workshop/shell.ts';
 import { zonesTab } from './workshop/zones.ts';
@@ -31,7 +32,7 @@ import { zonesTab } from './workshop/zones.ts';
  * are src/workshop/. It is the only workshop file that takes the JSON files' URLs and the sheets' URL list.
  */
 
-const [world, walkGrids, client, timing, town, flora, glues, transports, zoneAreas, bakeOn] = await Promise.all([
+const [world, walkGrids, client, timing, town, flora, glues, transports, zoneAreas, bakeOn, hands] = await Promise.all([
   fetch(worldUrl).then((r) => r.json()),
   fetchWalkGrids(walkGridsUrl),
   fetch(clientUrl).then((r) => r.json()),
@@ -42,6 +43,7 @@ const [world, walkGrids, client, timing, town, flora, glues, transports, zoneAre
   fetch(transportsUrl).then((r) => r.json()),
   fetch(zoneAreasUrl).then((r) => r.json()),
   probeBake(),
+  probeHands(),
 ]);
 const content = assertContent(buildContent(BASE, world, walkGrids));
 initAssets(client);
@@ -59,6 +61,6 @@ await Promise.all([loadFonts(), loadHeroSheets(), loadSteedSheets(), loadObjectS
 // The game's people (npcs/): none before their first bake, which the workshop must survive.
 if (registeredNpcSheets().length) await loadNpcSheets();
 
-const tabs: Tab[] = [createCharactersTab(), assetsTab, zonesTab, dungeonsTab, scenesTab, crossingsTab, ...(bakeOn ? [createBakeTab()] : [])];
+const tabs: Tab[] = [createCharactersTab(), assetsTab, zonesTab, dungeonsTab, scenesTab, crossingsTab, ...(bakeOn ? [createBakeTab()] : []), ...(hands ? [createHandsTab(hands)] : [])];
 const ws = startShell(content, tabs, { bakeOn, race: 'troll', cls: 'Mage' });
 if (bakeOn) startBakeEvents(() => ws.sheetChanged());

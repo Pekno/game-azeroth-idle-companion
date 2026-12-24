@@ -69,3 +69,17 @@ button.on { background: #3a3220; border-color: #ffd36b; color: #ffd36b; }
 .fxblock canvas { display: block; width: 640px; height: 400px; image-rendering: pixelated; border-radius: 4px; border: 1px solid #2a3046; }
 .fxcap { color: #ffd36b; margin: 0 0 4px; }
 .fxnote { margin-top: 6px; font-size: 12px; color: #9aa2b8; }
+
+/* Hands (src/workshop/hands.ts) */
+.hands { display: flex; gap: 12px; align-items: flex-start; }
+.hands-side { flex: none; width: 150px; }
+.hands-list { display: flex; flex-direction: column; gap: 2px; }
+.hands-list button { text-align: left; font-size: 12px; padding: 1px 8px; }
+.hands-legend { margin-top: 6px; font-size: 11px; color: #9aa2b8; }
+.hands-main { flex: 1; min-width: 0; }
+.hands-bar, .hands-info { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 0 6px; }
+.hands-bar label { display: flex; gap: 6px; align-items: center; color: #9aa2b8; }
+.hands-unsaved { color: #ffd36b; }
+.hands-keys { font-size: 11px; color: #9aa2b8; }
+.hands-frames { display: flex; flex-wrap: wrap; gap: 8px; }
+.hands-frames canvas { display: block; image-rendering: pixelated; border-radius: 4px; cursor: crosshair; }

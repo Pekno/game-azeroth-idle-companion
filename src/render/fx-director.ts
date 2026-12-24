@@ -4,6 +4,7 @@ import type { Pose } from './body.ts';
 import type { Area, Aura, Bolt, Fighter, FightFrame, Flash, Link } from './combat.ts';
 import { clearFrame, composite, createFrame, createFx } from './pixelfx/core/index.js';
 import { H, W } from './stage.ts';
+import { castPoint, HAND_POINTS, type HandTable } from './hand-points.ts';
 import type { FxFrame, FxInstance, FxModule, FxOptions } from './pixelfx/api.ts';
 import * as amplifyCurse from './pixelfx/fx/classic/amplify-curse.js';
 import * as arcanePower from './pixelfx/fx/classic/arcane-power.js';
@@ -383,7 +384,10 @@ const PLAIN_SLASH_MS = 300;
  * (52 px from a caster's place), as the sim's cone reaches them (sim/combat/area.ts); a body farther off is left short of it.
  */
 export const CONE_REACH = 84;
-/** Where a character's hand is from their feet (px: ahead, then up as negative), as the pixelfx effects drawn at the hand expect it. */
+/**
+ * The pixelfx default for where a hand is from the feet (px: ahead, then up as negative), for the effects that do not know the caster's
+ * race (the road aspect, the auras held at the hand, the weapon releases). The precast reads each race's own point (hand-points.ts).
+ */
 const HAND: readonly [number, number] = [9, -12];
 /** How long Blade Flurry's gathering hand (a loop in pixelfx) is held at its cast (fx ms). */
 const FLURRY_HAND_MS = 700;
@@ -762,12 +766,18 @@ export class FxDirector {
   private capture: FxInstance[] | null = null;
   /** The party and its acts this frame (a paladin's shield is placed on the one who raises it). */
   private party: readonly Fighter[] = [];
+  /** Where each race × gender's hand is (hand-points.ts). */
+  private readonly hands: HandTable;
   private acts: FightFrame['acts'] | null = null;
   /**
    * Called with each effect started (its name, anchor, and how many fx ms a one-shot lasts, 0 for a loop): the tests' and the
    * workshop's window on what the director does (the workshop plays a spell on until its last one-shot has ended).
    */
   onSpawn: ((name: string, x: number, y: number, ms: number) => void) | null = null;
+
+  constructor(o: { hands?: HandTable } = {}) {
+    this.hands = o.hands ?? HAND_POINTS;
+  }
 
   /** How many effects are alive. */
   get size(): number {
@@ -924,11 +934,18 @@ export class FxDirector {
     else if (c.hand === 'magic') this.spawn(divineFavorCast, { ...at, seed: 3 });
   }
 
-  /** Where a caster's hand is, as the precast has always been placed. */
+  /**
+   * Where the precast is: at a caster beast's head in the cast pose, at a creature's fixed place, else at the point of the
+   * character's race × gender for the pose, moved by their weapon (hand-points.ts).
+   */
   private handOf(p: Fighter, x: number, pose: Pose): [number, number] {
     if (pose === 'cast' && p.hand) return [x + p.hand[0], p.feet + p.hand[1]];
-    if (pose === 'cast') return [x + (p.spec.weapon === 'staff' ? 9 : 11), p.feet - (p.spec.weapon === 'staff' ? 26 : 12)];
-    return [p.spec.offhand === 'shield' ? x + 6 : x - 5, p.feet - (p.spec.offhand === 'shield' ? 30 : 21)];
+    if (p.mate.creature) {
+      if (pose === 'cast') return [x + (p.spec.weapon === 'staff' ? 9 : 11), p.feet - (p.spec.weapon === 'staff' ? 26 : 12)];
+      return [p.spec.offhand === 'shield' ? x + 6 : x - 5, p.feet - (p.spec.offhand === 'shield' ? 30 : 21)];
+    }
+    const [dx, dy] = castPoint(p.spec, pose === 'heal' ? 'heal' : 'cast', this.hands);
+    return [x + dx, p.feet + dy];
   }
 
   /**
