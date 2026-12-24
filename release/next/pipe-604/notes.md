@@ -7,9 +7,20 @@
 
 ## Decisions
 
+- The pushback resist is a chance to ignore the hit, as CMaNGOS rolls it (not a shorter delay), rolled on its own side stream of the fight so the fight's other draws do not move, and no mastery enters it. (Game Designer, autopilot, #604)
 - The estimate tests' bounds widen to the fight as played, as #579 did (the estimate does not price pushback): druid 0.34, priest 0.40, shaman 0.26, mage vs Riverpaw Taskmaster's lower bound 0.6.
 
 ## Measured
+
+Pins re-recorded for the balance move (each test file says so beside them):
+
+- `bg/arathi-pin.test.ts`: all six (seeds 1 to 3, levels 25 and 60).
+- `bg/versus.test.ts`: two of the three fight lengths (seed order 2 and 3), measured from the run; the results are unchanged.
+- `climb-replay.test.ts`: the session's fingerprint.
+- `immunity-replay.test.ts`: Molten Core, Zul'Gurub and the Chasseur against a Defias Pillager.
+- `talent-mods.test.ts`: Molten Core, Zul'Gurub and the three Chasseur fights.
+- `bg-render.test.ts`: not a pin, its seed moves from 21 to 22 (at 21 the hero's fights now meet no enemy NPC); the assertion is unchanged.
+- `immunity-masks.test.ts`: not a pin, the Frostbolt case runs 8 s instead of 4 (the foe's swings push it back).
 
 The `combat`, `dungeons` and `climb` blocks, this branch (`813e417`) against its base (`60a56ce`), same seeds on GitHub's runners.
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lineOf } from '../../src/content/index.ts';
 import type { TalentDef } from '../../src/content/types.ts';
 import { FALLBACK_TEXT, noMechanicLine, NO_MECHANIC_TEXT, SCRIPT_TEXT, scriptsWithoutText, talentText } from '../../src/ui/talent-text.ts';
 import { NO_MECHANICS } from '../../src/content/types.ts';
@@ -288,6 +289,21 @@ describe('the sentences: active talents', () => {
     expect(text('Mortal Strike', 1)).toContain('Inflige les dégâts de l’arme + 85.');
     expect(text('Bloodthirst', 1)).toContain('Inflige des dégâts égaux à 45 % de ta puissance d’attaque.');
     expect(text('Scatter Shot', 1)).toContain('Inflige 50 % des dégâts de l’arme.');
+  });
+});
+
+describe('the sentences of the pushback resist (issue #604: a chance to ignore the hit, not a shorter delay)', () => {
+  const made = (fx: TalentDef['fx']): string[] => talentText(CONTENT, { id: 9300, tab: 9004, tier: 0, col: 3, name: 'Test Focus', icon: 'ability_rogue_ambush', ranks: [99_300], fx }, 1);
+
+  it('a talent’s stat', () => {
+    expect(made([{ k: 'stat', aura: 'pushbackResist', v: [70] }])).toEqual(['Te donne 70 % de chances que les dégâts subis ne retardent pas ton incantation.']);
+  });
+
+  it('a talent’s modifier names its spells', () => {
+    const fireball = CONTENT.spells[lineOf(CONTENT, 'Mage', 'Fireball').ranks[0].id];
+    const [line] = made([{ k: 'mod', op: 'pushbackResist', fam: fireball.family!, mask: fireball.familyFlags!, v: [35] }]);
+    expect(line).toMatch(/^Te donne 35 % de chances que les dégâts subis ne retardent pas l’incantation d.+\.$/);
+    expect(line).toContain('Boule de feu');
   });
 });
 
