@@ -141,7 +141,7 @@ export function packRoll(g: Game, r: Rng): PackRoll {
   const level = levels ? Math.max(...levels) : rollLevel(r, mob, L);
   const rank = mob.rank ?? 'normal';
   if (isRareRank(rank) && !pack) mobs = 1;
-  const { party, units } = buildParty(g, inc === 'afk' ? who : null);
+  const { party, units } = buildParty(g, inc === 'afk' ? who : null, { retreat: true });
   if (inc === 'gear') {
     const u = party.find((x) => units.get(x.id) === who);
     if (u) {
@@ -263,7 +263,7 @@ export function fightStart(g: Game): void {
 }
 
 /** A pack's names, each kind once with its count (« 2 × Mottled Boar, Cougar »). */
-function packNames(pack: ReadonlyArray<{ mob: MobDef }>): string {
+export function packNames(pack: ReadonlyArray<{ mob: MobDef }>): string {
   const n = new Map<string, number>();
   for (const m of pack) n.set(m.mob.name, (n.get(m.mob.name) ?? 0) + 1);
   return [...n].map(([name, c]) => (c > 1 ? `${c} × ${name}` : name)).join(', ');
@@ -515,7 +515,23 @@ export function fall(g: Game, f: ZoneFight, m: Mate): void {
     } else deathWear(g);
   } else g.say(`${m.name} est ${m.gender === 'f' ? 'morte' : 'mort'}.`, 'red');
   f.target = frontTarget(f);
-  if (!f.combat.party.some((u) => u.alive && u.kind !== 'pet')) death(g);
+  // (A member who ran off alive makes it a retreat, not a wipe: the engine says 'fled' and retreat.ts ends the fight.)
+  if (!f.combat.party.some((u) => (u.alive || u.left) && u.kind !== 'pet')) death(g);
+}
+
+/**
+ * The pack that stood on the way (never an objective's fight) is gone around from now on: the step is lost, its points stay met for the
+ * outing (`metPts`); a trip's pack is passed for the trip (`travel.passed`). `when` opens the line said.
+ */
+export function goAround(g: Game, f: ZoneFight, when: string): void {
+  const z = g.zone;
+  if (f.pvp || f.obj) return;
+  const met = fightNode(g);
+  if (!met?.met || met.kind !== 'fight') return;
+  if (held(g)) (z.travel!.passed ??= new Set()).add(met.point!);
+  else met.failed = true;
+  g.say(`${when} contourneras ${f.pack ? packNames(f.pack) : f.name}.`, 'faint');
+  g.touch('tracker');
 }
 
 /** The wipe: nobody stands. The group's ghosts run back from the inn. */
@@ -534,17 +550,8 @@ export function death(g: Game): void {
     g.say(`Les joueurs ${deSide(enemySide(g))} repartent.`, 'faint');
     g.touch('tracker', 'save');
   }
-  // Killed by what stood on the way (never an objective's fight): once back on his feet he goes around it, as a player does. The step is lost, its points stay met for
-  // the outing (`metPts`); a trip's pack is passed for the trip (`travel.passed`).
-  if (z.fight && !z.fight.pvp && !z.fight.obj) {
-    const met = fightNode(g);
-    if (met?.met && met.kind === 'fight') {
-      if (held(g)) (z.travel!.passed ??= new Set()).add(met.point!);
-      else met.failed = true;
-      g.say(`Une fois relevé, tu contourneras ${z.fight.pack ? packNames(z.fight.pack) : z.fight.name}.`, 'faint');
-      g.touch('tracker');
-    }
-  }
+  // Killed by what stood on the way: once back on his feet he goes around it, as a player does.
+  if (z.fight) goAround(g, z.fight, 'Une fois relevé, tu');
   // A death on a trip's walk counts for the zone the pack stood in; at the cap the trip is given up (the hearthstone home, noteOutingDeath), not resumed.
   const trip = held(g);
   const capped = noteOutingDeath(g, trip ? z.travel!.fight?.pack?.[0]?.zone : undefined);

@@ -33,13 +33,14 @@ import { WaterFx, type WaterSpot } from './water-fx.ts';
 import { actFrame, actorSprite, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { mealPose } from './rest-pose.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
-import { Choreo, pvpMode, type Act, type FightFrame, type FightIn, type Fighter, type FoeAct, type Impact } from './combat.ts';
+import { Choreo, pvpMode, retreatProgress, type Act, type FightFrame, type FightIn, type Fighter, type FoeAct, type Impact } from './combat.ts';
 import type { Aspect, Stance } from './spell-fx.ts';
 import { CHEST_FEET, CHEST_LANDED, chestTop, drawChest, drawNodeAt, drawEscortee, drawEvent, drawItemPop, escorting, FEET as VISITOR_FEET, giverX, SPOT, STOP, strangerLeaves, strangerX, trackVisit, visitSpec } from './events.ts';
 import { flightScale, flightSlots, flyerShadow } from './flight.ts';
 import { drawInnStay, type TownSpot, type TownView } from './inn-scene.ts';
 import type { FxDirector } from './fx-director.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
+import { meleeReach } from '../sim/combat/range.ts';
 import { mobAt } from '../sim/zone/pack.ts';
 import { aheadFoeSpec, aheadMob, zoneFoeSpec } from './foe-looks.ts';
 import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foePose, foeKey, foeSprite, type FoeSpec, type MonsterPose } from './monsters.ts';
@@ -291,7 +292,8 @@ function fightIn(game: Game, f: ZoneFight, party: readonly Fighter[], mobX: numb
     foeUnits: new Map(f.foeIds.map((id, i) => [id, i] as const)),
     hp: (id) => {
       const u = f.combat.units.get(id);
-      return u ? { hp: u.alive ? u.hp : 0, max: u.stats.hpMax } : null;
+      // (One who ran off is out of the fight alive: not lying.)
+      return u ? { hp: u.alive || u.left ? u.hp : 0, max: u.stats.hpMax } : null;
     },
     casting: (id) => f.combat.units.get(id)?.casting ?? null,
     spell: (id) => spells[id],
@@ -313,6 +315,12 @@ function fightIn(game: Game, f: ZoneFight, party: readonly Fighter[], mobX: numb
     mode: (id) => {
       const u = f.combat.units.get(id);
       return u ? (f.pvp ? pvpMode(f.combat, u) : foeMode(f.combat, u)) : null;
+    },
+    retreating: (id) => retreatProgress(f.combat, id, f.t),
+    chases: (foe, runner) => {
+      const a = f.combat.units.get(foe);
+      const b = f.combat.units.get(runner);
+      return !!a && !!b && meleeReach(f.combat, a, b);
     },
     // The win's fall is short (dieMs): the melee walk back to their slots after it, as the party moves (drawZone).
     stay: true,
@@ -986,7 +994,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
         if (m.me) achSparkle(g, x, feet, v.achFx);
       },
     });
-    if (named && !(fadeA < 0.6)) {
+    // (A runner gone past the left edge has no plate.)
+    if (named && !(fadeA < 0.6) && !(act && x < 0)) {
       const top = swimSprite ? dive - swimSprite.ay + bodyRows(swimSprite)[0] - 4 : beastWalk && form ? petTop(form, feet, lying) : lying ? poseTop(p.spec, 'lying', feet) : form ? formTop(form, feet) : ride ? feet - ride.ay - 2 : poseTop(p.spec, sitting ? pose : 'idle', feet);
       plates.push({
         key: m.name, name: nameOf(game, m), col: classColor(game.content, m.cls), kind: 'mate', x, y: top,
@@ -1091,7 +1100,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
           const top = drawFoe(g, look, pose, fr, x + dx, feet, { tint, right: fa?.right })!;
           g.globalAlpha = 1;
           if (pose === 'dead') return;
-          if (named && emerge > 0.6 && !(fa && fa.alive && fa.fleeing >= 1)) plates.push({ key: `foe:${i}`, name: showName ? F.name : '', col: '#ff6a5a', kind: 'foe', x: x + dx, y: top, hp: fa ? fa.hp : 1, elite: F.elite, rare: isRareRank(F.rank) });
+          if (named && x + dx >= 0 && emerge > 0.6 && !(fa && fa.alive && fa.fleeing >= 1)) plates.push({ key: `foe:${i}`, name: showName ? F.name : '', col: '#ff6a5a', kind: 'foe', x: x + dx, y: top, hp: fa ? fa.hp : 1, elite: F.elite, rare: isRareRank(F.rank) });
         },
       });
     });

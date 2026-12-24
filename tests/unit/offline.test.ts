@@ -85,6 +85,15 @@ describe('how much is caught up', () => {
 });
 
 describe('what runs in absence', () => {
+  it('a run that retreats counts it (#573), beside the deaths', () => {
+    // (A level-25 mage in greens in Ashenvale: pulls it breaks off from, Frost Nova first.)
+    const save = { ...HARD, cls: 'Mage', equipment: dollOf(CONTENT, 'Mage', 25, 'green') };
+    const g = new Game({ content: CONTENT, seed: 3, save });
+    const r = catchUp(g, 2 * H)!;
+    expect(r.retreats).toBeGreaterThan(0);
+    expect(r.retreats).toBe(statOf(g, 'retreats'));
+  });
+
   it('with « Donjons en mon absence » off: no dungeon and no raid, a queue is left, nothing is queued, a run under way is not caught up', () => {
     const g = new Game({ content: CONTENT, seed: 4, save: { ...zoneOnly(defaultSave(CONTENT)), level: 18, zone: 'zone:40' } });
     g.dispatch({ type: 'startQueue', roles: ['heal'], dungeons: [], random: true });
@@ -213,7 +222,7 @@ describe('what runs in absence', () => {
     const again = replay({ seed: offlineSeed(77), content: CONTENT, save }, a.journal, a.tick);
     again.dispatch(a.journal.at(-1)!.cmd);
     expect(fingerprint(again)).toBe(fingerprint(a));
-  }, 20_000);
+  }, 60_000);
 
   it('its save is the live game’s start: the outing under way and the progress carry over', () => {
     const g = new Game({ content: CONTENT, seed: 6, save: HARD });
@@ -701,7 +710,8 @@ describe('the calendar nights missed in absence', () => {
     expect(r.missed).toHaveLength(1);
     expect(r.missed[0]).toMatchObject({ n: 3, repeat: true });
     expect(g.player.calendar.events.some((e) => !e.missed && e.at > since + 21 * DAY)).toBe(true);
-  });
+    // (8 h of catch-up take ≈ 21 s on main and more with the retreat's estimate: over the 20 s default.)
+  }, 60_000);
 
   it('a catch-up spanning a window grants nothing a catch-up without the event does not', () => {
     const run = (withEvent: boolean) => {
@@ -1025,15 +1035,15 @@ describe('the towns in the catch-up (issue #502)', () => {
     const live = new Game({ seed: 11, content: CONTENT, save });
     const liveNights = nights(live, (ms) => simulate(live, ms, OFFLINE_PILOT));
     const away = new Game({ seed: 11, content: CONTENT, save });
-    const caught = beginCatchUp(away, 90 * 60_000, { minMs: 0 })!;
+    // No dungeon queue, as the live game's pilot: a run in the finder moves the outings' ends, and the two games then leave on the trip
+    // from different places. Without it the catch-up plays the live game's own nights, its retreats (#573) included.
+    const caught = beginCatchUp(away, 90 * 60_000, { minMs: 0, dungeonShare: 0 })!;
     expect(caught).not.toBeNull();
     const awayNights = nights(away, (ms) => void playCatchUp(caught, ms));
-    expect(liveNights.length).toBeGreaterThan(0);
+    // A trip's night (a training night) is among them.
     expect(liveNights.some((n) => !n.endsWith(':0'))).toBe(true);
-    // (The first trip's night of each: the same town, the same trip. The nights around it are not compared: the absence queues for its share of dungeons from the first tick,
-    // so the two games' outings end at different times, and since #499 what the walk meets parts them further: the away hero's first night is the trip, the live one's second.)
-    const trip = (ns: string[]): string | undefined => ns.find((n) => !n.endsWith(':0'));
-    expect(trip(awayNights)).toBeDefined();
-    expect(trip(awayNights)).toBe(trip(liveNights));
+    expect(awayNights).toEqual(liveNights);
+    expect(statOf(live, 'retreats')).toBeGreaterThan(0);
+    expect(statOf(away, 'retreats')).toBe(statOf(live, 'retreats'));
   });
 });

@@ -39,6 +39,12 @@ export function dollOf(content: Content, cls: ClassId, level: number, quality: P
   return doll;
 }
 
+/** The bags a hero above level 1 would have bought: the goods vendor's biggest in every bag slot (the same reasoning as the doll). */
+export function bagsOf(content: Content): Item[] {
+  const biggest = content.merchant.bags.map((b) => content.items[b.item]).reduce((a, b) => (b.slots! > a.slots! ? b : a));
+  return Array.from({ length: CONFIG.bags.slots }, () => ({ ...biggest }));
+}
+
 /**
  * A hero's doll dressed by the same rule as the strangers (Pawn's value, docs/design/decisions/loot-and-gear.md): real world items
  * picked by the spec's value lean for a full green doll of the level (`k` 1), the suffixes from `name`. What a stranger of that

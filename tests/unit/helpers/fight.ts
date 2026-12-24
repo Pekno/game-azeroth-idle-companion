@@ -1,3 +1,5 @@
+import { onTestFinished } from 'vitest';
+import { CONFIG } from '../../../src/sim/config.ts';
 import type { Content } from '../../../src/content/types.ts';
 import type { Game } from '../../../src/sim/game.ts';
 import type { RouteNode } from '../../../src/sim/map.ts';
@@ -91,4 +93,19 @@ export function easyDungeon(content: Content, dungeonId: string): Content {
     delete c.flee;
   }
   return out;
+}
+
+/**
+ * Has the test's party stand and fight to the end, for a test that stages a death or a wipe (#573): with the retreat on, a member a hair
+ * from death, or the survivors of a wipe, break off the lost fight instead of dying. Put back when the test ends.
+ */
+export function noRetreat(): void {
+  const R = CONFIG.zone.retreat as unknown as { life: number; cost: number };
+  if (R.cost === Infinity) return;
+  const was = { life: R.life, cost: R.cost };
+  R.life = 0;
+  R.cost = Infinity;
+  onTestFinished(() => {
+    Object.assign(R, was);
+  });
 }

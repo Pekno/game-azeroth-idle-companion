@@ -35,6 +35,7 @@ export const STATS = [
   { id: 'fortune', label: 'Plus grosse fortune', cat: 'perso', money: true },
   { id: 'goldRepairs', label: 'Or dépensé en réparations', cat: 'perso', money: true },
   { id: 'goldSupplies', label: 'Or dépensé en provisions', cat: 'perso', money: true },
+  { id: 'retreats', label: 'Retraites', cat: 'perso' },
   { id: 'kills', label: 'Créatures tuées', cat: 'kills' },
   { id: 'elites', label: 'Élites tués', cat: 'kills' },
   { id: 'rares', label: 'Rares tués', cat: 'kills' },

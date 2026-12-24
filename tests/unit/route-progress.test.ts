@@ -12,7 +12,7 @@ import { ensureLeg, heroAt, standAt } from '../../src/sim/zone/walk.ts';
 import { questEntry, questsReady } from '../../src/sim/quests.ts';
 import type { OutingNode } from '../../src/sim/zone.ts';
 import { CONTENT, game } from './helpers/content.ts';
-import { dollOf } from './helpers/gear.ts';
+import { bagsOf, dollOf } from './helpers/gear.ts';
 import { questNamed } from './helpers/quests.ts';
 
 /** The plan asks for 20 minutes. At level 45 in Stranglethorn Vale the first quest places lie ≈ 1,700 yards from the inn along open ground (about 4 minutes a leg, walked freely: #481 « open ground is walked freely »), and a death sends the hero home: seed 5 shows 25 minutes with no XP that are walks and a ghost run, not a stall. The window there is 30 minutes (the owner's call to tighten). */
@@ -26,7 +26,8 @@ describe('the route keeps the hero going', () => {
     it(`gains XP in every 20 minutes at level ${level}`, () => {
       // A hero above level 1 wears the greens of his level (helpers/gear.ts: « a doll is what the climb would have dropped »): since #499 the walk meets the zone's real monsters,
       // and one in his level 1 clothes dies to every one of them, at 45 in Stranglethorn as he would in Classic.
-      const worn = level > 1 ? { equipment: dollOf(CONTENT, CONTENT.hero.defaultClass, level) } : {};
+      // He also carries the bags of his level (the biggest the goods vendor sells): the pilot of simulate() buys none, and a full bag sends him home for the night with 0 XP.
+      const worn = level > 1 ? { equipment: dollOf(CONTENT, CONTENT.hero.defaultClass, level), bags: bagsOf(CONTENT) } : {};
       for (let seed = 1; seed <= 8; seed++) {
         const probe = game(seed, { level, ...worn });
         const g = game(seed, { level, zone: suggestZone(probe).id, ...worn });
@@ -35,8 +36,12 @@ describe('the route keeps the hero going', () => {
         for (let w = 0; w < (HOURS * 3_600_000) / win; w++) {
           const trips = statOf(g, 'trainTrips');
           simulate(g, win, {});
-          // (A trip to the trainer's town is no stall of the route: 9 minutes from Dun Morogh to Stormwind and as many back, when the purse pays the spells (#522). The window that holds one is given another.)
-          if (statOf(g, 'trainTrips') > trips) simulate(g, win, {});
+          // (A trip to the trainer's town is no stall of the route: 9 minutes from Dun Morogh to Stormwind and as many back, when the purse pays the spells (#522). A window that holds one is given another, while trips keep coming.)
+          let extra = 0;
+          for (let t = trips; statOf(g, 'trainTrips') > t && extra++ < 4; ) {
+            t = statOf(g, 'trainTrips');
+            simulate(g, win, {});
+          }
           const now = g.player.xp + g.player.level;
           expect(now, `seed ${seed}, window ${w}`).toBeGreaterThan(last);
           last = now;

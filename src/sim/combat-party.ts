@@ -10,6 +10,7 @@ import { ensureGear, generateGear, gsOf, personUnit } from './mate-gear.ts';
 import { wearResist } from './resist-gear.ts';
 import { petLevelOf } from './hunter-pet.ts';
 import { petsOf, strangerPet, type StrangerPet } from './pet.ts';
+import { retreatKit } from './combat/retreat.ts';
 import { activePosture, beastFormSpell, formOfSpell, postureIsAuto, postureSpell, resolvePosture } from './posture.ts';
 import { knownSet } from './known.ts';
 import { appliedPoisons, autoPoisons, heroHands } from './poisons.ts';
@@ -324,6 +325,8 @@ export interface PartyOpts {
   run?: boolean;
   /** A PvP step's fight: the hero and the partners play on their JcJ Maîtrise (the road's enemy players: enemyUnits). */
   pvp?: boolean;
+  /** A zone fight's pull: the hero and the partners get their retreat kit (Unit.kit), pets none. */
+  retreat?: boolean;
 }
 
 /**
@@ -346,6 +349,7 @@ export function buildParty(g: Game, afk: Mate | null, opts: PartyOpts = {}): Par
     if (m.me) {
       u = heroUnitOf(g, m, opts.seat, !!opts.run || roster.length > 1, !!opts.pvp);
       hero = u;
+      if (opts.retreat) u.kit = retreatKit(g.content, g.player.cls, knownSet(g.player), g.player.level, g.player.talents);
     } else {
       const level = m.level ?? g.player.level;
       const role: Role = opts.asTank?.has(m) ? 'tank' : m.role;
@@ -364,6 +368,8 @@ export function buildParty(g: Game, afk: Mate | null, opts: PartyOpts = {}): Par
       if (!opts.extra?.includes(m)) mateWithPoisons(g, u, m.cls, role, level, m.name);
       setLife(u, m);
       if (m === afk) u.idle = true;
+      // (The ranks and talents their rotation is resolved with: mateRotation.)
+      if (opts.retreat) u.kit = retreatKit(g.content, m.cls, null, level, npcTalents(g.content, m.cls, role, m.name, level));
     }
     // A damage seat's warrior or druid of a raid or a ten-player group takes a loose monster as an off-tank (Fight.offTankStep).
     const seat = m.me ? opts.seat ?? g.hero.role : opts.asTank?.has(m) ? 'tank' : m.role;
@@ -403,7 +409,8 @@ export function syncMates(units: ReadonlyMap<string, Mate>, fight: Fight): void 
   for (const [id, m] of units) {
     const u = fight.units.get(id);
     if (!u) continue;
-    m.hp = u.alive ? Math.min(100, (100 * u.hp) / Math.max(1, u.stats.hpMax)) : 0;
+    // (A member who ran off alive keeps the life he left with.)
+    m.hp = u.alive || u.left ? Math.min(100, (100 * u.hp) / Math.max(1, u.stats.hpMax)) : 0;
     if (u.manaMax > 0) m.mana = Math.min(100, Math.max(0, (100 * u.mana) / u.manaMax));
     if ((u.power === 'rage' || u.power === 'energy') && u.powMax > 0 && u.kind !== 'pet') {
       const v = Math.min(100, (100 * u.pow) / u.powMax);

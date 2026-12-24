@@ -19,6 +19,7 @@ import { alliesOf, breakFreeAt, compact, EMERGENCY_CONDS, focusFoe, foeOf, healR
 import { atRange, closed, closesAt, meleeHeld, meleeReach, reachTarget, shooter, updateMode, wanding } from './range.ts';
 import { afterHiding, castBlock, isHidden, DRUID_FORMS, FORM_BITS, formSpellIds, canCast, castTime, categoryCooldownMs, categoryMsOf, cost, durationMs, formAllows, isRez, isStone, ownCooldownMs, pointsOn, readyAt } from './spells.ts';
 import { chainHits } from './chain.ts';
+import { retreatKind } from './retreat.ts';
 import { applyForm, creatureUnit, passivesFor, totemUnit } from './stats.ts';
 import { critChance, critMult, isBinary, meleeTable, rollMelee, rollsHit, spellHit, spellTable, whiteCritMult, type MeleeOutcome } from './table.ts';
 import { addThreat, defaultTarget, dropThreat, isPlayerFoe, dealsDamage, mindHold, threatFiller, noteDamage, playerTarget, retarget, taunt, threatOf } from './threat.ts';
@@ -41,8 +42,7 @@ const DIVIDED: ReadonlySet<number> = new Set([24340, 26558, 28884, 26789]);
 /** The fight ms a unit kept away by a script (`keepAway`) is held to: no fight is that long, `bringIn` ends it. */
 const AWAY_FOR_GOOD = 1e9;
 
-type EvKind = 'swing' | 'offSwing' | 'rangedSwing' | 'castEnd' | 'auraTick' | 'auraExpire' | 'regen' | 'wake' | 'aiCast' | 'aiReady' | 'aiAct' | 'stunEnd' | 'totemEnd' | 'totemDrop' | 'stoneRise' | 'spiritEnd' | 'mode' | 'fleeEnd' | 'fleeOut' | 'encounter' | 'pull';
-
+type EvKind = 'swing' | 'offSwing' | 'rangedSwing' | 'castEnd' | 'auraTick' | 'auraExpire' | 'regen' | 'wake' | 'aiCast' | 'aiReady' | 'aiAct' | 'stunEnd' | 'totemEnd' | 'totemDrop' | 'stoneRise' | 'spiritEnd' | 'mode' | 'fleeEnd' | 'fleeOut' | 'encounter' | 'pull' | 'leave' | 'breakOff';
 interface Ev {
   at: number;
   seq: number;
@@ -167,7 +167,7 @@ class FightImpl implements Fight {
   now = 0;
   minding: boolean;
   versus: boolean;
-  over: null | 'win' | 'wipe' = null;
+  over: null | 'win' | 'wipe' | 'fled' = null;
   units = new Map<string, Unit>();
   party: Unit[];
   foes: Unit[];
@@ -595,7 +595,7 @@ class FightImpl implements Fight {
     this.settle();
   }
 
-  run(maxMs: number = K.maxMs): 'win' | 'wipe' | 'timeout' {
+  run(maxMs: number = K.maxMs): 'win' | 'wipe' | 'fled' | 'timeout' {
     const h = this.heap;
     while (!this.over) {
       const e = h.peek();
@@ -611,6 +611,8 @@ class FightImpl implements Fight {
   /** Fills the meters' active time. */
   private settle(): void {
     for (const u of this.units.values()) if (u.alive) u.meter.activeMs = this.now;
+    // (The foes give up a chase: none is left running, feared or not.)
+    if (this.over === 'fled') for (const f of this.foes) if ((f.fleeUntil ?? 0) > this.now) f.fleeUntil = this.now;
   }
 
   private sched(at: number, kind: EvKind, unit: Unit, extra?: { aura?: Aura; n?: number; spell?: SpellDef; drop?: TotemDrop; late?: boolean }): void {
@@ -628,7 +630,8 @@ class FightImpl implements Fight {
 
   private rec(kind: RecordKind, by: string, to: string, spell: number, school: School, amount?: number, over?: number, partial?: number): void {
     this.seq++;
-    if (!this.logOn) return;
+    // A retreat's two records are kept with the log off too: the zone writes its chat lines from them.
+    if (!this.logOn && kind !== 'retreat' && kind !== 'leave') return;
     const r: CombatRecord = { t: this.now, kind, by, to, spell, school };
     if (amount !== undefined) r.amount = amount;
     if (over !== undefined) r.over = over;
@@ -818,6 +821,9 @@ class FightImpl implements Fight {
       case 'fleeEnd': this.onFleeEnd(u); break;
       case 'encounter': if (!this.over) this.encounter?.script.onTimer?.(this, e.n ?? 0, u); break;
       case 'pull': if (!this.over) this.wakePack(); break;
+      // (A unit that fell on the way, and stood up again, has lost its run.)
+      case 'leave': if (!this.over && u.alive && u.runUntil === this.now) this.leave(u); break;
+      case 'breakOff': this.breakOff(u); break;
     }
   }
 
@@ -1834,6 +1840,12 @@ class FightImpl implements Fight {
     for (const h of side) if (h.healer && h.alive && !h.casting && h.gcdUntil <= this.now && h.wakeAt > this.now) this.decide(h);
   }
 
+  /** Whether the fight is over: every foe down (won), or nobody of the party standing in it, some of them away (fled) or none (wiped). */
+  private judge(): void {
+    if (!this.foes.some((f) => f.alive && f.kind !== 'pet')) this.over = 'win';
+    else if (!this.party.some((p) => p.alive && p.kind !== 'pet')) this.over = this.party.some((p) => p.left && p.kind !== 'pet') ? 'fled' : 'wipe';
+  }
+
   private fall(u: Unit, by: Unit | null): void {
     if (!u.alive) return;
     // A bait totem (Stoneclaw) whose life is gone: it ends like a totem whose time is up, and is dropped again when the cooldown allows.
@@ -1847,6 +1859,8 @@ class FightImpl implements Fight {
     const stone = u.side === 'party' ? u.auras.find((a) => a.kind === 'soulstone') : undefined;
     u.alive = false;
     u.hp = 0;
+    u.runUntil = undefined;
+    u.slipped = undefined;
     u.meter.activeMs = this.now;
     this.cancelCast(u);
     u.queuedSwing = null;
@@ -1874,8 +1888,7 @@ class FightImpl implements Fight {
       this.encounter?.script.onDeath?.(this, u, by);
     } else this.onFall?.(u, by && this.credit(by));
     // (A side's pets do not hold it up, on either side: an enemy's pet with its owner dead is no fight.)
-    if (!this.foes.some((f) => f.alive && f.kind !== 'pet')) this.over = 'win';
-    else if (!this.party.some((p) => p.alive && p.kind !== 'pet')) this.over = 'wipe';
+    this.judge();
     if (this.over) this.settle();
     else if (u.kind !== 'pet' && u.scripts?.some((s) => s.id === 'priest.spiritOfRedemption')) {
       // Spirit of Redemption: he stays down (`alive` false: the wipe, the loot, the rez and every target read him as fallen) but heals for a while; a Soulstone he held waits for the end.
@@ -1951,6 +1964,7 @@ class FightImpl implements Fight {
       if (f.casting && f.casting.target === caster.id) this.cancelCast(f);
       dropThreat(f, caster, this);
     }
+    if (caster.runUntil !== undefined) caster.slipped = true;
   }
 
   private enemiesOf(u: Unit): Unit[] { return u.side === 'party' ? this.foes : this.party; }
@@ -2729,6 +2743,75 @@ class FightImpl implements Fight {
     for (const f of this.foes) f.threat.delete(u.id);
   }
 
+  /**
+   * `Fight.retreat`. The casts are the kit's instant spells, under the checks a cast by hand makes (ready, not blocked, paid for): the first
+   * root or slow that lands on a foe, then the first threat drop or speed (`breakOff`). A unit stunned as it breaks off casts none. The unit is
+   * held for the run; 'leave' is scheduled before the hold so that it comes first at the run's end, before the unit could act again.
+   */
+  retreat(u: Unit, runMs: number): void {
+    if (!u.alive || this.over || u.runUntil !== undefined) return;
+    const held = u.stunnedUntil > this.now;
+    u.runUntil = this.now + runMs;
+    this.sched(u.runUntil, 'leave', u);
+    u.queuedSwing = null;
+    this.hold(u, u.runUntil);
+    u.breakingOff = { tried: new Set(), slowed: false, escaped: false };
+    if (!held) this.breakOff(u);
+  }
+
+  /**
+   * One go at the kit, at the break-off and again each time the global cooldown ends during the run: while nothing has slowed a foe, the next
+   * root or slow not cast yet (one that was resisted, or hit nobody, leaves the next its turn), then the escape if it has not been cast.
+   */
+  private breakOff(u: Unit): void {
+    const run = u.breakingOff;
+    if (!run || !u.alive || this.over || (u.runUntil ?? 0) <= this.now) return;
+    if (u.auras.some((a) => (a.kind === 'stun' || a.kind === 'fear') && a.until > this.now)) return;
+    const ready = (spell: SpellDef): boolean => readyAt(u, spell, this.now) <= this.now && canCast(u, spell, this);
+    const kit = u.kit ?? [];
+    const slows = kit.filter((r) => ['root', 'slow'].includes(retreatKind(r.spell) as string));
+    const escapes = kit.filter((r) => ['drop', 'speed'].includes(retreatKind(r.spell) as string));
+    const target = this.foes.find((f) => f.alive && f.target === u.id) ?? this.foes.find((f) => f.alive);
+    for (const r of slows) {
+      if (run.slowed || !target || run.tried.has(r.spell.id) || !ready(r.spell)) continue;
+      run.tried.add(r.spell.id);
+      this.startCast(u, r.spell, target);
+      for (const f of this.foes) {
+        if (!f.alive || !f.auras.some((a) => (a.kind === 'root' || a.kind === 'slow') && a.by === u.id && a.spell === r.spell && a.until > this.now)) continue;
+        this.rec('retreat', u.id, f.id, r.spell.id, r.spell.school);
+        run.slowed = true;
+      }
+      // (A spell off the global cooldown that did nothing leaves the next one this same go.)
+      if (this.over || u.gcdUntil > this.now) break;
+    }
+    const escape = run.escaped ? undefined : escapes.find((r) => ready(r.spell));
+    if (escape && !this.over) {
+      run.escaped = true;
+      this.startCast(u, escape.spell, u);
+    }
+    const left = (!run.slowed && slows.some((r) => !run.tried.has(r.spell.id))) || (!run.escaped && escapes.length > 0);
+    if (left && !this.over && u.gcdUntil > this.now && u.gcdUntil < (u.runUntil as number)) this.sched(u.gcdUntil, 'breakOff', u);
+  }
+
+  /** A unit that ran is out of the fight, alive: as `dismiss`, but it keeps its life; its pets go with it. */
+  private leave(u: Unit): void {
+    const gone = [u, ...this.party.filter((p) => p.alive && p.owner === u.id && p.kind === 'pet')];
+    for (const x of gone) {
+      this.cancelCast(x);
+      x.alive = false;
+      x.left = true;
+      x.meter.activeMs = this.now;
+      x.queuedSwing = null;
+      x.auras.length = 0;
+      x.dirty = true;
+      for (const f of this.foes) f.threat.delete(x.id);
+    }
+    this.rec('leave', u.id, u.id, 0, 'physical');
+    this.judge();
+    if (this.over) { this.settle(); return; }
+    for (const f of this.foes) if (f.alive && gone.some((x) => x.id === f.target)) retarget(f, this);
+  }
+
   /** `Fight.hold`: no action until `until` (the stun's clock, no aura); the unit looks at its bar again then. */
   hold(u: Unit, until: number): void {
     if (!u.alive || until <= u.stunnedUntil) return;
@@ -2865,7 +2948,7 @@ class FightImpl implements Fight {
    * start. A shaman's totems that ended while it lay dead are planted again. The foes come back to it by threat alone.
    */
   private revive(by: Unit, t: Unit, spell: SpellDef, e: Extract<SpellEffectDef, { kind: 'resurrect' }>): void {
-    if (t.alive || t.side !== 'party') return;
+    if (t.alive || t.left || t.side !== 'party') return;
     this.stand(by, t, spell, e.hp, e.mana);
   }
 
@@ -3016,6 +3099,8 @@ class FightImpl implements Fight {
     }
     // A monster's fear is its run (startFlee): with none left it comes back now; with one left the run keeps that one's end.
     if (t.kind === 'mob' && t.fleeFrom !== undefined && !t.fled && fearEnd <= this.now) this.endFlee(t);
+    // (A runner stays held to the end of its run.)
+    if (t.side === 'party' && (t.runUntil ?? 0) > this.now) until = Math.max(until, t.runUntil as number);
     if (until > this.now) { t.stunnedUntil = until; return; }
     const old = t.stunnedUntil;
     t.stunnedUntil = 0;

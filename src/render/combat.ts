@@ -118,6 +118,16 @@ export interface FightIn {
    * pet) hold at home, until the pull and the blows then on their way to it have landed. Missing: none.
    */
   idles?: (unitId: string) => boolean;
+  /**
+   * How far a party unit's retreat is, 0..1 (1: it has left the fight), or -1: it does not run (`retreatProgress`). A runner is
+   * drawn on its run row, facing left, going out past the left edge over the run. Missing: nobody retreats.
+   */
+  retreating?: (unitId: string) => number;
+  /**
+   * Whether a monster after a runner keeps up with it (the sim's `meleeReach`): slowed, rooted or having lost it, it walks back
+   * to its spot instead. Missing: it follows.
+   */
+  chases?: (foeUnit: string, runnerUnit: string) => boolean;
   /** Where each shaman's totem is planted (render/slots.ts fightTotems), by unit id: a record by a totem is drawn from there. */
   totems?: ReadonlyMap<string, readonly [number, number]>;
   /** The melee hold where they stood once it is over: the scene walks them back itself (the zone's party moves). */
@@ -588,6 +598,34 @@ export const fleeShift = (base: number, out: number, since: number, ms: number):
 /** The shift that puts a monster standing at `spot` past a view `viewW` px wide, with room for its own width. */
 export const fleeOutShift = (spot: number, viewW: number): number => viewW + FLEE_MARGIN - spot;
 
+/**
+ * Where a retreating party member is `since` ms into a run of `ms` (canvas x): from `base`, where it stood, to `out`, past the left edge,
+ * in exactly `ms`, then it stays there. The mirror of `fleeShift`, and pure as it is.
+ */
+export const retreatShift = (base: number, out: number, since: number, ms: number): number => fleeShift(base, out, since, ms);
+
+/** Where a runner ends: past the left edge, with room for its own width (canvas x). */
+export const RETREAT_OUT_X = -FLEE_MARGIN;
+
+/**
+ * How far unit `unitId`'s retreat is at fight time `t`: 0..1 over `retreat.runMs` (1 once it has left), -1 when it does not run.
+ * A pet goes with its owner.
+ */
+export function retreatProgress(fight: Fight, unitId: string, t: number): number {
+  let u = fight.units.get(unitId);
+  if (u?.kind === 'pet' && u.owner !== undefined) u = fight.units.get(u.owner);
+  if (!u || u.side !== 'party') return -1;
+  if (u.left) return 1;
+  if (u.runUntil === undefined) return -1;
+  return clamp01((t - u.runUntil) / CONFIG.zone.retreat.runMs + 1);
+}
+
+/** A monster after a runner: whom, and, once it has given up, the shift it was at and the run's progress from which it walks back. */
+interface Hunt {
+  who: string;
+  lost: { from: number; at: number } | null;
+}
+
 /** A monster's flee: it runs out from `base` (its shift when it began) to `out`, past the right edge, over the escape window. */
 interface Flee {
   at: number;
@@ -614,6 +652,10 @@ interface Memo {
   rush?: boolean;
   /** Where a melee stood on the frame before, once in contact: they hold it while the monster is within reach, on either side. */
   x?: number;
+  /** Where they stood on the frame before. */
+  stood?: number;
+  /** Their retreat: where it began and where it has got to (kept once begun: one who dies on the way lies there). */
+  ran?: { from: number; x: number };
 }
 
 /** Follows one fight after another; `step` once per frame. */
@@ -692,6 +734,8 @@ export class Choreo {
   /** A monster running away or still on its way back from it: the melee follow it. */
   private chase: boolean[] = [];
   private foeCast: Array<FoeCast | null> = [];
+  /** Each monster's pursuit of a member who retreats. */
+  private hunts: Array<Hunt | null> = [];
   /** Where each monster stands this frame, and where each lay down (frozen at its fall). */
   private fx: number[] = [];
   private fellX: Array<number | undefined> = [];
@@ -793,6 +837,7 @@ export class Choreo {
     this.resume = f.foes.map(() => null);
     this.chase = f.foes.map(() => false);
     this.foeCast = f.foes.map(() => null);
+    this.hunts = f.foes.map(() => null);
     this.backFrom = -1;
     this.backT = -1;
     this.backing = false;
@@ -878,6 +923,7 @@ export class Choreo {
       this.resume[i] = 0;
       this.chase[i] = false;
       this.foeCast[i] = null;
+      this.hunts[i] = null;
       this.fx[i] = f.foes[i][0] + off;
       this.fellX[i] = undefined;
       this.foeRight[i] = false;
@@ -907,12 +953,20 @@ export class Choreo {
       const prev = this.shifts[i] ?? 0;
       const mode = f.mode?.(foeId[i] ?? '') ?? 'melee';
       let shift: number;
+      const hunted = mode === 'melee' ? this.afterRunner(f, i, byUnit, foeId[i] ?? '', anchor, prev) : null;
       if (this.heldBack(f, i, foeId[i] ?? '')) {
         // (The walk in starts from this ease when the hold ends, on that frame's clock.)
         this.eases[i] = { key: 'idle', from: prev, to: prev, at: t, dur: 0 };
         this.moving[i] = false;
         this.back[i] = false;
         shift = prev;
+      } else if (hunted !== null) {
+        shift = hunted;
+        this.moving[i] = Math.abs(shift - prev) > 0.01;
+        this.back[i] = shift > prev;
+        this.chase[i] = false;
+        this.resume[i] = null;
+        this.eases[i] = { key: '', from: shift, to: shift, at: t, dur: 0 };
       } else if (mode === 'flee') {
         let fl = this.flees[i];
         if (!fl) {
@@ -987,6 +1041,34 @@ export class Choreo {
     return false;
   }
 
+  /**
+   * The shift of monster `i` while it is after a member who retreats, or null when it is not (placeFoes moves it as usual). Keeping
+   * up (`FightIn.chases`), it follows at the runner's pace; slowed, rooted or having lost it, it walks back to its spot over the run's
+   * second half. One that turns to a member who stays goes back to its own business.
+   */
+  private afterRunner(f: FightIn, i: number, byUnit: ReadonlyMap<string, Fighter>, foeUnit: string, anchor: number, prev: number): number | null {
+    const vid = f.victim?.(foeUnit) ?? null;
+    const runs = !!vid && (f.retreating?.(vid) ?? -1) >= 0;
+    let hunt = this.hunts[i];
+    if (vid && !runs) {
+      if (hunt) this.resume[i] = 0;
+      this.hunts[i] = null;
+      return null;
+    }
+    if (vid && hunt?.who !== vid) {
+      if (!hunt) this.pathAt[i] = this.paths[i];
+      hunt = this.hunts[i] = { who: vid, lost: null };
+    }
+    if (!hunt) return null;
+    const p = byUnit.get(hunt.who);
+    const run = f.retreating?.(hunt.who) ?? -1;
+    if (!p || run < 0) return prev;
+    if (!hunt.lost && run < 1 && (vid !== hunt.who || f.chases?.(foeUnit, hunt.who) === false)) hunt.lost = { from: prev, at: Math.max(0.5, run) };
+    if (hunt.lost) return hunt.lost.from * (1 - clamp01((run - hunt.lost.at) / Math.max(0.01, 1 - hunt.lost.at)));
+    const memo = this.memoOf(p.mate);
+    return Math.min(prev, retreatShift(memo.ran?.from ?? memo.stood ?? p.home, RETREAT_OUT_X, run, 1) + (f.reach ?? 15) - anchor);
+  }
+
   /** Where the fight's `after` stood when its last blow landed (the melee's walk back starts there), or -1. */
   private backFrom = -1;
   /**
@@ -1006,7 +1088,11 @@ export class Choreo {
       const u = id ? f.hp(id) : null;
       return !this.spiritUp(m, f.t) && (this.fallen.has(m) || (u ? u.hp <= 0 : m.hp <= 0));
     };
-    const fighting = f.party.filter((p) => p.mate !== f.afk && !out(p.mate));
+    const runOf = (m: Mate): number => {
+      const id = this.ids.get(m);
+      return id ? (f.retreating?.(id) ?? -1) : -1;
+    };
+    const fighting = f.party.filter((p) => p.mate !== f.afk && !out(p.mate) && runOf(p.mate) < 0);
     const melee = fighting.filter((p) => p.spec.look.attack === 'melee' && p.crowd === undefined);
     for (const p of f.party) {
       const m = p.mate;
@@ -1021,7 +1107,7 @@ export class Choreo {
         memo.x = undefined;
         memo.rush = undefined;
       } else if (memo.meleeAt < 0) memo.meleeAt = t;
-      if (look.attack === 'melee' && m !== f.afk) {
+      if (look.attack === 'melee' && m !== f.afk && runOf(m) < 0) {
         const j = melee.indexOf(p);
         // At the monster's edge, a step apart from each other: they run in to its near side, then hold their place while it
         // is within reach on either side (one that went past them to a caster has them at its back) and follow it when it
@@ -1078,6 +1164,16 @@ export class Choreo {
         trod = x - p.home;
         left = false;
       }
+      const run = runOf(m);
+      if (run >= 0) {
+        const from = memo.ran?.from ?? memo.stood ?? p.home;
+        x = retreatShift(from, RETREAT_OUT_X, run, 1);
+        memo.ran = { from, x };
+        walking = run < 1;
+        trod = from - x;
+        left = true;
+      } else if (memo.ran) x = memo.ran.x;
+      memo.stood = x;
       memo.at = t;
       this.places.set(m, { x, walking, trod, left });
     }
@@ -1220,7 +1316,7 @@ export class Choreo {
       const tint: Tint = m === f.afk ? 'grey' : 'none';
       if (this.isDown(m, f)) {
         if (!this.downAt.has(m)) this.downAt.set(m, t === this.startT ? -Infinity : t);
-        out.acts.set(m, { pose: 'lying', frame: 0, x: p.home, tint, since: Math.max(0, t - this.downAt.get(m)!) });
+        out.acts.set(m, { pose: 'lying', frame: 0, x: memo.ran?.x ?? p.home, tint, since: Math.max(0, t - this.downAt.get(m)!) });
         continue;
       }
       const { x, walking, trod, left: walkLeft } = this.places.get(m) ?? { x: p.home, walking: false, trod: 0, left: false };
@@ -1235,13 +1331,14 @@ export class Choreo {
         continue;
       }
       // A hunter feigning death lies down for as long as it lasts: the death animation, then the body on the ground.
-      const feign = this.feigns.get(this.ids.get(m) ?? '');
+      // (Not one who runs: a Feign Death used to break off is followed by the run.)
+      const feign = memo.ran ? undefined : this.feigns.get(this.ids.get(m) ?? '');
       if (feign && t >= feign.from && t < feign.until) {
         out.acts.set(m, { pose: 'lying', frame: 0, x, tint, since: t - feign.from });
         continue;
       }
-      if (walking || over) {
-        out.acts.set(m, { pose: walking ? 'walk' : 'ready', frame: ((t / 60) | 0) % POSE_FRAMES.walk, x, tint, trod: walking ? trod : undefined, ...(walking && walkLeft ? { left: true } : {}) });
+      if (walking || over || memo.ran) {
+        out.acts.set(m, { pose: walking ? 'walk' : 'ready', frame: ((t / 60) | 0) % POSE_FRAMES.walk, x, tint, trod: walking ? trod : undefined, ...(walking && walkLeft ? { left: true } : {}), ...(memo.ran ? { left: true } : {}) });
         continue;
       }
       // They face the monster they fight: a melee at its back turns round to it.

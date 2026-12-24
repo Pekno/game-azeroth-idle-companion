@@ -81,8 +81,12 @@ export function reaching(fight: Fight, f: Unit): boolean {
  * already at it. A rooted foe reaches a party unit that is not at range and is fighting it; a rooted party unit reaches any foe that stands in
  * melee (not in ranged mode), once it has closed on a victim at range (closeMs): the unit stood at it already, flanking the tank's foe, as a
  * rooted player does in Classic (the Razorfen Downs / Maraudon probe of #246: held to its own aggro, a rooted DPS was a stunned one). A rooted caster's spells are not melee blows: they are not asked here.
+ * A party unit running away (`runUntil`) is reached only by a foe still after it that is neither slowed nor rooted (it keeps up), and not once its threat drop landed.
  */
 export function meleeReach(fight: Fight, attacker: Unit, target: Unit): boolean {
+  if (attacker.side === 'foe' && target.side === 'party' && (target.runUntil ?? 0) > fight.now) {
+    return !target.slipped && attacker.target === target.id && !attacker.auras.some((a) => (a.kind === 'slow' || a.kind === 'root') && a.until > fight.now);
+  }
   if (!rooted(fight, attacker)) return true;
   if (attacker.side === 'foe') return target.side !== 'foe' && !atRange(fight, target) && foeOf(target, fight) === attacker;
   if (target.side !== 'foe' || standsOff(fight, target)) return false;

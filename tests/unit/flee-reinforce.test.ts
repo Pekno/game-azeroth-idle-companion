@@ -153,6 +153,11 @@ describe('the zone counts the reinforcements', () => {
     const old = { escapeMs: CR2.escapeMs, reinforce: CR2.reinforce };
     CR2.escapeMs = 0;
     CR2.reinforce = [0, 100, 0];
+    // Only a won fight counts its reinforcements: the hero stands and fights (no retreat, #573).
+    const RT = CONFIG.zone.retreat as unknown as { life: number; cost: number };
+    const stand = { life: RT.life, cost: RT.cost };
+    RT.life = 0;
+    RT.cost = Infinity;
     try {
       let seen = false;
       for (let seed = 1; seed < 60 && !seen; seed++) {
@@ -198,6 +203,7 @@ describe('the zone counts the reinforcements', () => {
     } finally {
       CR2.escapeMs = old.escapeMs;
       CR2.reinforce = old.reinforce;
+      Object.assign(RT, stand);
     }
   });
 });
@@ -275,6 +281,41 @@ describe('the scene: a fleer leaves the screen in escapeMs', () => {
       expect(spot + fleeShift(0, out, CR.escapeMs / 2, CR.escapeMs)).toBeLessThan(view);
       expect(fleeShift(0, out, CR.escapeMs * 3, CR.escapeMs)).toBe(out);
     }
+  });
+});
+
+describe('the scene: a retreating member leaves by the left edge', () => {
+  it('goes from where it stood to past the left edge in exactly the run, at both view widths', async () => {
+    const { retreatShift, RETREAT_OUT_X } = await import('../../src/render/combat.ts');
+    const ms = CONFIG.zone.retreat.runMs;
+    for (const spot of [168, 250]) {
+      expect(retreatShift(spot, RETREAT_OUT_X, 0, ms)).toBe(spot);
+      expect(retreatShift(spot, RETREAT_OUT_X, ms / 2, ms)).toBeGreaterThan(0);
+      expect(retreatShift(spot, RETREAT_OUT_X, ms / 2, ms)).toBeLessThan(spot);
+      expect(retreatShift(spot, RETREAT_OUT_X, ms, ms)).toBeLessThan(0);
+      expect(retreatShift(spot, RETREAT_OUT_X, ms * 3, ms)).toBe(RETREAT_OUT_X);
+    }
+  });
+
+  it('reads the run from the fight’s units: under way, over once left, none otherwise, a pet with its owner', async () => {
+    const { retreatProgress } = await import('../../src/render/combat.ts');
+    const ms = CONFIG.zone.retreat.runMs;
+    const units = new Map<string, object>([
+      ['runs', { side: 'party', runUntil: 1000 + ms }],
+      ['stays', { side: 'party' }],
+      ['gone', { side: 'party', left: true }],
+      ['pet', { side: 'party', kind: 'pet', owner: 'runs' }],
+      ['foe', { side: 'foe' }],
+    ]);
+    const fight = { units } as unknown as Parameters<typeof retreatProgress>[0];
+    expect(retreatProgress(fight, 'runs', 1000)).toBe(0);
+    expect(retreatProgress(fight, 'runs', 1000 + ms / 2)).toBeCloseTo(0.5, 9);
+    expect(retreatProgress(fight, 'pet', 1000 + ms / 2)).toBeCloseTo(0.5, 9);
+    expect(retreatProgress(fight, 'runs', 1000 + ms * 2)).toBe(1);
+    expect(retreatProgress(fight, 'gone', 0)).toBe(1);
+    expect(retreatProgress(fight, 'stays', 1000)).toBe(-1);
+    expect(retreatProgress(fight, 'foe', 1000)).toBe(-1);
+    expect(retreatProgress(fight, 'nobody', 1000)).toBe(-1);
   });
 });
 

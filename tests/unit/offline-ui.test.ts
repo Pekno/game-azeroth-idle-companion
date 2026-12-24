@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatchUpRun, OfflineReport } from '../../src/sim/offline.ts';
 import type { NightResult } from '../../src/sim/types.ts';
-import { nightBlockLines, offlineChat, progressPct, progressText } from '../../src/ui/offline.ts';
+import { nightBlockLines, offlineChat, outingsNote, progressPct, progressText } from '../../src/ui/offline.ts';
 
 /* What the absence's progress bar and summary say of a battleground night. */
 
@@ -22,6 +22,16 @@ describe('the progress bar during the nights', () => {
     expect(progressPct(run)).toBe('100%');
     const road = { phase: 'road', nightNow: null, played: 60_000, total: 120_000 } as unknown as CatchUpRun;
     expect(progressText(road)).toBe('Rattrapage : 1 min / 2 min');
+  });
+});
+
+describe('the Quêtes cell', () => {
+  const note = (deaths: number, retreats: number) => outingsNote({ outings: 3, deaths, retreats } as OfflineReport).replace(/\u00a0/g, ' ');
+
+  it('counts the retreats after the deaths, only when there are any (#573)', () => {
+    expect(note(1, 2)).toBe('3 sorties · 1 mort · 2 retraites');
+    expect(note(0, 1)).toBe('3 sorties · aucune mort · 1 retraite');
+    expect(note(0, 0)).toBe('3 sorties · aucune mort');
   });
 });
 

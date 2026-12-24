@@ -210,6 +210,8 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
     case 'flee':
       return { text: `${name(by)} tente de fuir !`, tone: 'aura' };
     case 'reinforce':
+    case 'retreat':
+    case 'leave':
       return null; // the zone's and the run's chat line says it
     case 'cast':
       return null;

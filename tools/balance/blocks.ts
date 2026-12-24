@@ -168,6 +168,7 @@ function zoneMetrics(out: Out, p: string, label: string, r: ZoneResult, mins: nu
   out.metric(`${p}.goldH`, `${label}: gold earned per hour`, r.gross.map((g) => g / (mins / 60)), { unit: 'copper/h', col: 'gold/h', headline: h('goldH') });
   out.metric(`${p}.sinks`, `${label}: supplies + repairs, share of the gold earned`, r.sinks, { unit: 'share', col: 'sinks share', headline: h('sinks') });
   out.metric(`${p}.deaths10`, `${label}: deaths per 10 min`, r.deaths, { unit: '/10 min', col: 'deaths /10 min', headline: h('deaths10') });
+  out.metric(`${p}.retreats10`, `${label}: retreats per 10 min`, r.retreats, { unit: '/10 min', col: 'retreats /10 min' });
 }
 
 const kindsText = (r: { incidentKinds: Record<string, number> }) => Object.entries(r.incidentKinds).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(' · ');
@@ -337,12 +338,13 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
       const walks = r.homes.flatMap((x) => (x[bi].outings > 0 ? [x[bi].walks / x[bi].outings] : []));
       const putOff = r.quests.map((q) => q[bi].putOff);
       const deathsH = r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].deaths / hours[k]] : []));
+      const retreatsH = r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].retreats / hours[k]] : []));
       // The quest log: its average and peak size, the quests handed in per giver step that did something, the share of the kills that paid two or more quests.
       const logAvg = r.log.flatMap((l) => (l[bi].sec > 0 ? [l[bi].sum / l[bi].sec] : []));
       const logPeak = r.log.flatMap((l) => (l[bi].sec > 0 ? [l[bi].peak] : []));
       const handedPerHub = r.log.flatMap((l) => (l[bi].hubs > 0 ? [l[bi].handedIn / l[bi].hubs] : []));
       const sharedKills = r.log.flatMap((l) => (l[bi].credited > 0 ? [l[bi].shared / l[bi].credited] : []));
-      out.line(`  ${`${a}-${b}`.padEnd(6)} ${questShare.length ? pct(avg(questShare)) : '—'} · ${questsH.length ? n(avg(questsH)) : '—'}/h · ${n(avg(gaveUp))} given up${kinds.length ? ` (${kinds.map((k) => `${k} ${n(avg(r.quests.map((q) => q[bi].gaveUpBy[k] ?? 0)))}`).join(', ')})` : ''} · ${n(avg(putOff))} put off · ${deathsH.length ? n(avg(deathsH)) : '—'} deaths/h (in packs ${(r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].packDeaths / hours[k]] : []))).length ? n(avg(r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].packDeaths / hours[k]] : [])))) : '—'}, ${r.quests.length ? n(avg(r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].packFights / hours[k]] : [])))) : '—'} pack fights/h) · ${walks.length ? pct(avg(walks)) : '—'} walk home · log ${logAvg.length ? n(avg(logAvg)) : '—'} (peak ${logPeak.length ? n(avg(logPeak)) : '—'}) · ${handedPerHub.length ? n(avg(handedPerHub)) : '—'} handed in a giver step · ${sharedKills.length ? pct(avg(sharedKills)) : '—'} of the paying kills pay 2+${r === dj ? ` · ${dungeonShare.length ? pct(avg(dungeonShare)) : '—'} · ${runsH.length ? n(avg(runsH)) : '—'}/h` : ''}`);
+      out.line(`  ${`${a}-${b}`.padEnd(6)} ${questShare.length ? pct(avg(questShare)) : '—'} · ${questsH.length ? n(avg(questsH)) : '—'}/h · ${n(avg(gaveUp))} given up${kinds.length ? ` (${kinds.map((k) => `${k} ${n(avg(r.quests.map((q) => q[bi].gaveUpBy[k] ?? 0)))}`).join(', ')})` : ''} · ${n(avg(putOff))} put off · ${deathsH.length ? n(avg(deathsH)) : '—'} deaths/h · ${retreatsH.length ? n(avg(retreatsH)) : '—'} retreats/h (in packs ${(r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].packDeaths / hours[k]] : []))).length ? n(avg(r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].packDeaths / hours[k]] : [])))) : '—'}, ${r.quests.length ? n(avg(r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].packFights / hours[k]] : [])))) : '—'} pack fights/h) · ${walks.length ? pct(avg(walks)) : '—'} walk home · log ${logAvg.length ? n(avg(logAvg)) : '—'} (peak ${logPeak.length ? n(avg(logPeak)) : '—'}) · ${handedPerHub.length ? n(avg(handedPerHub)) : '—'} handed in a giver step · ${sharedKills.length ? pct(avg(sharedKills)) : '—'} of the paying kills pay 2+${r === dj ? ` · ${dungeonShare.length ? pct(avg(dungeonShare)) : '—'} · ${runsH.length ? n(avg(runsH)) : '—'}/h` : ''}`);
       out.group('Quests by bracket', () => out.row({ kind: 'level', id: `${a}-${b}`, label: `Levels ${a}-${b}` }, () => {
         const k = `${p}.bracket.${a}-${b}`;
         out.metric(`${k}.questXpShare`, `Levels ${a}-${b}: share of the XP that quests gave (${what})`, questShare.length ? questShare : NaN, { unit: 'share', col: 'XP from quests' });
@@ -351,6 +353,7 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         for (const kind of kinds) out.metric(`${k}.gaveUp.${kind}`, `Levels ${a}-${b}: quests given up, objective ${kind} (${what})`, r.quests.map((q) => q[bi].gaveUpBy[kind] ?? 0), { unit: 'quests', col: `given up: ${kind}` });
         out.metric(`${k}.putOff`, `Levels ${a}-${b}: quests put off, no room in the bag or no gold for their cost (${what})`, r.quests.map((q) => q[bi].putOff), { unit: 'quests', col: 'put off' });
         out.metric(`${k}.deathsH`, `Levels ${a}-${b}: the hero's deaths per hour, every fight (${what})`, deathsH.length ? deathsH : NaN, { unit: 'deaths/h', col: 'deaths/h' });
+        out.metric(`${k}.retreatsH`, `Levels ${a}-${b}: the hero's retreats per hour (${what})`, retreatsH.length ? retreatsH : NaN, { unit: 'retreats/h', col: 'retreats/h' });
         // The packs (#499): the fights against two or more monsters that stand together, and the deaths in them, an hour.
         const packH = r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].packFights / hours[k]] : []));
         const packDeathsH = r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].packDeaths / hours[k]] : []));

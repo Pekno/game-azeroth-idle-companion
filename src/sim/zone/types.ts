@@ -1,7 +1,7 @@
 import type { ChestDef, MobDef, MobRank, MobShape, NodeDef, ProfessionId, QuestDef, QuestGoal, QuestGoalKind, QuestReward } from '../../content/types.ts';
 import { QUALITIES } from '../../content/types.ts';
 import type { enemyPets } from '../combat-party.ts';
-import type { Fight } from '../combat/index.ts';
+import type { CombatRecord, Fight } from '../combat/index.ts';
 import type { InnLeg } from '../events.ts';
 import type { LootDrop } from '../loot-window.ts';
 import type { RoadShift } from '../mount.ts';
@@ -344,6 +344,12 @@ export interface ZoneFight {
   foeMob?: Map<string, MobDef>;
   foeLevel?: Map<string, number>;
   pvp: PvpEnemy[] | null;
+  /** Unit id → the fight time it acts on its call to retreat (retreat.ts), made at the first call. Not saved. */
+  retreatAt?: Map<string, number>;
+  /** The foes as the last retreat check saw them: the fight time of the read, their total life and every id seen. Not saved. */
+  retreatSeen?: { at: number; hp: number; ids: Set<string> };
+  /** The last combat record read for the retreat's chat lines (retreat.ts `retreatLines`). Not saved. */
+  retreatRead?: CombatRecord;
   /** The enemy players' pets, in the order of `foeIds` after the players (combat-party.ts enemyPets). */
   pvpPets?: ReturnType<typeof enemyPets>;
   /** A PvP fight's honorable kills so far (the enemies killed who weren't gray to the hero). */
