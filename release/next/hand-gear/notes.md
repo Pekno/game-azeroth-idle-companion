@@ -2,7 +2,7 @@
 
 - The Hands tab's precast plays where the point is clicked: a staff in the cast pose and a shield in the channeling pose get their own point per race × gender (`staff`, `shield` in `src/render/hand-points.json`), set on the sprite, instead of the fixed `STAFF_CAST` and `SHIELD_HEAL` offsets added to the hand.
 - The workshop's Pose select reads « cast » and « channeling »; the sheets' row keeps its name `heal`.
-- The table carries the owner's tuned cast points; each entry's new points start where the offsets put them, so nothing moves in the game until they are tuned.
+- The table carries the owner's tuning of every race × gender (2026-12-25): the precast moves on the sprites to where he set it.
 - Refs #575.
 
 ## Decisions
