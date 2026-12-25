@@ -448,6 +448,119 @@ function snap(p: Prepared, r: number, c: number): number | null {
   return node(best);
 }
 
+/** The node a place stands on: its cell's on `layer` when that floor holds it, else the nearest passable one (`snap`). */
+function nodeAt(grid: WalkGrid, pt: Pt, layer: number | undefined): number | null {
+  const r = Math.floor((grid.x0 - pt[0]) / WALK_CELL);
+  const c = Math.floor((grid.y0 - pt[1]) / WALK_CELL);
+  const k = r * grid.cols + c;
+  if (layer && r >= 0 && c >= 0 && r < grid.rows && c < grid.cols && grid.floors?.[layer - 1] && bit(grid.floors[layer - 1], k)) return layer * grid.rows * grid.cols + k;
+  return snap(prepare(grid), r, c);
+}
+
+/* ---------- the dry pockets (#405) ---------- */
+
+const pockets = new WeakMap<WalkGrid, Int32Array>();
+
+/**
+ * The grid's dry pockets (issue #405): each node (`search`'s numbering, `layer * rows * cols + cell`) labelled with the piece of land a walker reaches from it without swimming, over the moves a `dry` search may
+ * make. A swum ground cell and an impassable node are -1. Labelled in the node order, so the same grid gets the same labels, once per grid.
+ */
+function dryPockets(grid: WalkGrid): Int32Array {
+  let labels = pockets.get(grid);
+  if (labels) return labels;
+  const p = prepare(grid);
+  const W = grid.cols;
+  const H = grid.rows;
+  const N = W * H;
+  const all = N * (1 + (grid.floors?.length ?? 0));
+  labels = new Int32Array(all).fill(-1);
+  const queue = new Int32Array(all);
+  const swum = (k: number): boolean => k < N && !!bit(grid.water, k);
+  let tail = 0;
+  let count = 0;
+  const visit = (k: number): void => {
+    if (labels![k] >= 0 || swum(k)) return;
+    labels![k] = count;
+    queue[tail++] = k;
+  };
+  for (let first = 0; first < all; first++) {
+    const l0 = (first / N) | 0;
+    if (labels[first] >= 0 || swum(first) || !bit(l0 ? grid.floors![l0 - 1] : grid.pass, first - l0 * N)) continue;
+    let head = 0;
+    tail = 0;
+    visit(first);
+    while (head < tail) {
+      const k = queue[head++];
+      const layer = (k / N) | 0;
+      const plane = layer ? grid.floors![layer - 1] : grid.pass;
+      const kp = k - layer * N;
+      const r = (kp / W) | 0;
+      const c = kp - r * W;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const rr = r + dr;
+          const cc = c + dc;
+          if ((!dr && !dc) || rr < 0 || cc < 0 || rr >= H || cc >= W || !bit(plane, rr * W + cc)) continue;
+          // No cutting a corner, as in `search`.
+          if (dr && dc && (!bit(plane, r * W + cc) || !bit(plane, rr * W + c))) continue;
+          visit(rr * W + cc + layer * N);
+        }
+      }
+      for (const link of p.at.get(k) ?? []) visit(link.to);
+    }
+    count++;
+  }
+  pockets.set(grid, labels);
+  return labels;
+}
+
+/** The nearest dry node to a cell, itself included, in `snap`'s order (squared distance, then row, then column; the ground before the floors of one cell), or null when the grid has none. */
+function nearestDry(grid: WalkGrid, r: number, c: number): number | null {
+  const labels = dryPockets(grid);
+  const N = grid.rows * grid.cols;
+  const layers = 1 + (grid.floors?.length ?? 0);
+  const max = Math.max(grid.rows, grid.cols);
+  let best = -1;
+  let bk = 0;
+  let bd = 0;
+  for (let R = 0; R <= max; R++) {
+    if (best >= 0 && R * R > bd) break;
+    for (let dr = -R; dr <= R; dr++) {
+      const rr = r + dr;
+      if (rr < 0 || rr >= grid.rows) continue;
+      const edge = Math.abs(dr) === R;
+      for (let dc = -R; dc <= R; dc += edge ? 1 : 2 * R) {
+        const cc = c + dc;
+        if (cc < 0 || cc >= grid.cols) continue;
+        const k = rr * grid.cols + cc;
+        const d2 = dr * dr + dc * dc;
+        if (best >= 0 && (d2 > bd || (d2 === bd && k >= bk))) continue;
+        for (let l = 0; l < layers; l++) {
+          if (labels[l * N + k] < 0) continue;
+          [best, bk, bd] = [l * N + k, k, d2];
+          break;
+        }
+      }
+    }
+  }
+  return best < 0 ? null : best;
+}
+
+/**
+ * The dry pocket a place of a zone is in (issue #405): its node's (the one a route starts from, `routeBase`), or, for a place in the water, the pocket of the nearest dry node, whatever the side. `layer` is the
+ * one the place stands on (a pier's deck). Null when the content has no grid for the zone. A label only compares with the others of the same grid.
+ */
+export function dryPocketAt(g: Game, zone: string, pt: Pt, layer?: number): number | null {
+  const grid = g.content.walkGrids?.[zone];
+  if (!grid) return null;
+  const node = nodeAt(grid, pt, layer);
+  if (node === null) return null;
+  const labels = dryPockets(grid);
+  if (labels[node] >= 0) return labels[node];
+  const cell = node % (grid.rows * grid.cols);
+  const dry = nearestDry(grid, Math.floor(cell / grid.cols), cell % grid.cols);
+  return dry === null ? null : labels[dry];
+}
 
 /* ---------- the camps to go around (#499, step 6) ---------- */
 
@@ -538,12 +651,8 @@ function routeBase(g: Game, from: Pt, to: Pt, zone: string, ghost: boolean, dry:
   const [ar, ac] = cell(from);
   const [br, bc] = cell(to);
   const N = grid.rows * grid.cols;
-  const onLayer = (r: number, c: number, l: number | undefined): number | null => {
-    const k = r * grid.cols + c;
-    return l && r >= 0 && c >= 0 && r < grid.rows && c < grid.cols && grid.floors?.[l - 1] && bit(grid.floors[l - 1], k) ? l * N + k : null;
-  };
-  const sa = onLayer(ar, ac, layers?.[0]) ?? snap(p, ar, ac);
-  const sb = onLayer(br, bc, layers?.[1]) ?? snap(p, br, bc);
+  const sa = nodeAt(grid, from, layers?.[0]);
+  const sb = nodeAt(grid, to, layers?.[1]);
   if (sa === null || sb === null) return null;
   let cache = caches.get(g);
   if (!cache) caches.set(g, (cache = new Map()));
