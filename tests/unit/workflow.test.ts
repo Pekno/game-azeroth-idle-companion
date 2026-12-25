@@ -1595,3 +1595,43 @@ describe('flaky e2e tests', () => {
     expect(flakyOfGate(out)).toEqual(['tests/e2e/alchemy.spec.ts › Alchemy and the timed buffs']);
   });
 });
+
+import { scopeBase } from '../../tools/workflow/lib.ts';
+
+describe("integrate's scope: the branch's own paths, not main's (#613)", () => {
+  it('leaves out the commits of a newer main the work caught up with, and keeps a feature ahead of main', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ga-scope-'));
+    const g = (...args: string[]): string => {
+      const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' });
+      expect(r.status, args.join(' ')).toBe(0);
+      return r.stdout.trim();
+    };
+    const commit = (file: string): void => {
+      writeFileSync(join(dir, file), `${file}\n`);
+      g('add', file);
+      g('commit', '-m', file);
+    };
+    const paths = (feature: string, branch: string): string[] => g('diff', '--name-only', scopeBase(feature, branch, dir, 'main'), branch).split('\n').filter(Boolean).sort();
+    try {
+      g('init', '-b', 'main');
+      commit('base.ts');
+      // The feature left on the old main, the work caught up with a newer one (#570: feat at 03b72c0, the work on 350ad35).
+      g('branch', 'feat');
+      commit('world.json');
+      commit('sim.ts');
+      g('checkout', '-b', 'work');
+      commit('ui.ts');
+      expect(paths('feat', 'work')).toEqual(['ui.ts']);
+      // A feature ahead of main (an earlier integration) keeps its own base: its commits are not the work's.
+      g('checkout', '-b', 'feat2', 'main');
+      commit('earlier.ts');
+      g('checkout', '-b', 'work2');
+      commit('mine.ts');
+      expect(paths('feat2', 'work2')).toEqual(['mine.ts']);
+      // No upstream ref: the feature's merge-base, as before.
+      expect(scopeBase('feat', 'work', dir, 'refs/remotes/origin/main')).toBe(g('merge-base', 'feat', 'work'));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
