@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game, saveWith } from './helpers/content.ts';
-import { routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
+import { dryPocketAt, routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
 import { boardingPoint, boardWaitMs, ferriesIn } from '../../src/sim/zone/transport.ts';
 import { heroDock, legLeft, walkTally } from '../../src/sim/zone.ts';
 import { onRoute, pathNote } from '../../src/render/zone-marks.ts';
@@ -161,5 +161,30 @@ describe('the ferry inside Feralas', () => {
     expect(fingerprint(again)).toBe(fingerprint(live));
     const rides = [...walkTally(live).values()].reduce((n, t) => n + t.ferry.n, 0);
     expect(rides).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('the dry pockets of Feralas', () => {
+  const pier = (end: 0 | 1) => {
+    const p = boardingPoint(alliance, FERRY, end)!;
+    return dryPocketAt(alliance, Z, p.at, p.layer);
+  };
+
+  it('puts the two piers on two pieces of land: the isle\'s places with Feathermoon\'s, the mainland\'s with the Forgotten Coast\'s', () => {
+    expect(pier(0)).not.toBeNull();
+    expect(pier(1)).not.toBeNull();
+    expect(pier(0)).not.toBe(pier(1));
+    for (const pt of [ISLE_FM, ISLE_INN]) expect(dryPocketAt(alliance, Z, pt)).toBe(pier(0));
+    for (const pt of [MOJACHE, DIRE_MAUL, SHORE]) expect(dryPocketAt(alliance, Z, pt)).toBe(pier(1));
+  });
+
+  it('puts a swimmer in the channel on the side of the nearest shore, the same each time', () => {
+    const [a, b] = [FERRY.docks[0].at, FERRY.docks[1].at];
+    const at = (f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    // A fifth of the way out from Feathermoon the nearest shore is the isle's; halfway between the docks it is the mainland's.
+    expect(dryPocketAt(alliance, Z, at(0.2))).toBe(pier(0));
+    const mid = dryPocketAt(alliance, Z, at(0.5));
+    expect(mid).toBe(pier(1));
+    expect(dryPocketAt(alliance, Z, at(0.5))).toBe(mid);
   });
 });
