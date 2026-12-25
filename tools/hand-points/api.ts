@@ -1,6 +1,6 @@
 /*
  * The workshop's hand points API as a Vite plugin (dev server only: `apply: 'serve'`, so no build ever carries it):
- * GET /api/hand-points answers the table of src/render/hand-points.json as it is on disk, and POST {key, cast, heal}
+ * GET /api/hand-points answers the table of src/render/hand-points.json as it is on disk, and POST {key, cast, staff, heal, shield}
  * replaces one race × gender's entry and writes the file. Vite would reload the page on that write: it is held back (the
  * tab already shows what it saved).
  */
