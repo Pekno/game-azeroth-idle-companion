@@ -94,11 +94,13 @@ export async function adventureWindowAndSheet(ctx: Ctx): Promise<void> {
   await expect(sheet.locator('[data-slot="shirt"] img[data-tip]')).toHaveAttribute('alt', "Apprentice's Shirt");
   await expect(sheet.locator('[data-slot="tabard"].empty')).toHaveCount(1);
   await expect(sheet.locator('.dslot')).toHaveCount(19);
-  // Beside the frame: the reputations and the rares' collection, none killed yet; no Dungeon Set before 60.
+  // No Dungeon Set before 60; the third tab holds the reputations and the rares' collection, none killed yet.
   await expect(sheet.locator('.csidep .cset')).toHaveCount(0);
-  await expect(sheet.locator('.csidep .creps')).toContainText('Réputations');
-  await expect(sheet.locator('.csidep .ccol1')).toContainText('Collection : zones complètes 0/');
-  await expect(sheet.locator('.csidep .ccol1')).toHaveAttribute('title', /Aucun rare abattu encore/);
+  await sheet.locator('[data-ctab="reputation"]').click();
+  await expect(sheet.locator('.crepp .creps')).toContainText('Réputations');
+  await expect(sheet.locator('.crepp .ccol1')).toContainText('Collection : zones complètes 0/');
+  await expect(sheet.locator('.crepp .ccol1')).toHaveAttribute('title', /Aucun rare abattu encore/);
+  await sheet.locator('[data-ctab="doll"]').click();
   await sheet.locator('[data-slot="weapon"] img[data-tip]').hover();
   await expect(page.locator('#tip')).toContainText('Bent Staff');
   await expect(page.locator('#tip')).toContainText('dégâts par seconde');
