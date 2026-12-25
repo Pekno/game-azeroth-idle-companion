@@ -100,7 +100,7 @@ export const ridable = (g: Game): TransportDef[] =>
   // (A ferry whose two docks are in one zone is a stretch of that zone's walks, `ferriesIn`, not a crossing of the trips: left out.)
   forSide(g).filter((t) => t.docks[0].zone !== t.docks[1].zone);
 
-/** The ferries of the hero's side whose two docks are in `zone` (Feralas' Feathermoon ferry, issue #24): `routeBetween` rides one when it is quicker than the walk and the swim. */
+/** The ferries of the hero's side whose two docks are in `zone` (Feralas' Feathermoon ferry, issue #24): a walk from one pier's dry land to the other's always rides one (#405), any other only when it is quicker than the walk and the swim (`routeBetween`). */
 export function ferriesIn(g: Game, zone: string): TransportDef[] {
   // (The zone's own ferries first: a route in a zone with none asks nothing of the hero, and a game with no hero has no side to ride for.)
   const here = (g.content.transports ?? []).filter((t) => t.docks[0].zone === zone && t.docks[1].zone === zone);
