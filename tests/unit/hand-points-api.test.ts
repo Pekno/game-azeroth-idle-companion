@@ -4,7 +4,7 @@ import { HAND_POINTS } from '../../src/render/hand-points.ts';
 import { handPointsApi } from '../../tools/hand-points/api.ts';
 import { formatTable, setEntry } from '../../tools/hand-points/table.ts';
 
-const entry = { cast: [10, -13], heal: [-4, -22] };
+const entry = { cast: [10, -13], staff: [8, -27], heal: [-4, -22], shield: [7, -31] };
 
 describe('the hand points save API', () => {
   it('replaces one entry, the others and the key order kept', () => {
@@ -19,7 +19,8 @@ describe('the hand points save API', () => {
     expect(() => setEntry(HAND_POINTS, 'toString', entry)).toThrow('unknown key');
     expect(() => setEntry(HAND_POINTS, 'nain.f', { ...entry, cast: [1.5, -12] })).toThrow('cast');
     expect(() => setEntry(HAND_POINTS, 'nain.f', { ...entry, heal: [0, -65] })).toThrow('heal');
-    expect(() => setEntry(HAND_POINTS, 'nain.f', { cast: [1, -12] })).toThrow('heal');
+    expect(() => setEntry(HAND_POINTS, 'nain.f', { ...entry, staff: undefined })).toThrow('staff');
+    expect(() => setEntry(HAND_POINTS, 'nain.f', { cast: [1, -12] })).toThrow('staff');
   });
 
   it('writes the committed file byte for byte', () => {

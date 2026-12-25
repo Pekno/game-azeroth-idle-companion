@@ -4,7 +4,7 @@ import type { School } from '../assets/types.ts';
 import { mateSpec, outfitOf, type Sprite } from '../render/actor.ts';
 import { POSE_FRAMES } from '../render/body.ts';
 import { handFx, precastFx } from '../render/fx-director.ts';
-import { castPoint, DEFAULT_HAND, handKey, type HandPose, type HandTable } from '../render/hand-points.ts';
+import { castPoint, DEFAULT_HAND, HAND_SLOTS, handKey, slotOf, type HandPose, type HandSlot, type HandTable } from '../render/hand-points.ts';
 import { clearFrame, composite, createFrame, createFx } from '../render/pixelfx/core/index.js';
 import type { FxInstance, FxModule, FxOptions } from '../render/pixelfx/api.ts';
 import { heroSheetSprite } from '../render/sheet.ts';
@@ -16,8 +16,9 @@ import { classLabel, groundColors, raceLabel } from './labels.ts';
 import type { Tab, Ws } from './shell.ts';
 
 /*
- * The Hands tab (dev server only): where each race × gender's casting hand is (src/render/hand-points.json), set by a click on
- * the hero's cast or heal frames and tried with a hand effect, which is placed by the game's own `castPoint`. It talks to the
+ * The Hands tab (dev server only): where each race × gender's precast is (src/render/hand-points.json), set by a click on
+ * the hero's cast or channeling frames and tried with a hand effect, which is placed by the game's own `castPoint`: the point
+ * edited is the one the shown class plays at (its staff's head, its raised shield, else the hand). It talks to the
  * API of tools/hand-points/api.ts, which only `npm run dev` serves, so the built workshop has no Hands tab.
  */
 
@@ -25,6 +26,9 @@ const API = '/api/hand-points';
 const ZOOM = 8;
 const GENDERS: readonly Gender[] = ['m', 'f'];
 const POSES: readonly HandPose[] = ['cast', 'heal'];
+/** The sheets' `heal` row is the client's SpellCastOmni, the channeling pose. */
+const POSE_LABEL: Record<HandPose, string> = { cast: 'cast', heal: 'channeling' };
+const SLOT_LABEL: Record<HandSlot, string> = { cast: 'hand', staff: 'staff head', heal: 'hand', shield: 'shield' };
 /** The precasts' schools, the drawn ones: the content's and the shaman's `storm`. */
 const SCHOOL_NAMES = Object.keys(DRAWN.schools) as School[];
 const HANDS: readonly CastHand[] = ['low', 'med', 'high', 'magic', 'fire', 'dark'];
@@ -72,11 +76,13 @@ export function createHandsTab(table: HandTable): Tab {
   const q = <T extends HTMLElement>(sel: string): T => root.querySelector<T>(sel)!;
   const key = (): string => handKey(race, gender);
   const entry = (k = key()): Entry => drafts.get(k) ?? saved[k];
-  const unsaved = (): boolean => POSES.some((p) => !samePoint(entry()[p], saved[key()][p]));
+  const unsaved = (): boolean => HAND_SLOTS.some((s) => !samePoint(entry()[s], saved[key()][s]));
   /** The table with the edited entry in it: what the game's `castPoint` is asked about. */
   const edited = (): HandTable => ({ ...saved, [key()]: entry() });
   const spec = () => mateSpec(ws.content, { cls, race, gender, role: 'tank' });
   const sheet = (): string => heroSheetKey(race, cls, gender);
+  /** The point edited: the one the shown class's precast plays at in the pose. */
+  const slot = (): HandSlot => slotOf(spec(), pose);
 
   const classesOf = (id: string): string[] => raceClasses(ws.content, raceById(ws.content, id)!);
 
@@ -95,7 +101,7 @@ export function createHandsTab(table: HandTable): Tab {
   }
 
   function set(pt: Point): void {
-    drafts.set(key(), { ...entry(), [pose]: pt });
+    drafts.set(key(), { ...entry(), [slot()]: pt });
     text();
   }
 
@@ -121,9 +127,10 @@ export function createHandsTab(table: HandTable): Tab {
 
   /** The numbers and the « unsaved » label. */
   function text(): void {
-    const [x, y] = entry()[pose];
-    q('.hands-point').textContent = `Point: ${x}, ${y}`;
-    q('.hands-default').textContent = `Default: ${DEFAULT_HAND[pose][0]}, ${DEFAULT_HAND[pose][1]}`;
+    const s = slot();
+    const [x, y] = entry()[s];
+    q('.hands-point').textContent = `Point (${SLOT_LABEL[s]}): ${x}, ${y}`;
+    q('.hands-default').textContent = `Default: ${DEFAULT_HAND[s][0]}, ${DEFAULT_HAND[s][1]}`;
     q('.hands-unsaved').textContent = unsaved() ? 'unsaved' : '';
     q('.hands-error').textContent = error;
   }
@@ -216,11 +223,11 @@ export function createHandsTab(table: HandTable): Tab {
 
     /** The middle of a feet-relative pixel, in canvas px. */
     const mid = ([x, y]: Point): [number, number] => [(ax + x + 0.5) * ZOOM, (ay + y + 0.5) * ZOOM];
-    const [sx, sy] = mid(saved[key()][pose]);
+    const [sx, sy] = mid(saved[key()][slot()]);
     v.strokeStyle = '#ffd36b';
     v.lineWidth = 2;
     v.strokeRect(sx - ZOOM / 2, sy - ZOOM / 2, ZOOM, ZOOM);
-    const [cx, cy] = mid(entry()[pose]);
+    const [cx, cy] = mid(entry()[slot()]);
     // Outlined, or it is lost inside a bright effect.
     v.fillStyle = '#000';
     v.fillRect(cx - ZOOM - 1, cy - 2, ZOOM * 2 + 2, 4);
@@ -228,21 +235,13 @@ export function createHandsTab(table: HandTable): Tab {
     v.fillStyle = '#fff';
     v.fillRect(cx - ZOOM, cy - 1, ZOOM * 2, 2);
     v.fillRect(cx - 1, cy - ZOOM, 2, ZOOM * 2);
-    const s = spec();
-    if (pose === 'cast' ? s.weapon === 'staff' : s.offhand === 'shield') {
-      const [dx, dy] = mid(castPoint(s, pose, edited()));
-      v.fillStyle = '#9aa2b8';
-      v.beginPath();
-      v.arc(dx, dy, ZOOM / 2, 0, Math.PI * 2);
-      v.fill();
-    }
   }
 
   async function save(): Promise<void> {
     const k = key();
     const e = entry(k);
     try {
-      const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: k, cast: e.cast, heal: e.heal }) });
+      const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: k, ...e }) });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
       saved = { ...saved, [k]: e };
@@ -258,7 +257,7 @@ export function createHandsTab(table: HandTable): Tab {
 
   const onKey = (ev: KeyboardEvent): void => {
     if ((ev.target as HTMLElement).closest('select, input') || ev.ctrlKey || ev.altKey || ev.metaKey) return;
-    const next = nudge(entry()[pose], ev.key);
+    const next = nudge(entry()[slot()], ev.key);
     if (!next) return;
     ev.preventDefault();
     set(next);
@@ -279,7 +278,7 @@ export function createHandsTab(table: HandTable): Tab {
         <div class="hands-main">
           <div class="hands-bar">
             <label>Class <select class="hands-class"></select></label>
-            <label>Pose <select class="hands-pose">${POSES.map((p) => `<option value="${p}">${p}</option>`).join('')}</select></label>
+            <label>Pose <select class="hands-pose">${POSES.map((p) => `<option value="${p}">${POSE_LABEL[p]}</option>`).join('')}</select></label>
             <label>Effect <select class="hands-effect">${options}</select></label>
             <button class="hands-play">Play effect</button>
             <button class="hands-reset">Reset</button>
@@ -288,7 +287,7 @@ export function createHandsTab(table: HandTable): Tab {
           </div>
           <div class="hands-info">
             <span class="hands-point"></span><span class="hands-default"></span><span class="hands-cursor">Cursor: –</span>
-            <span class="hands-keys">click or arrow keys · yellow: saved · white: edited · grey: with staff or shield</span>
+            <span class="hands-keys">click or arrow keys · yellow: saved · white: edited · the class's staff or shield has its own point</span>
             <span class="hands-error err"></span>
           </div>
           <div class="hands-frames"></div>
@@ -311,7 +310,7 @@ export function createHandsTab(table: HandTable): Tab {
         playing = !playing;
         q('.hands-play').classList.toggle('on', playing);
       };
-      q('.hands-reset').onclick = () => set(DEFAULT_HAND[pose]);
+      q('.hands-reset').onclick = () => set(DEFAULT_HAND[slot()]);
       q('.hands-save').onclick = () => void save();
       pick(ws.content.races[0].id, 'm');
     },

@@ -21,9 +21,10 @@ describe('workshop hands', () => {
     expect(nudge([3, -4], 'toString')).toBeNull();
   });
 
-  it('calls an entry default only while both poses are', () => {
-    expect(isDefault({ cast: DEFAULT_HAND.cast, heal: DEFAULT_HAND.heal })).toBe(true);
-    expect(isDefault({ cast: [12, -12], heal: DEFAULT_HAND.heal })).toBe(false);
-    expect(isDefault({ cast: DEFAULT_HAND.cast, heal: [-5, -22] })).toBe(false);
+  it('calls an entry default only while its four points are', () => {
+    expect(isDefault(DEFAULT_HAND)).toBe(true);
+    expect(isDefault({ ...DEFAULT_HAND, cast: [12, -12] })).toBe(false);
+    expect(isDefault({ ...DEFAULT_HAND, staff: [9, -25] })).toBe(false);
+    expect(isDefault({ ...DEFAULT_HAND, shield: [6, -29] })).toBe(false);
   });
 });

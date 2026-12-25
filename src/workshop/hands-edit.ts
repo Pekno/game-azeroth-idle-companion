@@ -1,4 +1,4 @@
-import { DEFAULT_HAND, type HandPose, type HandTable } from '../render/hand-points.ts';
+import { DEFAULT_HAND, HAND_SLOTS, type HandTable } from '../render/hand-points.ts';
 
 /* The pure parts of the workshop's Hands tab (hands.ts): where a click and the arrow keys put a point, and what is tuned. */
 
@@ -29,5 +29,5 @@ export function nudge(pt: Point, key: string): [number, number] | null {
 
 export const samePoint = (a: Point, b: Point): boolean => a[0] === b[0] && a[1] === b[1];
 
-/** True while both poses of an entry are still where every entry starts. */
-export const isDefault = (entry: Entry): boolean => (Object.keys(DEFAULT_HAND) as HandPose[]).every((p) => samePoint(entry[p], DEFAULT_HAND[p]));
+/** True while every point of an entry is still where every entry starts. */
+export const isDefault = (entry: Entry): boolean => HAND_SLOTS.every((s) => samePoint(entry[s], DEFAULT_HAND[s]));

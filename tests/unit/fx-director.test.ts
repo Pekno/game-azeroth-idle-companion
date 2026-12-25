@@ -4,7 +4,7 @@ import { SCHOOLS, type ClassLook, type School } from '../../src/assets/types.ts'
 import type { ActorSpec } from '../../src/render/actor.ts';
 import { Choreo, VEIL_ALPHA, VEIL_IN_MS, VEIL_OUT_MS, veilsAt, type Area, type Aura, type Bolt, type Flash, type FightFrame, type FightIn, type Fighter, type Link } from '../../src/render/combat.ts';
 import { DING_MS, dingWhite } from '../../src/render/ding-fx.ts';
-import { HAND_POINTS, type HandTable } from '../../src/render/hand-points.ts';
+import { DEFAULT_HAND, HAND_POINTS, type HandTable } from '../../src/render/hand-points.ts';
 import { ARCANE_REACH, BLAST_REACH, FROST_NOVA_REACH, dotKind, FxDirector, fxRate, handFx, handPalette, handStyle, lastingLoop, novaKind, rootLoop, precastFx, precastKey, rainKind, ramp8, ramp9, wardPalette } from '../../src/render/fx-director.ts';
 import { createFrame, clearFrame, createFx } from '../../src/render/pixelfx/core/index.js';
 import type { FxFrame, FxModule } from '../../src/render/pixelfx/api.ts';
@@ -285,6 +285,9 @@ import * as huntersMarkLoop from '../../src/render/pixelfx/fx/classic/hunters-ma
 import * as sleepLoop from '../../src/render/pixelfx/fx/classic/sleep-loop.js';
 import * as slowingStrike from '../../src/render/pixelfx/fx/classic/slowing-strike.js';
 import * as stingMissile from '../../src/render/pixelfx/fx/classic/sting-missile.js';
+
+/** Every entry at the defaults, so the places below don't follow the committed table's tuning. */
+const DEFAULTS: HandTable = Object.fromEntries(Object.keys(HAND_POINTS).map((k) => [k, DEFAULT_HAND]));
 
 /*
  * The pixelfx effects of the spells (render/fx-director.ts, the library vendored in render/pixelfx): the vendored files are
@@ -1381,7 +1384,7 @@ describe('the director on a scripted fight', () => {
     const s = scene();
     s.records.push({ t: 100, kind: 'cast', by: 'hero', to: 'foe0', spell: FIREBALL, school: 'fire' } as CombatRecord);
     s.records.push({ t: 100 + CONTENT.spells[FIREBALL].castMs, kind: 'hit', by: 'hero', to: 'foe0', spell: FIREBALL, school: 'fire', amount: 40 } as CombatRecord);
-    const d = new FxDirector();
+    const d = new FxDirector({ hands: DEFAULTS });
     const at: Array<[number, number]> = [];
     d.onSpawn = (n, x, y) => n === 'Fire cast (hand)' && at.push([x, y]);
     let during = 0;
@@ -1397,7 +1400,7 @@ describe('the director on a scripted fight', () => {
 
 describe('the precast follows the school of the cast', () => {
   /** Where one frame's precast starts, for a caster standing at x 168 on feet 140. */
-  const precastAt = (pose: 'cast' | 'heal', gear: Pick<ActorSpec, 'weapon' | 'offhand'>, d = new FxDirector(), over: Partial<Mate> = {}): Array<[number, number]> => {
+  const precastAt = (pose: 'cast' | 'heal', gear: Pick<ActorSpec, 'weapon' | 'offhand'>, d = new FxDirector({ hands: DEFAULTS }), over: Partial<Mate> = {}): Array<[number, number]> => {
     const hero = mate0('Toi', { me: true, ...over });
     const p: Fighter = { mate: hero, spec: { id: 'Mage', race: 'humain', gender: 'm', col: '#888888', look: { armor: 'cloth', head: 'none', trim: '#888888', attack: 'cast', school: 'arcane' }, ...gear }, home: 168, feet: 140, spells: [] };
     const act = { pose, frame: 0, x: 168, tint: 'none' as const, school: 'holy' as const, fx: { family: 'bolt' as const, school: 'holy' as const, flightMs: 250 } };
@@ -1407,7 +1410,7 @@ describe('the precast follows the school of the cast', () => {
     return at;
   };
 
-  it('puts a character’s precast at the default table’s points, moved by a staff or a shield', () => {
+  it('puts a character’s precast at the default table’s points, a staff’s and a shield’s their own', () => {
     expect(precastAt('cast', {})).toEqual([[168 + 11, 140 - 12]]);
     expect(precastAt('cast', { weapon: 'staff' })).toEqual([[168 + 9, 140 - 26]]);
     expect(precastAt('heal', {})).toEqual([[168 - 5, 140 - 21]]);
@@ -1415,11 +1418,12 @@ describe('the precast follows the school of the cast', () => {
   });
 
   it('follows the table’s entry for the race and gender; a creature keeps its own rule', () => {
-    const hands: HandTable = { ...HAND_POINTS, 'humain.m': { cast: [3, -40], heal: [-8, -33] } };
+    const hands: HandTable = { ...DEFAULTS, 'humain.m': { cast: [3, -40], staff: [7, -44], heal: [-8, -33], shield: [4, -36] } };
     const d = () => new FxDirector({ hands });
     expect(precastAt('cast', {}, d())).toEqual([[171, 100]]);
-    expect(precastAt('cast', { weapon: 'staff' }, d())).toEqual([[169, 86]]);
+    expect(precastAt('cast', { weapon: 'staff' }, d())).toEqual([[175, 96]]);
     expect(precastAt('heal', {}, d())).toEqual([[160, 107]]);
+    expect(precastAt('heal', { offhand: 'shield' }, d())).toEqual([[172, 104]]);
     expect(precastAt('cast', {}, d(), { creature: 'npc:416' })).toEqual([[179, 128]]);
     expect(precastAt('heal', {}, d(), { creature: 'npc:416' })).toEqual([[163, 119]]);
   });
@@ -1431,7 +1435,7 @@ describe('the precast follows the school of the cast', () => {
       acts: new Map([[hero, pose === 'ready' ? { pose, frame: 0, x: 168, tint: 'none' as const } : { pose, frame: 0, x: 168, tint: 'none' as const, school, fx: { family: 'bolt' as const, school, flightMs: 250 } }]]),
       foes: [], bolts: [], links: [], flashes: [], areas: [], impacts: [], presses: [], rezzing: [],
     });
-    const d = new FxDirector();
+    const d = new FxDirector({ hands: DEFAULTS });
     const at: Array<[number, number]> = [];
     const hands: string[] = [];
     d.onSpawn = (n, x, y) => ['Cast (hand)', 'Fire cast (hand)', 'Ice hand'].includes(n) && (hands.push(n), at.push([x, y]));
@@ -1479,7 +1483,7 @@ describe('the precast follows the school of the cast', () => {
       foes: [], bolts: [], links: [], flashes: [], areas: [], impacts: [], presses: [], rezzing: [],
     });
     const run = (school: School): Array<[string, number, number]> => {
-      const d = new FxDirector();
+      const d = new FxDirector({ hands: DEFAULTS });
       const out: Array<[string, number, number]> = [];
       d.onSpawn = (n, x, y) => out.push([n, x, y]);
       for (let i = 0; i < 5; i++) d.step(frame('cast', school), [p], 16, 1);
