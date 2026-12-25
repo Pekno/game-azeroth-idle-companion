@@ -1,6 +1,6 @@
 import type { Content, SpellDef, SpellEffectDef, SupplyTier } from '../content/types.ts';
 import { holderOf, modded, modsOf, NO_MODS, talentSetOf } from './combat/mods.ts';
-import { castMsOf, cost } from './combat/spells.ts';
+import { castMsOf, cost, isRez } from './combat/spells.ts';
 import { HERO_ID, heroUnitOf } from './combat-party.ts';
 import { cooldownLeft, startCooldown } from './battle-rez.ts';
 import { heroShown } from './mate-gear.ts';
@@ -27,7 +27,7 @@ import type { ClassId, Mate, Player, SupplyKind } from './types.ts';
 export type SpellUse = 'rotation' | 'posture' | 'totem' | 'poison' | 'road' | 'utility';
 
 /** The kinds of utility: what the spell's effects make of it (`utilityOf`). */
-export type UtilityKind = 'conjure' | 'conjureItem' | 'lifeTap' | 'evocation';
+export type UtilityKind = 'conjure' | 'conjureItem' | 'lifeTap' | 'evocation' | 'rez';
 
 const U = CONFIG.combat.utility;
 
@@ -38,14 +38,15 @@ export function utilityOf(spell: SpellDef): UtilityKind | null {
   if (fx.some((e) => e.kind === 'conjureItem')) return 'conjureItem';
   if (fx.some((e) => e.kind === 'lifeTap')) return 'lifeTap';
   if (fx.some((e) => e.kind === 'aura' && e.aura === 'manaRegenPct' && e.target === 'self')) return 'evocation';
+  if (spell.peaceful && isRez(spell)) return 'rez';
   return null;
 }
 
 /** Whether the line is one of the spells that speed the road (Travel Form, Aspect of the Cheetah: CONFIG.mount.roadSpells). */
 export const isRoadLine = (line: string): boolean => line in CONFIG.mount.roadSpells;
 
-/** Whether a spell does something in a fight: any effect but a conjuring (nothing a fight plays). */
-const fights = (spell: SpellDef): boolean => spell.effects.some((e) => e.kind !== 'conjure' && e.kind !== 'conjureItem');
+/** Whether a spell does something in a fight: any effect but a conjuring (nothing a fight plays); a rez cast out of combat only (a priest's Resurrection) is none. */
+const fights = (spell: SpellDef): boolean => !(spell.peaceful && isRez(spell)) && spell.effects.some((e) => e.kind !== 'conjure' && e.kind !== 'conjureItem');
 
 /** A line's first-rank spell (the effects of a line don't change with its ranks), or null when the class lacks the line (a racial active is a line too: content.racialLines). */
 function firstOf(content: Content, cls: ClassId, line: string): SpellDef | null {
@@ -221,10 +222,17 @@ export const UTILITIES: Record<UtilityKind, Utility> = {
     },
     text: 'quand la mana manque pour le prochain combat et que le sort est prêt',
   },
+  rez: {
+    // shortcut: the zone's fallen phase plays the rez (CONFIG.zone.death.rezCastMs, no mana), not this turn; when it reads the spell's own cast and mana (the rule of #16), it plays from here.
+    holds: () => false,
+    holdMs: () => 0,
+    apply() {},
+    text: 'après un combat, sur un membre du groupe tombé',
+  },
 };
 
 /** The order the utilities are tried in: the ones that give mana back first, then the conjuring that spends it. */
-const ORDER: readonly UtilityKind[] = ['lifeTap', 'evocation', 'conjure', 'conjureItem'];
+const ORDER: readonly UtilityKind[] = ['lifeTap', 'evocation', 'conjure', 'conjureItem', 'rez'];
 
 /** A utility the hero can play now. */
 export interface UtilityPick {

@@ -311,6 +311,8 @@ export interface SpellDef {
   stancesNot?: number;
   /** Castable out of any form although it has `stances` (SPELL_ATTR_EX2_ALLOW_WHILE_NOT_SHAPESHIFTED, AttributesEx2 0x80000). */
   unshifted?: true;
+  /** Cast out of combat only (SPELL_ATTR_NOT_IN_COMBAT_ONLY_PEACEFUL, Attributes 0x10000000; read on class spells alone): such a rez stays off the bar (sim/uses.ts). */
+  peaceful?: true;
   /** The spells the core casts on the caster before the effects play (Spell.cpp AddPrecastSpell): Forbearance 25771 after Blessing of Protection, a spell whose Mechanic is 25 (invulnerability). */
   precast?: number[];
   effects: SpellEffectDef[];

@@ -1002,6 +1002,8 @@ export class SpellParser {
     const stancesNot = this.n(r, 'StancesNot');
     if (stancesNot > 0) def.stancesNot = stancesNot;
     if ((this.n(r, 'AttributesEx2') & 0x80000) !== 0) def.unshifted = true;
+    // Attributes 0x10000000, SPELL_ATTR_NOT_IN_COMBAT_ONLY_PEACEFUL: cast out of combat only (a class's Resurrection, Redemption, Ancestral Spirit).
+    if (opts.strict && (attrs & 0x10000000) !== 0) def.peaceful = true;
     if ((attrs & 0x4) !== 0 || (attrs & 0x400) !== 0) def.onNextSwing = true;
     if ([1, 2, 3, 4, 5, 6, 7, 8].some((k) => this.n(r, `Reagent${k}`) > 0)) def.reagents = true;
     const bonus = this.bonusRows.get(first) ?? this.bonusRows.get(id);
