@@ -29,6 +29,19 @@ export function gitOk(args: readonly string[], cwd?: string): boolean {
   return spawnSync('git', args, { cwd, stdio: 'ignore' }).status === 0;
 }
 
+/**
+ * Where a branch's own changes start: its merge-base with the feature, or with `upstream` when the branch was caught up with a newer
+ * main than its feature holds (a pipeline build rerun after main moved, #613), so main's new commits are not scoped as the branch's.
+ * A feature ahead of main, or sides that diverged, keep the feature's merge-base.
+ */
+export function scopeBase(feature: string, branch: string, cwd: string, upstream = 'refs/remotes/origin/main'): string {
+  const own = git(['merge-base', feature, branch], cwd);
+  if (!gitOk(['rev-parse', '--verify', '--quiet', upstream], cwd)) return own;
+  const up = spawnSync('git', ['merge-base', upstream, branch], { cwd, encoding: 'utf8' });
+  const upBase = up.status === 0 ? up.stdout.trim() : '';
+  return upBase && upBase !== own && gitOk(['merge-base', '--is-ancestor', own, upBase], cwd) ? upBase : own;
+}
+
 export interface RunOptions {
   cwd?: string;
   env?: Record<string, string | undefined>;

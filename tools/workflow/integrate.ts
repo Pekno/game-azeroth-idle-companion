@@ -3,7 +3,7 @@ import { isAbsolute, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 import { baseCommits } from './compare.ts';
 import { runGate } from './gate-run.ts';
-import { ancestorsFor, changelogTop, conflicted, fetchAssets, git, gitOk, isClean, isLink, mainBeforeNotes, mainCheckout, npm, ownCodeChanged, rebaseInProgress, run, sameText, secs, upperDrive, worktreeOf } from './lib.ts';
+import { ancestorsFor, changelogTop, conflicted, fetchAssets, git, gitOk, isClean, isLink, mainBeforeNotes, mainCheckout, npm, ownCodeChanged, rebaseInProgress, run, sameText, scopeBase, secs, upperDrive, worktreeOf } from './lib.ts';
 import { planFor, planLines } from './scope.ts';
 
 /*
@@ -84,10 +84,10 @@ function baseRunLines(checkout: string, blocks: readonly string[]): string[] {
   }
 }
 
-/** The changed paths of the branch against the feature (a rebase doesn't change them). */
+/** The changed paths of the branch against the feature (a rebase doesn't change them), main's newer commits left out (#613). */
 function changedPaths(): string[] {
   if (fakePaths) return fakePaths;
-  return git(['diff', '--name-only', `${feature}...${branch}`], main).split(/\r?\n/).filter(Boolean);
+  return git(['diff', '--name-only', scopeBase(feature, branch, main), branch], main).split(/\r?\n/).filter(Boolean);
 }
 
 if (planOnly) {
