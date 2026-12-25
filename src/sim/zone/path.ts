@@ -1,4 +1,4 @@
-import type { WalkGrid } from '../../content/types.ts';
+import type { TransportDef, WalkGrid } from '../../content/types.ts';
 import { bit, STEP_DIRS, WALK_CELL } from '../../content/walk-grids.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
@@ -695,9 +695,75 @@ function routeBase(g: Game, from: Pt, to: Pt, zone: string, ghost: boolean, dry:
   return { pts, segs, yd: landYd + waterYd, landYd, waterYd, rideMs };
 }
 
+/** Two routes end to end (the second starts where the first stops): one polyline, its stretches and yards summed. */
+function joinRoutes(a: Route, b: Route): Route {
+  return { pts: [...a.pts, ...b.pts.slice(1)], segs: [...a.segs, ...b.segs], yd: a.yd + b.yd, landYd: a.landYd + b.landYd, waterYd: a.waterYd + b.waterYd, rideMs: a.rideMs + b.rideMs };
+}
+
+/** Where a place in the water swims to (#405): the nearest dry node of its cell, whatever the side; null when its own node is not a swum cell. */
+function shoreOf(grid: WalkGrid, pt: Pt, layer: number | undefined): { at: Pt; layer: number } | null {
+  const N = grid.rows * grid.cols;
+  const node = nodeAt(grid, pt, layer);
+  if (node === null || node >= N || !bit(grid.water, node)) return null;
+  const dry = nearestDry(grid, Math.floor(node / grid.cols), node % grid.cols);
+  return dry === null ? null : { at: centre(grid, dry), layer: Math.floor(dry / N) };
+}
+
+/** The route that boards `t` at its dock `end`: `walkA` to the pier, the wait for the boat at the game time he reaches it and the crossing as one `ride` stretch, then `walkB` from the other pier. */
+function ferryRoute(g: Game, t: TransportDef, end: 0 | 1, walkA: Route, walkB: Route, k: number): Route {
+  const atPier = g.time + routeMs(walkA, k);
+  const wait = boardWaitMs(t, end, atPier);
+  const ds = dockState(t, end, atPier);
+  const ms = wait + t.rideMs[end];
+  const seg: RouteSeg = { kind: 'ride', yd: dist(walkA.pts[walkA.pts.length - 1], walkB.pts[0]), ms, boat: { kind: t.kind, dock: t.docks[1 - end].name, from: t.docks[end].name, transport: t.id, wait, dockAt: ds.docked ? 0 : ds.toArriveMs } };
+  return {
+    pts: [...walkA.pts, ...walkB.pts],
+    segs: [...walkA.segs, seg, ...walkB.segs],
+    yd: walkA.yd + walkB.yd,
+    landYd: walkA.landYd + walkB.landYd,
+    waterYd: walkA.waterYd + walkB.waterYd,
+    rideMs: walkA.rideMs + walkB.rideMs + ms,
+  };
+}
+
 /**
- * The way from one place of a zone to another (issue #24): the grid's own way (`routeBase`, above) or, in a zone a same-zone ferry of the hero's side crosses (Feralas'
- * Feathermoon ferry, `ferriesIn`), the way that boards it when that is quicker at the hero's own pace (`roadK`, the walk's): the dry walk to the pier of one end (`boardingPoint`: a boat is boarded from its
+ * The quickest way across a ferry's water that the hero must take (#405, the owner: « Alliance: ferry only »): a walk whose start is in the dry pocket of one pier and its end in the other pier's (two different pockets,
+ * `dryPocketAt`) boards the boat, whatever the swim would cost. A start in the water first swims to the nearest dry cell, whatever the side; the walk from the landing pier is dry unless the target stands in
+ * water. Null when the walk crosses no ferry's water, or no such way can be built (no pier, no walk to it).
+ */
+function forcedFerry(g: Game, ferries: readonly TransportDef[], from: Pt, to: Pt, zone: string, k: number, layers?: [from?: number, to?: number]): Route | null {
+  const grid = g.content.walkGrids![zone];
+  const fromPocket = dryPocketAt(g, zone, from, layers?.[0]);
+  const toPocket = dryPocketAt(g, zone, to, layers?.[1]);
+  let best: Route | null = null;
+  for (const t of ferries) {
+    for (const end of [0, 1] as const) {
+      const a = boardingPoint(g, t, end);
+      const b = boardingPoint(g, t, (1 - end) as 0 | 1);
+      if (!a || !b) continue;
+      const near = dryPocketAt(g, zone, a.at, a.layer);
+      const far = dryPocketAt(g, zone, b.at, b.layer);
+      if (near === far || fromPocket !== near || toPocket !== far) continue;
+      const shore = shoreOf(grid, from, layers?.[0]);
+      const swim = shore && routeBase(g, from, shore.at, zone, false, false, [layers?.[0], shore.layer]);
+      const toPier = routeBase(g, shore ? shore.at : from, a.at, zone, false, true, [shore ? shore.layer : layers?.[0], a.layer]);
+      if (!toPier || (shore && !swim)) continue;
+      const walkA = swim ? joinRoutes(swim, toPier) : toPier;
+      // (A target in the water has no dry way: not searched, a failed search walks the whole grid.)
+      const walkB =
+        (shoreOf(grid, to, layers?.[1]) ? null : routeBase(g, b.at, to, zone, false, true, [b.layer, layers?.[1]])) ?? routeBase(g, b.at, to, zone, false, false, [b.layer, layers?.[1]]);
+      if (!walkB) continue;
+      const out = ferryRoute(g, t, end, walkA, walkB, k);
+      if (!best || routeMs(out, k) < routeMs(best, k)) best = out;
+    }
+  }
+  return best;
+}
+
+/**
+ * The way from one place of a zone to another (issue #24): the grid's own way (`routeBase`, above) or, in a zone a same-zone ferry of the hero's side crosses (Feralas' Feathermoon ferry, `ferriesIn`), a way that
+ * boards it. **A walk from one pier's dry land to the other's always takes the boat** (#405, the owner: « Alliance: ferry only »: `forcedFerry`), even when the swim is quicker; when no such way can be built,
+ * it is the rule of every other walk. Any other walk boards it only when that is quicker at the hero's own pace (`roadK`, the walk's): the dry walk to the pier of one end (`boardingPoint`: a boat is boarded from its
  * pier, never from the water, the owner, 2026-12-09), the crossing as one `ride` stretch of the transport's `rideMs` (and the real wait for it, `boardWaitMs`, at the game time the hero reaches the pier: the stretch's `ms` is the wait and the crossing), and the walk from the
  * other pier (the quicker swim kept). A ghost and a `dry` route never take it. A function of the cells, the hero's pace and the clock (the base routes it is made of are cached by cells; the ferry's pieces are put together each call).
  */
@@ -708,35 +774,22 @@ export function routeBetween(g: Game, from: Pt, to: Pt, zone: string = g.player.
   if (!ferries.length) return base;
   // The hero's own pace for this walk (a mount, a road spell), as the walk itself will be made: the choice is made at that speed, and the wait at the pier is the one the clock gives when he gets there.
   const k = roadK(g);
-  const baseMs = routeMs(base, k);
+  const forced = forcedFerry(g, ferries, from, to, zone, k, layers);
+  if (forced) return forced;
   let best: Route = base;
-  let bestMs = baseMs;
+  let bestMs = routeMs(base, k);
   for (const t of ferries) {
     for (const end of [0, 1] as const) {
       const a = boardingPoint(g, t, end);
       const b = boardingPoint(g, t, (1 - end) as 0 | 1);
       if (!a || !b) continue;
-      const ride = t.rideMs[end];
       // The cheapest it could be, the straight lines at his pace and no wait: a ferry that cannot beat the walk even so is not searched.
-      if (((dist(from, a.at) + dist(b.at, to)) / (RUN * k)) * 1000 + ride >= bestMs) continue;
+      if (((dist(from, a.at) + dist(b.at, to)) / (RUN * k)) * 1000 + t.rideMs[end] >= bestMs) continue;
       const walkA = routeBase(g, from, a.at, zone, false, true, [layers?.[0], a.layer]);
       if (!walkA) continue;
       const walkB = routeBase(g, b.at, to, zone, false, false, [b.layer, layers?.[1]]);
       if (!walkB) continue;
-      const atPier = g.time + routeMs(walkA, k);
-      const wait = boardWaitMs(t, end, atPier);
-      const ds = dockState(t, end, atPier);
-      const ms = wait + ride;
-      const seg: RouteSeg = { kind: 'ride', yd: dist(walkA.pts[walkA.pts.length - 1], walkB.pts[0]), ms, boat: { kind: t.kind, dock: t.docks[1 - end].name, from: t.docks[end].name, transport: t.id, wait, dockAt: ds.docked ? 0 : ds.toArriveMs } };
-      const segs = [...walkA.segs, seg, ...walkB.segs];
-      const out: Route = {
-        pts: [...walkA.pts, ...walkB.pts],
-        segs,
-        yd: walkA.landYd + walkA.waterYd + walkB.landYd + walkB.waterYd,
-        landYd: walkA.landYd + walkB.landYd,
-        waterYd: walkA.waterYd + walkB.waterYd,
-        rideMs: walkA.rideMs + walkB.rideMs + ms,
-      };
+      const out = ferryRoute(g, t, end, walkA, walkB, k);
       const total = routeMs(out, k);
       if (total < bestMs) [best, bestMs] = [out, total];
     }
