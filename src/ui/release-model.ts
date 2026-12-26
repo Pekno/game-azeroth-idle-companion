@@ -24,11 +24,12 @@ export function releaseView(m: ReturnType<typeof mourning>, recap: boolean): Rel
   if (!m) return null;
   const D = CONFIG.zone.death;
   if (m.kind === 'rez') {
-    const left = Math.max(0, D.rezCastMs - m.t);
+    // While the rezzer drinks, the cast has not started: an empty bar and no countdown.
+    const left = Math.max(0, m.castMs - m.t);
     return {
       title: 'Tu es mort',
-      line: `${m.who} te ressuscite… ${Math.ceil(left / 1000)} s`,
-      pct: Math.min(100, Math.max(0, (m.t / D.rezCastMs) * 100)),
+      line: m.drinking ? `${m.who} boit avant de te ressusciter…` : `${m.who} te ressuscite… ${Math.ceil(left / 1000)} s`,
+      pct: m.drinking ? 0 : Math.min(100, Math.max(0, (m.t / m.castMs) * 100)),
       canRecap: recap,
       kind: 'rez',
     };
