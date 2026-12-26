@@ -70,6 +70,19 @@ describe('the uses of a line', () => {
     expect(onBar(CONTENT, 'Démoniste', 'Life Tap')).toBe(true);
   });
 
+  it('the out-of-combat rezzes are the class’s lines at Classic’s levels, never on the bar; Rebirth stays a fight line', () => {
+    for (const [cls, line, level] of [['Prêtre', 'Resurrection', 10], ['Paladin', 'Redemption', 12], ['Chaman', 'Ancestral Spirit', 12]] as const) {
+      const first = rankOf(cls, line, 1);
+      expect(first.spellLevel, `${cls} ${line}`).toBe(level);
+      expect(first.peaceful).toBe(true);
+      expect(first.effects).toEqual([expect.objectContaining({ kind: 'resurrect' })]);
+      expect(onBar(CONTENT, cls, line)).toBe(false);
+      expect([...usesOf(CONTENT, cls, line)]).toEqual(['utility']);
+      expect(utilityOf(first)).toBe('rez');
+    }
+    expect(onBar(CONTENT, 'Druide', 'Rebirth')).toBe(true);
+  });
+
   it('every line of every class has a use, and the utilities read from the effects', () => {
     for (const cls of Object.keys(CONTENT.classSpells)) {
       for (const l of CONTENT.classSpells[cls].lines) expect(usesOf(CONTENT, cls, l.line).size, `${cls} ${l.line}`).toBeGreaterThan(0);
