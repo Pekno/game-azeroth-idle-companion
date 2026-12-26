@@ -41,6 +41,11 @@ export function rezSpellOf(g: Game, m: Mate): SpellDef | null {
   return m.me ? knownSpell(g, line) : highestKnown(g.content, cls, line, null, m.level ?? g.player.level, mateTalents(g, m));
 }
 
+/** The spell as the chat names it: the line's `fr` of the caster's class. */
+export function rezName(g: Game, m: Mate, spell: SpellDef): string {
+  return g.content.classSpells[m.me ? g.player.cls : m.cls]?.lines.find((l) => l.line === spell.line)?.fr ?? spell.name;
+}
+
 /** What the target rises with, in percent of their own pools: the rank's fixed life and mana (at least 1 point of life, 100 mana with no pool). */
 export function riseOf(target: Unit, spell: SpellDef): { hp: number; mana: number } {
   const e = spell.effects.find((x) => x.kind === 'resurrect');

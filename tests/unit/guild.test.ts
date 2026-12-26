@@ -22,6 +22,7 @@ import { Rng } from '../../src/sim/rng.ts';
 import { createRun, recruitable, type Run } from '../../src/sim/run.ts';
 import { durOf, xpToLevel } from '../../src/sim/scale.ts';
 import { fallenMs, ghostRunMs, heroGhost, zoneGroupInit, waitLeftMs, type ZoneFight } from '../../src/sim/zone.ts';
+import { zoneRez } from '../../src/sim/zone/trip.ts';
 import { masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { isGoodTrait, type ClassId, type GuildMember, type Item, type Mate, type RecruitPolicy, type Role, type Trait } from '../../src/sim/types.ts';
 
@@ -566,8 +567,10 @@ describe('the hero’s role in the zone', () => {
  */
 describe('partial deaths in the zone', () => {
   /** A hero (a Mage unless said) with partners [role, name], at their first fight; its monster always drops coins. */
-  const fightWith = (partners: Array<[Role, string, Partial<Mate>?]>, cls: ClassId = 'Mage', race = 'gnome', seed = 21) => {
-    const g = new Game({ content: CONTENT, seed, save: trainedSave(CONTENT, { name: 'Testeur', race, cls, role: cls === 'Druide' ? 'heal' : undefined }) });
+  /** A healer partner who knows Resurrection (rank 1, from level 10). */
+  const PRIEST: Partial<Mate> = { cls: 'Prêtre', level: 12 };
+  const fightWith = (partners: Array<[Role, string, Partial<Mate>?]>, cls: ClassId = 'Mage', race = 'gnome', seed = 21, level = 1) => {
+    const g = new Game({ content: CONTENT, seed, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls, role: cls === 'Druide' ? 'heal' : undefined }), level } });
     g.settings.invitePolicy = 'none';
     for (const [role, name, over] of partners) g.group.push({ ...newMember(g, g.rng.zone, role, true), name, gender: 'm' as const, temp: true, questsLeft: 9, traits: [], ...over });
     g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
@@ -631,7 +634,7 @@ describe('partial deaths in the zone', () => {
   });
 
   it('the hero falls and the partners win: no XP, one death, the gear paid once, the pile held, then the rez and a meal', () => {
-    const { g } = fightWith([['tank', 'Bouclidur'], ['heal', 'Lumina']], 'Mage');
+    const { g } = fightWith([['tank', 'Bouclidur'], ['heal', 'Lumina', PRIEST]], 'Mage');
     reset(g);
     const me = g.group[0];
     const weapon = g.player.equipment.weapon!;
@@ -656,13 +659,14 @@ describe('partial deaths in the zone', () => {
     expect(pile.t).toBe(t);
     g.dispatch({ type: 'lootAll' });
     expect(g.loot).toBe(pile);
-    // The cast over, the hero stands at rezAt and the pile opens.
+    // The cast over, the hero stands with the rank's amounts and the pile opens.
+    const { rise } = zoneRez(g)!;
     play(g, () => g.zone.phase !== 'fallen');
     expect(g.zone.phase).toBe('loot');
     expect(g.loot).toBe(pile);
     expect(pile.held).toBe(false);
-    expect(me.hp).toBe(CONFIG.zone.death.rezAt);
-    expect(me.mana).toBe(CONFIG.zone.death.rezAt);
+    expect(me.hp).toBe(rise.hp);
+    expect(me.mana).toBe(rise.mana);
     // Then a meal, whoever is low.
     g.dispatch({ type: 'lootAll' });
     // (A cast out of a fight, a posture or a utility, may come first: the rest is decided again when it ends.)
@@ -824,28 +828,48 @@ describe('partial deaths in the zone', () => {
   });
 
   it('a fallen partner is resurrected by the healing hero; a woman falls as « morte »', () => {
-    const { g } = fightWith([['tank', 'Bouclidur'], ['dps', 'Flèchevive', { gender: 'f' }]], 'Druide', 'elfe-de-la-nuit');
+    const { g } = fightWith([['tank', 'Bouclidur', { cls: 'Guerrier' }], ['dps', 'Flèchevive', { gender: 'f' }]], 'Druide', 'elfe-de-la-nuit', 21, 20);
     reset(g);
     const dps = g.group[2];
-    fell(g, dps);
-    play(g, () => g.zone.phase === 'fallen');
+    // (At level 20 the monsters would die before the blow: they outlast it, then die at the next. Nobody breaks off, #573.)
+    outlast(g.zone.fight!);
+    noRetreat();
+    // (At level 20 the hero's heals would save her: she is left a hair from death until a blow lands.)
+    play(g, () => {
+      if (dps.hp > 0) fell(g, dps);
+      return dps.hp <= 0;
+    });
+    // (No mana for the hero's Rebirth in the fight. A reinforcement may join: whatever foe stands is left a hair from death.)
+    play(g, () => {
+      const me = g.zone.fight?.combat.units.get('hero');
+      if (me) me.mana = 0;
+      for (const u of g.zone.fight?.combat.foes ?? []) u.hp = Math.min(u.hp, 1);
+      return g.zone.phase === 'fallen';
+    });
     expect(said(/^Flèchevive est morte\.$/)).toHaveLength(1);
     expect(said(/^Tu ressuscites Flèchevive\.$/)).toHaveLength(1);
     expect(heroGhost(g)).toBe(false);
-    expect(fallenMs(g)).toBe(CONFIG.zone.death.rezCastMs);
+    expect(fallenMs(g)).toBe(CONFIG.zone.death.rebirthCastMs);
+    // (A full pool: the cast waits for no drink.)
+    g.group[0].mana = 100;
+    const { rise } = zoneRez(g)!;
     play(g, () => g.zone.phase !== 'fallen');
-    expect(dps.hp).toBe(CONFIG.zone.death.rezAt);
+    expect(dps.hp).toBe(rise.hp);
   });
 
   it('a healing hero raises two fallen partners one cast at a time, the pile held until the last stands', () => {
-    const { g } = fightWith([['tank', 'Bouclidur'], ['dps', 'Flèchevive']], 'Druide', 'elfe-de-la-nuit');
+    const { g } = fightWith([['tank', 'Bouclidur'], ['dps', 'Flèchevive']], 'Druide', 'elfe-de-la-nuit', 21, 20);
     reset(g);
     const [, a, b] = g.group;
-    const cast = CONFIG.zone.death.rezCastMs;
+    const cast = CONFIG.zone.death.rebirthCastMs;
     const tick = CONFIG.tickMs;
     fell(g, a);
     fell(g, b);
     play(g, () => g.zone.phase === 'fallen');
+    // (A pool for two casts: no drink between them.)
+    g.group[0].mana = 100;
+    const { rise, costPct } = zoneRez(g)!;
+    expect(2 * costPct).toBeLessThan(100);
     // (The tank may fall first or second: the group's order is the order of the bodies.)
     expect(a.hp).toBe(0);
     expect(b.hp).toBe(0);
@@ -864,7 +888,7 @@ describe('partial deaths in the zone', () => {
       expect(g.zone.fight).toBe(fight);
     }
     expect(Math.abs(ticks * tick - cast)).toBeLessThanOrEqual(2 * tick);
-    expect(a.hp).toBe(CONFIG.zone.death.rezAt);
+    expect(a.hp).toBe(rise.hp);
     expect(b.hp).toBe(0);
     expect(g.zone.phase).toBe('fallen');
     expect(g.zone.rezzed).toBeFalsy();
@@ -884,7 +908,7 @@ describe('partial deaths in the zone', () => {
   });
 
   it('a living healer partner raises the fallen hero first, after one cast', () => {
-    const { g, f } = fightWith([['heal', 'Soigneur'], ['dps', 'Flèchevive']]);
+    const { g, f } = fightWith([['heal', 'Soigneur', PRIEST], ['dps', 'Flèchevive']]);
     outlast(f);
     reset(g);
     const [me, , dps] = g.group;
@@ -895,13 +919,15 @@ describe('partial deaths in the zone', () => {
     for (const u of f.combat.foes) u.hp = 1;
     play(g, () => g.zone.phase === 'fallen');
     expect(heroGhost(g)).toBe(false);
+    g.group[1].mana = 100;
+    const { rise, ms } = zoneRez(g)!;
     let ticks = 0;
     while (me.hp <= 0) {
       g.step();
       ticks++;
     }
-    expect(Math.abs(ticks * CONFIG.tickMs - CONFIG.zone.death.rezCastMs)).toBeLessThanOrEqual(2 * CONFIG.tickMs);
-    expect(me.hp).toBe(CONFIG.zone.death.rezAt);
+    expect(Math.abs(ticks * CONFIG.tickMs - ms)).toBeLessThanOrEqual(2 * CONFIG.tickMs);
+    expect(me.hp).toBe(rise.hp);
     expect(dps.hp).toBe(0);
   });
 

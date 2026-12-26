@@ -15,14 +15,16 @@ import { dressCommission, wearWaiting } from '../player.ts';
 import { anyBelow, petFull, petHeal, petsFull, petsSet, queueMateCast } from '../pet.ts';
 import { approachK } from '../posture.ts';
 import { rareUp } from '../rares.ts';
-import { mateBite, mealBite, noMeal } from '../road.ts';
+import { eatSupplies, mateBite, mateEats, mealBite, noMeal } from '../road.ts';
+import { rezName } from '../rez.ts';
 import { stepWaitMs, roadK } from '../mount.ts';
 import type { MealKind } from '../types.ts';
 import type { ZonePhase, ZoneState, ZoneTask } from './types.ts';
 import { nextLine, deliverOnly, objectiveText, giveUp, putOffTask } from './quests.ts';
 import { endOuting, finishObjective, hubStart, logExpire, logWork } from './log.ts';
 import { ensureLeg, finishLeg, heroAt, realWalks, tallyTime, vendorStop } from './walk.ts';
-import { homeMs, ghostRunMs, rezBody, rezzer, fallenMs } from './trip.ts';
+import type { Mate } from '../types.ts';
+import { homeMs, ghostRunMs, rezzer, fallenMs, zoneRez, forgetRez, type ZoneRez } from './trip.ts';
 import { questTargets, skullFoe, skullBlock } from './mobs.ts';
 import { xpTotal } from './summary.ts';
 import { newOuting, zoneGroupInit } from './track.ts';
@@ -286,6 +288,36 @@ function standsStill(phase: ZonePhase, shopping: boolean): boolean {
   return shopping || phase === 'loot' || phase === 'event' || phase === 'cast' || phase === 'inn' || phase === 'travel' || phase === 'fallen';
 }
 
+/** The rezzer whose drink is under way (and said): not saved, a reload drinks again. */
+const drinkers = new WeakMap<Game, Mate>();
+
+/**
+ * A rezzer short of mana sits and drinks before the cast (#618), `s` seconds of it: one drink from their bag (a partner: from their own stock),
+ * then the natural rest, which alone always gets them there.
+ */
+function rezDrink(g: Game, rez: ZoneRez, s: number): void {
+  const z = g.zone;
+  const { by } = rez;
+  if (drinkers.get(g) !== by) {
+    drinkers.set(g, by);
+    // (A drink with something left to give is finished before another is opened.)
+    if (by.me) {
+      if (z.meal.drink.left <= 0) z.meal = eatSupplies(g, { food: false, drink: true }, { food: by.hp, drink: by.mana }).meal;
+    } else if (!by.meal || by.meal.drink.left <= 0) mateEats(g, by, 101);
+    const name = rezName(g, by, rez.spell);
+    g.say(by.me ? `Tu bois avant de lancer ${name}.` : `${by.name} boit avant de lancer ${name}.`, 'faint');
+  }
+  if (by.me) {
+    const perk = restK(g);
+    by.mana = Math.min(100, by.mana + mealBite(z.meal, 'drink', perk, s) + s * Z.rest.natural * perk);
+  } else {
+    const bite = mateBite(g, by, s);
+    by.hp = Math.min(100, by.hp + bite.hp);
+    by.mana = Math.min(100, by.mana + bite.mana);
+  }
+  g.touch('party');
+}
+
 export function zoneStep(g: Game, dt: number): void {
   const z = g.zone;
   // The armor upgrades that came in during a fight are worn once it is over (player.ts wearWaiting).
@@ -293,6 +325,10 @@ export function zoneStep(g: Game, dt: number): void {
   dressCommission(g);
   const P = Z.pace;
   tallyTime(g, dt);
+  if (z.phase !== 'fallen') {
+    forgetRez(g);
+    drinkers.delete(g);
+  }
   // An open « Sur la route » moment holds the walk and the timers (moments.ts), not the regeneration: the pause is for the player (#571).
   if (z.moment) {
     walkRegen(g, dt);
@@ -467,26 +503,47 @@ export function zoneStep(g: Game, dt: number): void {
     case 'inn':
       if (!shopping) innStep(g, dt);
       break;
-    case 'fallen':
+    case 'fallen': {
       // The healer left mid-wait: nobody raises the hero any more, and they get the release's popup.
       if (g.group[0].hp <= 0 && !z.released && !rezzer(g)) {
         startMourn(g);
         z.t = Z.death.lieMs; // the hero already lay dead: the popup opens at once with the full countdown
         break;
       }
+      const rez = zoneRez(g);
+      if (rez && rez.by.mana < rez.costPct) {
+        // The cast waits for the mana.
+        z.t = 0;
+        rezDrink(g, rez, dt / 1000);
+        break;
+      }
+      // (The cast's first tick.)
+      if (rez && z.t <= dt) {
+        const what = `${rezName(g, rez.by, rez.spell)} sur ${rez.body.me ? 'toi' : rez.body.name} (${Math.round(rez.ms / 1000)} s)`;
+        g.say(rez.by.me ? `Tu lances ${what}.` : `${rez.by.name} lance ${what}.`, 'faint');
+      }
       if (z.t > fallenMs(g)) {
-        // A rezzer raises one body a cast; the next cast starts while someone still lies. Without one, the ghost run raises every dead
-        // (an invitation accepted meanwhile adds a mate at full life). A won fight is no wipe: groupFell waits for the group's fall.
-        const body = rezBody(g);
-        for (const m of body ? [body] : g.group.filter((m) => m.hp <= 0)) {
-          m.hp = Z.death.rezAt;
-          m.mana = Z.death.rezAt;
+        // A rezzer raises one body a cast, paid as it lands; the next cast starts while someone still lies. Without one, the ghost run raises
+        // every dead (an invitation accepted meanwhile adds a mate at full life). A won fight is no wipe: groupFell waits for the group's fall.
+        if (rez) {
+          rez.by.mana = Math.max(0, rez.by.mana - rez.costPct);
+          rez.body.hp = rez.rise.hp;
+          rez.body.mana = rez.rise.mana;
+          g.say(rez.body.me ? 'Tu te relèves.' : `${rez.body.name} se relève.`, 'faint');
+          drinkers.delete(g);
+        } else {
+          for (const m of g.group.filter((m) => m.hp <= 0)) {
+            m.hp = Z.death.rezAt;
+            m.mana = Z.death.rezAt;
+          }
         }
         g.touch('party');
-        if (body && g.group.some((m) => m.hp <= 0)) {
+        if (rez && g.group.some((m) => m.hp <= 0)) {
           z.t = 0;
           break;
         }
+        z.meal = noMeal();
+        for (const m of g.group) delete m.meal;
         z.rezzed = true;
         z.released = false;
         // The pile waits no more: the loot window opens (or the step goes on without one).
@@ -498,6 +555,7 @@ export function zoneStep(g: Game, dt: number): void {
         } else lootDone(g);
       }
       break;
+    }
     case 'mourn':
       if (z.t >= Z.death.lieMs + Z.death.releaseMs) releaseSpirit(g);
       break;
