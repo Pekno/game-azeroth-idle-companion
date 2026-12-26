@@ -254,6 +254,12 @@ The sides' pace (#399): #393 measured a guild of 20 over 8 seeds a side. JcJ gui
 - **`flight.discoverYd` 60** (#494/#500, 2026-12-18, `config/zone.ts`; it was 120): a flight master is learned only when a walk passes within 60 yards of him, never on landing in his zone. Not tuned for pace: the owner's rule (« only passing in the town »), Classic teaching a master on talking to him. Taxis are known later, so trips and zone changes walk farther early; the `climb` and `routes` blocks record it as information, not a lever.
 
 **The route's levers (#499, `CONFIG.zone.route`).** `assistYd` 10: CMaNGOS's `CreatureFamilyAssistanceRadius`, how far a monster's call for help carries unless its template says (`MobDef.call`); it is answered by the up points within it of the same faction that answer calls and attack the hero on sight (`MobDef.faction`, `assist`, `aggro`, the import of 2026-12-20: Classic's rule, no lever). The dump's `creature_linking` is not read. `avoid` (200 a cell, 200 a level above him): the cost a path pays to cross the aggro range (`aggroYd`: Classic's, a yard less for each level the monster is below him, 5 yards at least) of every monster that attacks the hero on sight, heavier where it out-levels him (#514, the owner, 2026-12-21: « skirt every camp »; the monsters at or under his level were skipped before): a project lever, not Classic's, tuned only from the measured deaths, never to reach a pace. `plan.skullLevels` 10: the owner's number, a way past a skull is refused by the planner. `trackYd` 392: the minimap's own window for nodes met on the walk. No XP multiplier, ever.
+## The rez after a won fight (`config/zone.ts` `death`, issue #618)
+
+- The cast, the mana and what the body rises with are the spell's own, from the world: nothing here tunes them.
+- `rebirthCastMs` 10,000: the one number of the project. The druid raising out of combat is the owner's departure (`docs/design/decisions/combat.md`), so Rebirth takes a Resurrection's cast there in place of its 2 s, with no battle rez cooldown.
+- `rezAt` 50 (percent of life and mana) is now the ghost run's and the wipes' value only.
+
 ## The retreat (`config/zone.ts` `retreat`, issue #573)
 
 - `life` 0.25 and `cost` 1.5: the spec's thresholds (under a quarter of his life with the fight lost; a fight priced at over 1.5 times his pool at any life).

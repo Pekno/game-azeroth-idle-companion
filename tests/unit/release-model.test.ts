@@ -19,13 +19,23 @@ describe('releaseView', () => {
     expect(w.canRecap).toBe(true);
     expect(w.pct).toBeGreaterThan(0);
   });
-  it('rounds a cast\'s seconds up', () => {
-    expect(releaseView({ kind: 'rez', who: 'Anna', t: D.rezCastMs - 1500, castMs: D.rezCastMs }, true)!.line).toBe('Anna te ressuscite… 2 s');
+  it('rounds a cast\'s seconds up, over the spell\'s own cast time', () => {
+    for (const castMs of [10_000, 8_000]) {
+      expect(releaseView({ kind: 'rez', who: 'Anna', t: castMs - 1500, castMs, drinking: false }, true)!.line).toBe('Anna te ressuscite… 2 s');
+    }
   });
-  it('shows the healer\'s cast in a rez', () => {
-    const v = releaseView({ kind: 'rez', who: 'Anna', t: D.rezCastMs / 2, castMs: D.rezCastMs }, true)!;
-    expect(v.line).toBe(`Anna te ressuscite… ${Math.ceil(D.rezCastMs / 2000)} s`);
-    expect(v.pct).toBe(50);
+  it('shows the healer\'s cast in a rez, the bar filling over it', () => {
+    for (const castMs of [10_000, 8_000]) {
+      const v = releaseView({ kind: 'rez', who: 'Anna', t: castMs / 2, castMs, drinking: false }, true)!;
+      expect(v.line).toBe(`Anna te ressuscite… ${castMs / 2000} s`);
+      expect(v.pct).toBe(50);
+      expect(v.kind).toBe('rez');
+    }
+  });
+  it('says the rezzer drinks first, with an empty bar', () => {
+    const v = releaseView({ kind: 'rez', who: 'Aelwyn', t: 4_000, castMs: 10_000, drinking: true }, true)!;
+    expect(v.line).toBe('Aelwyn boit avant de te ressusciter…');
+    expect(v.pct).toBe(0);
     expect(v.kind).toBe('rez');
   });
 });

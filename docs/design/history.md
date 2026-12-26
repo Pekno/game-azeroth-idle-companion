@@ -174,7 +174,7 @@ Open decisions have a GitHub issue on `Pekno/game-azeroth-idle-companion` (label
 - **Quests left at import**: the capitals', battlegrounds' and instances' quests, and 383 quests that cannot be finished in their zone; issues #39 and #40.
 - **Names are hard-coded text**: items keep their name, with the id stored but no id → name indirection (`CLAUDE.md` still lists it as the next step); the dump has no French locale, so quests, items and food stay English (issue #17).
 - **The classic-db `Updates/` are not applied** (the dump is a Full_DB snapshot).
-- **The druid resurrects out of combat like other healers**, while Classic's druid has only Rebirth (issue #20); a resurrection costs no mana.
+- **The druid resurrects out of combat like other healers**, while Classic's druid has only Rebirth (issue #20). Pets and demons are revived free after a fight (#618).
 - **The balance climb's heroes know their spells for free** (`tools/balance/lib.ts`: `spells: null`), so the 11–30 spending on spells is invisible to the `climb` block (see balance.md).
 - **No run timeline**: the event stream and replay exist, but the offline catch-up gives a summary, not an accelerated replay.
 - **Offline cap is per return, not per day**: coming back every 8 h catches up everything; the pending invitation is declined.

@@ -1,11 +1,15 @@
+import { buildParty, heroUnitOf } from '../combat-party.ts';
+import type { Unit } from '../combat/types.ts';
 import { CONFIG } from '../config.ts';
 import type { InnLeg } from '../events.ts';
 import type { Game } from '../game.ts';
 import { mountK, travelMsOf, walkBackMs } from '../mount.ts';
 import { ghostSpeedK } from '../racial-world.ts';
+import { rezCastMs, rezCostPct, rezSpellOf, riseOf } from '../rez.ts';
 import { ghostFootMs, realWalks } from './walk.ts';
 import type { Mate } from '../types.ts';
 import { zoneById } from '../../content/index.ts';
+import type { SpellDef } from '../../content/types.ts';
 import { homeLeg, planZoneRoute, townStop } from './route.ts';
 import type { RouteLeg, TravelLeg, TravelRoute, TripLeg, ZoneState } from './types.ts';
 
@@ -168,19 +172,52 @@ export const ghostRunMs = (g: Game): number =>
   ghostRoadMs(g) / ghostSpeedK(g) / (realWalks(g) ? Math.max(CONFIG.zone.walk.ghostK, mountK(g)) : mountK(g));
 
 /**
- * Who resurrects the fallen out of combat: a living partner of role heal, else the hero when their style heals
- * themself (a healer by spec) and they stand. Null: the dead run back from the inn (the ghost run).
+ * Who resurrects the fallen out of combat (#618): a living member who knows their class's rez line (rez.ts), in a fixed order: the partners of
+ * role heal, then the hero, then the other partners, in the group's order. Null: the dead run back from the inn (the ghost run).
  */
 export function rezzer(g: Game): Mate | null {
+  const can = (m: Mate): boolean => m.hp > 0 && rezSpellOf(g, m) !== null;
   const me = g.group[0];
-  return g.group.find((m) => !m.me && m.role === 'heal' && m.hp > 0) ?? (me.hp > 0 && g.hero.style === 'heal' ? me : null);
+  return g.group.find((m) => !m.me && m.role === 'heal' && can(m)) ?? (can(me) ? me : null) ?? g.group.find((m) => !m.me && can(m)) ?? null;
 }
 
 /** The body the rezzer casts on: the first of the group lying dead (the hero first; pets are not in g.group). */
 export const rezBody = (g: Game): Mate | null => (rezzer(g) ? (g.group.find((m) => m.hp <= 0 && !(m.me && g.zone.released)) ?? null) : null);
 
+/** The rez cast under way in phase 'fallen': who casts what on whom, the cast's ms, its cost in percent of the caster's mana and what the body rises with. */
+export interface ZoneRez {
+  by: Mate;
+  body: Mate;
+  spell: SpellDef;
+  ms: number;
+  costPct: number;
+  rise: { hp: number; mana: number };
+}
+
+/** The cast's numbers by game, built once a cast: the render reads them every frame and a unit is dear to build. */
+const casts = new WeakMap<Game, { key: string; rez: ZoneRez }>();
+
+/** Drops the numbers kept: a later wait reads gear and talents again. */
+export const forgetRez = (g: Game): void => void casts.delete(g);
+
+/** The rez cast under way (the next one, while the rezzer drinks); null with nobody to raise or to raise them. */
+export function zoneRez(g: Game): ZoneRez | null {
+  const body = rezBody(g);
+  if (!body) return null;
+  const by = rezzer(g)!;
+  const spell = rezSpellOf(g, by)!;
+  const key = `${by.name}|${by.level ?? g.player.level}|${body.name}|${body.level ?? g.player.level}|${spell.id}`;
+  const kept = casts.get(g);
+  if (kept && kept.key === key && kept.rez.by === by && kept.rez.body === body) return kept.rez;
+  const unit = (m: Mate): Unit => (m.me ? heroUnitOf(g) : buildParty(g, null, { mates: [m], run: true }).party[0]);
+  const u = unit(by);
+  const rez: ZoneRez = { by, body, spell, ms: rezCastMs(u, spell), costPct: rezCostPct(g, by, u, spell), rise: riseOf(unit(body), spell) };
+  casts.set(g, { key, rez });
+  return rez;
+}
+
 /** How long a wait of phase 'fallen' lasts: the cast under way (one body's) with a rezzer, else the ghost run. */
-export const fallenMs = (g: Game): number => (rezBody(g) ? Z.death.rezCastMs : ghostRunMs(g));
+export const fallenMs = (g: Game): number => zoneRez(g)?.ms ?? ghostRunMs(g);
 
 /** The game time left before the group moves again (a ghost run, or every cast to come), floored at 0. */
 export function waitLeftMs(g: Game): number {
@@ -188,7 +225,10 @@ export function waitLeftMs(g: Game): number {
   let left = 0;
   if (z.phase === 'mourn') left = Z.death.lieMs + Z.death.releaseMs - z.t;
   else if (z.phase === 'dead') left = ghostRunMs(g) - z.t;
-  else if (z.phase === 'fallen') left = rezBody(g) ? Z.death.rezCastMs * g.group.filter((m) => m.hp <= 0 && !(m.me && z.released)).length - z.t : ghostRunMs(g) - z.t;
+  else if (z.phase === 'fallen') {
+    const rez = zoneRez(g);
+    left = rez ? rez.ms * g.group.filter((m) => m.hp <= 0 && !(m.me && z.released)).length - z.t : ghostRunMs(g) - z.t;
+  }
   return Math.max(0, left);
 }
 

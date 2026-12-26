@@ -29,7 +29,7 @@ import { ME, addBag, addLoot, bagPut, gainXP, mateGot, usable, dressCommission, 
 import { isHeroPet, matePostureCast, ofOwner, petHeal, petsOf, petsSet, revivePet } from './pet.ts';
 import { castCostPct, heroMate, nextUtility, UTILITIES, type UtilityPick } from './uses.ts';
 import { raidUtility } from './raid-roles.ts';
-import { stepMends } from './rest-heals.ts';
+import { downSeats, namesRezzes, raiserSpell, stepMends } from './rest-heals.ts';
 import { resistSchoolOf } from './resist-gear.ts';
 import { encounterTanks, othersOf, raidBossDown, raidClear, raidGroups, raidItem, raidMates, raidStop, resumeAt, type RaidRun } from './raid.ts';
 import { noteRaidNight } from './raid-night.ts';
@@ -166,8 +166,8 @@ export function encounterAt(r: Run, node: RouteNode): { def: Encounter; nodes: R
   return { def, nodes: nodes.includes(node) ? nodes : [node, ...nodes] };
 }
 
-/** A heal a break's healer has under way (rest-heals.ts): `ms` its cast, `amount` its expected points. */
-export type Mend = { by: Mate; to: Mate; spell: SpellDef; t: number; ms: number; amount: number };
+/** A heal, or a rez (`rez`, amount 0), a member has under way at a break (rest-heals.ts): `ms` its cast, `amount` its expected points. */
+export type Mend = { by: Mate; to: Mate; spell: SpellDef; t: number; ms: number; amount: number; rez?: true };
 
 export interface Run {
   seed: number;
@@ -236,6 +236,9 @@ export interface Run {
   cast: { pick: UtilityPick; t: number; ms: number; chain: number } | null;
   /** The heals the break's healers have under way (rest-heals.ts); each lands when its `t` reaches `ms`. */
   mends: Mend[];
+  /** The rezzers who have sat down to drink at this break, and the bodies raised at it (a ten's and a raid's one line). */
+  rezDrank: Set<Mate>;
+  risen: number;
   /** `game.combat.seq` when the break began: the arena reads the break's records from it. */
   restSeq: number;
   /** The hero found their bag empty at a break this run and lost the reputation for it (once a run: CONFIG.dungeon.unprepared). */
@@ -310,7 +313,7 @@ export function createRun(g: Game, dungeon: DungeonDef, seed: number, mates: Mat
     patience: startPatience(g), won: [], dropped: new Set(), gold: 0, xp: 0, repairs: 0, wipeRepairs: 0, chest: 0, rep0: g.player.rep,
     replacements: [], random, lastWon: 0, summary: null, ghost: null, waitDur: 0, restTo: 99.5, restBetween: false, unprepared: false,
     kickOffer: null, voting: false, kickVote: null, kickAgain: {}, recruits: {}, guildStart: guildSeats(g, mates), bossesWith: {},
-    gaveUp: false, meters: new Map(), fights: 0, fightMs: 0, cast: null, mends: [], restSeq: 0,
+    gaveUp: false, meters: new Map(), fights: 0, fightMs: 0, cast: null, mends: [], rezDrank: new Set(), risen: 0, restSeq: 0,
     incidents: [], patrolsGone: new Set(), abuses: 0, prime: null, raid, others,
     offSpec: false, blame: null, inspected: false, inspectAt: null, inspector: '',
   };
@@ -1079,19 +1082,17 @@ export function pickUp(g: Game, it: Item, count = 1, mine?: LootDrop[], others?:
 }
 
 /**
- * The fight is won with someone down: they stand again at CONFIG.dungeon.rezAt percent, a living healer resurrecting them
- * (the line says who), else they come back from the entrance; the pets are revived.
+ * The fight is won with someone down, the pets revived. With a living member who knows a rez line, the bodies lie until the
+ * break's casts raise them (rest-heals.ts); with none, they come back from the entrance at CONFIG.dungeon.rezAt percent.
  */
 function standUp(g: Game, f: RunFight): void {
   const down = [...f.units.values()].filter((m) => !m.pet && m.hp <= 0);
   revivePet(g);
   if (!down.length) return;
-  const rez = [...f.units.values()].find((m) => !m.pet && m.role === 'heal' && m.hp > 0);
+  if (raidMates(g.run!).some((m) => raiserSpell(g, m))) return;
   const you = down.some((m) => m.me);
   const others = down.filter((m) => !m.me).map((m) => m.name);
   if (g.run!.raid || g.run!.others.length) g.say(`${down.length} du ${g.run!.raid ? 'raid' : 'groupe'} se relèvent.`, 'faint');
-  else if (rez?.me) g.say(`Tu ressuscites ${andList(others)}.`, 'faint');
-  else if (rez) g.say(`${rez.name} ${you ? `te ressuscite${others.length ? `, ainsi que ${andList(others)}` : ''}` : `ressuscite ${andList(others)}`}.`, 'faint');
   else if (you) g.say(others.length ? `Tu reviens de l’entrée, avec ${andList(others)}.` : 'Tu reviens de l’entrée.', 'faint');
   else g.say(`${andList(others)} revien${others.length > 1 ? 'nent' : 't'} de l’entrée.`, 'faint');
   for (const m of down) m.hp = D.rezAt;
@@ -1469,44 +1470,21 @@ function toxicWipe(g: Game, r: Run): void {
 const restNamed = (seats: readonly Mate[]): Mate | undefined => seats.find((m) => m.role === 'heal' && !m.me) ?? seats.find((m) => m.role === 'heal');
 
 /**
- * The ghost run over and the rez cast: everyone stands at CONFIG.dungeon.rezAt, life and mana, and sits down. The hero
- * eats and drinks from their bag (road.ts eatSupplies); the healers heal the hurt before they drink (rest-heals.ts), with no drink
- * only the natural rest gives their mana back. The hearthstone setting is the road's: a group does not leave its dungeon
- * for a meal.
+ * The hero sits down: they eat and drink from their bag (road.ts eatSupplies), `lead` saying what (« Le groupe se repose »).
+ * After a wipe from the rezAt they stand at; at a break between two pulls, from where they stand and only under
+ * CONFIG.zone.rest.eatBelow, as on the road.
  */
-function startRest(g: Game, between = false): void {
+function heroSits(g: Game, between: boolean, lead: string): void {
   const r = g.run!;
   const p = g.player;
   const seats = raidMates(r);
-  if (!between) {
-    for (const m of seats) {
-      m.hp = D.rezAt;
-      // (A hero without mana has none to wait for.)
-      m.mana = m.me && !usesMana(g) ? 100 : D.rezAt;
-    }
-    for (const pet of petsOf(g)) {
-      pet.hp = D.rezAt;
-      pet.mana = D.rezAt;
-    }
-  }
   const me = seats.find((m) => m.me);
   const drinks = supplyKinds(g).includes('drink');
-  // After a wipe the hero eats from the rezAt they stand at; at a break between two pulls, from where they stand and only under
-  // CONFIG.zone.rest.eatBelow, as on the road (the others bring their own).
   const at = { food: between ? me?.hp ?? 100 : D.rezAt, drink: between ? me?.mana ?? 100 : D.rezAt };
   const hungry = !between || at.food < CONFIG.zone.rest.eatBelow;
   const thirsty = drinks && (!between || at.drink < CONFIG.zone.rest.eatBelow);
   const { meal, eaten } = eatSupplies(g, { food: hungry && p.supplies.food > 0, drink: thirsty && p.supplies.drink > 0 }, at);
   r.meal = meal;
-  // The others sit down by the same rules, from their own stock (everyone after a wipe: they stand at rezAt).
-  for (const m of seats) if (!m.me && !m.gone) mateEats(g, m, between ? CONFIG.zone.rest.eatBelow : 101);
-  r.mode = 'rest';
-  r.t = 0;
-  r.restBetween = between;
-  r.restTo = between ? D.restTo : 99.5;
-  r.mends = [];
-  r.restSeq = g.combat.seq;
-  const lead = r.raid ? 'Le raid se repose' : 'Le groupe se repose';
   g.say(eaten.length ? [`${lead} : `, ...commaSegs(eaten), '.'] : `${lead}.`, 'faint');
   const noFood = hungry && meal.food.left <= 0;
   if (noFood) {
@@ -1523,12 +1501,51 @@ function startRest(g: Game, between = false): void {
     p.rep = clamp(p.rep + loss, 0, 100);
     g.say(`[Groupe] Tu n’as pas de ${noFood ? 'nourriture' : 'boisson'} : le groupe n’aime pas qu’on vienne mal préparé (réputation ${String(loss).replace('-', '−')}).`, 'red');
   }
+  if (eaten.length) g.touch('inventory', 'save');
+}
+
+/**
+ * The break begins. After a wipe (the ghost run over, the group's rez cast) everyone stands at CONFIG.dungeon.rezAt, life and
+ * mana. Then the group sits down: the hero from their bag (heroSits), the others from their own stock, the healers healing the
+ * hurt before they drink (rest-heals.ts); with no drink only the natural rest gives their mana back. A body still lying after a
+ * won fight eats nothing until it is raised (restStep). The hearthstone setting is the road's: a group does not leave its
+ * dungeon for a meal.
+ */
+function startRest(g: Game, between = false): void {
+  const r = g.run!;
+  const seats = raidMates(r);
+  if (!between) {
+    for (const m of seats) {
+      m.hp = D.rezAt;
+      // (A hero without mana has none to wait for.)
+      m.mana = m.me && !usesMana(g) ? 100 : D.rezAt;
+    }
+    for (const pet of petsOf(g)) {
+      pet.hp = D.rezAt;
+      pet.mana = D.rezAt;
+    }
+  }
+  r.mode = 'rest';
+  r.t = 0;
+  r.restBetween = between;
+  r.restTo = between ? D.restTo : 99.5;
+  r.mends = [];
+  r.rezDrank = new Set();
+  r.risen = 0;
+  r.restSeq = g.combat.seq;
+  const lead = r.raid ? 'Le raid se repose' : 'Le groupe se repose';
+  const down = seats.some((m) => m.me && m.hp <= 0);
+  if (down) {
+    r.meal = noMeal();
+    g.say(`${lead}.`, 'faint');
+  } else heroSits(g, between, lead);
+  // The others sit down by the same rules, from their own stock (everyone after a wipe: they stand at rezAt).
+  for (const m of seats) if (!m.me && !m.gone && m.hp > 0) mateEats(g, m, between ? CONFIG.zone.rest.eatBelow : 101);
   g.emit({ type: 'rest' });
   g.touch('party', 'tracker');
-  if (eaten.length) g.touch('inventory', 'save');
   // A break between two pulls is where the hero plays their utilities (#55 point 6), as on the road.
   r.cast = null;
-  if (between) queueUtility(g, 0);
+  if (between && !down) queueUtility(g, 0);
 }
 
 /**
@@ -1554,8 +1571,9 @@ function finishUtility(g: Game): void {
 
 /**
  * The rest after a wipe: the hero recovers what they ate at its rate and the natural rest always (the racial speeds
- * both, as on the road: zone.ts), the healers' own heals (rest-heals.ts) come first;
- * the others eat from their own stock (road.ts mateBite), the pets heal (rest.perSecond) as on the road. Nobody pulls until all are full.
+ * both, as on the road: zone.ts), the rez casts and the healers' own heals (rest-heals.ts) come first;
+ * the others eat from their own stock (road.ts mateBite), the pets heal (rest.perSecond) as on the road. A body gets nothing until
+ * it is raised, and sits down to eat then. Nobody pulls until all are full.
  */
 function restStep(g: Game, dt: number): void {
   const r = g.run!;
@@ -1565,14 +1583,28 @@ function restStep(g: Game, dt: number): void {
   const fast = s * R.perSecond;
   const slow = s * R.natural * perk;
   const seats = raidMates(r);
-  // The healers' heals first (rest-heals.ts); a healer under a cast neither eats nor drinks until it lands.
-  stepMends(g, dt);
+  // The casts first (rest-heals.ts); a member under one neither eats nor drinks until it lands.
+  for (const m of stepMends(g, dt)) {
+    r.risen++;
+    if (!m.me) mateEats(g, m, CONFIG.zone.rest.eatBelow);
+    else {
+      heroSits(g, true, 'Tu t’assois');
+      if (r.restBetween && !r.cast) queueUtility(g, 0);
+    }
+  }
+  if (r.risen && !namesRezzes(g) && !downSeats(g).length) {
+    g.say(`${r.risen} du ${r.raid ? 'raid' : 'groupe'} se relèvent.`, 'faint');
+    r.risen = 0;
+  }
   const casting = (m: Mate): boolean => r.mends.some((x) => x.by === m);
   const heroCasts = r.mends.some((x) => x.by.me);
-  const food = heroCasts ? 0 : mealBite(r.meal, 'food', perk, s);
-  const life = food + slow + cannibalizeHp(g, dt, seats.find((m) => m.me)?.hp ?? 100);
-  const mana = (heroCasts ? 0 : mealBite(r.meal, 'drink', perk, s)) + slow;
+  const me = seats.find((m) => m.me);
+  const lying = !!me && me.hp <= 0;
+  const food = heroCasts || lying ? 0 : mealBite(r.meal, 'food', perk, s);
+  const life = food + slow + (lying ? 0 : cannibalizeHp(g, dt, me?.hp ?? 100));
+  const mana = (heroCasts || lying ? 0 : mealBite(r.meal, 'drink', perk, s)) + slow;
   for (const m of seats) {
+    if (m.hp <= 0) continue;
     const bite = m.me ? { hp: life, mana } : casting(m) ? { hp: 0, mana: 0 } : mateBite(g, m, s);
     m.hp = Math.min(100, m.hp + bite.hp);
     m.mana = Math.min(100, m.mana + bite.mana);

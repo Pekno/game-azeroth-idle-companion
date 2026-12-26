@@ -6,6 +6,7 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { heroGhost, mourning, releaseSpirit } from '../../src/sim/zone.ts';
+import { zoneRez } from '../../src/sim/zone/trip.ts';
 import { meMate, newMember } from '../../src/sim/members.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { createRun } from '../../src/sim/run.ts';
@@ -81,7 +82,7 @@ function healed(seed = 21): Game {
   const save = trainedSave(CONTENT, { name: 'Testeur', race: 'gnome', cls: 'Mage' });
   const g = new Game({ seed, content: CONTENT, save });
   g.settings.invitePolicy = 'none';
-  g.group.push({ ...newMember(g, g.rng.zone, 'heal', true), name: 'Soigneur', gender: 'm' as const, temp: true, questsLeft: 9, traits: [], hp: 100 });
+  g.group.push({ ...newMember(g, g.rng.zone, 'heal', true), name: 'Soigneur', gender: 'm' as const, cls: 'Prêtre', level: 12, temp: true, questsLeft: 9, traits: [], hp: 100 });
   g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));
   for (let i = 0; g.zone.phase !== 'fight'; i++) {
     if (i > 20000) throw new Error('no fight');
@@ -99,7 +100,10 @@ describe('releasing during a resurrection', () => {
   it('a healer casting on the hero: no mourn, no auto release, the hero is raised after the cast', () => {
     const g = healed();
     expect(g.group[0].hp).toBe(0);
-    expect(mourning(g)).toMatchObject({ kind: 'rez', who: 'Soigneur', castMs: D.rezCastMs });
+    const rez = zoneRez(g)!;
+    // Resurrection's own cast.
+    expect(rez.ms).toBe(rez.spell.castMs);
+    expect(mourning(g)).toMatchObject({ kind: 'rez', who: 'Soigneur', castMs: rez.ms, drinking: false });
     expect(heroGhost(g)).toBe(false);
     simulate(g, 1000, {});
     expect(g.journal.some((j) => j.cmd.type === 'releaseSpirit')).toBe(false);
@@ -107,7 +111,8 @@ describe('releasing during a resurrection', () => {
       expect(g.zone.phase).toBe('fallen');
       g.step();
     }
-    expect(g.group[0].hp).toBe(D.rezAt);
+    // The rank's fixed life, over the hero's own pool.
+    expect(g.group[0].hp).toBe(rez.rise.hp);
   });
 
   it('releasing during the cast starts the hero’s ghost run, and they stand at rezAt after it', () => {
