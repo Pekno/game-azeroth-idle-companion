@@ -1628,6 +1628,10 @@ describe("integrate's scope: the branch's own paths, not main's (#613)", () => {
       g('checkout', '-b', 'work2');
       commit('mine.ts');
       expect(paths('feat2', 'work2')).toEqual(['mine.ts']);
+      // The feature already fast-forwarded to the work (QA's gates, then a QA rerun, #622): the work's paths since main, not none.
+      g('checkout', 'feat2');
+      g('merge', '--ff-only', 'work2');
+      expect(paths('feat2', 'work2')).toEqual(['earlier.ts', 'mine.ts']);
       // No upstream ref: the feature's merge-base, as before.
       expect(scopeBase('feat', 'work', dir, 'refs/remotes/origin/main')).toBe(g('merge-base', 'feat', 'work'));
     } finally {
