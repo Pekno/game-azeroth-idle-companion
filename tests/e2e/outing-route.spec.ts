@@ -45,6 +45,32 @@ for (const w of [1152, 1512]) {
     });
   }
 
+  test(`the zone map's legend is whole, a kilometre from the flight master, at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': save({ level: 45, zone: 'zone:357' }) });
+    await inZone(page);
+    // Feralas, seed 42: the sim is played by hand until the hero sets out on the Forgotten Coast, over 1 000 m from Feathermoon's flight master (#623).
+    await page.evaluate(() => {
+      const ga = (window as any).__ga;
+      ga.setSpeed(0);
+      const ashore = (l: any): boolean => !!l?.route && l.to[1] < 2900 && !l.route.segs.some((s: any) => s.boat);
+      for (let i = 0; i < 1500 && !ashore(ga.game.zone.leg); i++) ga.game.advance(2000);
+      ga.game.takeEvents();
+      ga.toggleWin('wMap');
+    });
+    await page.locator('[data-zone="zone:357"]').first().click();
+    await expect(page.locator('#wmleg')).toContainText(/Maître de vol 1\s\d{3}\sm/);
+    await page.screenshot({ path: `${SHOTS}/outing-route-map-feralas-${w}.png` });
+    // No cell of the legend is wider than its box, none runs past the legend's edge.
+    const cut = await page.locator('#wmleg').evaluate((leg) => {
+      const edge = leg.getBoundingClientRect().right;
+      return [...leg.querySelectorAll<HTMLElement>('.mzl2 > span')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > edge + 1).map((e) => e.textContent);
+    });
+    expect(cut).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   test(`an order from the zone map: the strip, the ringed mark and the bar, at ${w} wide`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: w, height: 648 });
