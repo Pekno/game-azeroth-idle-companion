@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, game, saveWith } from './helpers/content.ts';
-import { routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
+import { cloneContent, CONTENT, game, saveWith } from './helpers/content.ts';
+import { Game } from '../../src/sim/game.ts';
+import { zonePoints } from '../../src/sim/zone/spawns.ts';
+import { dryPocketAt, routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
 import { boardingPoint, boardWaitMs, ferriesIn } from '../../src/sim/zone/transport.ts';
 import { heroDock, legLeft, walkTally } from '../../src/sim/zone.ts';
 import { onRoute, pathNote } from '../../src/render/zone-marks.ts';
 import { dockState } from '../../src/sim/zone/transport.ts';
 import { walkLine, walkWords } from '../../src/render/zone-marks.ts';
 import { replay, simulate, fingerprint } from '../../src/sim/headless.ts';
+import { bit, WALK_CELL } from '../../src/content/walk-grids.ts';
 
-/* Feralas' Feathermoon ferry (issue #24): a walk between two places of one zone rides a same-zone transport of the hero's side when that is quicker than the swim. */
+/* Feralas' Feathermoon ferry (issue #24): a walk between two places of one zone rides a same-zone transport of the hero's side when that is quicker than the swim, and always across the water between its two piers (#405). */
 
 const FERRY = CONTENT.transports!.find((t) => t.id === 'transport:177233')!;
 const Z = 'zone:357';
@@ -52,26 +55,31 @@ describe('the ferry inside Feralas', () => {
     expect(b.ms).toBe(wait + FERRY.rideMs[0]);
     const c = routeBetween(g, pierB.at, SHORE, Z, false, false, [pierB.layer, undefined])!;
     expect(routeMs(r, 1)).toBeCloseTo(routeMs(a, 1) + wait + FERRY.rideMs[0] + routeMs(c, 1), 3);
-    // It beats the swim of the route with no ferry (the Horde's), and the same walk a cycle later in the boat's absence swims.
+    // It beats the swim of the route with no ferry (the Horde's), and the same walk with the boat just gone still rides, with a longer wait (#405).
     const swim = routeBetween(horde, ISLE_FM, SHORE, Z)!;
     expect(boats(swim)).toHaveLength(0);
     expect(swim.waterYd).toBeGreaterThan(500);
     expect(routeMs(r, 1)).toBeLessThan(routeMs(swim, 1));
     g.time = FERRY.periodMs + 70_000;
-    expect(boats(routeBetween(g, ISLE_FM, SHORE, Z)!)).toHaveLength(0);
+    const late = boats(routeBetween(g, ISLE_FM, SHORE, Z)!);
+    expect(late).toHaveLength(1);
+    expect(late[0].boat!.wait).toBeGreaterThan(wait);
   });
 
-  it('is never slower than the swim, and the long way back is rarely worth it: Forgotten Coast to Feathermoon at every time of the cycle', () => {
+  it('takes the boat at every time of the cycle, from the Forgotten Coast to Feathermoon: one boat stretch, no swimming, slower than the Horde\'s swim at most times', () => {
     const g = game(1, { zone: Z, level: 45 } as never);
     const swim = routeMs(routeBetween(horde, SHORE, ISLE_FM, Z)!, 1);
-    let rode = 0;
+    let slower = 0;
+    let times = 0;
     for (let t = 0; t < FERRY.periodMs; t += 7000) {
       g.time = t;
       const r = routeBetween(g, SHORE, ISLE_FM, Z)!;
-      expect(routeMs(r, 1)).toBeLessThanOrEqual(swim + 1);
-      if (boats(r).length) rode++;
+      expect(boats(r)).toHaveLength(1);
+      expect(r.waterYd).toBe(0);
+      if (routeMs(r, 1) > swim) slower++;
+      times++;
     }
-    expect(rode).toBeLessThan(Math.ceil(FERRY.periodMs / 7000) / 2);
+    expect(slower).toBeGreaterThan(times / 2);
   });
 
   it('does not take it when it gains nothing: two places on the isle, two on the mainland, a dry route, a ghost', () => {
@@ -144,15 +152,118 @@ describe('the ferry inside Feralas', () => {
     expect(heroDock(g)).toBeNull();
   });
 
-  it('decides at the hero\'s own pace: a mount makes the land quicker and not the swim, so a mounted hero takes the ferry on a walk the hero on foot swims', () => {
-    const foot = game(1, { zone: Z, level: 45 } as never);
-    const mounted = game(1, { zone: Z, level: 45 } as never);
-    mounted.player.mount = 2;
-    expect(boats(routeBetween(foot, MOJACHE, ISLE_INN, Z)!)).toHaveLength(0);
-    const r = routeBetween(mounted, MOJACHE, ISLE_INN, Z)!;
-    expect(boats(r)).toHaveLength(1);
-    expect(r.waterYd).toBe(0);
+  it('decides at the hero\'s own pace on a walk the rule does not force: it rides only when the boat is quicker, and the mount changes which', () => {
+    // Two pieces of land that hold no pier: from Camp Mojache the walk there is not one pier's land to the other's, so the quicker of the two ways wins.
+    const piers = ([0, 1] as const).map((end) => {
+      const p = boardingPoint(alliance, FERRY, end)!;
+      return dryPocketAt(alliance, Z, p.at, p.layer);
+    });
+    const cases: Array<{ to: Pt; time: number; foot: number; mounted: number }> = [
+      { to: [-6085, 2831], time: 0, foot: 0, mounted: 1 },
+      { to: [-4069, 3640], time: 100_000, foot: 1, mounted: 0 },
+    ];
+    for (const { to, time, foot, mounted } of cases) {
+      expect(piers).not.toContain(dryPocketAt(alliance, Z, to));
+      for (const [mount, rides] of [[0, foot], [2, mounted]]) {
+        const g = game(1, { zone: Z, level: 45 } as never);
+        if (mount) g.player.mount = 2;
+        g.time = time;
+        expect(boats(routeBetween(g, MOJACHE, to, Z)!), `${to}, mount ${mount}`).toHaveLength(rides);
+      }
+    }
   });
+
+  // At the start of the cycle the boat has left the Forgotten Coast and Feathermoon's stop is nearly over by the time a hero is at a pier: the swim is the quicker way.
+  const CROSSINGS: Array<[Pt, Pt]> = [[MOJACHE, ISLE_INN], [ISLE_INN, MOJACHE], [SHORE, ISLE_FM], [ISLE_FM, SHORE]];
+  const LATE = FERRY.periodMs + 70_000;
+
+  it('crosses by the boat both ways even when the swim is quicker, mounted or not; a Horde hero still swims the same pairs', () => {
+    for (const mount of [0, 2]) {
+      const g = game(1, { zone: Z, level: 45 } as never);
+      if (mount) g.player.mount = 2;
+      let slower = 0;
+      for (const [a, b] of CROSSINGS) {
+        g.time = LATE;
+        const r = routeBetween(g, a, b, Z)!;
+        expect(boats(r)).toHaveLength(1);
+        expect(r.waterYd).toBe(0);
+        const swim = routeBetween(horde, a, b, Z)!;
+        expect(boats(swim)).toHaveLength(0);
+        expect(swim.waterYd).toBeGreaterThan(500);
+        if (routeMs(r, 1) > routeMs(swim, 1)) slower++;
+      }
+      expect(slower).toBeGreaterThan(0);
+    }
+  });
+
+  it('swims from the middle of the channel to the nearest shore only, then takes the boat', () => {
+    const [a, b] = [FERRY.docks[0].at, FERRY.docks[1].at];
+    const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const g = game(1, { zone: Z, level: 45 } as never);
+    // (Halfway, the nearest shore is the mainland's: the far side of the isle's inn.)
+    const r = routeBetween(g, mid, ISLE_INN, Z)!;
+    expect(boats(r)).toHaveLength(1);
+    const at = r.segs.findIndex((s) => s.boat);
+    const before = r.segs.slice(0, at);
+    expect(before.some((s) => s.kind === 'water')).toBe(true);
+    // Once ashore he stays dry up to the pier, and dry from the landing pier.
+    const ashore = before.findIndex((s) => s.kind === 'land');
+    expect(before.slice(ashore).every((s) => s.kind !== 'water')).toBe(true);
+    expect(r.segs.slice(at + 1).every((s) => s.kind !== 'water')).toBe(true);
+    for (const pt of r.pts.slice(0, at + 1)) expect(dryPocketAt(g, Z, pt)).not.toBe(dryPocketAt(g, Z, ISLE_INN));
+  });
+
+  it('boards before swimming to a target that stands in the channel: dry up to the landing pier', () => {
+    // A spawn in the water, nearest the isle's shore.
+    const wet: Pt = [-4355, 2922];
+    const r = routeBetween(game(1, { zone: Z, level: 45 } as never), MOJACHE, wet, Z)!;
+    expect(boats(r)).toHaveLength(1);
+    const at = r.segs.findIndex((s) => s.boat);
+    expect(r.segs.slice(0, at).every((s) => s.kind !== 'water')).toBe(true);
+    expect(r.waterYd).toBeGreaterThan(0);
+  });
+
+  it('swims when a pier is missing: a hero is never left without a route', () => {
+    const content = cloneContent();
+    const t = content.transports!.find((x) => x.id === FERRY.id)!;
+    // Feathermoon's dock moved far out to sea, past `dockReachYd` of any ground.
+    t.docks[0].at = [FERRY.docks[0].at[0], FERRY.docks[0].at[1] + 700];
+    const g = new Game({ seed: 1, content, save: saveWith({ zone: Z, level: 45 } as never) });
+    expect(boardingPoint(g, t, 0)).toBeNull();
+    const r = routeBetween(g, SHORE, ISLE_FM, Z)!;
+    expect(boats(r)).toHaveLength(0);
+    expect(r.waterYd).toBeGreaterThan(0);
+  });
+
+  it('never swims across, between every two places of Feralas on the two sides', () => {
+    // (Dry places only: a monster that lives in the channel is swum to from its side, below.)
+    const grid = CONTENT.walkGrids![Z];
+    const dry = (p: Pt) => !bit(grid.water, Math.floor((grid.x0 - p[0]) / WALK_CELL) * grid.cols + Math.floor((grid.y0 - p[1]) / WALK_CELL));
+    const zd = CONTENT.zones.find((z) => z.id === Z)!;
+    const pier = (end: 0 | 1) => {
+      const p = boardingPoint(alliance, FERRY, end)!;
+      return dryPocketAt(alliance, Z, p.at, p.layer);
+    };
+    const places = [ISLE_FM, ISLE_INN, MOJACHE, DIRE_MAUL, SHORE, ...(zd.places?.flights ?? []).map((l) => [l.at[0], l.at[1]] as Pt), ...zonePoints(zd).map((p) => [p.at[0], p.at[1]] as Pt)];
+    const sides = ([0, 1] as const).map((end) => {
+      const on = places.filter((p) => dry(p) && dryPocketAt(alliance, Z, p) === pier(end));
+      // A spread of each side's places: the first ones (the named) and every so many of the zone's spawns (each new pair is a search of the grid: a few of each).
+      return on.filter((_, i) => i < 3 || i % Math.ceil(on.length / 5) === 0);
+    });
+    expect(sides[0].length).toBeGreaterThan(2);
+    expect(sides[1].length).toBeGreaterThan(2);
+    for (const a of sides[0]) {
+      for (const b of sides[1]) {
+        for (const [from, to] of [[a, b], [b, a]]) {
+          const r = routeBetween(alliance, from, to, Z)!;
+          expect(boats(r), `${from} → ${to}`).toHaveLength(1);
+          // (A place off the grid may stand on a water cell by the shore: a few yards waded to it, never the channel.)
+          expect(r.waterYd, `${from} → ${to}`).toBeLessThan(20);
+        }
+      }
+    }
+  });
+
   it('replays a session in Feralas to the same fingerprint, and counts the crossings as ridden, not swum', () => {
     const save = { zone: Z, level: 44 } as never;
     const live = game(21, save);
@@ -161,5 +272,30 @@ describe('the ferry inside Feralas', () => {
     expect(fingerprint(again)).toBe(fingerprint(live));
     const rides = [...walkTally(live).values()].reduce((n, t) => n + t.ferry.n, 0);
     expect(rides).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('the dry pockets of Feralas', () => {
+  const pier = (end: 0 | 1) => {
+    const p = boardingPoint(alliance, FERRY, end)!;
+    return dryPocketAt(alliance, Z, p.at, p.layer);
+  };
+
+  it('puts the two piers on two pieces of land: the isle\'s places with Feathermoon\'s, the mainland\'s with the Forgotten Coast\'s', () => {
+    expect(pier(0)).not.toBeNull();
+    expect(pier(1)).not.toBeNull();
+    expect(pier(0)).not.toBe(pier(1));
+    for (const pt of [ISLE_FM, ISLE_INN]) expect(dryPocketAt(alliance, Z, pt)).toBe(pier(0));
+    for (const pt of [MOJACHE, DIRE_MAUL, SHORE]) expect(dryPocketAt(alliance, Z, pt)).toBe(pier(1));
+  });
+
+  it('puts a swimmer in the channel on the side of the nearest shore, the same each time', () => {
+    const [a, b] = [FERRY.docks[0].at, FERRY.docks[1].at];
+    const at = (f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    // A fifth of the way out from Feathermoon the nearest shore is the isle's; halfway between the docks it is the mainland's.
+    expect(dryPocketAt(alliance, Z, at(0.2))).toBe(pier(0));
+    const mid = dryPocketAt(alliance, Z, at(0.5));
+    expect(mid).toBe(pier(1));
+    expect(dryPocketAt(alliance, Z, at(0.5))).toBe(mid);
   });
 });
