@@ -319,10 +319,9 @@ describe('the itinerary line across the channel (#623)', () => {
     expect(crossing.filter(Boolean)).toHaveLength(2);
     const i = crossing.indexOf(true);
     for (const [end, p] of [[0, pts[i]], [1, pts[i + 1]]] as const) expect(Math.hypot(p[0] - FERRY.docks[end].at[0], p[1] - FERRY.docks[end].at[1])).toBeLessThanOrEqual(15);
-    // Every other stretch is a short one of the grid's path or a dry straight run: none spans the channel.
-    const gap = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    // Every other stretch keeps to one shore.
     pts.slice(1).forEach((p, j) => {
-      if (!crossing[j]) expect(Math.hypot(p[0] - pts[j][0], p[1] - pts[j][1])).toBeLessThan(gap);
+      if (!crossing[j]) expect(dryPocketAt(g, Z, p), `${pts[j]} → ${p}`).toBe(dryPocketAt(g, Z, pts[j]));
     });
   });
 });
