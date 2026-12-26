@@ -3,7 +3,7 @@ import { zoneById } from '../content/index.ts';
 import type { ZoneDef } from '../content/types.ts';
 import { sideNodes } from '../sim/flights.ts';
 import { sideOf } from '../sim/zone/walk.ts';
-import { routeLine, routeMetNodes } from '../sim/zone/stops.ts';
+import { routeLine, routeMetNodes, routePath } from '../sim/zone/stops.ts';
 import { momentsAhead } from '../sim/zone/moments.ts';
 import { CONFIG } from '../sim/config.ts';
 import { minimapHits } from '../render/minimap.ts';
@@ -208,7 +208,7 @@ function build(app: App, layer: HTMLElement): void {
   const { html, sig } = marksHTML(app);
   shown = sig;
   layer.innerHTML =
-    `<svg class="wmline" width="100%" height="100%"><path class="wml route" d=""></path><path class="wml land" d=""></path><path class="wml water" d=""></path><path class="wml ride" d=""></path></svg>` +
+    `<svg class="wmline" width="100%" height="100%"><path class="wml route" d=""></path><path class="wml crossing" d=""></path><path class="wml land" d=""></path><path class="wml water" d=""></path><path class="wml ride" d=""></path></svg>` +
     `<div class="wmmarks">${html}</div>` +
     `<i class="wmk wmdest" hidden></i>` +
     `<img class="wmhero" src="${arrow.url}" width="${arrow.width * 2}" height="${arrow.height * 2}" alt="">`;
@@ -312,12 +312,21 @@ export function renderMapLive(app: App): void {
   hero.style.transform = `translate(-50%,-50%) rotate(${lastHeading}rad)`;
   hero.classList.toggle('ghost', place.ghost);
   // The route of the outing, under the walk's own line and the marks (#481, step 12).
-  let rd = '';
-  routeLine(g).forEach((p, i) => {
+  // Its ferry crossings are dashed, as the walk's own: no solid stroke over water the hero does not swim.
+  const line = routePath(g);
+  const px = (p: readonly number[]): string => {
     const [pu, pv] = placeOn(ex.box, p);
-    rd += `${i ? 'L' : 'M'}${(pu * W).toFixed(1)} ${(pv * H).toFixed(1)}`;
+    return `${(pu * W).toFixed(1)} ${(pv * H).toFixed(1)}`;
+  };
+  let rd = '';
+  let cd = '';
+  line.boats.forEach((boat, i) => {
+    const [a, b] = [px(line.pts[i]), px(line.pts[i + 1])];
+    if (boat) cd += `M${a}L${b}`;
+    else rd += `${!i || line.boats[i - 1] ? `M${a}` : ''}L${b}`;
   });
-  layer.querySelector<SVGPathElement>('.wml.route')?.setAttribute('d', rd.includes('L') ? rd : '');
+  layer.querySelector<SVGPathElement>('.wml.route')?.setAttribute('d', rd);
+  layer.querySelector<SVGPathElement>('.wml.crossing')?.setAttribute('d', cd);
   const dest = destination(g);
   const paths = SEGS.map((k) => layer.querySelector<SVGPathElement>(`.wml.${k}`)!);
   const mark = layer.querySelector<HTMLElement>('.wmdest')!;
@@ -418,10 +427,11 @@ export function legendHTML(app: App): string {
   const lines: string[] = [];
   // (The walk's line without the stretch under way: it would be cut at the panel's edge; the next line says it.)
   const first = row(dest?.ic ?? null, dest ? walkLine({ ...dest.walk, seg: undefined }) : 'Tu ne marches pas : combat, repos ou pause.', dest ? TONE.gold : TONE.dim);
-  // A zone change's walk has the longest words and the biggest numbers: its line wraps rather than ending in « … ».
-  lines.push(dest?.walk.goal ? first.replace('class="mzl2"', 'class="mzl2 mzwrap"') : first);
+  // The walk's line wraps rather than ending in « … ».
+  lines.push(first.replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   // What the path is made of when it is not plain land, and what the hero is on now: a swim, a lift (the line's blue dots and long dashes on the map). It may take two lines.
-  const note = dest ? [place.seg === 'water' ? 'À la nage' : place.seg === 'ride' ? (place.boat ? (place.boat.boarding ? `En attente du bateau pour ${place.boat.dock}` : `En bateau vers ${place.boat.dock}`) : 'Dans l’ascenseur') : '', pathNote(place.ahead)].filter(Boolean).join(' · ') : '';
+  // (A walk on a boat or at its dock says so in the line above already: not twice.)
+  const note = dest ? [place.seg === 'water' ? 'À la nage' : place.seg === 'ride' && !dest.walk.ride ? (place.boat ? (place.boat.boarding ? `En attente du bateau pour ${place.boat.dock}` : `En bateau vers ${place.boat.dock}`) : 'Dans l’ascenseur') : '', pathNote(place.ahead)].filter(Boolean).join(' · ') : '';
   if (note) lines.push(row(null, note, TONE.gold).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   const quests: string[] = [];
   const part = (ic: string, text: string): number => quests.push(`<span class="mzn2">${icon(ic, 12)}${esc(text)}</span>`);

@@ -11,7 +11,7 @@ import { enderSpots, hubSpots, hubWork, logReady, logWorkable, taskSpots } from 
 import { meetLevel, pullPool } from './mobs.ts';
 import { nodeShare } from './track.ts';
 import { heroAt, heroNow, homeSpot, nearestSpot, realWalks, type Pt } from './walk.ts';
-import { routeCut } from './path.ts';
+import { routeBetween, routeCut } from './path.ts';
 import { roadK } from '../mount.ts';
 import { inPool } from './pools.ts';
 import { nodePoints, nodeUp, zonePoints } from './spawns.ts';
@@ -352,32 +352,50 @@ export function routeAhead(g: Game): { nodes: OutingNode[]; walking: boolean } {
   return { nodes, walking };
 }
 
+/** The route as the maps draw it: the points, and `boats[i]`, whether the stretch from `pts[i]` to `pts[i + 1]` is a ferry's crossing (drawn dashed). */
+export interface RouteLine {
+  pts: Pt[];
+  boats: boolean[];
+}
+
 /**
- * The route as a polyline for the zone map and the minimap (#481, step 12, read-only, never draws): the path of the leg under way from where the hero
- * stands (`heroNow`), then straight lines through the next stops' places (`route.ahead` of them, the fights met on the way between), then home
- * (`homeSpot`, from the last of them). Empty in a world with no positions or out of a zone.
+ * The route for the zone map and the minimap (#481, step 12, read-only, never draws): the path of the leg under way from where the hero stands (`heroNow`),
+ * then the way from each next stop's place to the following one (`route.ahead` of them, the fights met on the way between), then home (`homeSpot`, from
+ * the last of them). Each way is the one the hero would walk (`routeBetween`: the grid's path, the boat where he takes it, never a straight stroke over a
+ * channel), a straight line where the zone has no grid or no way. Empty in a world with no positions or out of a zone.
  */
-export function routeLine(g: Game): Pt[] {
-  if (g.mode !== 'zone' || !realWalks(g)) return [];
+export function routePath(g: Game): RouteLine {
+  if (g.mode !== 'zone' || !realWalks(g)) return { pts: [], boats: [] };
   const z = g.zone;
-  const start = heroNow(g) ?? heroAt(g);
-  const pts: Pt[] = [start];
-  const push = (p: Pt): void => {
+  const pts: Pt[] = [heroNow(g) ?? heroAt(g)];
+  const boats: boolean[] = [];
+  const push = (p: Pt, boat = false): void => {
     const l = pts[pts.length - 1];
-    if (l[0] !== p[0] || l[1] !== p[1]) pts.push([p[0], p[1]]);
+    if (l[0] === p[0] && l[1] === p[1]) return;
+    pts.push([p[0], p[1]]);
+    boats.push(boat);
+  };
+  const walkTo = (to: Pt): void => {
+    const way = routeBetween(g, pts[pts.length - 1], to);
+    // The way's own ends are the two places in whole yards: the stop's exact place closes it instead.
+    way?.segs.forEach((s, i) => push(i === way.segs.length - 1 ? to : way.pts[i + 1], !!s.boat));
+    push(to);
   };
   const { nodes, walking } = routeAhead(g);
   let skip = 0;
   if (walking && z.leg?.route) {
     const r = z.leg.route;
-    for (const p of r.pts.slice(routeCut(r, z.t, roadK(g)).seg + 1)) push(p);
+    for (let i = routeCut(r, z.t, roadK(g)).seg; i < r.segs.length; i++) push(r.pts[i + 1], !!r.segs[i].boat);
     // The node at `z.outing` is where that path ends.
     if (z.track[z.outing]?.at) skip = 1;
   }
-  for (const n of nodes.slice(skip)) push(n.at!);
-  push(homeSpot(g, pts[pts.length - 1]).at);
-  return pts;
+  for (const n of nodes.slice(skip)) walkTo(n.at!);
+  walkTo(homeSpot(g, pts[pts.length - 1]).at);
+  return { pts, boats };
 }
+
+/** The points of `routePath` alone. */
+export const routeLine = (g: Game): Pt[] => routePath(g).pts;
 
 /** The places of the fights met on the route ahead (the swords on the maps): only these, never every spawn of the zone. */
 export function routeMet(g: Game): Pt[] {

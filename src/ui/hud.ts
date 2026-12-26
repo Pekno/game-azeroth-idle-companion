@@ -966,8 +966,8 @@ export function renderTracker(app: App): void {
         : quest +
           (road ? `<div class="ob" style="color:#ffd36b">Ensuite : vol pour ${esc(road)}</div>` : nextHtml(g)) +
           (z.hearth ? `<div class="ob" style="color:#8fd0ff">Ensuite : pierre de foyer</div>` : '')) +
-      // The walk under way, in words and metres (the real walks; the outing bar says the time left too).
-      (walkNow ? `<div class="ob tkwalk" style="padding-left:0;color:#ffd36b">${esc(walkLine(walkNow, false))}</div>` : '') +
+      // The walk under way, in words and metres (the real walks; the outing bar says the time left too). Not the wait at a dock: the bar says it, with its countdown.
+      (walkNow && !walkNow.ride?.boarding ? `<div class="ob tkwalk" style="padding-left:0;color:#ffd36b">${esc(walkLine(walkNow, false))}</div>` : '') +
       // On a trip the box keeps to the trip (its stages are long and the outing bar stands under it).
       // (Its foot comes at its level, ui/unlocks.ts: a new hero's tracker holds the quests alone.)
       (!trackerFull(g, app.tips) || (z.phase === 'travel' && road)

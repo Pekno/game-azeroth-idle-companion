@@ -9,7 +9,7 @@ import { dungeonMapImage } from '../assets/dungeon-maps.ts';
 import { CW, fogMask, SCALE, type Fog } from './dungeon-map.ts';
 import { type Ctx2D } from './pixel.ts';
 import { heroWorld } from './scene-zone.ts';
-import { routeLine, routeMet } from '../sim/zone/stops.ts';
+import { routeMet, routePath } from '../sim/zone/stops.ts';
 import { nearNodes } from '../sim/zone/spawns.ts';
 import { destination, heroPlace, MARK_NAME, pictureStep, placeOn, walkLine, zoneMapMarks, type HeroPlace, type MapMark, type Pt, type SegKind } from './zone-marks.ts';
 
@@ -236,25 +236,30 @@ function drawNodes(c: Ctx2D, game: Game, to: (p: readonly number[]) => [number, 
 
 /** The route of the outing (#481, step 12) under the marks: a thin pale line through the stops ahead, the swords where the fights on the way are met; clipped to the round map. */
 function drawRoute(c: Ctx2D, game: Game, to: (p: readonly number[]) => [number, number], mid: number, rim: number, k: number): void {
-  const line = routeLine(game);
+  const { pts: line, boats } = routePath(game);
   if (line.length < 2) return;
   c.save();
   c.beginPath();
   c.arc(mid, mid, rim, 0, Math.PI * 2);
   c.clip();
-  c.beginPath();
-  line.forEach((p, i) => {
-    const [x, y] = to(p);
-    if (i === 0) c.moveTo(x, y);
-    else c.lineTo(x, y);
-  });
   c.lineJoin = 'round';
-  c.strokeStyle = 'rgba(0,0,0,.7)';
-  c.lineWidth = 2.2 * k;
-  c.stroke();
-  c.strokeStyle = 'rgba(160,220,255,.95)';
-  c.lineWidth = 1.2 * k;
-  c.stroke();
+  // The walked stretches solid, then the ferry's crossings dashed: a dark edge under the pale line of each.
+  for (const boat of [false, true]) {
+    c.beginPath();
+    boats.forEach((b, i) => {
+      if (b !== boat) return;
+      if (!i || boats[i - 1] !== boat) c.moveTo(...to(line[i]));
+      c.lineTo(...to(line[i + 1]));
+    });
+    c.setLineDash(boat ? [PATH_LOOK.ride.dash[0] * k, PATH_LOOK.ride.dash[1] * k] : []);
+    c.strokeStyle = 'rgba(0,0,0,.7)';
+    c.lineWidth = 2.2 * k;
+    c.stroke();
+    c.strokeStyle = 'rgba(160,220,255,.95)';
+    c.lineWidth = 1.2 * k;
+    c.stroke();
+  }
+  c.setLineDash([]);
   for (const p of routeMet(game)) {
     const [x, y] = to(p);
     if (Math.hypot(x - mid, y - mid) <= rim) icon(c, 'objPack', x, y, MARK_H.objective, k, { title: MARK_NAME.met, lines: ['Un monstre te voit passer ici.'], at: p });

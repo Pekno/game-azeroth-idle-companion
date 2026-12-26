@@ -28,6 +28,7 @@
 .wmmk .wmline{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .wml{fill:none;stroke:#ffd36b;stroke-width:2;stroke-dasharray:6 5;stroke-linejoin:round;opacity:.95;filter:drop-shadow(0 0 1px #000)}
 .wml.route{stroke:#a0dcff;stroke-width:2;stroke-dasharray:none;opacity:.9}
+.wml.crossing{stroke:#a0dcff;opacity:.9}
 .mzrt{display:inline-block;width:14px;height:0;border-top:2px solid #a0dcff;margin-right:3px}
 .wml.water{stroke:#8fd3ff;stroke-width:3;stroke-dasharray:3 4}
 .wml.ride{stroke-width:3;stroke-dasharray:14 4}

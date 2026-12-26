@@ -5,6 +5,7 @@ import { zonePoints } from '../../src/sim/zone/spawns.ts';
 import { dryPocketAt, routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
 import { boardingPoint, boardWaitMs, ferriesIn } from '../../src/sim/zone/transport.ts';
 import { heroDock, legLeft, walkTally } from '../../src/sim/zone.ts';
+import { routePath } from '../../src/sim/zone/stops.ts';
 import { onRoute, pathNote } from '../../src/render/zone-marks.ts';
 import { dockState } from '../../src/sim/zone/transport.ts';
 import { walkLine, walkWords } from '../../src/render/zone-marks.ts';
@@ -297,5 +298,31 @@ describe('the dry pockets of Feralas', () => {
     const mid = dryPocketAt(alliance, Z, at(0.5));
     expect(mid).toBe(pier(1));
     expect(dryPocketAt(alliance, Z, at(0.5))).toBe(mid);
+  });
+});
+
+describe('the itinerary line across the channel (#623)', () => {
+  it('follows the walk: the Alliance\'s crossing is one boat stretch between the piers, never a straight stroke between the stops', () => {
+    const g = game(1, { zone: Z, level: 45 } as never);
+    g.time = FERRY.periodMs;
+    g.zone.at = [ISLE_FM[0], ISLE_FM[1]];
+    g.zone.atZone = Z;
+    g.zone.phase = 'wait';
+    g.zone.leg = null;
+    g.zone.outing = 0;
+    g.zone.track = [{ kind: 'quest', at: [SHORE[0], SHORE[1]] }];
+    const { pts, boats: crossing } = routePath(g);
+    expect(pts[0]).toEqual(ISLE_FM);
+    expect(pts).toContainEqual(SHORE);
+    expect(crossing).toHaveLength(pts.length - 1);
+    // Out to the stop by one boat, and back home (the isle) by the other.
+    expect(crossing.filter(Boolean)).toHaveLength(2);
+    const i = crossing.indexOf(true);
+    for (const [end, p] of [[0, pts[i]], [1, pts[i + 1]]] as const) expect(Math.hypot(p[0] - FERRY.docks[end].at[0], p[1] - FERRY.docks[end].at[1])).toBeLessThanOrEqual(15);
+    // Every other stretch is a short one of the grid's path or a dry straight run: none spans the channel.
+    const gap = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    pts.slice(1).forEach((p, j) => {
+      if (!crossing[j]) expect(Math.hypot(p[0] - pts[j][0], p[1] - pts[j][1])).toBeLessThan(gap);
+    });
   });
 });
