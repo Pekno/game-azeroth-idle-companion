@@ -1,3 +1,20 @@
+## Summary
+
+- The rez after a won fight costs the spell's cast time and mana, and the body rises with the rank's life and mana (`src/sim/rez.ts`), in the zone, in dungeons and raids, and offline.
+- A rezzer short of mana drinks first; in a dungeon several rezzers cast at once.
+- `CONFIG.zone.death.rezCastMs` is gone; `rebirthCastMs` is new.
+
+Closes #618
+
+## Decisions
+
+- The owner, on the spec's questions: Q1 Classic's fixed amounts by rank; Q2 Rebirth's highest-rank mana with a 10 s cast; Q3 drink first; Q4 parallel rezzers in a dungeon.
+- The mana is paid at the end of the cast, as Classic and the break's heals do.
+- No new limit on the wait: natural regeneration already bounds it (tested).
+- Any living member who knows the line raises, not only a healer by role.
+- A target with no mana pool rises with its mana at 100.
+- Pets and demons are still revived free: a kept departure.
+
 ## Measured
 
 The `zone`, `dungeons` and `climb` blocks, this branch (`f5f2990`) against its base (`f8ce281`), same seeds, on the pipeline's runners. The base run stands in for a committed ref.

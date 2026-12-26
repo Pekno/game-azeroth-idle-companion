@@ -57,7 +57,7 @@ Part of the design docs (docs/design.md).
 - Spells cost their real resource; only classes with a mana pool drink (paladin, hunter, priest, shaman, mage, warlock, druid), never the warrior (rage) nor the rogue (energy); the druid keeps his mana and his forms bring the fight's resource (bear: rage at 0 at the pull, cat: energy at 100, normal form: mana for heals, Rebirth and the shapeshift paid at the first form and after each drink).
   31 Oct 2026.
   (Reverses « par simplicité, les sorts ne coûtent rien », 22 Oct.) « not every class has mana ».
-- A combat tab in the chat and a damage meter in dungeons and raids; in a dungeon, 3 wipes on the same pack or boss and the group gives up (« Le groupe a renoncé »: no chest, no bonus, no deserter), a dungeon pull takes 3 creatures of the pack, the fallen of a won fight rise at 50 %.
+- A combat tab in the chat and a damage meter in dungeons and raids; in a dungeon, 3 wipes on the same pack or boss and the group gives up (« Le groupe a renoncé »: no chest, no bonus, no deserter), a dungeon pull takes 3 creatures of the pack, the fallen of a won fight rise at 50 % (replaced by #618: a rez spell's own amounts).
   31 Oct 2026.
 - Flat talents stand for the 51 points the sim does not model (+45 % damage, +40 % healing, +25 % life, -10 % damage taken and +5 crit at 60, linear from 10, for the hero and teammates, not pets nor monsters).
   Superseded on 13 Nov 2026: Classic's real trees, and no share in their place (below).
@@ -227,6 +227,13 @@ Part of the design docs (docs/design.md).
   Death punishes more: the way back to the body is slower (issue #68), and a healer who survives the fight resurrects the dead in place instead, at Classic's price: a 10 s cast a body, one at a time (Resurrection, Redemption and Ancestral Spirit; it was 1.5 s for all at once), `rezAt` 50 %, flat (no mana, no mastery). The druid's out-of-combat rez is the owner's difference with Classic, kept. No cap (`min(rezCastMs, ghostRunMs)` would be an invented gate) and no ×1.25 ghost speed (#68 decided the walking pace).
   11 Nov 2026 (issue #20 of the earlier repository, #6 here), built 30 Nov 2026 (the Game Designer on autopilot approved the plan).
   « having to play with a Healer would be nice because instead of releasing comming back to your body, you can just be resurected in place if the healer survives ».
+- **The rez after a won fight is the spell** (issue #618, the owner's answers to the spec's four questions; built 26 Dec 2026), in place of the flat free 10 s and 50 % above, in the zone and in dungeons and raids, the same for the hero, partners and strangers:
+  - the body rises with Classic's fixed life and mana by rank, not a percentage;
+  - the druid's out-of-combat rez costs the mana of the highest Rebirth rank known and casts in 10 s;
+  - a rezzer short of mana drinks first;
+  - in a dungeon several rezzers cast in parallel.
+  Plan choices approved with it: the mana is paid at the end of the cast; natural regeneration bounds the wait, so no limit was added; any living member who knows the line raises, not only a healer by role; a target with no mana pool rises with a full bar.
+  Kept departure: pets and demons are still revived free after the fight.
 - The death waits on the player: a release-spirit popup, then the ghost run (issue #224, the owner, 2026-12-04: « add more time to your death animation, instead of just respawning as a ghost instantly, have the popup asking to release spirit … with proper timer so the user can click on the button or check the death recap »; the Game Designer on autopilot approved the plan).
   - The hero lies dead 2 s, then a 15 s game-time countdown runs and the spirit is released by itself at its end. Classic's is about 6 min: a departure, for an idle game's pace (the countdown keeps running while the recap is open).
   - The death recap (the last 10 hits: who, which spell, how much, life left) is retail's feature, asked by the owner; Classic has none, so it carries no invented data: it is read from the fight's own records.
