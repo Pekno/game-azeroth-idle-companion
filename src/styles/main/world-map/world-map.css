@@ -48,6 +48,9 @@
 .mzn2 .mzic{width:12px}
 .mzn2[data-near]{cursor:pointer;color:#ffd100}
 .mzn2[data-near]:hover{text-decoration:underline}
+/* The nearest places, two to a line: a pair too long for the panel (a flight master over 1 000 m) takes two lines rather than be cut. */
+.mzl2.mzpair{flex-wrap:wrap;row-gap:0}
+.mzl2.mzpair>span:last-child{overflow:visible}
 .mzic{flex:none;display:flex;align-items:center;justify-content:center;width:14px;line-height:0}
 /* the flight masters (ui/map-marks.ts zoneFlights, issue #339 step 4; issue #371): the client's own taxi-node icons, the white dot once the hero has learned the master, the gray one until then; no tint of ours */
 .wmk.flight{filter:drop-shadow(0 0 2px #000)}

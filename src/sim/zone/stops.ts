@@ -394,6 +394,31 @@ export function routePath(g: Game): RouteLine {
   return { pts, boats };
 }
 
+/** Two crossings whose ends lie this close (yards) are one line on the maps: a pier's boarding spot differs a little from one way to the other. */
+const SAME_CROSSING_YD = 40;
+
+/** How far `p` lies from the segment `a`-`b`. */
+function segmentDist(p: Pt, a: Pt, b: Pt): number {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const len = dx * dx + dy * dy;
+  const t = len ? Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+/**
+ * The crossings the maps dash, each stretch of water once: the way out and the way back (and what is left of a crossing under way) lie on one line, and
+ * drawn over each other their dashes, started from opposite ends, filled one another's gaps into a solid stroke. The longest of a line is kept.
+ */
+export function crossingsOf({ pts, boats }: RouteLine): [Pt, Pt][] {
+  const all = boats.flatMap((boat, i): [Pt, Pt][] => (boat ? [[pts[i], pts[i + 1]]] : []));
+  const long = ([a, b]: [Pt, Pt]): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const kept: [Pt, Pt][] = [];
+  for (const c of all.sort((x, y) => long(y) - long(x))) {
+    if (!kept.some(([a, b]) => c.every((p) => segmentDist(p, a, b) <= SAME_CROSSING_YD))) kept.push(c);
+  }
+  return kept;
+}
+
 /** The points of `routePath` alone. */
 export const routeLine = (g: Game): Pt[] => routePath(g).pts;
 

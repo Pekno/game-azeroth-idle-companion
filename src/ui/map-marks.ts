@@ -3,7 +3,7 @@ import { zoneById } from '../content/index.ts';
 import type { ZoneDef } from '../content/types.ts';
 import { sideNodes } from '../sim/flights.ts';
 import { sideOf } from '../sim/zone/walk.ts';
-import { routeLine, routeMetNodes, routePath } from '../sim/zone/stops.ts';
+import { crossingsOf, routeLine, routeMetNodes, routePath } from '../sim/zone/stops.ts';
 import { momentsAhead } from '../sim/zone/moments.ts';
 import { CONFIG } from '../sim/config.ts';
 import { minimapHits } from '../render/minimap.ts';
@@ -319,12 +319,10 @@ export function renderMapLive(app: App): void {
     return `${(pu * W).toFixed(1)} ${(pv * H).toFixed(1)}`;
   };
   let rd = '';
-  let cd = '';
   line.boats.forEach((boat, i) => {
-    const [a, b] = [px(line.pts[i]), px(line.pts[i + 1])];
-    if (boat) cd += `M${a}L${b}`;
-    else rd += `${!i || line.boats[i - 1] ? `M${a}` : ''}L${b}`;
+    if (!boat) rd += `${!i || line.boats[i - 1] ? `M${px(line.pts[i])}` : ''}L${px(line.pts[i + 1])}`;
   });
+  const cd = crossingsOf(line).map(([a, b]) => `M${px(a)}L${px(b)}`).join('');
   layer.querySelector<SVGPathElement>('.wml.route')?.setAttribute('d', rd);
   layer.querySelector<SVGPathElement>('.wml.crossing')?.setAttribute('d', cd);
   const dest = destination(g);
@@ -371,6 +369,9 @@ export function renderMapLive(app: App): void {
 /** One legend line: the client's icon (or none) and its words. */
 const row = (ic: string | null, text: string, color?: string): string =>
   `<div class="mzl2"${color ? ` style="color:${color}"` : ''}><span class="mzic">${ic ? icon(ic, ic.startsWith('taxi') ? 16 : 12) : ''}</span><span>${esc(text)}</span></div>`;
+
+/** A wrapping line never parts a number from its unit, nor the minutes from their seconds. */
+const unbroken = (text: string): string => text.replace(/(\d|\bmin) (?=\d|(?:m|min|s)(?![\p{L}]))/gu, '$1\u00a0');
 
 /** The nearest mark of a kind to the hero, with its distance: « Auberge 141 m ». */
 function nearest(marks: readonly MapMark[], kind: MarkKind, from: readonly number[]): string | null {
@@ -426,7 +427,7 @@ export function legendHTML(app: App): string {
   const dest = destination(g);
   const lines: string[] = [];
   // (The walk's line without the stretch under way: it would be cut at the panel's edge; the next line says it.)
-  const first = row(dest?.ic ?? null, dest ? walkLine({ ...dest.walk, seg: undefined }) : 'Tu ne marches pas : combat, repos ou pause.', dest ? TONE.gold : TONE.dim);
+  const first = row(dest?.ic ?? null, dest ? unbroken(walkLine({ ...dest.walk, seg: undefined })) : 'Tu ne marches pas : combat, repos ou pause.', dest ? TONE.gold : TONE.dim);
   // The walk's line wraps rather than ending in « … ».
   lines.push(first.replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   // What the path is made of when it is not plain land, and what the hero is on now: a swim, a lift (the line's blue dots and long dashes on the map). It may take two lines.
@@ -451,7 +452,7 @@ export function legendHTML(app: App): string {
     // (An inn and a flight master take an order: their words are a button.)
     if (t) near.push([f ? f.ic : KIND_IC[k], t, k === 'inn' || k === 'flight' ? k : '']);
   }
-  for (let i = 0; i < near.length; i += 2) lines.push(`<div class="mzl2">${near.slice(i, i + 2).map(([ic, t, go]) => `<span class="mzn2"${go ? ` data-near="${go}" title="Clic : y envoyer ton héros"` : ''}>${ic ? icon(ic, ic.startsWith('taxi') ? 16 : 12) : '<span class="mzic"></span>'}${esc(t)}</span>`).join('')}</div>`);
+  for (let i = 0; i < near.length; i += 2) lines.push(`<div class="mzl2 mzpair">${near.slice(i, i + 2).map(([ic, t, go]) => `<span class="mzn2"${go ? ` data-near="${go}" title="Clic : y envoyer ton héros"` : ''}>${ic ? icon(ic, ic.startsWith('taxi') ? 16 : 12) : '<span class="mzic"></span>'}${esc(t)}</span>`).join('')}</div>`);
   const dk = dockLegend(app, place.at);
   if (dk) lines.push(row(dk.ic, dk.text).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   return lines.join('');

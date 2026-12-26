@@ -9,7 +9,7 @@ import { dungeonMapImage } from '../assets/dungeon-maps.ts';
 import { CW, fogMask, SCALE, type Fog } from './dungeon-map.ts';
 import { type Ctx2D } from './pixel.ts';
 import { heroWorld } from './scene-zone.ts';
-import { routeMet, routePath } from '../sim/zone/stops.ts';
+import { crossingsOf, routeMet, routePath } from '../sim/zone/stops.ts';
 import { nearNodes } from '../sim/zone/spawns.ts';
 import { destination, heroPlace, MARK_NAME, pictureStep, placeOn, walkLine, zoneMapMarks, type HeroPlace, type MapMark, type Pt, type SegKind } from './zone-marks.ts';
 
@@ -243,22 +243,29 @@ function drawRoute(c: Ctx2D, game: Game, to: (p: readonly number[]) => [number, 
   c.arc(mid, mid, rim, 0, Math.PI * 2);
   c.clip();
   c.lineJoin = 'round';
-  // The walked stretches solid, then the ferry's crossings dashed: a dark edge under the pale line of each.
-  for (const boat of [false, true]) {
-    c.beginPath();
-    boats.forEach((b, i) => {
-      if (b !== boat) return;
-      if (!i || boats[i - 1] !== boat) c.moveTo(...to(line[i]));
-      c.lineTo(...to(line[i + 1]));
-    });
-    c.setLineDash(boat ? [PATH_LOOK.ride.dash[0] * k, PATH_LOOK.ride.dash[1] * k] : []);
+  // The walked stretches solid, then the ferry's crossings dashed (each once: `crossingsOf`): a dark edge under the pale line of each.
+  const stroke = (dash: number[]): void => {
+    c.setLineDash(dash);
     c.strokeStyle = 'rgba(0,0,0,.7)';
     c.lineWidth = 2.2 * k;
     c.stroke();
     c.strokeStyle = 'rgba(160,220,255,.95)';
     c.lineWidth = 1.2 * k;
     c.stroke();
+  };
+  c.beginPath();
+  boats.forEach((boat, i) => {
+    if (boat) return;
+    if (!i || boats[i - 1]) c.moveTo(...to(line[i]));
+    c.lineTo(...to(line[i + 1]));
+  });
+  stroke([]);
+  c.beginPath();
+  for (const [a, b] of crossingsOf({ pts: line, boats })) {
+    c.moveTo(...to(a));
+    c.lineTo(...to(b));
   }
+  stroke([PATH_LOOK.ride.dash[0] * k, PATH_LOOK.ride.dash[1] * k]);
   c.setLineDash([]);
   for (const p of routeMet(game)) {
     const [x, y] = to(p);

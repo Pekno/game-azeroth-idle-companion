@@ -5,7 +5,7 @@ import { zonePoints } from '../../src/sim/zone/spawns.ts';
 import { dryPocketAt, routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
 import { boardingPoint, boardWaitMs, ferriesIn } from '../../src/sim/zone/transport.ts';
 import { heroDock, legLeft, walkTally } from '../../src/sim/zone.ts';
-import { routePath } from '../../src/sim/zone/stops.ts';
+import { crossingsOf, routePath } from '../../src/sim/zone/stops.ts';
 import { onRoute, pathNote } from '../../src/render/zone-marks.ts';
 import { dockState } from '../../src/sim/zone/transport.ts';
 import { walkLine, walkWords } from '../../src/render/zone-marks.ts';
@@ -323,5 +323,13 @@ describe('the itinerary line across the channel (#623)', () => {
     pts.slice(1).forEach((p, j) => {
       if (!crossing[j]) expect(dryPocketAt(g, Z, p), `${pts[j]} → ${p}`).toBe(dryPocketAt(g, Z, pts[j]));
     });
+  });
+
+  it('dashes a crossing once for the way out, the way back and what is left of one under way', () => {
+    const [a, b]: [Pt, Pt] = [[0, 0], [1000, 0]];
+    const half: Pt = [500, 5];
+    const other: [Pt, Pt] = [[0, 900], [1000, 900]];
+    const line = { pts: [half, b, [990, 10] as Pt, [8, -6] as Pt, a, other[0], other[1]], boats: [true, false, true, false, false, true] };
+    expect(crossingsOf(line)).toEqual([other, [[990, 10], [8, -6]]]);
   });
 });
