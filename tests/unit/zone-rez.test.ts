@@ -94,7 +94,8 @@ describe('the rez of the zone', () => {
     expect(took).toBeGreaterThan(ms + 1000);
     expect(took).toBeLessThanOrEqual((costPct / CONFIG.zone.rest.natural) * 1000 + ms + 3 * CONFIG.tickMs);
     const lines = said(g);
-    expect(lines.filter((l) => l === 'Aelwyn boit avant de lancer Résurrection.')).toHaveLength(1);
+    // Nothing is drunk, so no line says so.
+    expect(lines.filter((l) => l.includes('boit avant'))).toHaveLength(0);
     expect(lines.filter((l) => l.startsWith('Aelwyn lance Résurrection'))).toHaveLength(1);
   });
 
@@ -105,7 +106,9 @@ describe('the rez of the zone', () => {
     priest.stock = { food: 0, drink: 5 };
     delete priest.meal;
     const { costPct, ms } = zoneRez(g)!;
+    said(g);
     const { ticks } = raise(g, me, priest);
+    expect(said(g).filter((l) => l === 'Aelwyn boit avant de lancer Résurrection.')).toHaveLength(1);
     expect(priest.stock.drink).toBeLessThan(5);
     expect(ticks * CONFIG.tickMs).toBeLessThan((costPct / CONFIG.zone.rest.natural) * 1000 + ms);
     expect(priest.meal).toBeUndefined();

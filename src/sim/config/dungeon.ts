@@ -8,7 +8,8 @@ export const dungeon = {
    * group gives out). `tries` wipes in a row on the same node and the group gives up (the run ends, no deserter; a won pull
    * starts the count again). Between two pulls the group drinks and bandages until everyone is at `restTo` percent (a break
    * only when someone is under it): the hero eats and drinks from their bag by a meal's rules (run.ts startRest), so a dungeon
-   * costs supplies; a fallen member of a won fight stands again at `rezAt` percent.
+   * costs supplies; a fallen member of a won fight is raised by a rez cast at the break (rez.ts), and comes back
+   * from the entrance at `rezAt` percent when nobody can raise them.
    *
    * A hero who finds nothing to eat (or drink, for a caster) at a break is not prepared enough: `unprepared.rep` of finder
    * reputation, once a run (the owner, issue #29). The scale: a clear earns `clearRep` 0.8, a Need on an unusable item costs 8,

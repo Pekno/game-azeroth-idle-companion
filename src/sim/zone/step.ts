@@ -304,8 +304,11 @@ function rezDrink(g: Game, rez: ZoneRez, s: number): void {
     if (by.me) {
       if (z.meal.drink.left <= 0) z.meal = eatSupplies(g, { food: false, drink: true }, { food: by.hp, drink: by.mana }).meal;
     } else if (!by.meal || by.meal.drink.left <= 0) mateEats(g, by, 101);
-    const name = rezName(g, by, rez.spell);
-    g.say(by.me ? `Tu bois avant de lancer ${name}.` : `${by.name} boit avant de lancer ${name}.`, 'faint');
+    // (Said only when something is drunk: an empty bag leaves the natural rest alone.)
+    if (((by.me ? z.meal : by.meal)?.drink.left ?? 0) > 0) {
+      const name = rezName(g, by, rez.spell);
+      g.say(by.me ? `Tu bois avant de lancer ${name}.` : `${by.name} boit avant de lancer ${name}.`, 'faint');
+    }
   }
   if (by.me) {
     const perk = restK(g);
