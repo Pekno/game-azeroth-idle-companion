@@ -223,7 +223,7 @@ export const UTILITIES: Record<UtilityKind, Utility> = {
     text: 'quand la mana manque pour le prochain combat et que le sort est prêt',
   },
   rez: {
-    // shortcut: the zone's fallen phase plays the rez (CONFIG.zone.death.rezCastMs, no mana), not this turn; when it reads the spell's own cast and mana (the rule of #16), it plays from here.
+    // Never the hero's utility turn: the zone's fallen phase (zone/step.ts, with rez.ts) and the dungeon's break cast it, with the spell's own cast and mana.
     holds: () => false,
     holdMs: () => 0,
     apply() {},

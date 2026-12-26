@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { fallenLine, ghostLine } from './fight.ts';
-import { rezzer } from './trip.ts';
+import { fallenMs, rezzer, zoneRez } from './trip.ts';
 
 const D = CONFIG.zone.death;
 
@@ -43,11 +43,12 @@ export function releaseSpirit(g: Game): boolean {
 }
 
 /** What the popup and the pilot read while the hero mourns: the game time left before the release by itself. */
-export function mourning(g: Game): { kind: 'release'; t: number; leftMs: number } | { kind: 'rez'; who: string; t: number; castMs: number } | null {
+export function mourning(g: Game): { kind: 'release'; t: number; leftMs: number } | { kind: 'rez'; who: string; t: number; castMs: number; drinking: boolean } | null {
   const z = g.zone;
   if (z.phase === 'fallen' && g.group[0].hp <= 0 && !z.released) {
     const who = rezzer(g);
-    if (who) return { kind: 'rez', who: who.name, t: z.t, castMs: D.rezCastMs };
+    const rez = zoneRez(g);
+    if (who) return { kind: 'rez', who: who.name, t: z.t, castMs: fallenMs(g), drinking: !!rez && rez.by.mana < rez.costPct };
   }
   // A dungeon or raid wipe: the run's 'dead' beat is the same mourn.
   if (g.mode !== 'zone' && g.run?.mode === 'dead') return { kind: 'release', t: g.run.t, leftMs: Math.max(0, D.lieMs + D.releaseMs - g.run.t) };

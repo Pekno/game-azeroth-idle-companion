@@ -20,10 +20,10 @@ describe('releaseView', () => {
     expect(w.pct).toBeGreaterThan(0);
   });
   it('rounds a cast\'s seconds up', () => {
-    expect(releaseView({ kind: 'rez', who: 'Anna', t: D.rezCastMs - 1500, castMs: D.rezCastMs }, true)!.line).toBe('Anna te ressuscite… 2 s');
+    expect(releaseView({ kind: 'rez', who: 'Anna', t: D.rezCastMs - 1500, castMs: D.rezCastMs, drinking: false }, true)!.line).toBe('Anna te ressuscite… 2 s');
   });
   it('shows the healer\'s cast in a rez', () => {
-    const v = releaseView({ kind: 'rez', who: 'Anna', t: D.rezCastMs / 2, castMs: D.rezCastMs }, true)!;
+    const v = releaseView({ kind: 'rez', who: 'Anna', t: D.rezCastMs / 2, castMs: D.rezCastMs, drinking: false }, true)!;
     expect(v.line).toBe(`Anna te ressuscite… ${Math.ceil(D.rezCastMs / 2000)} s`);
     expect(v.pct).toBe(50);
     expect(v.kind).toBe('rez');

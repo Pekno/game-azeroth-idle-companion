@@ -282,7 +282,7 @@ describe('a reload', () => {
 
   it('a fallen hero who let go of the body keeps out of the rez across a reload', () => {
     const g = heroGame(9, 'Druide');
-    const heal = { ...newMember(g, g.rng.zone, 'heal', true), temp: true, questsLeft: 9, traits: [] };
+    const heal = { ...newMember(g, g.rng.zone, 'heal', true), cls: 'Prêtre' as const, level: 12, temp: true, questsLeft: 9, traits: [] };
     const tank = { ...newMember(g, g.rng.zone, 'tank', true), temp: true, questsLeft: 9, traits: [] };
     g.group.push(heal, tank);
     g.zone.track = Array.from({ length: 40 }, () => ({ kind: 'fight' as const }));

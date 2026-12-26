@@ -23,7 +23,8 @@ async function fell(page: Page, healer: boolean, inContact = false): Promise<voi
   if (healer) {
     await page.evaluate(() => {
       const g = (window as any).__ga.game;
-      g.group.push({ ...g.group[0], me: false, role: 'heal', name: 'Soigneur', temp: true, questsLeft: 9, traits: [], hp: 100 });
+      // (A priest, who knows Resurrection at the hero's level 10: a partner with no rez line raises nobody, #618.)
+      g.group.push({ ...g.group[0], me: false, cls: 'Prêtre', role: 'heal', name: 'Soigneur', temp: true, questsLeft: 9, traits: [], hp: 100 });
     });
   }
   await expect.poll(() => phase(page), { timeout: 60_000, intervals: [20] }).toBe('fight');
