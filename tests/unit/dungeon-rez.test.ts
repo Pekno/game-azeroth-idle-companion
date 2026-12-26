@@ -137,6 +137,20 @@ describe('the rez at a dungeon’s break', () => {
     expect(tank.hp).toBeGreaterThan(0);
   });
 
+  it('a rezzer with nothing to drink waits, and the chat says nothing of a drink', () => {
+    const { g, r, mates } = inFight([['tank', 'Guerrier'], ['heal', 'Prêtre'], ['dps', 'Mage'], ['dps', 'Voleur']]);
+    const [tank, priest] = mates;
+    winWithDown(g, r, [tank]);
+    priest.mana = 0;
+    priest.stock = { food: 0, drink: 0 };
+    delete priest.meal;
+    said(g);
+    rest(g, r, [tank]);
+    const lines = said(g);
+    expect(lines).toContain(`${priest.name} lance Résurrection sur ${tank.name} (10 s).`);
+    expect(lines.filter((l) => l.includes('boit avant'))).toHaveLength(0);
+  });
+
   it('with nobody who raises, the fallen come back from the entrance at once', () => {
     const { g, r, mates } = inFight([['tank', 'Guerrier'], ['heal', 'Voleur'], ['dps', 'Mage'], ['dps', 'Voleur']]);
     const [tank] = mates;

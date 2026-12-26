@@ -85,7 +85,8 @@ function startRezzes(g: Game): void {
       if (r.meal.drink.left <= 0) r.meal = { food: r.meal.food, drink: eatSupplies(g, { food: false, drink: true }, { food: m.hp, drink: m.mana }).meal.drink };
       g.touch('inventory', 'save');
     } else if (!m.meal || m.meal.drink.left <= 0) mateEats(g, m, 101);
-    if (namesRezzes(g)) g.say(m.me ? `Tu bois avant de lancer ${rezName(g, m, spell)}.` : `${m.name} boit avant de lancer ${rezName(g, m, spell)}.`, 'faint');
+    // (Said only when something is drunk: an empty bag leaves the break's natural regeneration alone.)
+    if (namesRezzes(g) && ((m.me ? r.meal : m.meal)?.drink.left ?? 0) > 0) g.say(m.me ? `Tu bois avant de lancer ${rezName(g, m, spell)}.` : `${m.name} boit avant de lancer ${rezName(g, m, spell)}.`, 'faint');
   }
 }
 
