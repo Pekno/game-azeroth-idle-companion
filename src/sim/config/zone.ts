@@ -166,6 +166,8 @@ export const zone = {
    * Resurrection, Redemption and Ancestral Spirit are 10 s casts, one body a cast (it was 1.5 s for all the dead at once
    * until issue #6); the cast is flat (no mastery, no haste, no mana). rezAt 50 is kept from before that issue: one value
    * for the ghost run and the rez. Without a healer, the group waits for the ghost run.
+   * `rebirthCastMs` (10 s, #618) is the owner's departure (docs/design/decisions/combat.md): the druid raises out of combat like the others, with a
+   * Resurrection's cast in place of Rebirth's 2 s, and without the battle rez's cooldown.
    * `lieMs` is how long the hero lies dead before the « Libérer l'esprit » popup; `releaseMs` is its countdown in game time (Classic's
    * 6 min, shortened for an idle pace: a departure); `recapMax` is the number of hits the death recap keeps.
    * `outingMax` (#339 step 3): the deaths of one outing after which the group stops it (the hearthstone's trip home, as a player gives up a bad evening) and the zone is lost to the planner until the hero has gained
@@ -174,7 +176,7 @@ export const zone = {
    * `outingWindowMs` (#481): on a route the deaths that count are those of the last 15 minutes of game time. The cap was sized on a rolled outing, 10 to 20 minutes long; a route's outing lasts an hour
    * or more, and three deaths spread over it closed a zone after the other until the hero had none left of his level (four climb seeds of eight stuck in a gray zone).
    */
-  death: { rezAt: 50, rezCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10, outingMax: 3, outingWindowMs: 900_000 },
+  death: { rezAt: 50, rezCastMs: 10000, rebirthCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10, outingMax: 3, outingWindowMs: 900_000 },
   /**
    * The retreat from a lost zone fight (#573, sim/combat/retreat.ts). `life` (0.25) and `cost` (1.5) are the spec's thresholds: under a quarter of his life a
    * member leaves a fight the estimate says costs more than the life he has left, and at any life one it says costs more than 1.5 times his pool.

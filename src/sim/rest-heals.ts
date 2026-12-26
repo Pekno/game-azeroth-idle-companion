@@ -1,13 +1,12 @@
 import { mateId } from './combat-party.ts';
 import { pushRecord } from './combat-log.ts';
 import { directHeal, healWorth, type Unit } from './combat/index.ts';
-import { cost } from './combat/spells.ts';
 import type { Game } from './game.ts';
 import { petsOf } from './pet.ts';
 import { raidMates } from './raid.ts';
+import { rezCostPct as costPct } from './rez.ts';
 import type { Mend } from './run.ts';
 import type { Mate } from './types.ts';
-import { castCostPct } from './uses.ts';
 import type { SpellDef } from '../content/types.ts';
 
 /*
@@ -28,12 +27,6 @@ function healRanks(u: Unit): SpellDef[][] {
     out.push(e.ranks && e.ranks.length ? [...e.ranks] : [e.spell]);
   }
   return out;
-}
-
-/** The mana percent a heal costs its caster. */
-function costPct(g: Game, m: Mate, u: Unit, spell: SpellDef): number {
-  if (m.me) return castCostPct(g, spell);
-  return u.stats.manaMax > 0 ? (100 * cost(u, spell)) / u.stats.manaMax : 0;
 }
 
 /** Whether a mate is under a mend of its own (casting). */
