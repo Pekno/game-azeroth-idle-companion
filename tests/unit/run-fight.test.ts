@@ -230,12 +230,11 @@ describe('a clean group at 18 in greens', () => {
     expect(without).toBeGreaterThan(withHealer);
   }, 60_000);
 
-  it('a fight leaves the fallen standing at CONFIG.dungeon.rezAt, a living healer saying who resurrects them; the group rests before the next pull', () => {
+  it('a fight leaves the fallen lying till a living member’s rez raises them at the break; the group rests before the next pull', () => {
     const { g, r } = groupOf(3);
     const node = r.map.route.find((n) => n.t === 'pack')!;
     easyFight(g, node);
     const tank = r.mates.find((m) => m.role === 'tank')!;
-    const healer = r.mates.find((m) => m.role === 'heal')!;
     // The tank falls in the fight: the engine's unit at 0 (the Mate follows).
     const u = r.fight!.combat.units.get(`m:${tank.name}`)!;
     u.hp = 0;
@@ -244,9 +243,14 @@ describe('a clean group at 18 in greens', () => {
     g.takeEvents();
     until(g, () => r.mode !== 'fight', 5 * MIN);
     expect(r.mode).not.toBe('fight');
-    expect(tank.hp).toBe(D.rezAt);
+    // (The pull's loot window first, then the break.)
+    expect(tank.hp).toBe(0);
+    until(g, () => tank.hp > 0, 5 * MIN);
     const lines = g.takeEvents().flatMap((e) => (e.type === 'chat' ? [e.segs.join('')] : []));
-    expect(lines).toContain(`${healer.name} ressuscite ${tank.name}.`);
+    // (Whoever can pay casts: here the druid healer is short of mana and the paladin hero is not.)
+    expect(lines.filter((l) => l.includes(` sur ${tank.name} (`))).toHaveLength(1);
+    expect(lines).toContain(`${tank.name} se relève.`);
+    until(g, () => r.mode !== 'rest', 5 * MIN);
     // The next pull: everyone at CONFIG.dungeon.restTo at least.
     easyFight(g, r.map.route.find((n) => n.t === 'pack' && n !== node)!);
     for (const m of r.mates) expect(m.hp, m.name).toBeGreaterThanOrEqual(D.restTo);
