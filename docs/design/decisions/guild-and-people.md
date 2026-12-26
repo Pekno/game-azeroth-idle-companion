@@ -40,7 +40,7 @@ Part of the design docs (docs/design.md).
   25 Oct 2026.
   « qu'ils finissent leurs propres quêtes ».
 - Partial deaths in the zone: monsters hit the tank first, then damage dealers, then the healer, each with their own life; the one who falls is replaced by the next and the fight lengthens by the lost share.
-  A fight won with someone down opens a resurrection phase: a living healer revives at 50 % in 10 s a body, one at a time (30 Nov 2026, issue #6; it was 1.5 s for all), otherwise the group waits for the ghost run.
+  A fight won with someone down opens a resurrection phase: a living healer revives at 50 % in 10 s a body, one at a time (30 Nov 2026, issue #6; it was 1.5 s for all), otherwise the group waits for the ghost run. Since #618 the rez is the spell's own cast, mana and amounts (`combat.md`).
   The dead hero gets no XP for that fight but keeps the quest, and the loot waits on the body; the group is defeated only when nobody stands.
   25 Oct 2026 (v35).
   « Tank => DPS => Heal as priority with their own life […] if no Heal and you die, the group wait for the dead to come back to their corps as normal ».

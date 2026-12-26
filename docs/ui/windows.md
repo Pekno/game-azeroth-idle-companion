@@ -146,7 +146,7 @@ Part of the UI and rendering docs (docs/ui.md).
 ## The « Libérer l'esprit » popup and the death recap (2026-12-04, issue #224)
 
 `ui/release.ts` draws `#releasePop` every frame from the sim's `mourning(game)`, in the slot of `#confirmPop` (the client's StaticPopup, top centre; `closeConfirm()` on open): « Tu es mort. », a countdown line and bar (`releaseView` in `ui/release-model.ts`, game seconds), and two buttons on one line, « Libérer l'esprit » (the `releaseSpirit` command; Enter and Space work unless the focus is in the chat or another field, Escape leaves it open) and « Récapitulatif ».
-A rez under way shows the healer's name and the cast bar instead of the countdown, and « Libérer l'esprit » still works there.
+A rez under way shows the rezzer's name and the cast bar of the spell's own cast instead of the countdown (« X boit avant de te ressusciter… » with an empty bar while they drink), and « Libérer l'esprit » still works there.
 No veil: the scene is dimmed with a filter and nothing blocks the HUD. The recap pane (`#recapPop`, opaque) stacks just below the popup, off the quest tracker: the last hits taken as columns (who, spell, damage, « Vie » as `left / max`; a long spell name ends with « … »); Classic's creature and spell names stay English, only the headers and « Mêlée » are French. The countdown keeps running while it is open.
 After the release the ghost run's line in the outing bar carries a « Récapitulatif » button for the same pane. A hidden tab dispatches `releaseSpirit` at once, so a tab nobody watches never sits on the timer.
 
