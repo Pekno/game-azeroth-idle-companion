@@ -152,6 +152,27 @@ describe('the ferry inside Feralas', () => {
     expect(heroDock(g)).toBeNull();
   });
 
+  it('decides at the hero\'s own pace on a walk the rule does not force: it rides only when the boat is quicker, and the mount changes which', () => {
+    // Two pieces of land that hold no pier: from Camp Mojache the walk there is not one pier's land to the other's, so the quicker of the two ways wins.
+    const piers = ([0, 1] as const).map((end) => {
+      const p = boardingPoint(alliance, FERRY, end)!;
+      return dryPocketAt(alliance, Z, p.at, p.layer);
+    });
+    const cases: Array<{ to: Pt; time: number; foot: number; mounted: number }> = [
+      { to: [-6085, 2831], time: 0, foot: 0, mounted: 1 },
+      { to: [-4069, 3640], time: 100_000, foot: 1, mounted: 0 },
+    ];
+    for (const { to, time, foot, mounted } of cases) {
+      expect(piers).not.toContain(dryPocketAt(alliance, Z, to));
+      for (const [mount, rides] of [[0, foot], [2, mounted]]) {
+        const g = game(1, { zone: Z, level: 45 } as never);
+        if (mount) g.player.mount = 2;
+        g.time = time;
+        expect(boats(routeBetween(g, MOJACHE, to, Z)!), `${to}, mount ${mount}`).toHaveLength(rides);
+      }
+    }
+  });
+
   // At the start of the cycle the boat has left the Forgotten Coast and Feathermoon's stop is nearly over by the time a hero is at a pier: the swim is the quicker way.
   const CROSSINGS: Array<[Pt, Pt]> = [[MOJACHE, ISLE_INN], [ISLE_INN, MOJACHE], [SHORE, ISLE_FM], [ISLE_FM, SHORE]];
   const LATE = FERRY.periodMs + 70_000;
