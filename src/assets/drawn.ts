@@ -54,8 +54,8 @@ export const DRAWN: Drawn = {
     storm: ['#0a1640', '#1a3a8a', '#2f6ad8', '#6aa8ff', '#bcdcff', '#ffffff'],
   },
   // The roles' dimmed variants (an unchecked or impossible role): the client's role picture, greyed (assets/index.ts).
-  // The dungeon map's cleared boss: its skull, greyed.
-  uiOff: { tankOff: 'tank', healOff: 'heal', dpsOff: 'dps', mapSkullOff: 'mapSkull' },
+  // The dungeon map's cleared boss and opened chest: their pictures, greyed.
+  uiOff: { tankOff: 'tank', healOff: 'heal', dpsOff: 'dps', mapSkullOff: 'mapSkull', mapChestOff: 'roadChest' },
   // By dungeon theme id (world.json's `theme`, picked by the importer from what its elites are).
   themes: {
     braise: { rock: ['#140c0a', '#1c110d', '#0d0807'], wall: '#6a3a24', floor: ['#3a2a22', '#45322a', '#2f221b'], acc: '#ff7a2a', decor: 'embers' },

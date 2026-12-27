@@ -168,8 +168,6 @@ export interface ViewState {
   aspect: Aspect | null;
   /** Remaining ms of the achievement sparkle round the hero. */
   achFx: number;
-  /** Remaining ms of the quest item pop over the fight. */
-  pop: number;
   rings: Ring[];
   fog: Fog | null;
   tp: Teleport | null;

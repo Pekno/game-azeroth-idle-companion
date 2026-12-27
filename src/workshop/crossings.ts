@@ -241,7 +241,7 @@ export const crossingsTab: Tab = (() => {
   const q = <T extends HTMLElement>(sel: string): T => root.querySelector<T>(sel)!;
 
   const newView = (): ZoneView =>
-    ({ ding: 0, fx: new FxDirector(), shift: 0, stance: null, aspect: null, achFx: 0, pop: 0, choreo: new Choreo(), hover: null, walk: newWalk(), scene: newSceneZone(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false }, plates: [], impacts: [], presses: [] }) as ZoneView;
+    ({ ding: 0, fx: new FxDirector(), shift: 0, stance: null, aspect: null, achFx: 0, choreo: new Choreo(), hover: null, walk: newWalk(), scene: newSceneZone(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false }, plates: [], impacts: [], presses: [] }) as ZoneView;
 
   /** Puts the clock at `ms` into the crossing: a jump starts the scene's own view afresh (as a hero loaded there). */
   function seek(ms: number): void {

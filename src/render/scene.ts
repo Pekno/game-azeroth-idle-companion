@@ -2,7 +2,9 @@ import { sceneOf } from '../assets/index.ts';
 import { floraOf, floraSheet, type FloraFloor, type FloraKind, type FloraPiece, type FloraRect, type FloraSetInfo, type FloraVariant } from '../assets/sheets.ts';
 import type { LiquidKind, SceneProps, ZoneScene } from '../assets/types.ts';
 import { fnv1a, Rng } from '../sim/rng.ts';
+import type { Sprite } from './actor.ts';
 import { bayerAt, canvas, DITHER_CELL, type Ctx2D } from './pixel.ts';
+import { MONSTER_FRAMES, monsterSheetSprite, type MonsterPose } from './sheet.ts';
 import { COAST_PX, coverAt, drawWater, intoWater, shoresAt, type Shore } from './water.ts';
 import { BANDS, GZ, H, LW, onViewWidth, STAGE_W, W } from './stage.ts';
 import { layerOffset } from './walk.ts';
@@ -742,31 +744,81 @@ export function drawDecor(g: Ctx2D, sc: ZoneScene, now: number, road = 0): void 
   g.globalAlpha = 1;
 }
 
-/** A flock crosses the sky every FLOCK_MS (real time), taking FLY_MS; bats over the dead woods. */
+/** A flock crosses the sky every FLOCK_MS (real time); bats over the dead woods. */
 const FLOCK_MS = 31000;
-const FLY_MS = 13000;
 let flight = { n: -1, road: 0 };
+
+/** A flyer far off: a creature's baked sheet, the row where it beats its wings, their pace (ms a frame), its speed (px a ms). */
+interface Flyer { display: number; pose: MonsterPose; flap: number; speed: number }
+/** The Strigid Owl, whose pale feathers read over every sky, and the Greater Kraul Bat (its wings spread in the attack's row). */
+export const BIRD: Flyer = { display: 10832, pose: 'walk', flap: 170, speed: 0.028 };
+export const BAT: Flyer = { display: 1954, pose: 'attack', flap: 90, speed: 0.032 };
+/** How many of a sheet's pixels, each way, make one of a flyer's, and the gap between two flyers (px). */
+const FLYER_CELL = 3;
+const FLYER_GAP = 20;
+/** How much of the haze (the sky's lower colour, lightened) a flyer takes on, for the distance. */
+const FLYER_HAZE = 0.35;
+/** The flyers' small frames, by display, frame, side and sky: kept, as the scenes let go of the sheets they don't wear. */
+const flyers = new Map<string, Sprite>();
+
+/** A frame shrunk by whole cells: a cell is the mean of its opaque pixels, or nothing when fewer than two in five are; `haze` of it `air`. */
+export function shrink(src: Uint8ClampedArray, w: number, h: number, cell: number, air: readonly [number, number, number], haze: number): { data: Uint8ClampedArray<ArrayBuffer>; w: number; h: number } {
+  const ow = Math.ceil(w / cell);
+  const oh = Math.ceil(h / cell);
+  const data = new Uint8ClampedArray(ow * oh * 4);
+  for (let oy = 0; oy < oh; oy++) {
+    for (let ox = 0; ox < ow; ox++) {
+      const sum = [0, 0, 0];
+      let n = 0;
+      for (let y = oy * cell; y < Math.min(h, (oy + 1) * cell); y++) {
+        for (let x = ox * cell; x < Math.min(w, (ox + 1) * cell); x++) {
+          const i = (y * w + x) * 4;
+          if (!src[i + 3]) continue;
+          for (let k = 0; k < 3; k++) sum[k] += src[i + k];
+          n++;
+        }
+      }
+      if (n < cell * cell * 0.4) continue;
+      const o = (oy * ow + ox) * 4;
+      for (let k = 0; k < 3; k++) data[o + k] = (sum[k] / n) * (1 - haze) + air[k] * haze;
+      data[o + 3] = 255;
+    }
+  }
+  return { data, w: ow, h: oh };
+}
+
+/** A flyer's small frame, facing right or left, with its anchor (the same point of the body in every frame); null while its sheet loads. */
+function flyerFrame(f: Flyer, frame: number, right: boolean, sky: string): Sprite | null {
+  const key = `${f.display}|${frame}|${right}|${sky}`;
+  const had = flyers.get(key);
+  if (had) return had;
+  const sp = monsterSheetSprite(f.display, f.pose, frame, 'none', right);
+  if (!sp) return null;
+  const { width, height } = sp.c;
+  const small = shrink(sp.c.getContext('2d')!.getImageData(0, 0, width, height).data, width, height, FLYER_CELL, rgb(mix(sky, '#ffffff', 0.35)), FLYER_HAZE);
+  const [c, b] = canvas(small.w, small.h);
+  b.putImageData(new ImageData(small.data, small.w, small.h), 0, 0);
+  const out: Sprite = { c, ax: Math.round(sp.ax / FLYER_CELL), ay: Math.round(sp.ay / FLYER_CELL) };
+  flyers.set(key, out);
+  return out;
+}
 
 function drawBirds(g: Ctx2D, sc: ZoneScene, now: number, road: number): void {
   const n = Math.floor(now / FLOCK_MS);
   if (flight.n !== n) flight = { n, road };
   const t = now - n * FLOCK_MS;
-  if (t > FLY_MS) return;
   const h = Math.imul(n ^ 0x2c1b3c6d, 0x297a2d39) >>> 0;
   const dir = h & 1 ? 1 : -1;
   const bats = sc.props === 'dead';
-  const x0 = (dir > 0 ? -12 : W + 12) + dir * t * (bats ? 0.032 : 0.028) - (road - flight.road) * K.birds;
+  const f = bats ? BAT : BIRD;
+  const x0 = (dir > 0 ? -12 : W + 12) + dir * t * f.speed - (road - flight.road) * K.birds;
   const y0 = 20 + ((h >>> 3) % (GZ - 90));
-  g.fillStyle = bats ? '#141018' : mix(sc.sky[0], '#000000', 0.45);
   for (let i = 0, count = 2 + ((h >>> 9) % 2); i < count; i++) {
-    const x = Math.round(x0 - dir * (i * 7 + ((h >>> (12 + i)) & 3)));
+    const x = Math.round(x0 - dir * (i * FLYER_GAP + ((h >>> (12 + i)) & 3)));
+    if (x < -12 || x > W + 12) continue;
     const y = Math.round(y0 + ((i * 5) % 7) - 3 + Math.sin(now / (bats ? 150 : 700) + i * 2) * (bats ? 2 : 1));
-    if (x < -3 || x > W + 3) continue;
-    // Wings up, then level.
-    const up = (((now / (bats ? 90 : 170)) | 0) + i) % 2 === 0;
-    g.fillRect(x, y, 1, 1);
-    g.fillRect(x - 1, up ? y - 1 : y, 1, 1);
-    g.fillRect(x + 1, up ? y - 1 : y, 1, 1);
+    const sp = flyerFrame(f, (Math.floor(now / f.flap) + i) % MONSTER_FRAMES, dir > 0, sc.sky[1]);
+    if (sp) g.drawImage(sp.c, x - sp.ax, y - sp.ay);
   }
 }
 
