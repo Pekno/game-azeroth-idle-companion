@@ -24,7 +24,8 @@ describe('the hand points save API', () => {
   });
 
   it('writes the committed file byte for byte', () => {
-    expect(formatTable(HAND_POINTS)).toBe(readFileSync('src/render/hand-points.json', 'utf8'));
+    // (Git checks the file out with CRLF on Windows; the committed bytes are LF.)
+    expect(formatTable(HAND_POINTS)).toBe(readFileSync('src/render/hand-points.json', 'utf8').replaceAll('\r\n', '\n'));
   });
 
   it('is served by the dev server only, so no build carries it', () => {
