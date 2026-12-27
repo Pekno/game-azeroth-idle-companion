@@ -35,6 +35,7 @@ const P = Z.plan;
  * - plans are compared over **the same span**, the horizon `H` (`plan.horizonMs`): going is nothing earned during the trip, then the zone's work at its own pace until it runs out or `H` does, and, all the time he is not travelling, the base
  *   pace of the zone (`basePace`: what he earns killing monsters with no quest; a quest's kills pay it too); staying is the same with no trip. He goes when the best zone earns `margin` more over `H` than staying. A rate would rank a
  *   zone by its best cheap morsel (two minutes of work after a five-minute trip reads as a fortune an hour, then the zone is empty and he flies again): over `H` the trip is time at nothing and a morsel is small.
+ * A zone with no work left is not weighed against the others at the base pace (#631): the best zone with work he can reach is the answer.
  * With no work anywhere the hero goes where `suggestZone` sends a hero of his level and gear, to grind and to find offers: he is never left without a decision.
  */
 
@@ -258,30 +259,27 @@ export function planWork(g: Game, opts: { exhaustive?: boolean } = {}): WorkPlan
     price(c, H);
   };
   let next = 0;
+  // Nothing left here (#631): only a zone with work beats it, so the pricing goes on until one is reached. Weighed against the base pace the work elsewhere lost by a few percent, and the hero ground for up to 43 hours in a row
+  // at half of what he earns where there is work.
+  const dry = !all.some((c) => c.zone.id === cur.id && c.worth >= minWorth);
+  const wins = (c: Item): boolean => c.exact && c.reach && c.zone.id !== cur.id && (!dry || c.worth >= minWorth);
   // (Stop when the best of the other zones beats the next bound: it also beats every bound after it, and the zone he stands in costs no trip. A tie goes on, the order of a tie is the order of the candidates.)
-  let other = Math.max(-Infinity, ...all.filter((c) => c.exact && c.reach && c.zone.id !== cur.id).map((c) => c.gain));
+  let other = Math.max(-Infinity, ...all.filter(wins).map((c) => c.gain));
   while (next < pend.length && !(other > pend[next].gain)) {
     const c = pend[next++];
     settle(c);
-    if (c.reach && c.zone.id !== cur.id) other = Math.max(other, c.gain);
-  }
-  // No work worth a quest anywhere is a decision of its own (`none`): a candidate left unpriced that has some may be reachable.
-  if (!all.some((c) => c.exact && c.reach && c.worth >= minWorth)) {
-    for (; next < pend.length; next++) {
-      if (pend[next].worth < minWorth) continue;
-      settle(pend[next]);
-      if (pend[next].reach) break;
-    }
+    if (wins(c)) other = Math.max(other, c.gain);
   }
   const ok = all.filter((c) => c.exact && c.reach);
   ok.sort((a, b) => b.gain - a.gain || (a.zone.id === cur.id ? -1 : 0));
   const here = ok.find((c) => c.zone.id === cur.id) ?? null;
   const best = ok[0] ?? null;
   const out: Candidate[] = ok;
-  if (!ok.some((c) => c.worth >= minWorth)) return { zone: best && (!here || best.gain > here.gain * (1 + P.margin)) ? best.zone : here ? cur : suggestZone(g), why: 'none', here, ranked: out };
-  if (!here) return { zone: best!.zone, why: 'leave', here, ranked: out };
+  const work = ok.find((c) => c.worth >= minWorth);
+  if (!work) return { zone: best && (!here || best.gain > here.gain * (1 + P.margin)) ? best.zone : here ? cur : suggestZone(g), why: 'none', here, ranked: out };
+  if (!here || dry) return { zone: work.zone, why: 'leave', here, ranked: out };
   if (best === here || best!.gain <= here.gain * (1 + P.margin)) return { zone: cur, why: 'stay', here, ranked: out };
-  return { zone: best!.zone, why: here.worth < minWorth ? 'leave' : 'go', here, ranked: out };
+  return { zone: best!.zone, why: 'go', here, ranked: out };
 }
 
 /**

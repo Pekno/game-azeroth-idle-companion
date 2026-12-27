@@ -357,6 +357,51 @@ describe('a hero who earns nothing where he stands', () => {
   });
 });
 
+describe('a zone with no work left (#631)', () => {
+  /** An orc of 40 in The Hinterlands with nothing to do there, the Swamp of Sorrows' quests left when `work` is on. */
+  const stood = (work: boolean): Game => {
+    const content = cloneContent();
+    for (const z of content.zones) if (!work || z.id !== 'zone:8') z.quests = [];
+    const g = new Game({ seed: 5, content, save: trainedSave(content, { name: 'Testeur', race: 'orc', cls: 'Voleur' }) });
+    g.settings.invitePolicy = 'none';
+    g.player.level = 40;
+    g.player.zone = 'zone:47';
+    g.zone.log = [];
+    return g;
+  };
+
+  it('is left for the work he can reach, though the grind here is worth as much over the horizon', () => {
+    for (const exhaustive of [false, true]) {
+      const plan = planWork(stood(true), { exhaustive });
+      const there = plan.ranked.find((c) => c.zone.id === 'zone:8')!;
+      expect(plan.here!.worth).toBe(0);
+      // (The trap: by the gains alone he stays.)
+      expect(there.gain).toBeLessThanOrEqual(plan.here!.gain * (1 + P.margin));
+      expect([plan.zone.id, plan.why]).toEqual(['zone:8', 'leave']);
+    }
+  });
+
+  it('says there is no quest left, not that the zone is too easy, while its monsters still pay', () => {
+    const g = stood(true);
+    g.dispatch({ type: 'setAutoTravel', on: true });
+    const lines: string[] = [];
+    for (let t = 0; t < 30 * 60_000 && !g.zone.travel; t += 20) {
+      g.step();
+      for (const e of g.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
+    }
+    for (const e of g.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
+    expect(g.zone.travel?.to).toBe('zone:8');
+    expect(lines.some((l) => l.startsWith('Plus de quête pour toi à The Hinterlands'))).toBe(true);
+    expect(lines.some((l) => l.includes('trop facile'))).toBe(false);
+  });
+
+  it('is where he grinds on when no zone has work', () => {
+    const plan = planWork(stood(false));
+    expect(plan.why).toBe('none');
+    expect(plan.here!.gain).toBeGreaterThan(0);
+  });
+});
+
 /* Step 11 of #499: the planner prices a trip's fights and refuses a way through a skull; an order of the player's is not refused. */
 describe('a trip’s fights in the plan', () => {
   // (Silverpine Forest: since every camp is skirted, #514, a hero's walk out of Durotar meets nothing on the Barrens' way; the way to the forest crosses one pack at level 10, 59 s of fights.)
