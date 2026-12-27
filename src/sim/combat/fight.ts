@@ -302,13 +302,13 @@ class FightImpl implements Fight {
   /**
    * The pull from range (opener.ts): the puller casts its opener on monsters that are not fighting yet. Until the pack wakes (`wakePack`)
    * the foes are `idle` with no victim and only their regeneration runs, no other party unit swings or decides, and the puller's own
-   * melee waits (his shot or wand does not). False: nobody opens.
+   * melee waits (his shot or wand does not). A hunter with no opener to cast (none known yet, no mana) pulls with his bow. False: nobody opens.
    */
   private openPull(): boolean {
     const puller = pullerOf(this.party);
     const foe = puller && !puller.idle ? focusFoe(this) : null;
     const spell = puller && foe ? openerFor(this, puller, foe) : null;
-    if (!puller || !foe || !spell) return false;
+    if (!puller || !foe || (!spell && !shooter(puller))) return false;
     this.pulledAt = null;
     this.puller = puller;
     for (const f of this.foes) {
@@ -317,6 +317,12 @@ class FightImpl implements Fight {
       if (f.ranged) f.ranged.reachAt = null;
     }
     this.heap.pull((e) => (e.unit.side === 'foe' ? e.kind !== 'regen' : (e.kind === 'swing' || e.kind === 'offSwing' || e.kind === 'rangedSwing') && (e.unit !== puller || (e.kind !== 'rangedSwing' && this.holdsMelee(puller)))));
+    if (!spell) {
+      // (His Auto Shot is the opener: his rotation starts with it, and a shot that misses pulls too.)
+      this.wake(puller, puller.rangedAt);
+      this.sched(puller.rangedAt, 'pull', puller, { late: true });
+      return true;
+    }
     // (The end of the cast, hit, miss or cut: `late`, so the cast's own end at the same time lands first.)
     this.sched(this.now + castTime(puller, spell), 'pull', puller, { late: true });
     this.startCast(puller, spell, foe);

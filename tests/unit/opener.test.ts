@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openerSec } from '../../src/sim/combat/estimate.ts';
+import { freeSec, openerSec } from '../../src/sim/combat/estimate.ts';
 import { openerFor, pullerOf } from '../../src/sim/combat/opener.ts';
 import type { CreatureDef } from '../../src/content/types.ts';
 import { castTime, creatureUnit, fightCost, newFight, petRotation, petUnit, type Fight, type Unit } from '../../src/sim/combat/index.ts';
@@ -184,6 +184,25 @@ describe('the pull: the monster waits for the opener', () => {
       expect(f.log.filter((r) => r.by === 'hero' && r.t < at + CONFIG.combat.closeMs && melee.has(r.spell))).toEqual([]);
     }
   });
+
+  it('a hunter with no opener to cast (level 3, or no mana) pulls with his bow, hit or miss', () => {
+    let missed = 0;
+    for (const level of [3, 12]) for (let seed = 1; seed <= 60; seed++) {
+      const h = hero('Chasseur', level);
+      if (level === 12) h.mana = 0;
+      const w = creatureUnit(CONTENT, plainCreature(level), level, { id: 'wolf' });
+      const f = pulled([h], [w], seed, true);
+      const label = `level ${level}, seed ${seed}`;
+      expect([f.pulledAt, w.target, w.idle], label).toEqual([null, null, true]);
+      f.run();
+      const first = f.log.find((r) => r.kind !== 'gain')!;
+      // (Spell 0: a white blow, his Auto Shot.)
+      expect([first.by, first.spell, first.t], label).toEqual(['hero', 0, f.pulledAt]);
+      if (first.kind === 'miss') missed++;
+      expect(firstAct(f, 'wolf'), label).toBeGreaterThanOrEqual(f.pulledAt! + CONFIG.combat.closeMs);
+    }
+    expect(missed).toBeGreaterThan(0);
+  });
 });
 
 describe('the estimate prices the free time', () => {
@@ -213,6 +232,13 @@ describe('the estimate prices the free time', () => {
     const cost = (cls: string): number => fightCost([hero(cls, 12)], [worg()]);
     expect(cost('Mage')).toBeLessThan(without('Mage:dps', () => cost('Mage')));
     expect(cost('Guerrier')).toBe(without('Mage:dps', () => cost('Guerrier')));
+  });
+
+  it('a hunter who pulls with his bow: no cast, then the monster’s walk; a warrior has neither', () => {
+    const h = hero('Chasseur', 3);
+    expect(openerSec([h], [worg()])).toBe(0);
+    expect(freeSec([h], [worg()])).toBe(CONFIG.combat.closeMs / 1000);
+    expect(freeSec([hero('Guerrier', 3)], [worg()])).toBe(0);
   });
 
   it('the mage’s estimated cost is within 15 % of the life lost in 50 pulled fights', () => {

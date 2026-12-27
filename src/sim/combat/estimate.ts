@@ -894,12 +894,13 @@ export function foeParts(f: Unit, victim: Unit, t: number, atRange: boolean): { 
   return { total: ranged * m.ranged.dps + melee * (k * m.melee.dps + white * (1 - m.melee.castShare * k)), off, active };
 }
 
-/** The puller's opener cast time in seconds (opener.ts, issue #576), 0 for an instant one; null when nobody opens. */
+/** The puller's opener cast time in seconds (opener.ts, issue #576), 0 for an instant one or a hunter's Auto Shot; null when nobody opens. */
 function openerCast(party: readonly Unit[], foes: readonly Unit[]): number | null {
   const puller = pullerOf(party);
   const foe = foes.find((f) => f.alive);
   const spell = puller && foe ? openerFor(null, puller, foe) : null;
-  return puller && spell ? castTime(puller, spell) / 1000 : null;
+  if (!puller || !foe) return null;
+  return spell ? castTime(puller, spell) / 1000 : shooter(puller) ? 0 : null;
 }
 
 /** The puller's opener cast time in seconds, 0 with no opener. */
@@ -910,7 +911,7 @@ export const openerSec = (party: readonly Unit[], foes: readonly Unit[]): number
  * (closeMs) unless one stands back and casts from where it is; 0 with no opener. Every fight priced is taken to be pulled so, an ambush
  * or a pack included (they are not: an optimism).
  */
-function freeSec(party: readonly Unit[], foes: readonly Unit[]): number {
+export function freeSec(party: readonly Unit[], foes: readonly Unit[]): number {
   const cast = openerCast(party, foes);
   if (cast === null) return 0;
   return cast + (foes.some((f) => f.alive && f.spellModel?.standOff) ? 0 : K.closeMs / 1000);
