@@ -1,4 +1,4 @@
-import { shade, uiIconHeight, uiIconSide, uiTwinCanvas } from '../assets/index.ts';
+import { artCanvas, shade, uiIconHeight, uiIconSide, uiTwinCanvas } from '../assets/index.ts';
 import { dungeonMapImage, FLOOR_H, FLOOR_W } from '../assets/dungeon-maps.ts';
 import { CONFIG } from '../sim/config.ts';
 import { classColor } from '../content/index.ts';
@@ -32,8 +32,10 @@ export const TURN_MS = 650;
 /** The roll's thickness at the new floor's edge, and the shadow it casts on the old one, in the picture's pixels. */
 const ROLL_PX = 30;
 const SHADOW_PX = 40;
-/** A skull mark's size on the map: the bitmap's size (7×10, 9×9) × 3; the client's picture is drawn into that box, smoothed. */
+/** A mark's size on the map: the bitmap's size (a skull's 7×10 or 9×9, the chest's 12×12) × 3; the client's picture is drawn into that box, smoothed. */
 const MARK_K = 3;
+/** The graveyard's gravestone (the client's map icon, 16×16), twice its size. */
+const GRAVE_PX = 32;
 
 /** The map's view state: what each floor has revealed (a grid of cells per floor), and which floor is shown. */
 export interface Fog {
@@ -149,11 +151,12 @@ export interface Ring {
   t: number;
 }
 
-/** One of the client's marks (a boss's skull, a wipe's), centred on a point of the map: its picture at its own resolution, drawn smoothed at the bitmap's size × MARK_K. */
-function mark(g: Ctx2D, id: string, x: number, y: number): void {
-  const c = uiTwinCanvas(id);
-  const w = uiIconSide(id) * MARK_K;
-  const h = uiIconHeight(id) * MARK_K;
+/** One of the client's marks (a boss's skull, a wipe's, the chest), centred on a point of the map: its picture at its own resolution, drawn smoothed at the bitmap's size × MARK_K. */
+const mark = (g: Ctx2D, id: string, x: number, y: number): void =>
+  stamp(g, uiTwinCanvas(id), x, y, uiIconSide(id) * MARK_K, uiIconHeight(id) * MARK_K);
+
+/** A picture drawn smoothed at `w` × `h`, centred on a point of the map. */
+function stamp(g: Ctx2D, c: HTMLCanvasElement, x: number, y: number, w: number, h: number): void {
   const smooth = g.imageSmoothingEnabled;
   const quality = g.imageSmoothingQuality;
   g.imageSmoothingEnabled = true;
@@ -212,20 +215,7 @@ function paintFloor(g: Ctx2D, game: Game, r: Run, fog: Fog, f: number, rings: re
   const pic = dungeonMapImage(r.map.floors[f].map);
   if (pic) g.drawImage(pic, 0, 0, FLOOR_W, FLOOR_H);
   const gy = r.map.graveyard;
-  if (gy.f === f) {
-    const x = gy.x * S;
-    const y = gy.y * S;
-    g.fillStyle = 'rgba(28,48,24,.78)';
-    g.beginPath();
-    g.ellipse(x, y, 13 * S, 7.5 * S, 0, 0, 6.283);
-    g.fill();
-    for (const [a, b] of [[-8, -3], [5, -4], [-2, 3]]) {
-      g.fillStyle = '#8a8f99';
-      g.fillRect(x + a * S, y + b * S, 10, 13);
-      g.fillStyle = '#5d626b';
-      g.fillRect(x + a * S, y + b * S + 10, 10, 3);
-    }
-  }
+  if (gy.f === f) stamp(g, artCanvas('bgPoi:graveyard:neutral'), gy.x * S, gy.y * S, GRAVE_PX, GRAVE_PX);
   r.wipeMarks.forEach((s) => {
     if (s.f === f) mark(g, 'mapSkullRed', s.x * S, s.y * S - 7 * S);
   });
@@ -244,12 +234,7 @@ function paintFloor(g: Ctx2D, game: Game, r: Run, fog: Fog, f: number, rings: re
     } else if (n.t === 'boss') {
       mark(g, n.cleared ? 'mapSkullOff' : 'mapSkull', x, y);
     } else if (n.t === 'chest') {
-      g.fillStyle = '#6a4a14';
-      g.fillRect(x - 12, y - 4, 24, 14);
-      g.fillStyle = r.mode === 'done' ? '#3a2a10' : '#f5d36b';
-      g.fillRect(x - 12, y - 10, 24, 6);
-      g.fillStyle = '#fff3b0';
-      g.fillRect(x - 2, y - 2, 4, 5);
+      mark(g, r.mode === 'done' ? 'mapChestOff' : 'roadChest', x, y);
     }
   }
   for (const ring of rings) {
