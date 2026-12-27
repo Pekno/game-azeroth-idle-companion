@@ -35,7 +35,7 @@ import { mealPose } from './rest-pose.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
 import { Choreo, pvpMode, retreatProgress, type Act, type FightFrame, type FightIn, type Fighter, type FoeAct, type Impact } from './combat.ts';
 import type { Aspect, Stance } from './spell-fx.ts';
-import { CHEST_FEET, CHEST_LANDED, chestTop, drawChest, drawNodeAt, drawEscortee, drawEvent, drawItemPop, escorting, FEET as VISITOR_FEET, giverX, SPOT, STOP, strangerLeaves, strangerX, trackVisit, visitSpec } from './events.ts';
+import { CHEST_FEET, CHEST_LANDED, chestTop, drawChest, drawNodeAt, drawEscortee, drawEvent, escorting, FEET as VISITOR_FEET, giverX, SPOT, STOP, strangerLeaves, strangerX, trackVisit, visitSpec } from './events.ts';
 import { flightScale, flightSlots, flyerShadow } from './flight.ts';
 import { drawInnStay, type TownSpot, type TownView } from './inn-scene.ts';
 import type { FxDirector } from './fx-director.ts';
@@ -83,7 +83,6 @@ export interface ZoneView {
   aspect: Aspect | null;
   /** Remaining achievement sparkle round the hero (ms). */
   achFx: number;
-  pop: number;
   choreo: Choreo;
   /** The hovered character (their name in the group), lit in the scene. */
   hover: string | null;
@@ -1212,7 +1211,6 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   drawLootSparkles(g, game, w, now);
   v.fx.draw(g, 'front');
   drawEvent(g, game, w, now, named ? plates : [], v.fx);
-  drawItemPop(g, v.pop);
   if (hearth > 0.88) dither(g, (hearth - 0.88) / 0.12, NIGHT);
   else if (trip?.leg === 'walk' && trip.p > 0.88) dither(g, (trip.p - 0.88) / 0.12, NIGHT);
   else if (trip?.leg === 'back') dither(g, 1 - trip.p / 0.35, NIGHT);

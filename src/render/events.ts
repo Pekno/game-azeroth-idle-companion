@@ -41,7 +41,7 @@ import { leaveBehind, MEET, ROAD_SPEED, STROLL_SPEED, strideOf, walkFrame, walki
 export { EVENT_STOP_X as STOP };
 /** Visitors' feet, on the path like the group's. */
 export const FEET = GZ + 20;
-/** Where the chest lands and the quest item pops (their left side). */
+/** Where the chest lands (its left side). */
 export { EVENT_SPOT_X as SPOT };
 /** The chest's middle (on its spot) and its feet, on the path like the visitors'. */
 export { EVENT_CHEST_X as CHEST_X };
@@ -419,23 +419,4 @@ export function drawEscortee(g: Ctx2D, game: Game, w: WalkView, x: number, feet:
   const go = !hiding && walking(w);
   drawActor(g, spec, hiding ? 'sit' : go ? 'walk' : 'idle', go ? walkFrame(w, 3, strideOf(spec.sheet)) : 0, x, feet);
   if (name) plates.push({ key: 'escortee', name: name.charAt(0).toUpperCase() + name.slice(1), col: '#7ad06a', kind: 'npc', x, y: headTop(spec, feet) + (hiding ? 3 : 0) });
-}
-
-/** A quest item popping up from the fight (`pop`: remaining ms of the effect, out of `POP_MS`). */
-export const POP_MS = 700;
-export function drawItemPop(g: Ctx2D, pop: number): void {
-  if (pop <= 0) return;
-  const q = 1 - pop / POP_MS;
-  const x = EVENT_SPOT_X + 4;
-  const y = (GZ + 4 - q * 16) | 0;
-  g.globalAlpha = q > 0.7 ? (1 - q) / 0.3 : 1;
-  g.fillStyle = '#5a3a1e';
-  g.fillRect(x, y + 1, 5, 4);
-  g.fillStyle = '#e8b84a';
-  g.fillRect(x + 1, y, 3, 1);
-  g.fillRect(x + 2, y + 2, 1, 1);
-  g.fillStyle = '#fff2b0';
-  g.fillRect(x - 2, y - 1, 1, 1);
-  g.fillRect(x + 6, y + 1, 1, 1);
-  g.globalAlpha = 1;
 }

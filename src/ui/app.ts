@@ -21,7 +21,6 @@ import { ACH_FX_MS } from '../render/ach-fx.ts';
 import { DING_MS } from '../render/ding-fx.ts';
 import { closeOutingSummary, showOutingSummary } from './outing-summary.ts';
 import { showDing } from './ding.ts';
-import { POP_MS } from '../render/events.ts';
 import { dungeonBackdrop, drawZone, hideFlightMap, lootSpotsNow } from '../render/zone-scene.ts';
 import { markTipsSeen, storedTips, clearSaveLost, onSaveLost, ownsSave, writeSave } from '../save/storage.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -166,7 +165,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     speed: 1,
   };
   const view: ViewState = {
-    ding: 0, fx: new FxDirector(), shift: 0, stance: null, aspect: null, achFx: 0, pop: 0, rings: [], fog: null, tp: null, tpEntered: false,
+    ding: 0, fx: new FxDirector(), shift: 0, stance: null, aspect: null, achFx: 0, rings: [], fog: null, tp: null, tpEntered: false,
     prevRunMode: null, arenaIn: 0, arenaOut: 0, proposalId: 0, bgProposal: null,
     choreo: new Choreo(), power: new PowerBars(), hover: null, walk: newWalk(), scene: newSceneZone(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false }, plates: [], impacts: [], presses: [], juice: new Juice(),
   };
@@ -456,10 +455,6 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         if (line) appendChat([line], 'gold');
         break;
       }
-      case 'questItem':
-        // A gathering's things burst as they are picked (render/events.ts): no pop over them.
-        if (e.by !== 'object') view.pop = POP_MS;
-        break;
       case 'questOffer':
       case 'questTurnIn':
         renderGiver(app);
@@ -796,7 +791,6 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     // The effects live on their own clock: real ms at the game's speed, up to ×2 (0 when the game is frozen).
     view.fx.feed(rdt, ui.speed);
     view.ding = Math.max(0, view.ding - rdt * fxRate(ui.speed));
-    view.pop = Math.max(0, view.pop - dt);
     view.rings = view.rings.filter((r) => (r.t += dt) < 420);
     view.juice.update(rdt);
     const arena = arenaView(now);
