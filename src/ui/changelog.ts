@@ -28,6 +28,27 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.200.0',
+    date: '2026-12-27',
+    title: 'Ton héros suit les quêtes d’une zone à l’autre et ne perd plus son temps en allers-retours',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Avec le voyage automatique, quand ta zone n’a plus de quête pour ton héros, il part pour une zone qui en a au lieu d’y chasser des heures. Tu le vois voyager plus souvent et monter de niveau plus vite.',
+          'À son départ, tu lis « Plus de quête pour toi à… » ; « est trop facile pour toi » ne s’affiche que si les monstres de la zone ne rapportent plus rien.',
+        ],
+      },
+      {
+        head: 'Corrections',
+        items: [
+          'Feralas (Alliance) : à court de provisions sur le continent, ton héros ne reprend plus le bateau pour un aller-retour juste pour acheter à manger. Si sa pierre de foyer n’est pas prête, il continue et se repose plus lentement.',
+          'Sac plein à Thorium Point (Horde) : ton héros va vendre à la ville la plus proche qui achète, au lieu de dormir sur place en boucle sans plus jamais gagner de niveau. À court de provisions, il va de même là où l’on en vend.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.199.0',
     date: '2026-12-26',
     title: 'Le jeu s’apprend par des leçons animées, la sortie suit un itinéraire parmi de vrais monstres, et chaque auberge est une ville',
