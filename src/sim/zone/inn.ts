@@ -39,6 +39,9 @@ function pagesHere(g: Game): readonly TownPage[] {
   return buildTowns(g.content).length ? [] : TOWN_PAGES;
 }
 
+/** The pages a trip home needs one of, by its reason (`errands` reads the same ones); a reason left out needs none. */
+const NEEDS: Partial<Record<InnWhy, readonly TownPage[]>> = { worn: ['forge'], full: ['inn', 'merchant', 'forge'], out: ['inn', 'merchant'] };
+
 /** The hearthstones cast home, as the chat says it: the hero's alone, or the group's. */
 export const stonesText = (g: Game): string => (g.group.length > 1 ? 'le groupe utilise ses pierres de foyer' : 'tu utilises ta pierre de foyer');
 
@@ -59,16 +62,16 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
   z.rezzed = false;
   z.shopDone = false;
   z.meal = noMeal();
-  // The night's town (issue #502): the home town, or the nearest one that has the page the hero came for (a tab asked, the Forge for worn gear).
+  // The night's town (issue #502): the home town, or the nearest one that has the page the hero came for (a tab asked, the Forge for worn gear, a buyer for a full bag: nobody buys at the Horde's Thorium Point, #630).
   const home = homeTown(g, z.at && z.atZone === g.player.zone ? z.at : null);
-  const need = z.townAsk ?? (why === 'worn' ? 'forge' : null);
-  const wants = home && need && !townPages(g, home).includes(need) ? nearestTown(g, heroAt(g), g.player.zone, need) : null;
+  const need = z.townAsk ? [z.townAsk] : (NEEDS[why] ?? null);
+  const wants = home && need && !townPages(g, home).some((p) => need.includes(p)) ? nearestTown(g, heroAt(g), g.player.zone, need) : null;
   z.town = (wants ?? home)?.id ?? null;
   // Spells wait and the outing ends (issue #502): the night is spent at the nearest town with the hero's class trainer, when his home has none; the trip is played between the way home and the night, and again on the way back.
   z.trainMs = 0;
   let trip: { name: string; ms: number; fare: number } | null = null;
   if (why === 'end' && !need && home && trainWaits(g) && !townPages(g, home).includes('trainer')) {
-    const to = nearestTown(g, heroAt(g), g.player.zone, 'trainer');
+    const to = nearestTown(g, heroAt(g), g.player.zone, ['trainer']);
     const cost = to && to.id !== home.id ? townTrip(g, home, to) : null;
     if (to && cost) {
       z.town = to.id;

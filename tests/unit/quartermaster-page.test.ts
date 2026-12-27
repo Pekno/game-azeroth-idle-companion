@@ -121,7 +121,7 @@ describe('a quartermaster of no town: the player’s order (#516)', () => {
       if (ms % 5000 === 0) expect(nightTown(g)?.kind).not.toBe('quartermaster');
       expect(g.zone.town?.startsWith('town:qm:') ?? false).toBe(false);
     }
-    expect(nearestTown(g, [0, 0], FELWOOD, 'emissary')?.kind).not.toBe('quartermaster');
+    expect(nearestTown(g, [0, 0], FELWOOD, ['emissary'])?.kind).not.toBe('quartermaster');
     expect(nearestTown(g, [0, 0], FELWOOD, null)?.kind).not.toBe('quartermaster');
   });
 

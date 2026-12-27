@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, trainedSave } from './helpers/content.ts';
+import { cloneContent, CONTENT, trainedSave } from './helpers/content.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -8,7 +8,9 @@ import { bagFull, bagPut, countOf, defaultSave, isJunk, stackSize } from '../../
 import { bagRoom } from '../../src/sim/road.ts';
 import { money, plainText } from '../../src/sim/text.ts';
 import type { ClassId, Item } from '../../src/sim/types.ts';
+import { townPages } from '../../src/sim/towns.ts';
 import { homeFull } from '../../src/sim/zone.ts';
+import { homeTown } from '../../src/sim/zone/walk.ts';
 
 /*
  * Selling only at the inn: the loot nobody keeps waits in the bag (stacked), a full bag makes room or leaves
@@ -216,6 +218,39 @@ describe('« Rentrer quand le sac est plein »', () => {
     const g = fullAt(true, Array.from({ length: 13 }, (_, i) => keeper(`Anneau ${i}`)));
     expect(homeFull(g)).toBe(false);
     expect(g.zone.phase).toBe('wait');
+  });
+
+  /** An orc of 45 at the Horde's Thorium Point, where nobody buys, his bag full of junk. */
+  const thorium = (content = CONTENT): Game => {
+    const save = trainedSave(content, { name: 'Testeur', race: 'orc', cls: 'Guerrier' });
+    const g = new Game({ content, seed: 9, save: { ...save, level: 45, zone: 'zone:51', gold: 100_000, bag: junk() } });
+    g.settings.invitePolicy = 'none';
+    return g;
+  };
+
+  it('where nobody buys, the night is spent at the nearest town that does (#630: the Horde\'s Thorium Point, 635 nights an hour with the same full bag)', () => {
+    const g = thorium();
+    const home = homeTown(g)!;
+    expect(townPages(g, home).some((p) => ['inn', 'merchant', 'forge'].includes(p))).toBe(false);
+    runUntil(g, () => g.zone.phase === 'inn');
+    expect(g.zone.town).not.toBe(home.id);
+    expect(g.zone.trainMs).toBeGreaterThan(0);
+    runUntil(g, () => g.zone.phase !== 'inn', 60 * MIN);
+    expect(g.player.zone).toBe('zone:51');
+    expect(homeFull(g)).toBe(false);
+  });
+
+  it('a night that could not empty it is not asked again before a step is played (#630)', () => {
+    const content = cloneContent();
+    // (Nobody buys anywhere.)
+    for (const z of content.zones) for (const p of z.people ?? []) p.roles = p.roles.filter((r) => r === 'flight');
+    const g = thorium(content);
+    runUntil(g, () => g.zone.phase === 'inn');
+    runUntil(g, () => g.zone.phase !== 'inn', 60 * MIN);
+    expect(homeFull(g)).toBe(true);
+    const done = g.zone.outing;
+    runUntil(g, () => g.zone.outing > done || g.zone.phase === 'inn', 60 * MIN);
+    expect(g.zone.phase).not.toBe('inn');
   });
 });
 
