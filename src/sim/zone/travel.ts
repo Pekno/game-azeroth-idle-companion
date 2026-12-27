@@ -10,7 +10,7 @@ import type { Game } from '../game.ts';
 import { repairBill } from '../forge.ts';
 import { bandMid } from '../levels.ts';
 import { questsOpen, questsWaitFor, questsWaitRep, questsLeft, zoneProgress } from '../quests.ts';
-import { planWork } from './plan.ts';
+import { basePace, planWork } from './plan.ts';
 import { flyerName, homeWalkMs } from '../mount.ts';
 import { goHome, homeWalk, townNameOf } from './walk.ts';
 import { money } from '../text.ts';
@@ -142,8 +142,9 @@ export function setOff(g: Game, fromTown = false): void {
   z.meal = noMeal();
   const band = `niveau ${to.minLevel} à ${to.maxLevel}`;
   const stones = walked ? `${g.group.length > 1 ? 'le groupe rentre' : 'tu rentres'} à pied (pierre de foyer prête dans ${Math.ceil(hearthLeftMs(g) / 60_000)} min)` : stonesText(g);
-  // What the planner said (`go`: a zone pays more, not that this one is too easy) and the way the route takes first (a flight master, the boat's or the zeppelin's dock).
-  const why = g.zone.lastPlan?.why === 'leave' ? `${g.zoneDef().name} est trop facile pour toi` : `Une meilleure zone t’attend ailleurs que ${g.zoneDef().name}`;
+  // What the planner said (`go`: a zone pays more; `leave`: no work left here, « trop facile » only when its monsters pay nothing any more, #631) and the way the route takes first (a flight master, the boat's or the zeppelin's dock).
+  const left = basePace(g, g.zoneDef()) > 0 ? `Plus de quête pour toi à ${g.zoneDef().name}` : `${g.zoneDef().name} est trop facile pour toi`;
+  const why = g.zone.lastPlan?.why === 'leave' ? left : `Une meilleure zone t’attend ailleurs que ${g.zoneDef().name}`;
   const first = route?.legs.find((l) => l.kind !== 'walk' && l.kind !== 'wait');
   // No route is the flat flight (`takeOff`); only a route that has no ride and no flight leg is a walk.
   const gate = route && !first ? 'partir à pied' : `rejoindre ${first?.kind === 'ride' ? (first.by === 'zeppelin' ? 'le zeppelin' : 'le bateau') : 'le maître de vol'}`;
