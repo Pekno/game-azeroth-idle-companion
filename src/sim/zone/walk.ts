@@ -20,6 +20,7 @@ import type { OutingNode, TravelRoute, WalkKind, WalkLeg } from './types.ts';
 import { chestsAlong, meetAlong, nodesAlong } from './spawns.ts';
 import { checkStuck, extrasFor, routed } from './stops.ts';
 import { orderTask } from './order.ts';
+import { ferriesIn } from './transport.ts';
 import { listedZone, offersAt } from './where.ts';
 
 const W = CONFIG.zone.walk;
@@ -643,6 +644,17 @@ export function startHandIn(g: Game, spots: readonly Spot[]): void {
   z.leg = leg ?? flat(g, 'handin', z.outing);
   if (!leg) z.leg.then = 'handin';
   g.touch('tracker');
+}
+
+/**
+ * The food is across the water (#632): the stone is on its cooldown and the walk to the nearest vendor boards the zone's ferry (Feralas, whose Alliance vendors all stand on Feathermoon's isle). Two waits at a pier and two crossings
+ * are some eight minutes for what a rest without provisions costs in seconds: he hunts on (cast.ts `startMeal`).
+ */
+export function foodByFerry(g: Game): boolean {
+  if (W.home === 'inn' || !realWalks(g) || hearthLeftMs(g) <= 0 || !ferriesIn(g, g.player.zone).length) return false;
+  const from = heroAt(g);
+  const v = vendorSpot(g, from);
+  return !!v && !!routeBetween(g, from, [v.at[0], v.at[1]])?.segs.some((s) => s.boat);
 }
 
 /**

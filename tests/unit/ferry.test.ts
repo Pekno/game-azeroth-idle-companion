@@ -5,6 +5,8 @@ import { zonePoints } from '../../src/sim/zone/spawns.ts';
 import { dryPocketAt, routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
 import { boardingPoint, boardWaitMs, ferriesIn } from '../../src/sim/zone/transport.ts';
 import { heroDock, legLeft, walkTally } from '../../src/sim/zone.ts';
+import { startMeal } from '../../src/sim/zone/cast.ts';
+import { foodByFerry } from '../../src/sim/zone/walk.ts';
 import { crossingsOf, routePath } from '../../src/sim/zone/stops.ts';
 import { onRoute, pathNote } from '../../src/render/zone-marks.ts';
 import { dockState } from '../../src/sim/zone/transport.ts';
@@ -273,6 +275,33 @@ describe('the ferry inside Feralas', () => {
     expect(fingerprint(again)).toBe(fingerprint(live));
     const rides = [...walkTally(live).values()].reduce((n, t) => n + t.ferry.n, 0);
     expect(rides).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('out of food across the channel (#632)', () => {
+  /** A hero of 45 with money, hungry and with nothing left to eat, standing at `at`. */
+  const hungry = (at: Pt, stoneMs: number, over = {}): Game => {
+    const g = game(1, { zone: Z, level: 45, gold: 100_000, ...over } as never);
+    g.zone.at = [...at];
+    g.zone.atZone = Z;
+    g.player.hearthCd = stoneMs;
+    g.player.supplies.food = 0;
+    g.group[0].hp = 30;
+    startMeal(g, 50, 'Tu fais une pause');
+    return g;
+  };
+
+  it('rests without provisions on the mainland instead of two crossings to the isle\'s vendors', () => {
+    const g = hungry(DIRE_MAUL, 30 * 60_000);
+    expect(foodByFerry(g)).toBe(true);
+    expect(g.zone.phase).toBe('rest');
+    expect(g.zone.leg?.then).not.toBe('vendor');
+  });
+
+  it('still goes by the stone when it is ready, to a vendor on his own bank, and for a Horde hero', () => {
+    expect(hungry(DIRE_MAUL, 0).zone.phase).toBe('inn');
+    expect(hungry(ISLE_FM, 30 * 60_000).zone.leg?.then).toBe('vendor');
+    expect(hungry(DIRE_MAUL, 30 * 60_000, { race: 'orc', cls: 'Guerrier' }).zone.leg?.then).toBe('vendor');
   });
 });
 

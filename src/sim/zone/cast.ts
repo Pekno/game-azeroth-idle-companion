@@ -25,7 +25,7 @@ import { type EatRefusal, type OutingNode, type ZoneCast, type ZoneGather } from
 import { objectiveEvent } from './quests.ts';
 import { heroDrop, lootDone } from './loot.ts';
 import { stepDone, markStep, afterStep } from './step.ts';
-import { ensureLeg, provisionsOut } from './walk.ts';
+import { ensureLeg, foodByFerry, provisionsOut } from './walk.ts';
 import { gatherPoint } from './spawns.ts';
 
 const Z = CONFIG.zone;
@@ -373,10 +373,10 @@ export function startMeal(g: Game, below: number, lead: string, only?: MealKind)
   // (`only`: the drink before a cast. The kinds the hero needs: a warlock who taps his life drinks nothing, a mage drinks what he conjured.)
   const want: Record<MealKind, boolean> = { food: only !== 'drink' && hp < below, drink: only !== 'food' && supplyKinds(g).includes('drink') && me.mana < below };
   const has: Record<MealKind, boolean> = { food: want.food && p.supplies.food > 0, drink: want.drink && p.supplies.drink > 0 };
-  // Home for provisions only if the purse can pay for some (a broke hero walks home to buy nothing, and out again after one step: they hunt on and rest as they can).
+  // Home for provisions only if the purse can pay for some (a broke hero walks home to buy nothing, and out again after one step: they hunt on and rest as they can), and never by the ferry (#632).
   const lacks = (k: MealKind): boolean => want[k] && !has[k];
   const canBuy = (['food', 'drink'] as const).some((k) => lacks(k) && p.gold >= supplyCost(g, k, carriedTier(g, k)));
-  if (p.hearthWhenOut && (lacks('food') || lacks('drink')) && canBuy) return provisionsOut(g);
+  if (p.hearthWhenOut && (lacks('food') || lacks('drink')) && canBuy && !foodByFerry(g)) return provisionsOut(g);
   const { meal, eaten } = eatSupplies(g, has, { food: hp, drink: me.mana });
   // The hero sits down: a road shift is over (the walk goes on at the normal pace).
   dropShift(g);
