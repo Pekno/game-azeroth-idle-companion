@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { freeSec, openerSec } from '../../src/sim/combat/estimate.ts';
 import { openerFor, pullerOf } from '../../src/sim/combat/opener.ts';
 import type { CreatureDef } from '../../src/content/types.ts';
-import { castTime, creatureUnit, fightCost, newFight, petRotation, petUnit, type Fight, type Unit } from '../../src/sim/combat/index.ts';
+import { castTime, creatureUnit, fightCost, newFight, petRotation, petUnit, walkInMs, type Fight, type Unit } from '../../src/sim/combat/index.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -103,7 +103,7 @@ describe('the pull: the monster waits for the opener', () => {
     expect(w.target).toBe('hero');
     expect(w.hp).toBeLessThan(w.stats.hpMax);
     f.run();
-    expect(firstAct(f, 'wolf')).toBeGreaterThanOrEqual(cast + CONFIG.combat.closeMs);
+    expect(firstAct(f, 'wolf')).toBeGreaterThanOrEqual(cast + walkInMs(w, h));
   });
 
   it('an opener that misses still pulls, at the end of the cast', () => {
@@ -181,7 +181,7 @@ describe('the pull: the monster waits for the opener', () => {
       const at = f.pulledAt!;
       expect(firstAct(f, 'pet')).toBeGreaterThanOrEqual(at);
       expect(firstAct(f, 'wolf')).toBeGreaterThanOrEqual(at + CONFIG.combat.closeMs);
-      expect(f.log.filter((r) => r.by === 'hero' && r.t < at + CONFIG.combat.closeMs && melee.has(r.spell))).toEqual([]);
+      expect(f.log.filter((r) => r.by === 'hero' && r.t < at + walkInMs(w, h, CONFIG.combat.walkIn.deadZone) && melee.has(r.spell))).toEqual([]);
     }
   });
 
@@ -199,9 +199,45 @@ describe('the pull: the monster waits for the opener', () => {
       // (Spell 0: a white blow, his Auto Shot.)
       expect([first.by, first.spell, first.t], label).toEqual(['hero', 0, f.pulledAt]);
       if (first.kind === 'miss') missed++;
-      expect(firstAct(f, 'wolf'), label).toBeGreaterThanOrEqual(f.pulledAt! + CONFIG.combat.closeMs);
+      expect(firstAct(f, 'wolf'), label).toBeGreaterThanOrEqual(f.pulledAt! + walkInMs(w, h));
     }
     expect(missed).toBeGreaterThan(0);
+  });
+});
+
+describe('the walk in: the opener’s range at the monster’s own run', () => {
+  /** The plain creature of the level, running at `run` times 7 yd/s. */
+  const runner = (level: number, run: number): Unit => creatureUnit(CONTENT, { ...plainCreature(level), run }, level, { id: 'wolf' });
+  /** When the monster's first blow comes after the pull, over 20 seeds. */
+  const bites = (cls: string, level: number, run: number, lines?: string[]): number[] =>
+    Array.from({ length: 20 }, (_, i) => {
+      const f = newFight({ content: CONTENT, rng: new Rng(i + 1), party: [hero(cls, level, 'dps', lines)], foes: [runner(level, run)], log: true, logMax: 100_000, opener: true });
+      f.run();
+      return f.log.find((r) => r.by === 'wolf' && r.kind !== 'gain')!.t - f.pulledAt!;
+    });
+  // Classic's: a bow at 35 yd, a Frostbolt at 30, a Fireball at 35, blows landing at 5; a run of 8 yd/s for most monsters, 6 for many of the first levels'.
+  it.each([
+    ['Chasseur', 3, 8 / 7, undefined, 30 / 8],
+    ['Chasseur', 3, 6 / 7, undefined, 30 / 6],
+    ['Mage', 12, 8 / 7, ['Frostbolt'], 25 / 8],
+    ['Mage', 12, 6 / 7, ['Frostbolt'], 25 / 6],
+    ['Mage', 12, 8 / 7, ['Fireball'], 30 / 8],
+  ] as const)('a %s of level %i, a monster at %f times the base run, %j: its first blow after the walk', (cls, level, run, lines, sec) => {
+    const all = bites(cls, level, run, lines && [...lines]);
+    expect(Math.min(...all)).toBeGreaterThanOrEqual(1000 * sec - 1);
+    expect(Math.max(...all)).toBeLessThanOrEqual(1000 * sec + CONFIG.combat.firstSwingMs[1] + 1);
+  });
+
+  it('a hunter shoots his starting bow twice before a monster of the usual run is in his dead zone', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const h = hero('Chasseur', 3);
+      const w = runner(3, 8 / 7);
+      const f = newFight({ content: CONTENT, rng: new Rng(seed), party: [h], foes: [w], log: true, logMax: 100_000, opener: true });
+      f.run();
+      const reached = f.pulledAt! + walkInMs(w, h, CONFIG.combat.walkIn.deadZone);
+      expect(reached - f.pulledAt!).toBeCloseTo(27_000 / 8, 5);
+      expect(f.log.filter((r) => r.by === 'hero' && r.spell === 0 && r.t < reached), `seed ${seed}`).toHaveLength(2);
+    }
   });
 });
 
@@ -237,7 +273,7 @@ describe('the estimate prices the free time', () => {
   it('a hunter who pulls with his bow: no cast, then the monster’s walk; a warrior has neither', () => {
     const h = hero('Chasseur', 3);
     expect(openerSec([h], [worg()])).toBe(0);
-    expect(freeSec([h], [worg()])).toBe(CONFIG.combat.closeMs / 1000);
+    expect(freeSec([h], [worg()])).toBeCloseTo(3.75, 2);
     expect(freeSec([hero('Guerrier', 3)], [worg()])).toBe(0);
   });
 

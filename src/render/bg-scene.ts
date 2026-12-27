@@ -7,7 +7,7 @@ import { recordsSince } from '../sim/combat-log.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import { fightTotems, handOf } from './slots.ts';
-import { closed, shooter } from '../sim/combat/index.ts';
+import { closed, shooter, walksOf } from '../sim/combat/index.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
 import { bgHero } from '../sim/bg/view.ts';
 import type { BgFight, BgNpc, BgScene } from '../sim/bg/types.ts';
@@ -198,6 +198,7 @@ export function bgFightIn(game: Game, fight: BgFight, scene: BgScene, c: Choreo)
     },
     victim: (id) => fight.combat.units.get(id)?.target ?? null,
     closeMs: CONFIG.combat.closeMs,
+    walkMs: walksOf(fight.combat),
     morph: morphLook(game),
     mode: (id) => {
       const u = fight.combat.units.get(id);

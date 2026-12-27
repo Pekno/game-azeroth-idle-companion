@@ -164,6 +164,7 @@ export function creatureDefs(
       ap: ct.num(r, 'MeleeAttackPower'),
       speedMs: ct.num(r, 'MeleeBaseAttackTime') || 2000,
       dmgK: ct.num(r, 'DamageMultiplier') || 1,
+      run: ct.num(r, 'SpeedRun') || 1,
       school: SCHOOLS[ct.num(r, 'DamageSchool')] ?? 'physical',
       resist,
     };

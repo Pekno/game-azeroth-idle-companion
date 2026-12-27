@@ -89,7 +89,7 @@ Part of the simulation's docs (docs/sim.md).
   `estimate.ts` has a focus income.
   `combat-party.ts syncMates` keeps skipping a pet's power (no HUD bar).
   **There is no built-in taunt any more** (2026-11-16, issue #54; it had been `ai.ts setupAi`'s `growl: true` for a tank beast, a timer idx −2 every `CONFIG.combat.pet.growlMs` that `taunt()`ed the foes after the owner, an invention of v57: Classic's Growl is a threat and nothing else, as the dump has it).
-  A beast has no AI timers: its Growl is its rotation's like Bite and Claw, and `CONFIG.combat.pet` keeps its swing, focus and mana regen alone (`CONFIG.combat.closeMs` stays: it is the monster's walk to a ranged victim and the hunter's dead zone, not part of the taunt).
+  A beast has no AI timers: its Growl is its rotation's like Bite and Claw, and `CONFIG.combat.pet` keeps its swing, focus and mana regen alone (`CONFIG.combat.closeMs` stays: it is the time a monster and a pet that run at each other take to meet, not part of the taunt).
   Measured (20 seeds, 20 s, a hunter with a bow vs a same-level dummy that hits for nothing, `pet-range.test.ts`) with the wolf's Growl and Bite: the foe is on the beast **0.69 / 0.32 / 0.46** of the time at 10 / 20 / 40 and the hunter is in melee **0.23 / 0.58 / 0.44** of it; with the bear's Claw as well, at 10 / 20 / 40, 0.89 / 0.53 / 0.54 and 0.07 / 0.37 / 0.35
   (the built-in taunt held it 0.90 / 0.83 / 0.64 with the hunter in melee 0.01 / 0.03 / 0.09; Growl alone, no taunt, 0.38 / 0.24 / 0.13 and 0.46 / 0.63 / 0.77).
   Decided with the taunt's going (issue #54): a monster Multi-Shot hit comes to the hunter more often; Feign Death (below) and the beast's threat give it back, and the climb is measured by the lead.

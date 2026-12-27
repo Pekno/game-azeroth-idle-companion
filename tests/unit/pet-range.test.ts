@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  closed, closesAt, creatureUnit, focusTick, refresh, fightCost, manaTick, meleeHunter, petRotation, petUnit, retarget, unitDps, type Fight, type Unit,
+  closed, closesAt, creatureUnit, focusTick, refresh, fightCost, manaTick, meleeHunter, petRotation, petUnit, retarget, unitDps, walkInMs, type Fight, type Unit,
 } from '../../src/sim/combat/index.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { CONTENT } from './helpers/content.ts';
@@ -8,8 +8,11 @@ import { dummy, fightOf, hero, mate, plainCreature } from './helpers/combat.ts';
 
 /*
  * The pets' own rotation (a demon's lines from the dump, at the owner's level), their mana, who the monster goes for, and the
- * hunter's dead zone (range.ts): a monster that has been after him for closeMs puts him in melee.
+ * hunter's dead zone (range.ts): a monster that has walked into it (walkInMs) puts him in melee.
  */
+
+/** How long `f` takes to walk into the hunter's dead zone. */
+const deadZoneMs = (f: Unit, h: Unit): number => walkInMs(f, h, CONFIG.combat.walkIn.deadZone);
 
 const demon = (creature: string, level: number, owner = hero('Démoniste', level, 'dps')) => {
   const u = petUnit(CONTENT, owner, creature, level, `${creature}:pet`, petRotation(CONTENT, creature, level));
@@ -123,7 +126,7 @@ describe('the hunter’s dead zone', () => {
     expect(h.stats.mainHand).toBeTruthy();
     const d = dummy(5);
     const f = fightOf([h], [d]);
-    const close = CONFIG.combat.closeMs;
+    const close = deadZoneMs(d, h);
     f.advance(30000);
     const shots = shotIds(h);
     expect(shots.size).toBeGreaterThan(0);
@@ -131,7 +134,7 @@ describe('the hunter’s dead zone', () => {
     expect(casts(f, h.id, shots, close, 30000)).toBe(0);
     expect(casts(f, h.id, [raptorId(h)], 0, close)).toBe(0);
     expect(casts(f, h.id, [raptorId(h)], close, 30000)).toBeGreaterThan(0);
-    // The white blows: the bow's before closeMs (none of the melee chain), his weapon's after.
+    // The white blows: the bow's before the dead zone (none of the melee chain), his weapon's after.
     expect(whites(f, h.id, 0, close)).toBeGreaterThan(0);
     expect(whites(f, h.id, close, 30000)).toBeGreaterThan(3);
   });
@@ -143,19 +146,20 @@ describe('the hunter’s dead zone', () => {
     const d = dummy(10);
     const f = fightOf([h, beast], [d]);
     expect(d.target).toBe(beast.id);
-    f.advance(CONFIG.combat.closeMs);
+    const close = deadZoneMs(d, h);
+    f.advance(close);
     expect(casts(f, h.id, [raptorId(h)], 0, 1e9)).toBe(0);
     expect(casts(f, h.id, shotIds(h), 0, 1e9)).toBeGreaterThan(0);
-    // (A monster that turns on him is on him closeMs later: how much of a fight that is is the threat's, the beast's Growl, Bite and Claw against his shots: no taunt takes it back, issue #54.)
+    // (A monster that turns on him is on him a walk later: how much of a fight that is is the threat's, the beast's Growl, Bite and Claw against his shots: no taunt takes it back, issue #54.)
     let onHim = 0;
-    for (let t = CONFIG.combat.closeMs + 50; t <= 20000; t += 50) {
+    for (let t = close + 50; t <= 20000; t += 50) {
       f.advance(t);
       if (closed(f, h)) onHim++;
     }
-    expect(onHim / ((20000 - CONFIG.combat.closeMs) / 50)).toBeLessThan(0.8);
+    expect(onHim / ((20000 - close) / 50)).toBeLessThan(0.8);
   });
 
-  it('a monster turning on the hunter puts him in melee closeMs later, and the beast’s threat, not a taunt, takes it back to the beast', () => {
+  it('a monster turning on the hunter puts him in melee a walk later, and the beast’s threat, not a taunt, takes it back to the beast', () => {
     const h = shooterOf(10);
     const beast = petUnit(CONTENT, h, 'npc:2958', 10, 'beast', petRotation(CONTENT, 'npc:2958', 10));
     beast.role = 'tank';
@@ -167,7 +171,7 @@ describe('the hunter’s dead zone', () => {
     retarget(d, f);
     expect(d.target).toBe(h.id);
     const since = d.targetSince;
-    const close = CONFIG.combat.closeMs;
+    const close = deadZoneMs(d, h);
     f.advance(since + close - 50);
     expect(closed(f, h)).toBe(false);
     f.advance(since + close + 100);
@@ -198,11 +202,11 @@ describe('the hunter’s dead zone', () => {
     expect(on).toBe(0);
     expect(casts(f, h.id, [raptorId(h)], 0, 1e9)).toBe(0);
     expect(casts(f, h.id, shotIds(h), 0, 1e9)).toBeGreaterThan(0);
-    // The same monster walked in (melee mode) closes closeMs after the switch, not after the pull.
+    // The same monster walked in (melee mode) closes a walk after the switch, not after the pull.
     const g = fightOf([shooterOf(10)], [creatureUnit(CONTENT, { ...plainCreature(10), ranged: { main: [], chase: 25 } }, 10, { id: 'walker' })]);
     const walker = g.foes[0];
     walker.ranged!.off = true;
-    g.advance(4000);
+    g.advance(4000 + deadZoneMs(walker, g.party[0]));
     expect(walker.mode).toBe('melee');
     expect(closed(g, g.party[0])).toBe(true);
     expect(walker.modeSince).toBeGreaterThan(0);
@@ -223,10 +227,14 @@ describe('the hunter’s dead zone', () => {
     expect(casts(f, h.id, [raptorId(h)], 0, 1e9)).toBe(0);
     expect(casts(f, h.id, shotIds(h), 0, 1e9)).toBeGreaterThan(0);
   });
-  it('an enemy Guerrier does close on the hunter after closeMs', () => {
+  it('an enemy Guerrier does close on the hunter, at a player’s run', () => {
     const { f, foe, h } = enemyAfterHunter('Guerrier', 'tank');
     expect(foe.target).toBe(h.id);
-    f.advance(CONFIG.combat.closeMs + 500);
+    // (27 yd at 7 yd/s.)
+    expect(deadZoneMs(foe, h)).toBeCloseTo(27_000 / 7, 5);
+    f.advance(3800);
+    expect(closed(f, h)).toBe(false);
+    f.advance(4400);
     expect(closed(f, h)).toBe(true);
   });
   it('a beast runs on 100 focus, Growl costs 15 of it, and 12 come back every 2 s tick (24 per 4 s)', () => {
@@ -268,8 +276,8 @@ describe('the hunter’s dead zone', () => {
     expect(beast.pow).toBeLessThanOrEqual(100);
   });
 
-  it('with Growl and Bite and no taunt the beast holds the monster a third to two thirds of a fight at 10, 20 and 40, and the hunter is on his bow the rest of the time he is not in melee', () => {
-    const measured: Record<number, { beast: number; melee: number }> = { 10: { beast: 0.69, melee: 0.23 }, 20: { beast: 0.32, melee: 0.58 }, 40: { beast: 0.46, melee: 0.44 } };
+  it('with Growl and Bite and no taunt the beast holds the monster a quarter to two thirds of a fight at 10, 20 and 40, and the hunter is on his bow the rest of the time he is not in melee', () => {
+    const measured: Record<number, { beast: number; melee: number }> = { 10: { beast: 0.63, melee: 0.24 }, 20: { beast: 0.24, melee: 0.6 }, 40: { beast: 0.44, melee: 0.4 } };
     for (const level of [10, 20, 40]) {
       let tot = 0;
       let onBeast = 0;
@@ -287,7 +295,8 @@ describe('the hunter’s dead zone', () => {
           if (closed(f, h)) onHim++;
         }
       }
-      // Measured (20 seeds, 20 s, the wolf's Growl and Bite): the beast 0.69 / 0.32 / 0.46 of the time, the hunter in melee 0.23 / 0.58 / 0.44
+      // Measured (20 seeds, 20 s, the wolf's Growl and Bite): the beast 0.63 / 0.24 / 0.44 of the time, the hunter in melee 0.24 / 0.60 / 0.40
+      // (0.69 / 0.32 / 0.46 and 0.23 / 0.58 / 0.44 while every walk took 2 s: he now shoots on for 3.4 s at a monster that turns on him, and keeps more threat.)
       // (with the built-in taunt: 0.90 / 0.83 / 0.64 and 0.01 / 0.03 / 0.09; Growl alone, no taunt: 0.38 / 0.24 / 0.13 and 0.46 / 0.63 / 0.77).
       expect(onBeast / tot, `beast, level ${level}`).toBeGreaterThan(measured[level].beast - 0.05);
       expect(onBeast / tot, `beast, level ${level}`).toBeLessThan(measured[level].beast + 0.05);

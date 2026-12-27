@@ -1039,9 +1039,18 @@ describe('the pull from range on screen (#576)', () => {
     expect(walking.foes[0].x).toBeLessThan(spot);
     expect(walking.foes[0].walking).toBe(true);
     expect(walking.acts.get(h.tank)!.x).toBeGreaterThan(home);
-    // It arrives `closeMs` after the pull (LAG_MS later on screen, as its blows), not at once.
+    // It arrives its walk after the pull (LAG_MS later on screen, as its blows), not at once.
     const there = at(3008, 1504 + 2000 + LAG_MS + 32);
     expect(there.foes[0].walking).toBe(false);
     expect(there.foes[0].x).toBeLessThan(walking.foes[0].x);
+  });
+
+  it('a monster takes its own walk (`walkMs`) to a victim at range, not `closeMs`', () => {
+    const h = trio();
+    const over: Partial<FightIn> = { victim: () => 'hero', closeMs: 2000, walkMs: (id) => (id === 'foe0' ? 5000 : undefined) };
+    const walking = (to: number, from: number) => play(h, from, to, over).at(-1)!.frame.foes.map((f) => f.walking);
+    expect(walking(1500, 0)).toEqual([true, true]);
+    expect(walking(4500, 1516)).toEqual([true, false]);
+    expect(walking(5200, 4516)).toEqual([false, false]);
   });
 });

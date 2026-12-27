@@ -100,8 +100,10 @@ export interface FightIn {
    * in melee, and each monster faces its own), a member's monster (they face it).
    */
   victim?: (unitId: string) => string | null;
-  /** How long the pack takes to reach a new victim (the sim's `CONFIG.combat.closeMs`, fight ms). 2000 if missing. */
+  /** How long a monster takes to walk in from the edge, and to a new victim where `walkMs` is missing (the sim's `CONFIG.combat.closeMs`, fight ms). 2000 if missing. */
   closeMs?: number;
+  /** How long monster `unitId` takes to reach the victim it is after (the sim's `approachMs`, fight ms). Missing: `closeMs`. */
+  walkMs?: (unitId: string) => number | undefined;
   /**
    * What a transform makes of its victim: the display of the creature a spell's `morph` names (Polymorph's sheep), and how tall it stands
    * (the effects on its body are sized to it). Missing: nothing is drawn transformed.
@@ -933,7 +935,7 @@ export class Choreo {
 
   /**
    * Each monster stands, walks or runs on its own, by what it is doing (`FightIn.mode`): in melee against a victim who doesn't
-   * fight in melee it eases from its spot to the victim's home + reach over `closeMs` from the moment its victim changed (the
+   * fight in melee it eases from its spot to the victim's home + reach over its walk (`walkMs`) from the moment its victim changed (the
    * first living monster is the anchor, the others keep their offsets), against a melee victim it holds; at range it stands
    * STAND_BACK px behind its spot; fleeing it runs off past the right edge in `escapeMs`, stays away, and walks back in from the edge to where its mode puts it. A
    * fallen one lies where it fell.
@@ -1000,12 +1002,12 @@ export class Choreo {
           // Against a melee victim (or none) it holds where it is, back at its spot from a stand or a flee.
           else to = this.resume[i] ?? Math.min(cur, 0);
           this.resume[i] = null;
-          // (After the pull's hold, the walk is shortened by the missile's time: it arrives as its first blow shows, `closeMs` after
+          // (After the pull's hold, the walk is shortened by the missile's time: it arrives as its first blow shows, `walkMs` after
           // the engine woke it, LAG_MS later like every blow.)
           const woke = this.wokeAt[i];
           const late = woke === undefined || woke < 0 ? 0 : Math.max(0, t - woke - LAG_MS);
           delete this.wokeAt[i];
-          e = this.eases[i] = { key, from: cur, to, at: this.eases[i] ? t : 0, dur: mode === 'ranged' && to > cur ? STEP_BACK_MS : closeMs - late };
+          e = this.eases[i] = { key, from: cur, to, at: this.eases[i] ? t : 0, dur: mode === 'ranged' && to > cur ? STEP_BACK_MS : (f.walkMs?.(foeId[i] ?? '') ?? closeMs) - late };
           this.pathAt[i] = this.paths[i];
         }
         shift = this.easeAt(e, t);
