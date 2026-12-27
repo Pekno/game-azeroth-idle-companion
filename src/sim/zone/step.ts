@@ -54,10 +54,14 @@ export function stepDone(g: Game): void {
 /** The zones whose town order opened its window on the step it was: `afterStep` waits for the window to close (runtime). */
 const afterShop = new WeakSet<ZoneState>();
 
+/** The zones whose hero went home for a full bag or worn gear and has played no step since: a night that could not help (no way to a town that buys or repairs) is not asked again at dawn (#630; runtime). */
+const wentHome = new WeakSet<ZoneState>();
+
 /** The current step is counted done (a loot window may still hold the group there: lootDone goes on). */
 export function markStep(g: Game): void {
   const z = g.zone;
   const node = z.track[z.outing];
+  wentHome.delete(z);
   if (node) node.done = true;
   // A stop the goal made is passed (« Traquer »'s rare, a point of « Récolter »'s: not visited twice).
   if (node?.goal) {
@@ -264,6 +268,7 @@ export function zoneReset(g: Game): void {
   stopDummy(g);
   // A trip under way is kept where it stood (a pack it held at included: that meet is not won yet, so it is met again).
   afterShop.delete(z);
+  wentHome.delete(z);
   const trip = z.travel ? { t: z.travel.paused ?? z.t, shopDone: z.shopDone } : null;
   Object.assign(z, { phase: 'wait', t: 0, walk: 0, trainMs: 0, fight: null, event: null, moment: null, aroundMs: 0, invite: null, offer: null, shop: null, town: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
   if (home) newOuting(g);
@@ -364,8 +369,13 @@ export function zoneStep(g: Game, dt: number): void {
   if (z.travel && !held(g) && (z.phase === 'wait' || z.phase === 'rest')) setOff(g);
   else if (z.phase === 'wait' || z.phase === 'rest') {
     if (z.hearth) startInn(g, 'hearth');
-    else if (homeFull(g)) startInn(g, 'full');
-    else if (homeWorn(g)) startInn(g, 'worn');
+    else if (!wentHome.has(z)) {
+      const why = homeFull(g) ? 'full' : homeWorn(g) ? 'worn' : null;
+      if (why) {
+        wentHome.add(z);
+        startInn(g, why);
+      }
+    }
   }
   // The world does not stop while the hero does (#571): the timed pauses regenerate as the walk does.
   if (standsStill(z.phase, shopping)) walkRegen(g, dt);

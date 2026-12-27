@@ -233,12 +233,12 @@ export function townPages(g: Game, town: Town): TownPage[] {
 type Pt = readonly [number, number];
 
 /**
- * The nearest town the hero may use that holds `need` (null: any). First in the zone, then in the zones of the same continent, then anywhere.
+ * The nearest town the hero may use that holds one of `need`'s pages (null: any town). First in the zone, then in the zones of the same continent, then anywhere.
  * `from` is a point of the zone `zoneId`'s own continent.
  */
-export function nearestTown(g: Game, from: Pt, zoneId: string, need: TownPage | null): Town | null {
+export function nearestTown(g: Game, from: Pt, zoneId: string, need: readonly TownPage[] | null): Town | null {
   // (An outpost is never the nearest town: only the player's order goes to one.)
-  return nearestAmong(g, from, zoneId, buildTowns(g.content).filter((t) => t.kind !== 'quartermaster' && usableTown(g, t) && (need === null || townPages(g, t).includes(need))));
+  return nearestAmong(g, from, zoneId, buildTowns(g.content).filter((t) => t.kind !== 'quartermaster' && usableTown(g, t) && (need === null || townPages(g, t).some((p) => need.includes(p)))));
 }
 
 /** The nearest of `pool` from `from`: first in the zone, then in the zones of the same continent, then anywhere. */
