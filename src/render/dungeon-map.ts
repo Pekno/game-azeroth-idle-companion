@@ -1,4 +1,4 @@
-import { artCanvas, shade, uiIconHeight, uiIconSide, uiTwinCanvas } from '../assets/index.ts';
+import { artTwinCanvas, shade, uiIconHeight, uiIconSide, uiTwinCanvas } from '../assets/index.ts';
 import { dungeonMapImage, FLOOR_H, FLOOR_W } from '../assets/dungeon-maps.ts';
 import { CONFIG } from '../sim/config.ts';
 import { classColor } from '../content/index.ts';
@@ -36,6 +36,7 @@ const SHADOW_PX = 40;
 const MARK_K = 3;
 /** The graveyard's gravestone (the client's map icon, 16×16), twice its size. */
 const GRAVE_PX = 32;
+let grave: HTMLCanvasElement | null = null;
 
 /** The map's view state: what each floor has revealed (a grid of cells per floor), and which floor is shown. */
 export interface Fog {
@@ -215,7 +216,7 @@ function paintFloor(g: Ctx2D, game: Game, r: Run, fog: Fog, f: number, rings: re
   const pic = dungeonMapImage(r.map.floors[f].map);
   if (pic) g.drawImage(pic, 0, 0, FLOOR_W, FLOOR_H);
   const gy = r.map.graveyard;
-  if (gy.f === f) stamp(g, artCanvas('bgPoi:graveyard:neutral'), gy.x * S, gy.y * S, GRAVE_PX, GRAVE_PX);
+  if (gy.f === f) stamp(g, (grave ??= artTwinCanvas('bgPoi:graveyard:neutral')!), gy.x * S, gy.y * S, GRAVE_PX, GRAVE_PX);
   r.wipeMarks.forEach((s) => {
     if (s.f === f) mark(g, 'mapSkullRed', s.x * S, s.y * S - 7 * S);
   });
