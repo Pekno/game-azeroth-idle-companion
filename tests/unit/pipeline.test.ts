@@ -1053,6 +1053,56 @@ describe('the pipeline: the build and the review', () => {
     expect(redo.match(/rename the helper/g)).toHaveLength(1);
   });
 
+  const bugSpec = `${mark('spec')}\n**QA** · spec\n\n## Fix\n1. reset threat\n2. name it BLINK_RESET`;
+  const bugIssue: IssueText = {
+    number: 191,
+    title: 'Blink',
+    body: 'blink keeps threat',
+    comments: [
+      { id: '1', author: 'github-actions', body: bugSpec },
+      { id: '2', author: 'Pekno', body: '/go and call it BLINK_DROP' },
+      { id: '3', author: 'github-actions', body: `${mark('review')}\n**Reviewer** · review\n\nVERDICT: changes\nstep 2 missing` },
+      { id: '4', author: 'github-actions', body: `${mark('qa')}\n**QA** · qa\n\nVERDICT: fail` },
+      { id: '5', author: 'Pekno', body: '/redo keep the cooldown' },
+    ],
+  };
+
+  it("briefs a bug's builder with its spec and the owner's words since, in a first build and a fix round (#643)", () => {
+    for (const feedback of ['', 'review', 'qa', '5']) {
+      const brief = composeBuildBrief(bugIssue, { step: null, feedback, worktree: 'w', outFile: 'o', owner: 'Pekno' });
+      expect(brief).toContain("## The approved fix (QA's spec)");
+      expect(brief).toContain('name it BLINK_RESET');
+      expect(brief).toContain(lib.BUG_QUESTIONS_RULE);
+      expect(brief).toContain("## The owner's words since the spec");
+      expect(brief).toContain('and call it BLINK_DROP');
+      expect(brief).not.toContain('the issue below says what to fix');
+      expect(brief).not.toContain("The plan's steps");
+      expect(brief.match(/keep the cooldown/g)).toHaveLength(1);
+      expect(brief.includes('The approved fix is already built')).toBe(feedback !== '');
+      expect(brief.includes('Build it, every step of it, as one step.')).toBe(feedback === '');
+    }
+  });
+
+  it('keeps the spec out of a brief that has a plan, and heads the words of an issue with neither (#643)', () => {
+    const feature = { ...issue, comments: [{ id: '8', author: 'github-actions', body: bugSpec }, ...issue.comments] };
+    const job = { step: planSteps(plan)[1], feedback: '', worktree: 'w', outFile: 'o', owner: 'Pekno' };
+    expect(composeBuildBrief(feature, job)).toBe(composeBuildBrief(issue, job));
+    const adopted = composeBuildBrief({ ...bugIssue, comments: [{ id: '1', author: 'Pekno', body: 'mind the cap' }] }, { step: null, feedback: '', worktree: 'w', outFile: 'o', owner: 'Pekno' });
+    expect(adopted).toContain('There is no plan: the issue below says what to fix and how.');
+    expect(adopted).toContain("## The owner's words on the issue");
+    expect(adopted).toContain('mind the cap');
+    expect(adopted).not.toContain('## The approved fix');
+  });
+
+  it("briefs a bug's review with its spec (#643)", () => {
+    const p = personaOf('review', ['bug']);
+    if (!p) throw new Error('no reviewer');
+    const brief = composeBrief('review', p, bugIssue, 'Pekno', '', 'o');
+    expect(brief).toContain('## The approved fix the diff should carry out');
+    expect(brief).toContain('name it BLINK_RESET');
+    expect(brief).not.toContain('There is no plan');
+  });
+
   it('briefs the builder with one step, its worktree and the plan', () => {
     const brief = composeBuildBrief(issue, { step: planSteps(plan)[1], feedback: '', worktree: 'C:\\w\\repo-pipe-114', outFile: 'C:\\w\\repo-pipe-114\\.pipeline\\handoff.md' });
     expect(brief).toContain('Build step 2 of the plan below, and only that step');

@@ -1043,8 +1043,10 @@ export function composeBrief(stage: Stage, p: Persona, issue: IssueText, owner: 
   }
   if (p.kind === 'review') {
     const plan = latestMarked(bodies, 'plan');
-    lines.push('', plan ? '## The plan the diff should carry out' : 'There is no plan: the issue above says what the change should do.');
-    if (plan) lines.push(fence(plan));
+    const spec = plan ? null : latestMarked(bodies, 'spec');
+    if (plan) lines.push('', '## The plan the diff should carry out', fence(plan));
+    else if (spec) lines.push('', '## The approved fix the diff should carry out', fence(spec));
+    else lines.push('', 'There is no plan: the issue above says what the change should do.');
     lines.push('', '## The level', ...reviewLevelLines(levelInForce(bodies)));
     lines.push(
       '',
@@ -1801,7 +1803,7 @@ export interface BuildJob {
   feedback: string;
   worktree: string;
   outFile: string;
-  /** The repository's owner: what he wrote since the plan (« /go, and keep the cap ») goes in the brief. */
+  /** The repository's owner: what he wrote since the plan, or the spec of a bug (« /go, and keep the cap »), goes in the brief. */
   owner?: string;
   /**
    * A later run of the same build: the pipeline measured what the builder asked for (`measure.ts`), and hands it back. `report` is
@@ -1846,19 +1848,28 @@ export function sumRuns(results: readonly string[]): string {
   });
 }
 
+/** What a bug's builder does with the spec's questions: `SPEC_QUESTIONS_RULE`'s version for the build. */
+export const BUG_QUESTIONS_RULE =
+  "Where the owner's words differ from the spec, his words win. For each of the spec's « Questions for the owner » that his words do not settle, take the spec's recommendation, and name each one you took in your report.";
+
 /** The builder's brief: its worktree, the one thing to do this run, then the issue, the plan and what was found, as material. */
 export function composeBuildBrief(issue: IssueText, job: BuildJob): string {
   const bodies = issue.comments.map((c) => c.body);
   const plan = latestMarked(bodies, 'plan');
+  // A bug has no plan stage: the spec the owner approved is the fix to build (#643).
+  const spec = plan ? null : latestMarked(bodies, 'spec');
+  const built = plan ? "The plan's steps are already built" : 'The approved fix is already built';
   const found = job.feedback === 'review' || job.feedback === 'qa' ? latestMarked(bodies, job.feedback) : null;
   const redo = found ? undefined : issue.comments.find((c) => c.id === job.feedback);
   const task = found
-    ? `Fix what the ${job.feedback === 'qa' ? 'gates and QA' : 'review'} found (below), and nothing else. The plan's steps are already built in your worktree.`
+    ? `Fix what the ${job.feedback === 'qa' ? 'gates and QA' : 'review'} found (below), and nothing else. ${built} in your worktree.`
     : redo
-      ? "Do what the owner asks below, and nothing else. The plan's steps are already built in your worktree."
+      ? `Do what the owner asks below, and nothing else. ${built} in your worktree.`
       : job.step
         ? `Build step ${job.step.n} of the plan below, and only that step: « ${job.step.title.slice(0, 160)} ». The steps before it are already committed in your worktree.`
-        : 'There is no plan: the issue below says what to fix and how. Build it as one step.';
+        : spec
+          ? 'There is no plan: the spec below is the approved fix, and the owner\'s words since it settle what it left open. Build it, every step of it, as one step.'
+          : 'There is no plan: the issue below says what to fix and how. Build it as one step.';
   const lines = [
     `You are running the \`build\` stage of the pipeline on issue #${issue.number}.`,
     `Your worktree is \`${job.worktree}\` (branch \`work/${workName(issue.number)}\`): work only there.`,
@@ -1890,10 +1901,13 @@ export function composeBuildBrief(issue: IssueText, job: BuildJob): string {
     fence(issue.body || '(empty)'),
   ];
   if (plan) lines.push('', '## The plan', fence(plan));
-  // His words on the approved plan (a /go's text included) were read by nobody before #83: the builder gets them, the /redo below aside.
+  if (spec) lines.push('', "## The approved fix (QA's spec)", fence(spec), '', BUG_QUESTIONS_RULE);
+  // His words on the approved plan or spec (a /go's text included) were read by nobody before #83 (#643 for a bug's): the builder gets them, the /redo below aside.
+  // With neither (an issue adopted from before the pipeline), `ownerSince` finds no hand-off and returns the whole thread.
   const redoWords = redo ? wordsOf(redo.body) : null;
-  const words = plan && job.owner ? ownerSince(issue, 'plan', job.owner).filter((w) => w !== redoWords) : [];
-  if (words.length > 0) lines.push('', "## The owner's words since the plan, oldest first (what he settled is settled)", ...words.map(fence));
+  const words = job.owner ? ownerSince(issue, plan ? 'plan' : 'spec', job.owner).filter((w) => w !== redoWords) : [];
+  const since = plan ? ' since the plan' : spec ? ' since the spec' : ' on the issue';
+  if (words.length > 0) lines.push('', `## The owner's words${since}, oldest first (what he settled is settled)`, ...words.map(fence));
   if (found) lines.push('', `## What the ${job.feedback === 'qa' ? 'gates and QA' : 'review'} found`, fence(found));
   if (redo) {
     lines.push('', isDecision(redo.body) ? "## The Game Designer's feedback, on the owner's behalf (the autopilot)" : "## The owner's feedback", fence(wordsOf(redo.body) || '(no text)'));
