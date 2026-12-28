@@ -8,7 +8,7 @@ import { recordsSince } from '../sim/combat-log.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import { fnv1a } from '../sim/rng.ts';
-import { closed, foeMode, shooter } from '../sim/combat/index.ts';
+import { closed, foeMode, shooter, walksOf } from '../sim/combat/index.ts';
 import { isCasterPet, petsOf } from '../sim/pet.ts';
 import { othersOf } from '../sim/raid.ts';
 import { patrolOf, type Run, type RunFight } from '../sim/run.ts';
@@ -244,6 +244,7 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
     height: (i) => foeHeight(specs[i] ?? foe.spec),
     victim: (id) => f.combat.units.get(id)?.target ?? null,
     closeMs: CONFIG.combat.closeMs,
+    walkMs: walksOf(f.combat),
     morph: morphLook(game),
     mode: (id) => {
       const u = f.combat.units.get(id);

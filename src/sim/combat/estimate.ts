@@ -10,7 +10,7 @@ import { isBoss, pullLine } from './rotation.ts';
 import { rageConversion, regenOf } from './power.ts';
 import { reactMs } from './lock.ts';
 import { openerFor, pullerOf } from './opener.ts';
-import { shooter, wanding } from './range.ts';
+import { shooter, walkInMs, wanding } from './range.ts';
 import { castTime, categoryCooldownMs, cooldownMs, cost, durationMs, FORM_BITS, formAllows, ownCooldownMs } from './spells.ts';
 import { CASTER_DPS } from './stats.ts';
 import { critChance, critMult, meleeTable, rollsHit, spellHit, spellTable, resistFraction, whiteCritMult } from './table.ts';
@@ -894,26 +894,28 @@ export function foeParts(f: Unit, victim: Unit, t: number, atRange: boolean): { 
   return { total: ranged * m.ranged.dps + melee * (k * m.melee.dps + white * (1 - m.melee.castShare * k)), off, active };
 }
 
-/** The puller's opener cast time in seconds (opener.ts, issue #576), 0 for an instant one; null when nobody opens. */
-function openerCast(party: readonly Unit[], foes: readonly Unit[]): number | null {
+/** Who pulls, their opener's cast time in seconds (opener.ts, issue #576), 0 for an instant one or a hunter's Auto Shot, and its range (none for the Auto Shot: the bow's); null when nobody opens. */
+function openerCast(party: readonly Unit[], foes: readonly Unit[]): { puller: Unit; sec: number; yd?: number } | null {
   const puller = pullerOf(party);
   const foe = foes.find((f) => f.alive);
   const spell = puller && foe ? openerFor(null, puller, foe) : null;
-  return puller && spell ? castTime(puller, spell) / 1000 : null;
+  if (!puller || !foe) return null;
+  return spell ? { puller, sec: castTime(puller, spell) / 1000, yd: spell.range } : shooter(puller) ? { puller, sec: 0 } : null;
 }
 
 /** The puller's opener cast time in seconds, 0 with no opener. */
-export const openerSec = (party: readonly Unit[], foes: readonly Unit[]): number => openerCast(party, foes) ?? 0;
+export const openerSec = (party: readonly Unit[], foes: readonly Unit[]): number => openerCast(party, foes)?.sec ?? 0;
 
 /**
- * The seconds a pulled fight's monsters do nothing to the party (fight.ts openPull, wakePack): the opener's cast, then their walk
- * (closeMs) unless one stands back and casts from where it is; 0 with no opener. Every fight priced is taken to be pulled so, an ambush
+ * The seconds a pulled fight's monsters do nothing to the party (fight.ts openPull, wakePack): the opener's cast, then the walk of the
+ * fastest to its victim (range.ts approachMs), none if one stands back and casts from where it is; 0 with no opener. Every fight priced is taken to be pulled so, an ambush
  * or a pack included (they are not: an optimism).
  */
-function freeSec(party: readonly Unit[], foes: readonly Unit[]): number {
-  const cast = openerCast(party, foes);
-  if (cast === null) return 0;
-  return cast + (foes.some((f) => f.alive && f.spellModel?.standOff) ? 0 : K.closeMs / 1000);
+export function freeSec(party: readonly Unit[], foes: readonly Unit[]): number {
+  const pull = openerCast(party, foes);
+  if (!pull) return 0;
+  const onPuller = holderOf(party) === pull.puller;
+  return pull.sec + Math.min(...foes.filter((f) => f.alive).map((f) => (f.spellModel?.standOff ? 0 : onPuller ? walkInMs(f, pull.puller, undefined, pull.yd) : K.closeMs))) / 1000;
 }
 
 export function ttk(party: readonly Unit[], foes: readonly Unit[]): number {
@@ -1137,7 +1139,7 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
       // (A held unit deals no damage and lays no threat while it is held: what its threat would have grown by in that time is taken off, by the share of the time the monster's hold keeps its victim.)
       const lost = units.map(() => 0);
       const prev = [...w.base];
-      // (The first monster walks to its victim: closeMs, then its first swing at a phase of its own; the later ones are already there.)
+      // (The first monster walks to its victim, the pet running at it: closeMs, then its first swing at a phase of its own; the later ones are already there.)
       let check = w.a + (w.first ? open + CONFIG.combat.closeMs / 1000 : 0) + phase * w.swing;
       for (const st of w.steps) {
         if (st.y - st.dt >= deadAt - 1e-9) continue;

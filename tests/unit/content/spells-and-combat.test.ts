@@ -238,7 +238,9 @@ describe('the world’s spells and combat numbers', () => {
       expect('spells' in c, `${c.id} has no bar of spells any more`).toBe(false);
       for (const l of c.casts ?? []) expect(CONTENT.spells[l.spell], `${c.id} cast ${l.spell}`).toBeTruthy();
     }
-    expect(CONTENT.creatures['npc:639']).toMatchObject({ name: 'Edwin VanCleef', dmg: [23, 30], ap: 74, speedMs: 1500, dmgK: 2.45 });
+    expect(CONTENT.creatures['npc:639']).toMatchObject({ name: 'Edwin VanCleef', dmg: [23, 30], ap: 74, speedMs: 1500, dmgK: 2.45, run: 1.14286 });
+    // (SpeedRun: every creature has its own, the first levels' monsters among the slow ones: a Kobold Vermin runs at 6 yd/s.)
+    expect(CONTENT.creatures['npc:6'].run).toBeCloseTo(6 / 7, 5);
     const boar = CONTENT.creatures['npc:524'];
     expect(boar.casts!.map((c) => CONTENT.spells[c.spell].name)).toContain('Rushing Charge');
     expect(CONTENT.creatures['npc:11502']).toMatchObject({ dmg: [153.8, 203.9], ap: 268, speedMs: 2800, dmgK: 13 });

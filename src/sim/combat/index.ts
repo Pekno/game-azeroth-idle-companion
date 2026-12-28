@@ -11,7 +11,7 @@ export { addThreat, isPlayerFoe, mindHold, playerTarget, retarget, taunt, threat
 export { compact, conditionHolds, conditionOf, directHeal, EMERGENCY_CONDS, focusFoe, healWorth, hunterPetRotation, petRotation, pickTarget, resolveRotation } from './rotation.ts';
 export { creatureTarget } from './ai.ts';
 export { lockEnd, lockSchool, lockTail, reactMs, spellLocked } from './lock.ts';
-export { closed, closesAt, foeMode, inReach, reaching, shooter, updateMode } from './range.ts';
+export { approachMs, closed, closesAt, foeMode, inReach, reaching, shooter, updateMode, walkInMs, walksOf } from './range.ts';
 export { newFight } from './fight.ts';
 export { fightCost, fightMana, foeDamage, foeParts, holdingPet, meleeHunter, petLeadShares, standsBack, ttk, unitDps } from './estimate.ts';
 export { spellPreview, type PreviewEffect, type SpellPreview } from './preview.ts';

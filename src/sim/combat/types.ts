@@ -450,6 +450,8 @@ export interface Unit {
   struck?: boolean;
   owner?: string;
   creature?: CreatureDef;
+  /** How far from the monster its opener was cast, in yards (Fight.openPull; range.ts walkInMs): absent, the range of its class's weapon. */
+  standYd?: number;
   /** A creature's spells as the estimate sees them: damage per second on its victim and the share of the time they hold it stunned. */
   spellEst?: { dps: number; stun: number; immune: number };
   /** The same spells by phase, with the mana that pays them, for the estimate over a fight's length (stats.ts spellEstimate, estimate.ts foeDamage). */

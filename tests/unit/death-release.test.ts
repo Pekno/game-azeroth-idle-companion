@@ -70,7 +70,7 @@ describe('the zone mourn and the release', () => {
 
   it('a session with deaths replays to the same state', () => {
     const save = trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Mage' });
-    const init = { seed: 7, content: CONTENT, save: { ...save, zone: 'zone:40', level: 10 } };
+    const init = { seed: 3, content: CONTENT, save: { ...save, zone: 'zone:40', level: 10 } };
     const live = simulate(new Game(init), 10 * 60_000, {});
     expect(live.player.stats?.deaths ?? 0).toBeGreaterThan(0);
     expect(fingerprint(replay(init, live.journal, live.tick))).toBe(fingerprint(live));
@@ -88,7 +88,16 @@ function healed(seed = 21): Game {
     if (i > 20000) throw new Error('no fight');
     g.step();
   }
+  // (Staging: the monsters live long enough to walk in and fell the hero, who does not break off, #573; then they may die.)
+  noRetreat();
+  const foes = g.zone.fight!.combat.foes;
+  for (const u of foes) u.hp = u.base.hpMax = u.stats.hpMax = 1e7;
   fell(g, g.group[0]);
+  for (let i = 0; g.group[0].hp > 0; i++) {
+    if (i > 20000) throw new Error('the hero stands');
+    g.step();
+  }
+  for (const u of foes) u.hp = 1;
   for (let i = 0; (g.zone.phase as string) !== 'fallen'; i++) {
     if (i > 20000) throw new Error(`no fallen (${g.zone.phase})`);
     g.step();

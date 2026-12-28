@@ -98,11 +98,16 @@ export const combat = {
   /** Anger Management's period: CMaNGOS's aura 85 (rage over time) pays its rage every 3 s; the dump keeps the amount, not the period (talent-scripts/warrior.ts). */
   angerMs: 3000,
   /**
-   * How long a monster takes to reach a new victim who stands at range (fight.ts / range.ts, the one distance the sim reads):
-   * the genre's 20-30 yards at a creature's run (about 7 yd/s). A pace number, not a dump value. A hunter the monster has been
-   * after for this long is in his dead zone: he fights with his melee weapon and Raptor Strike, not his shots.
+   * How long two units that run at each other take to meet: a pulled monster and the pet or the melee it goes for, a tank and the caster
+   * that stands back. A monster that walks to a victim who stands at range takes `walkIn`'s time instead.
    */
   closeMs: 2000,
+  /**
+   * The monster's walk to a victim who stands at range (range.ts walkInMs, the one distance the sim reads), in yards: Classic's ranges
+   * (SpellRange: a bow's 8 to 35, most casters' bolts 30) at the monster's own run (`CreatureDef.run` times the core's base run, 7 yd/s).
+   * `melee`: where its blows land. Under `deadZone` a hunter fights with his melee weapon and Raptor Strike, not his shots.
+   */
+  walkIn: { bow: 35, spell: 30, melee: 5, deadZone: 8, runYdS: 7 },
   /**
    * The battle rez, as Classic has it (the owner, 2026-11-04, in place of his « one a fight » of the 3rd): no limit in a dungeon, a
    * raid or on the road but each caster's cooldown, this long of game time (30 min: the dump's, on Rebirth and on the Soulstones):

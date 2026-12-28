@@ -736,6 +736,7 @@ describe('partial deaths in the zone', () => {
     chance.mockRestore();
     // A failed roll: nobody leaves.
     const h = fightWith([['dps', 'Presse', { traits: ['tryhard'] }]]);
+    outlast(h.f);
     vi.spyOn(h.g.rng.zone, 'chance').mockReturnValue(false);
     reset(h.g);
     for (const m of [...h.g.group].reverse()) fell(h.g, m);
@@ -749,7 +750,9 @@ describe('partial deaths in the zone', () => {
       [['tryhard'], 'dps', 'tryhard', CONFIG.tags.rules.tryhard.leaveOnWipe],
       [['quitter'], 'tank', 'quitter', CONFIG.tags.rules.quitter.leaveOnWipe],
     ] as Array<[Trait[], Role, Trait, number | undefined]>) {
-      const { g } = fightWith([['heal', 'Lumina']]);
+      const { g, f } = fightWith([['heal', 'Lumina']]);
+      outlast(f);
+      noRetreat();
       const gm = member('Pressecomp', role, 'Guerrier', { loyalty: 60, traits, known: [] });
       g.player.guild.members.push(gm);
       g.group.push(companionMate(gm));
@@ -770,7 +773,9 @@ describe('partial deaths in the zone', () => {
       chance.mockRestore();
     }
     for (const traits of [['tryhard', 'loyal'], ['tryhard', 'casual']] as Trait[][]) {
-      const { g } = fightWith([['heal', 'Lumina']]);
+      const { g, f } = fightWith([['heal', 'Lumina']]);
+      outlast(f);
+      noRetreat();
       const gm = member('Calmecomp', 'dps', 'Guerrier', { loyalty: 60, traits, known: [] });
       g.player.guild.members.push(gm);
       g.group.push(companionMate(gm));
@@ -786,7 +791,9 @@ describe('partial deaths in the zone', () => {
   });
 
   it('a wipe: a toxic partner blames the group, and the guild member walking along who is not toxic loses the wipe’s loyalty; the tag is learned', () => {
-    const { g } = fightWith([['dps', 'Acide', { traits: ['toxic'] }]]);
+    const { g, f } = fightWith([['dps', 'Acide', { traits: ['toxic'] }]]);
+    outlast(f);
+    noRetreat();
     const gm = member('Lumifoi', 'heal', 'Prêtre', { loyalty: 60 });
     const gm2 = member('Aigri', 'dps', 'Mage', { loyalty: 60, traits: ['toxic'] });
     g.player.guild.members.push(gm, gm2);
@@ -910,6 +917,7 @@ describe('partial deaths in the zone', () => {
   it('a living healer partner raises the fallen hero first, after one cast', () => {
     const { g, f } = fightWith([['heal', 'Soigneur', PRIEST], ['dps', 'Flèchevive']]);
     outlast(f);
+    noRetreat();
     reset(g);
     const [me, , dps] = g.group;
     fell(g, me);

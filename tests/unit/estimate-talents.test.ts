@@ -26,6 +26,12 @@ import { CONTENT, game } from './helpers/content.ts';
  * Prêtre -21.1 %, Chaman -8.1 %, Mage -10.1 %, Démoniste +0.4 %, Druide -6.3 %.
  */
 const SEEDS = 12;
+/**
+ * The casters who pull with a spell and have no pet: the estimate counts the monster's walk to them (freeSec), its run's own since the walk is no flat 2 s,
+ * so their fights are pulled here too, over 60 seeds (12 swing by 15 points: the priest reads -50.9 % on 12, -36.5 % on 60, -35.9 % on 200). Their bounds are unchanged.
+ */
+const PULLED: ReadonlySet<ClassId> = new Set<ClassId>(['Prêtre', 'Mage', 'Druide']);
+const PULLED_SEEDS = 60;
 const LEVEL = 58;
 
 const BOUND: Record<ClassId, number> = {
@@ -71,8 +77,9 @@ function gapOf(cls: ClassId): { est: number; sim: number; gap: number } {
   const pull = soloPull(g);
   const foesOf = () => Array.from({ length: pull }, (_, i) => creatureUnitOf(CONTENT, mob.id, foeLevel, { id: foeId(i), name: mob.name }));
   const times: number[] = [];
-  for (let s = 1; s <= SEEDS; s++) {
-    const f = newFight({ content: CONTENT, rng: new Rng(s), party: buildParty(g, null).party, foes: foesOf(), log: false });
+  const opener = PULLED.has(cls);
+  for (let s = 1; s <= (opener ? PULLED_SEEDS : SEEDS); s++) {
+    const f = newFight({ content: CONTENT, rng: new Rng(s), party: buildParty(g, null).party, foes: foesOf(), log: false, opener });
     f.run(CONFIG.combat.maxMs);
     times.push(f.now / 1000);
   }

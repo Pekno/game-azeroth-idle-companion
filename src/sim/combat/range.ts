@@ -9,12 +9,12 @@ import type { Fight, Unit } from './types.ts';
  * The one place the sim reads a distance from: the hunter's dead zone. Classic's ranged weapon and his shots and stings cannot
  * be used on a monster that is on him (SpellRange's minimum, 8 yd), so a hunter a monster is after fights with his melee weapon
  * and his melee skills (Raptor Strike) once it has reached him. Nothing else is distance: the sim reads only whom a foe is after
- * (its `target`, and since when) and how long a monster takes to close up on a victim who stands at range (CONFIG.combat.closeMs,
- * the genre's 20-30 yd at a creature's run).
+ * (its `target`, and since when) and how long a monster takes to close up on a victim who stands at range (`walkInMs`: the range he
+ * stands at over the monster's own run).
  *
  * A creature with `ranged` (a caster or a shooter) fights from a distance in the core (UnitAI.cpp, TYPE_PROXIMITY) and walks in when
  * its victim is on it, it has no mana for its main spell or the spell is prevented. The sim maps that onto the same no-yard model:
- * `reaching` (the victim is a melee unit fighting it), `inReach` (it has had closeMs to walk over) and `updateMode`, which flips
+ * `reaching` (the victim is a melee unit fighting it), `inReach` (it has had its walk) and `updateMode`, which flips
  * `Unit.mode`. A creature in ranged mode does not white-swing, and does not close a hunter (`closed`). An enemy player has no `mode`:
  * the party's own `atRange` rule, sides swapped (`standsOff`), says whether he stands back (a mage after the hunter never closes on him).
  */
@@ -47,18 +47,36 @@ export const rooted = (fight: Fight, u: Unit): boolean => u.auras.some((a) => a.
 /** Since when a foe has been walking to its victim: it counts from the target, or from the switch to melee, whichever is later. */
 export const walkingSince = (f: Unit): number => Math.max(f.targetSince, f.modeSince ?? 0);
 
-/** Whether a living foe has been after this unit for closeMs or more: it stands in melee with it (a foe standing off, `standsOff`, never closes). */
+const W = CONFIG.combat.walkIn;
+
+/** How far from its foes a unit that fights from range stands, in yards: where its opener was cast from, else its weapon's range. */
+const standYd = (u: Unit): number => u.standYd ?? (shooter(u) ? W.bow : W.spell);
+
+/** How long a foe takes to come within `to` yards of a victim who stands at range (`from` yards away), at its own run (a player's for an enemy player). */
+export const walkInMs = (f: Unit, victim: Unit, to: number = W.melee, from: number = standYd(victim)): number =>
+  (1000 * Math.max(0, from - to)) / (W.runYdS * (f.creature?.run ?? 1));
+
+/** How long a foe takes to reach its victim: its walk to one at range; one that fights in melee runs at it too (`closeMs`). */
+export const approachMs = (fight: Fight, f: Unit, victim: Unit): number => (atRange(fight, victim) ? walkInMs(f, victim) : CONFIG.combat.closeMs);
+
+/** `approachMs` by unit id, for the render: how long a foe takes to reach the victim it is after now (undefined: it is after nobody). */
+export const walksOf = (fight: Fight) => (id: string): number | undefined => {
+  const f = fight.units.get(id);
+  const v = f && victimOf(fight, f);
+  return v && approachMs(fight, f, v);
+};
+
+// shortcut: his blade answers from the dead zone's edge, 3 yd (0.4 s) before the monster's own first blow; split `closed` in two if that time ever matters.
+/** Whether a living foe after this unit has had the time to walk into its dead zone: it stands in melee with it (a foe standing off, `standsOff`, never closes). */
 export function closed(fight: Fight, u: Unit): boolean {
-  const need = CONFIG.combat.closeMs;
-  for (const f of fight.foes) if (f.alive && !rooted(fight, f) && f.target === u.id && !standsOff(fight, f) && fight.now - walkingSince(f) >= need) return true;
+  for (const f of fight.foes) if (f.alive && !rooted(fight, f) && f.target === u.id && !standsOff(fight, f) && fight.now - walkingSince(f) >= walkInMs(f, u, W.deadZone)) return true;
   return false;
 }
 
 /** When the nearest foe after this unit will have closed up (Infinity when none is after him; a foe standing off does not close). */
 export function closesAt(fight: Fight, u: Unit): number {
-  const need = CONFIG.combat.closeMs;
   let at = Infinity;
-  for (const f of fight.foes) if (f.alive && !rooted(fight, f) && f.target === u.id && !standsOff(fight, f)) at = Math.min(at, walkingSince(f) + need);
+  for (const f of fight.foes) if (f.alive && !rooted(fight, f) && f.target === u.id && !standsOff(fight, f)) at = Math.min(at, walkingSince(f) + walkInMs(f, u, W.deadZone));
   return at;
 }
 
@@ -79,7 +97,7 @@ export function reaching(fight: Fight, f: Unit): boolean {
 /**
  * Whether a melee blow of `attacker` can land on `target`: always, unless the attacker is rooted (it does not walk), then only on a unit
  * already at it. A rooted foe reaches a party unit that is not at range and is fighting it; a rooted party unit reaches any foe that stands in
- * melee (not in ranged mode), once it has closed on a victim at range (closeMs): the unit stood at it already, flanking the tank's foe, as a
+ * melee (not in ranged mode), once it has closed on a victim at range (walkInMs): the unit stood at it already, flanking the tank's foe, as a
  * rooted player does in Classic (the Razorfen Downs / Maraudon probe of #246: held to its own aggro, a rooted DPS was a stunned one). A rooted caster's spells are not melee blows: they are not asked here.
  * A party unit running away (`runUntil`) is reached only by a foe still after it that is neither slowed nor rooted (it keeps up), and not once its threat drop landed.
  */
@@ -91,8 +109,8 @@ export function meleeReach(fight: Fight, attacker: Unit, target: Unit): boolean 
   if (attacker.side === 'foe') return target.side !== 'foe' && !atRange(fight, target) && foeOf(target, fight) === attacker;
   if (target.side !== 'foe' || standsOff(fight, target)) return false;
   const v = victimOf(fight, target);
-  // A foe on a melee unit stands in the middle of the group; one walking to a caster at range has to close first (closeMs).
-  return !v || !atRange(fight, v) || fight.now - walkingSince(target) >= CONFIG.combat.closeMs;
+  // A foe on a melee unit stands in the middle of the group; one walking to a caster at range has to close first (walkInMs).
+  return !v || !atRange(fight, v) || fight.now - walkingSince(target) >= walkInMs(target, v);
 }
 
 /** Whether a rooted unit's melee blow has nobody at it: the unit it strikes (a foe's victim, the party's focus) is out of its reach. */
@@ -125,7 +143,7 @@ export function reachTarget(fight: Fight, f: Unit): Unit | null {
 /**
  * Whether a foe has reached its victim, for a `near` cast and for the switch to melee. In ranged mode: it is `reaching` and
  * has had its walk (`ranged.reachAt`, set by `updateMode` when the reaching began). In melee mode: the victim is a melee unit
- * (it is on it), or it has had closeMs since it took the victim or switched to melee.
+ * (it is on it), or it has had its walk (walkInMs) since it took the victim or switched to melee.
  */
 export function inReach(fight: Fight, f: Unit): boolean {
   if (f.mode === 'ranged') return reaching(fight, f) && f.ranged?.reachAt != null && fight.now >= f.ranged.reachAt;
@@ -133,7 +151,7 @@ export function inReach(fight: Fight, f: Unit): boolean {
   if (!v || !v.alive) return false;
   if (rooted(fight, f)) return meleeReach(fight, f, v);
   if (!atRange(fight, v)) return true;
-  return fight.now - walkingSince(f) >= CONFIG.combat.closeMs;
+  return fight.now - walkingSince(f) >= walkInMs(f, v);
 }
 
 /**
@@ -194,7 +212,7 @@ export function updateMode(fight: Fight, f: Unit): void {
   f.mode = next;
   f.modeSince = now;
   if (next === 'melee' && v && atRange(fight, v)) {
-    const at = now + CONFIG.combat.closeMs;
+    const at = now + walkInMs(f, v);
     if (f.swingAt < at) f.swingAt = at;
     if (f.offSwingAt < at) f.offSwingAt = at;
   }

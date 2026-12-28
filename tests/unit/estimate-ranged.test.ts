@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CreatureDef } from '../../src/content/types.ts';
-import { creatureUnit, fightCost, foeDamage, type Unit } from '../../src/sim/combat/index.ts';
+import { creatureUnit, fightCost, foeDamage, newFight, type Unit } from '../../src/sim/combat/index.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
-import { RACE_OF, creatureNamed, fightOf } from './helpers/combat.ts';
+import { RACE_OF, creatureNamed } from './helpers/combat.ts';
+import { Rng } from '../../src/sim/rng.ts';
 import { dollOf } from './helpers/gear.ts';
 import { CONTENT, game } from './helpers/content.ts';
 
@@ -95,7 +96,8 @@ describe('the estimate against the engine, on the real casters and shooters', ()
           const h = heroAt(cls, level);
           // (Nobody dies, so the mean is of whole fights: the estimate is of the whole fight too.)
           h.hp = h.stats.hpMax = h.base.hpMax = 1e6;
-          const f = fightOf([h], [foe()], s, false);
+          // (Pulled, as the zone's fights are and as the estimate prices them.)
+          const f = newFight({ content: CONTENT, rng: new Rng(s), party: [h], foes: [foe()], log: false, opener: true });
           f.run(300_000);
           taken += h.meter.taken / SEEDS;
         }

@@ -32,6 +32,7 @@ export const creatureDefs: Validator = (ctx) => {
     for (const k of ['armor', 'ap']) if (!nonNeg(c[k])) err(`${at}.${k}`, 'expected a number of 0 or more');
     if (!(isNum(c.speedMs) && c.speedMs > 0)) err(`${at}.speedMs`, 'expected a swing time in ms');
     if (!(isNum(c.dmgK) && c.dmgK > 0)) err(`${at}.dmgK`, 'expected a damage multiplier');
+    if (!(isNum(c.run) && c.run > 0)) err(`${at}.run`, 'expected a run speed multiplier');
     if (!school(c.school)) err(`${at}.school`, `unknown school "${String(c.school)}"`);
     if (!isObj(c.resist) || !Object.entries(c.resist).every(([k, v]) => school(k) && nonNeg(v))) err(`${at}.resist`, 'expected { school: points }');
     if ('spells' in c) err(`${at}.spells`, 'the bar of spells is gone: a creature casts its casts');

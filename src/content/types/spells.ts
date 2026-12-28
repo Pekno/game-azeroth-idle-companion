@@ -399,6 +399,8 @@ export interface CreatureDef {
   ap: number;
   speedMs: number;
   dmgK: number;
+  /** How fast it runs (creature_template SpeedRun), as a multiple of the player's 7 yd/s: 1.14286 for most, 0.857 for many of the first levels' monsters. */
+  run: number;
   school: School;
   resist: Partial<Record<School, number>>;
   /** The creature's timed casts (CreatureCast): all it casts (2026-11-07: no bar of spells any more). Absent for a creature whose AI in the dump casts nothing; an empty array for a boss declared silent. */

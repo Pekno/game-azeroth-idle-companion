@@ -16,7 +16,7 @@ import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy
 import { energyTick, focusTick, gain, manaTick, rageFromDamage, rageTaken, spend, takePower, usesPower } from './power.ts';
 import { lockSchool, lockTail, pacifiedUntil, reactMs } from './lock.ts';
 import { alliesOf, breakFreeAt, compact, EMERGENCY_CONDS, focusFoe, foeOf, healRank, healsAlly, interruptAt, looseFoe, pickTarget } from './rotation.ts';
-import { atRange, closed, closesAt, meleeHeld, meleeReach, reachTarget, shooter, updateMode, wanding } from './range.ts';
+import { approachMs, atRange, closed, closesAt, meleeHeld, meleeReach, reachTarget, shooter, updateMode, wanding } from './range.ts';
 import { afterHiding, castBlock, isHidden, DRUID_FORMS, FORM_BITS, formSpellIds, canCast, castTime, categoryCooldownMs, categoryMsOf, cost, durationMs, formAllows, isRez, isStone, ownCooldownMs, pointsOn, readyAt } from './spells.ts';
 import { chainHits } from './chain.ts';
 import { retreatKind } from './retreat.ts';
@@ -31,7 +31,7 @@ import type { Aura, CombatRecord, Fight, HandResult, FightOptions, Form, ImbuePr
  * `run()` plays the fight out. One Rng, passed in, draws everything: same seed, same units, same fight. The party's
  * members choose their next spell from their rotation (rotation.ts) whenever they are free; creatures cast from their
  * spell lists (ai.ts). A shaman's totems are planted at the pull and dropped again when they end, once the summon's cooldown allows it (plantTotems, below). Ranges, movement and line of sight are not modeled, except the hunter's dead zone (range.ts): a monster
- * takes CONFIG.combat.closeMs to reach a victim, and a hunter it is after for that long fights in melee, not with his bow.
+ * takes a walk (range.ts walkInMs) to reach a victim at range, and a hunter it has reached fights in melee, not with his bow.
  */
 
 const K = CONFIG.combat;
@@ -302,13 +302,13 @@ class FightImpl implements Fight {
   /**
    * The pull from range (opener.ts): the puller casts its opener on monsters that are not fighting yet. Until the pack wakes (`wakePack`)
    * the foes are `idle` with no victim and only their regeneration runs, no other party unit swings or decides, and the puller's own
-   * melee waits (his shot or wand does not). False: nobody opens.
+   * melee waits (his shot or wand does not). A hunter with no opener to cast (none known yet, no mana) pulls with his bow. False: nobody opens.
    */
   private openPull(): boolean {
     const puller = pullerOf(this.party);
     const foe = puller && !puller.idle ? focusFoe(this) : null;
     const spell = puller && foe ? openerFor(this, puller, foe) : null;
-    if (!puller || !foe || !spell) return false;
+    if (!puller || !foe || (!spell && !shooter(puller))) return false;
     this.pulledAt = null;
     this.puller = puller;
     for (const f of this.foes) {
@@ -317,15 +317,22 @@ class FightImpl implements Fight {
       if (f.ranged) f.ranged.reachAt = null;
     }
     this.heap.pull((e) => (e.unit.side === 'foe' ? e.kind !== 'regen' : (e.kind === 'swing' || e.kind === 'offSwing' || e.kind === 'rangedSwing') && (e.unit !== puller || (e.kind !== 'rangedSwing' && this.holdsMelee(puller)))));
+    if (!spell) {
+      // (His Auto Shot is the opener: his rotation starts with it, and a shot that misses pulls too.)
+      this.wake(puller, puller.rangedAt);
+      this.sched(puller.rangedAt, 'pull', puller, { late: true });
+      return true;
+    }
     // (The end of the cast, hit, miss or cut: `late`, so the cast's own end at the same time lands first.)
     this.sched(this.now + castTime(puller, spell), 'pull', puller, { late: true });
+    puller.standYd = spell.range;
     this.startCast(puller, spell, foe);
     return true;
   }
 
   /**
    * The pack enters combat: at the opener's end, or at the first blow that reaches it. Each monster takes a victim and starts its walk
-   * (its first white blow comes `closeMs` from now, its timers are drawn from now), the puller's melee starts, and the rest of the party
+   * (its first white blow comes `approachMs` from now, its timers are drawn from now), the puller's melee starts, and the rest of the party
    * starts, its totems with it.
    */
   private wakePack(): void {
@@ -335,11 +342,12 @@ class FightImpl implements Fight {
     if (this.over) return;
     for (const f of this.foes) {
       if (!f.alive) continue;
-      f.target = defaultTarget(this)?.id ?? null;
+      const victim = defaultTarget(this);
+      f.target = victim?.id ?? null;
       f.targetSince = this.now;
       if (f.ranged) f.modeSince = this.now;
       this.modeCheck(f);
-      if (!isHidden(f.form)) this.swingAgain(f, K.closeMs);
+      if (!isHidden(f.form)) this.swingAgain(f, victim ? approachMs(this, f, victim) : K.closeMs);
       this.schedAi(f);
     }
     this.plantTotems();

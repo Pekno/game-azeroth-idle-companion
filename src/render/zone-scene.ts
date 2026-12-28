@@ -3,7 +3,7 @@ import { dingWhite } from './ding-fx.ts';
 import { sceneOf } from '../assets/index.ts';
 import { zoneMapNative } from '../assets/zone-maps.ts';
 import { classColor, spellById, zoneById } from '../content/index.ts';
-import { closed, foeMode, shooter } from '../sim/combat/index.ts';
+import { closed, foeMode, shooter, walksOf } from '../sim/combat/index.ts';
 import { isInstant } from '../sim/combat/spells.ts';
 import type { ZoneDef } from '../content/types.ts';
 import { recordsSince } from '../sim/combat-log.ts';
@@ -332,6 +332,7 @@ function fightIn(game: Game, f: ZoneFight, party: readonly Fighter[], mobX: numb
     height: f.mob ? (i) => foeHeight(zoneFoeSpec(game, mobAt(f, i)!, i, f)) : (i) => pvpHeight(game, f, i),
     victim: (id) => f.combat.units.get(id)?.target ?? null,
     closeMs: CONFIG.combat.closeMs,
+    walkMs: walksOf(f.combat),
     morph: morphLook(game),
     idles: (id) => f.combat.units.get(id)?.idle ?? false,
     mode: (id) => {

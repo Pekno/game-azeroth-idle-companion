@@ -100,7 +100,7 @@ export function dummyCreature(content: Content, level: number, boss: boolean): C
   const d = content.dummy;
   return {
     id: 'dummy', name: d.name, display: d.display, level: [level, level], rank: boss ? 'elite' : 'normal', cls: 'warrior', hp: [D.hp, D.hp], mana: [0, 0],
-    armor: dummyArmor(content, level), dmg: [0, 0], ap: 0, speedMs: 2000, dmgK: 0, school: 'physical', resist: {}, casts: [], ctype: d.ctype,
+    armor: dummyArmor(content, level), dmg: [0, 0], ap: 0, speedMs: 2000, dmgK: 0, run: 1, school: 'physical', resist: {}, casts: [], ctype: d.ctype,
   };
 }
 
