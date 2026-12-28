@@ -795,7 +795,8 @@ describe('a fight with no talent replays record for record', () => {
     'Molten Core: twelve against Baron Geddon': [1595, 3858021134, 1920652014], // (Moved with Alterac Valley's goods, #236: 44 more items in the peers a person's gear is weighed against.)
     "Zul'Gurub: ten against Bloodlord Mandokir": [1182, 4087775604, 142120302],
     'Guerrier/1': [48, 3530788821, 248188489], 'Guerrier/2': [39, 4205644995, 943965357], 'Guerrier/3': [36, 1445613033, 1575801028],
-    'Mage/1': [25, 1742062630, 440012080], 'Mage/2': [28, 362034554, 440012081], 'Mage/3': [28, 1217305776, 440012082],
+    // (Mage/2 and Mage/3 re-pinned on 2026-12-28, a monster walks to a victim at range at its own run in place of the flat 2 s: [28, 362034554, 440012081] and [28, 1217305776, 440012082] before it, which return with the 2 s back in `walkInMs`.)
+    'Mage/1': [25, 1742062630, 440012080], 'Mage/2': [28, 2416515604, 440012081], 'Mage/3': [28, 1836389748, 440012082],
     'Prêtre/1': [20, 3646809474, 1071847750], 'Prêtre/2': [21, 3616832518, 440012081], 'Prêtre/3': [21, 1311672546, 440012082],
     'Voleur/1': [29, 1282885293, 1575801026], 'Voleur/2': [23, 2677787275, -1455494929], 'Voleur/3': [26, 1114778311, 1575801028],
     'Chasseur/1': [27, 1114117133, 1007906553], 'Chasseur/2': [27, 1680997632, 1007906554], 'Chasseur/3': [30, 3323610937, 1575801028],

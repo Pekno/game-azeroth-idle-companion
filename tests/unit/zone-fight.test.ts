@@ -8,7 +8,7 @@ import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { carriedTier } from '../../src/sim/road.ts';
 import { toSave } from '../../src/save/migrate.ts';
-import { hurt } from './helpers/fight.ts';
+import { hurt, noRetreat } from './helpers/fight.ts';
 import { newMember } from '../../src/sim/members.ts';
 import { mateId } from '../../src/sim/combat-party.ts';
 import { playPercents } from '../../src/sim/mastery.ts';
@@ -202,6 +202,8 @@ describe('the fight is the engine’s', () => {
     const g = hero('Mage', 'gnome', 1, { equipment: {} });
     until(g, () => g.zone.phase === 'fight');
     const f = g.zone.fight!;
+    // (Staging: he would break off before the monster has walked in, #573.)
+    noRetreat();
     // The monsters one-shot the hero, who stands alone (and outlast his opener, which would kill them before their blow).
     f.combat.units.get('hero')!.hp = 1;
     for (const u of f.combat.foes) u.hp = u.base.hpMax = u.stats.hpMax = 1e7;

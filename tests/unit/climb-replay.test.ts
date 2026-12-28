@@ -42,6 +42,7 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
+    // Re-recorded on 2026-12-28 on the walk (a monster walks to a victim at range at its own run in place of the flat 2 s; the old record returns with the 2 s back in `walkInMs`), the old record being: 300d35863174c8ce2b3790d45d429a26d4dd9f20.
     // Re-recorded on 2026-12-21 on the zones' real chests in place of the rolled one (issue #545), seed 8 instead of 6, the old record being: 21c19ecf0e602acba7c81e34a861e6afb4ce344c.
     // Re-recorded on 2026-12-21 on the path that skirts every camp that attacks on sight (issue #514), the ground across a border cached by the ends' zones (#541) and the spells bought before the potions (#522), seed 6 instead of 1, the old record being: d42356ae3ccf15591b35e3cbdae175fc7173f3c3.
     // Re-recorded on 2026-12-21 on the trip to the trainer (issue #522: only when the gold covers every rank waiting, or a rank of a line on the bar), the old record being: 0b6e95dc6956f1a291bbe78d7fed06d8f83cdf70.
@@ -86,7 +87,7 @@ describe('a replayed climb session', () => {
     // Re-recorded on 2026-12-24 on the retreat from a lost fight (issue #573: a member breaks off, with no kill or loot; with no kit he fights a melee foe out under a quarter of his life), on top of #576, the old record being: c353a28697a41a0960f3cde44445db8dc07e046d.
     // Re-recorded on 2026-12-24 on the pushback's CMaNGOS numbers (issue #604, a balance move), on top of #573 and #579's re-import, the old record being: a8e284d1afcad12b46ddb294eaba65ac6ef5948b.
     // Re-recorded on 2026-12-27 on the planner leaving a zone with no work (issue #631: he leaves Durotar at his first decision instead of grinding there), the old record being: 666b08972b94f4013c17a800b54bc4b94fcebac8.
-    expect(hash(g)).toBe('300d35863174c8ce2b3790d45d429a26d4dd9f20');
+    expect(hash(g)).toBe('1fb551122bd328acc0681e28ef2b092d5c5fa1ca');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

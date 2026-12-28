@@ -636,8 +636,8 @@ describe('road moments wave 2: a giver passed by (#532)', () => {
 
 describe('road moments wave 2: a stranger under attack (#532)', () => {
   /** A routed game whose step under way is a stranger (an adventurer), the outing 61 s old, in the wait phase. */
-  function helpGame(seed = 4, moments = true) {
-    const g = game(seed);
+  function helpGame(seed = 4, moments = true, save: Parameters<typeof game>[1] = {}) {
+    const g = game(seed, save);
     const z = g.zone;
     const here = heroAt(g);
     z.track = z.routeTrack = [{ kind: 'adventurer' }, { kind: 'quest', at: [here[0] + 300, here[1]] }];
@@ -666,15 +666,18 @@ describe('road moments wave 2: a stranger under attack (#532)', () => {
   });
 
   it('a hurt hero reads the same fight as riskier: the pips weigh its cost against the life he has (#565)', () => {
-    const fresh = helpGame(4);
+    // At level 5: a level 1 druid's monster can die on its walk in, a fight that costs nothing at any life.
+    const five = { level: 5 };
+    const fresh = helpGame(4, true, five);
     fresh.g.advance(100);
     const a = fresh.z.moment!;
     const mob = fresh.g.zoneDef().mobs.find((x) => x.id === a.mob)!;
     const cost = foeCost(fresh.g, mob.id, meetLevel(mob, fresh.g.player.level));
+    expect(cost).toBeGreaterThan(0);
     expect(a.options[1].risk).toBe(1);
     // The life under which the same cost reads two pips: the cost over the 1-pip threshold, less a point.
     const R = CONFIG.zone.roadMoments.risk.low * CONFIG.zone.objectives.maxCost;
-    const hurt = helpGame(4);
+    const hurt = helpGame(4, true, five);
     hurt.g.group[0].hp = Math.max(1, Math.floor((100 * cost) / R) - 1);
     hurt.g.advance(100);
     const b = hurt.z.moment;

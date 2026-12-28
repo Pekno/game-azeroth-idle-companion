@@ -11,8 +11,8 @@
 
 ## Open
 
-- The missile's flight (0.9 s for an arrow at 35 yd) still does not delay the monster: it reacts as the shot is loosed.
-- A slow (Frostbolt's chill, Concussive Shot) does not lengthen the walk, and the range talents (Hawk Eye, Arctic Reach…) are still without a mechanic. Both could have one now.
+- #639: the missile's flight (0.9 s for an arrow at 35 yd) does not delay the monster, a slow (Frostbolt's chill, Concussive Shot) does not lengthen its walk, and the range talents (Hawk Eye, Arctic Reach) do not lengthen the range.
+- The estimate against pulled fights at 58 (200 seeds, `main` to here): Hunter -21.6 to -21.0 %, Mage -10.2 to -11.7 %, Priest -35.8 to -35.9 %, Druid -30.9 to -31.2 %, Rogue +37.1 % both. The hunter's and the rogue's are over the bounds of `estimate-talents.test.ts` (0.16, 0.33), on `main` as here: that test plays them unpulled, over 12 seeds, where they pass. Its bounds are unchanged; what to do with these two gaps is the owner's call.
 
 ## Measured
 
@@ -28,3 +28,6 @@
 | Warrior 12 | unchanged | | 93.1 % | 117 |
 
 - A hunter behind his beast keeps the monster on it a little less (20 seeds of 20 s: 69 to 63 % of the time at 10, 32 to 24 % at 20, 46 to 44 % at 40): he shoots for longer at one that turns on him, and keeps more threat.
+- Balance blocks against `main`: the climb 1 to 60 296.4 to 292.6 h, none of its 1,190 metrics beyond the seeds' noise (levels 11 to 20: 175 to 157 min a level). Beyond noise: 4 of 475 in the routes (Baron Rivendare 70.1 to 74.5 s), 16 of 1,388 and 3 of 884 in the light blocks (a mage at 29, deaths in 10 min: 0.33 to 0.42 in whites, 0.17 to 0.25 in blues; dungeon 36, wipes 0.4 to 0.8; a mage at 58, fights won 0.88 to 0.81; a priest at 30 in greens, +8 points of XP).
+- The replay pins that moved (climb, Arathi Basin, Baron Geddon, Mandokir, Mage against a Defias Pillager) all return to their old values with the 2 s back in `walkInMs`.
+- Tests restaged, not loosened: the wipe and rez scenarios hold their foes standing, the estimate is compared with pulled fights where it prices a pull, the Alterac one-seed check moved from seed 1 to seed 3 (seeds 1 to 6: 11 towers past 40 against 16 with 10).
