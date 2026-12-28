@@ -663,5 +663,8 @@
    "You won’t find better.",
    "Bosses die faster when I’m around."
   ]
- ]
+ ],
+ "glue": {
+  "account": "adventurer"
+ }
 }

@@ -1090,7 +1090,7 @@ function craftGoods(g: Game): string {
       `<div class="sname">${esc(tmpl.name)}${x.lot > 1 ? ` <span class="snote">${tr`(par ${x.lot})`}</span>` : ''}</div><div class="sprice">${coins(x.price)}</div>` +
       `<button class="btn" data-act="buyGood" data-item="${x.item}" data-n="1"${off}>${tr`Acheter`}</button>` +
       (x.tool ? '' : `<button class="btn" data-act="buyGood" data-item="${x.item}" data-n="5"${off}>×5</button>`) +
-      `</div><div class="snote">${tr`Sert en : ${x.crafts.map((c) => esc(craftName(c))).join(', ')} · en sac : ${have}${block && block !== 'Le marchand est en ville : passe la nuit à l’auberge.' ? ` · ${esc(block)}` : ''}`}</div></div>`;
+      `</div><div class="snote">${tr`Sert en : ${x.crafts.map((c) => esc(craftName(c))).join(', ')} · en sac : ${have}${block && block !== tr('Le marchand est en ville : passe la nuit à l’auberge.') ? ` · ${esc(block)}` : ''}`}</div></div>`;
   }
   const recipes = merchantRecipes(g).filter((m) => crafts.includes(m.recipe.craft) && !knows(g, m.recipe) && m.recipe.skill <= craftState(g, m.recipe.craft)!.skill + CRAFT_AHEAD);
   if (recipes.length) out += `<div class="tsec">${tr`Plans, patrons et recettes`}</div>`;
@@ -1687,7 +1687,7 @@ function townFramed(app: App, f: Art): string {
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
     frameTitle(A.title, townTitle(g)) +
-    frameX('data-act="closeShop" aria-label="Repartir"', A.close) +
+    frameX(`data-act="closeShop" aria-label="${tr('Repartir')}"`, A.close) +
     merchantBand(app, A.head) +
     body +
     `<div class="mbarp" style="${at(A.plate)}" title="${esc(COUNT_TIP)}"><i id="shopbar"></i><span class="scount">${countText(g, g.zone.shop?.t ?? 0)}</span></div>` +

@@ -15,7 +15,7 @@ test('the zone title card after a flight plays on the walk into the zone, not un
   await expect.poll(() => page.evaluate(() => {
     const g = (window as any).__ga.game;
     if (g.zone.shop) g.dispatch({ type: 'closeShop' });
-    return document.getElementById('zt')!.textContent === 'Westfall' && document.getElementById('zone')!.getAnimations().some((a) => a.playState === 'running');
+    return document.getElementById('zt')!.textContent === 'Marche de l’Ouest' && document.getElementById('zone')!.getAnimations().some((a) => a.playState === 'running');
   }), { timeout: 60_000 }).toBe(true);
   await page.evaluate(() => (window as any).__ga.setSpeed(1));
   await page.screenshot({ path: `${SHOTS}/zone-title-walk.png` });

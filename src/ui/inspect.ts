@@ -166,7 +166,7 @@ function inspectFramed(app: App, p: Person, build: Build): string {
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
     frameTitle(A.title, esc(p.title ? `${p.title} ${p.name}` : p.name)) +
-    frameX('data-inspect-close aria-label="Fermer"', A.close) +
+    frameX(`data-inspect-close aria-label="${tr('Fermer')}"`, A.close) +
     `<div class="clevel" style="${at(A.level)}">${tr`${race ? classAndRace(`<span style="color:${col}">${esc(className(g.content, p.cls, p.gender))}</span>`, esc(raceName(race, p.gender))) : `<span style="color:${col}">${esc(className(g.content, p.cls, p.gender))}</span>`} de niveau ${p.level}`}</div>` +
     slots +
     `<div class="cmodel" style="${at(A.model)}"><div class="xtitle">${p.guild ? `<div style="color:${p.guildOwn ? '#40fb40' : '#fff'}">${esc(`<${p.guild}>`)}</div>` : ''}${p.tag ? `<div style="color:#ffd100">${esc(p.tag)}</div>` : ''}${p.known.length ? `<div class="ctags">${traitTags(g, p.known)}</div>` : ''}<div class="csrole">${im(RL[p.role].ic, 11)} ${esc([RL[p.role].n, buildLine(build)].filter(Boolean).join(' · '))}</div></div>${img}</div>` +
@@ -204,7 +204,7 @@ function talentsFramed(app: App, p: Person, build: Build): string {
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
     frameTitle(A.title, esc(p.title ? `${p.title} ${p.name}` : p.name)) +
-    frameX('data-inspect-close aria-label="Fermer"', A.close) +
+    frameX(`data-inspect-close aria-label="${tr('Fermer')}"`, A.close) +
     tree +
     `<div class="ttabs" role="tablist" style="left:${A.tree[0] * FRAME_K}px;top:calc(${A.tree[1] * FRAME_K}px - var(--ttab-h) + 4px);width:${A.tree[2] * FRAME_K}px">${build.tabs.map(top).join('')}</div>` +
     `<div class="tpts" style="${at(A.points)}">${tr`Talents :`} <b>${build.split.join(' / ')}</b></div>` +
@@ -221,7 +221,7 @@ function profileFramed(app: App, p: Person, head: string, body: string): string 
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
     frameTitle(A.title, esc(p.title ? `${p.title} ${p.name}` : p.name)) +
-    frameX('data-inspect-close aria-label="Fermer"', A.close) +
+    frameX(`data-inspect-close aria-label="${tr('Fermer')}"`, A.close) +
     `<div class="iprohead gpanei" style="${at(A.head)}">${head}</div>` +
     scrollPart('iprolist', A.list, A.listBar, `<div class="gpanei">${body}</div>`) +
     `<div class="iprostrip" style="${at(A.strip)}">${esc(p.tag)}</div>` +

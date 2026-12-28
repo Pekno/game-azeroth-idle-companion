@@ -29,12 +29,15 @@ export const keyOf = (strings: readonly string[]): string => strings.reduce((k, 
 /** The templates already cut, by their place in the code: a template's strings are one same array at each call. */
 const cut = new Map<readonly string[], Array<string | number>>();
 
+/** What the table lacks has no word in it (« {0} : {1} »): only French's space before its marks goes. */
+const marks = (s: string): string => (table ? s.replace(/\s+([:;?!])/g, '$1') : s);
+
 /** The pieces of the template in the current language: a text, or the index of a value. */
 export function piecesOf(strings: readonly string[]): Array<string | number> {
   let pieces = cut.get(strings);
   if (!pieces) {
     const to = table?.[keyOf(strings)];
-    pieces = to === undefined ? strings.flatMap((s, i) => (i ? [i - 1, s] : [s])) : to.split(/\{(\d+)\}/).map((s, i) => (i % 2 ? Number(s) : s));
+    pieces = to === undefined ? strings.flatMap((s, i) => (i ? [i - 1, marks(s)] : [marks(s)])) : to.split(/\{(\d+)\}/).map((s, i) => (i % 2 ? Number(s) : s));
     cut.set(strings, pieces);
   }
   return pieces;
@@ -42,7 +45,7 @@ export function piecesOf(strings: readonly string[]): Array<string | number> {
 
 /** The text in the current language: tr`Tu as ${n} pièces`, tr('Fermer'), or a French word the game keeps as an id (tr(cls)). */
 export function tr(text: string | TemplateStringsArray, ...vals: unknown[]): string {
-  if (typeof text === 'string') return table?.[text] ?? text;
+  if (typeof text === 'string') return table ? (table[text] ?? marks(text)) : text;
   // French, the source: the template as it is (the sim speaks through here in its hot loops).
   if (!table) {
     let s = text[0];

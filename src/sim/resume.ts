@@ -1,3 +1,4 @@
+import { lang } from '../i18n/index.ts';
 import { enOf } from '../content/names.ts';
 import { zoneById } from '../content/index.ts';
 import { cloneRoute } from './zone/route.ts';
@@ -16,7 +17,7 @@ import { questById, questOfEntry, questZone } from './quests.ts';
 import { clamp } from './text.ts';
 import { townById } from './towns.ts';
 import type { Mate } from './types.ts';
-import { planQuest, rezzer, type OutingNode, type QuestPlan, type ZoneState, type ZoneTask } from './zone.ts';
+import { planQuest, rezzer, travelRoute, type OutingNode, type QuestPlan, type ZoneState, type ZoneTask } from './zone.ts';
 
 /*
  * The outing under way, in the save: a reload goes on from where the group stood (the step reached, the quest in hand,
@@ -106,7 +107,7 @@ export function outingSave(g: Game): OutingSave {
     // The Town window open: its errands run again on load (nothing left to sell or buy), and it opens again.
     ...(z.town && state === 'inn' ? { town: z.town } : {}),
     shopDone: z.shopDone && !z.shop,
-    travel: z.travel ? { to: z.travel.to, ...(z.travel.auto ? { auto: true as const } : {}), ...(z.travel.route ? { route: cloneRoute(z.travel.route) } : {}) } : null,
+    travel: z.travel ? { to: z.travel.to, ...(z.travel.auto ? { auto: true as const } : {}), ...(z.travel.route ? { route: cloneRoute(z.travel.route), lang: lang() } : {}) } : null,
     // The non-temporary members and their pets (a stranger's pet, like the stranger, doesn't stay).
     life: lifeRoster(g).map((m) => ({ name: m.name, hp: round2(m.hp), mana: round2(m.mana) })),
     loot: pile ? lootSave(pile) : null,
@@ -279,7 +280,7 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
   // trip asked to where the hero already is has nothing left to do.
   const known = s.travel && zoneById(g.content, s.travel.to) ? s.travel : null;
   const to = known && (known.to !== zd.id || s.state === 'travel') ? known : null;
-  if (to) z.travel = { ...to, ...(to.route ? { route: cloneRoute(to.route) } : {}) };
+  if (to) z.travel = { to: to.to, ...(to.auto ? { auto: true } : {}), ...(to.route && to.lang === lang() ? { route: cloneRoute(to.route) } : {}) };
   z.phase = 'wait';
   z.t = 0;
   switch (s.state) {
@@ -309,6 +310,11 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
       z.t = s.t;
       z.walk = s.walk ?? 0;
       z.shopDone = s.shopDone;
+      // (Its route dropped for its language: planned again in this one, the fare it paid still paid.)
+      if (to.route?.paid && !z.travel!.route) {
+        const again = travelRoute(g);
+        if (again) again.paid = true;
+      }
       break;
     case 'fallen': {
       // A resurrection or a ghost run under way, the pile still held on the corpse; the road when nobody is down any more.

@@ -44,8 +44,10 @@ export interface RecipeDef {
   /** « recipe:<craft spell id> ». */
   id: string;
   spell: number;
-  /** English, the spell's. */
+  /** The spell's. */
   name: string;
+  /** Classic's English name when `name` is translated (content/names.ts `enOf`). */
+  en?: string;
   craft: CraftId;
   /** What it makes (an Enchanting recipe makes an enchantment instead). */
   product?: RecipeStack;

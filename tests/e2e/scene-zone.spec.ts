@@ -23,7 +23,7 @@ for (const w of [1152, 1512]) {
       g.setSpeed(0);
       const z = g.game.zone;
       // (A trip on to Redridge Mountains: Elwynn is on its way, so its title card plays at the border; a trip's own destination has its card at the arrival.)
-      z.travel = { to: 'zone:44', route: { ms, fare: 0, paid: true, legs: [{ kind: 'walk', ms, from: 'Westfall', to: 'Elwynn Forest', yd: 1500 }] } };
+      z.travel = { to: 'zone:44', route: { ms, fare: 0, paid: true, legs: [{ kind: 'walk', ms, from: 'Marche de l’Ouest', to: 'Forêt d’Elwynn', yd: 1500 }] } };
       z.walk = 0;
       z.phase = 'travel';
       // The flight's own mark (the hearthstone's cast, then the Town's street), a tenth into the walk.
@@ -31,7 +31,7 @@ for (const w of [1152, 1512]) {
       g.game.touch('tracker');
     }, WALK_MS);
     await page.waitForFunction(() => (window as any).__ga.view.scene.zone === 'zone:40', null, { timeout: 10_000 });
-    await expect(page.locator('#loc')).toHaveText('Westfall');
+    await expect(page.locator('#loc')).toHaveText('Marche de l’Ouest');
     await page.screenshot({ path: `${SHOTS}/scene-zone-westfall-${w}.png` });
     await page.evaluate(() => (window as any).__ga.setSpeed(8));
     await page.waitForFunction(() => (window as any).__ga.view.scene.from === 'zone:40', null, { timeout: 60_000, polling: 50 });
@@ -39,7 +39,7 @@ for (const w of [1152, 1512]) {
     const mid = await scene(page);
     expect(mid).toMatchObject({ zone: 'zone:12', from: 'zone:40', sim: 'zone:40' });
     // The zone's title card, as at an arrival.
-    await expect(page.locator('#zt')).toHaveText('Elwynn Forest');
+    await expect(page.locator('#zt')).toHaveText('Forêt d’Elwynn');
     expect(await page.evaluate(() => document.getElementById('zone')!.getAnimations().some((a) => a.playState === 'running'))).toBe(true);
     await page.screenshot({ path: `${SHOTS}/scene-zone-border-${w}.png` });
     await page.waitForFunction(() => { const s = (window as any).__ga.view.scene; return s.zone === 'zone:12' && !s.from; }, null, { timeout: 30_000, polling: 50 });
@@ -47,7 +47,7 @@ for (const w of [1152, 1512]) {
     // Still on the way: the sim's zone is Westfall's until the trip lands.
     expect(await scene(page)).toMatchObject({ zone: 'zone:12', from: null, sim: 'zone:40' });
     // The minimap's title and picture are the zone the road draws (scene-zone-elwynn: Elwynn's map round the arrow).
-    await expect(page.locator('#loc')).toHaveText('Elwynn Forest');
+    await expect(page.locator('#loc')).toHaveText('Forêt d’Elwynn');
     await page.screenshot({ path: `${SHOTS}/scene-zone-elwynn-${w}.png` });
     expect(errors).toEqual([]);
   });

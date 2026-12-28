@@ -109,7 +109,7 @@ function framed(f: Art, kind: GiverKind, title: string, html: string, face: stri
     ringImg(face, A.portrait) +
     frameImg(f) +
     frameTitle(A.title, esc(title)) +
-    frameX(`data-gq="${kind}" aria-label="Fermer" title="${tip}"`, A.close) +
+    frameX(`data-gq="${kind}" aria-label="${tr('Fermer')}" title="${tip}"`, A.close) +
     scrollPart('gvtext', A.detail, A.detailBar, html) +
     (kind === 'offer'
       ? (seek

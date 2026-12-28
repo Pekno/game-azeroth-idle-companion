@@ -113,7 +113,7 @@ function panel(app: App): string {
           // The instance's name, then its wing and its entrance zone on a small dimmed line; the tooltip says it all.
           const zn = zoneName(app, d);
           const wished = wishLines(g, d);
-          const tip = tr`${d.name}${zn ? tr` · entrée : ${zn}` : ''} · ${foughtBosses(d)} boss${d.size && d.size !== 5 ? tr` · ${d.size} joueurs` : ''}${wished.length ? tr` · ta liste de souhaits : ${wished.join(' ; ')}` : ''}`;
+          const tip = tr`${d.name}${zn ? tr` · entrée : ${zn}` : ''} · ${foughtBosses(d)} boss${d.size && d.size !== 5 ? tr` · ${d.size} joueurs` : ''}${wished.length ? tr` · ta liste de souhaits : ${wished.join(tr(' ; '))}` : ''}`;
           const base = d.wing && d.name.endsWith(` – ${d.wing}`) ? d.name.slice(0, -(d.wing.length + 3)) : d.name;
           // (A locked one says why there too: a lock alone left a tester asking.)
           const sub = [lk ? tr`Niveau ${d.minLevel - CONFIG.queue.lockMargin} requis` : '', d.wing, zn].filter(Boolean).join(' · ');

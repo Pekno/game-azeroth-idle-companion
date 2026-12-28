@@ -136,7 +136,7 @@ function professionsText(r: OfflineReport): string {
 export function ordersText(content: Content, r: OfflineReport, html = true): string {
   const word = { done: tr('livrée'), ready: tr('prête, à retirer en ville'), back: tr('annulée, réactifs rendus') } as const;
   const e = html ? esc : (x: string): string => x;
-  return r.orders.map((o) => `${e(recipeById(content, o.recipe)?.name ?? o.recipe)} (${e(o.member)}) ${word[o.state]}`).join(' ; ');
+  return r.orders.map((o) => `${e(recipeById(content, o.recipe)?.name ?? o.recipe)} (${e(o.member)}) ${word[o.state]}`).join(tr(' ; '));
 }
 
 const zoneName = (app: App, id: string): string => zoneById(app.game.content, id)?.name ?? id;
@@ -237,7 +237,7 @@ export function outingLines(r: OfflineReport): string[] {
   const out: string[] = [];
   if (ends.length) out.push(tr`Sorties finies : ${ends.join(', ')}.`);
   const fell = [r.fell.dry ? tr`${plural(r.fell.dry, tr('sortie'), tr('sorties'))} en chasse faute de quête` : '', r.fell.stuck ? tr`${plural(r.fell.stuck, tr('itinéraire bloqué'), tr('itinéraires bloqués'))}, repris en chasse` : ''].filter(Boolean);
-  if (fell.length) out.push(`${fell.join(' ; ')}.`);
+  if (fell.length) out.push(`${fell.join(tr(' ; '))}.`);
   if (r.handedIn > 0) out.push(tr`${plural(r.handedIn, tr('quête rendue'), tr('quêtes rendues'))} en chemin.`);
   return out;
 }

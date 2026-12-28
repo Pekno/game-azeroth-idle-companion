@@ -808,7 +808,7 @@ function markOf(spell: SpellDef, E: readonly SpellEffectDef[]): MarkKind {
   // A silence of the shadow school (the priest's, the Felhunter's Spell Lock): the breath held at the mouth. The weapons' (Kick, Shield Bash)
   // and the other schools' (a monster's nature Silence, Counterspell) keep their cracks and flicker.
   if (auras.includes('silence') && spell.school === 'shadow') return 'silence';
-  if (/^Curse of /.test(spell.line || spell.name)) return 'curse';
+  if (/^Curse of /.test(spell.line || enOf(spell))) return 'curse';
   if (auras.includes('dot')) return 'dot';
   if (auras.includes('rapTaken')) return 'sigil';
   return spell.school === 'physical' ? 'crack' : 'flicker';

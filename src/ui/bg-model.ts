@@ -124,7 +124,7 @@ const sideName = (s: PvpSide): string => (s === 'alliance' ? tr("L'Alliance") : 
 const flagOf = (s: PvpSide): string => (s === 'alliance' ? tr("le drapeau de l'Alliance") : tr('le drapeau de la Horde'));
 
 /** « Balinda », « Galvangar », « Drek'Thar »: a captain's or general's name without his title and surname. */
-export const npcShort = (name: string): string => name.replace(/^(Captain|Lieutenant|General|Warmaster|Marshal)\s+/, '').split(' ')[0]!;
+export const npcShort = (name: string): string => name.replace(/^(Captain|Lieutenant|General|Warmaster|Marshal|Capitaine|Général|Maître de guerre|Maréchal)\s+/, '').split(' ')[0]!;
 
 /** The chat line of a battleground event (the system tone), or null when it says nothing (a death, a wave). */
 export function bgChat(e: SimEvent, g: Game): string | null {
@@ -286,7 +286,7 @@ export function bgOrderLine(view: MatchView): string {
     if (heroCarries(view)) return tr('Ordre : ramener le drapeau');
     if (f.state === 'dropped') return tr('Ordre : ramasser le drapeau');
     if (side !== view.hero) {
-      if (f.state === 'carried') return tr`Ordre : escorter ${f.carrier} (${flagOf(side).slice(3)})`;
+      if (f.state === 'carried') return tr`Ordre : escorter ${f.carrier} (${side === 'alliance' ? tr("drapeau de l'Alliance") : tr('drapeau de la Horde')})`;
       return tr`Ordre : prendre ${flagOf(side)}`;
     }
     if (f.state === 'carried') return tr`Ordre : poursuivre ${f.carrier}`;

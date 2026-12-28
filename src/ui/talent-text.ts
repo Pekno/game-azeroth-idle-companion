@@ -578,7 +578,7 @@ export function noMechanicLine(talent: TalentDef): string | null {
   if (!talent.none?.length) return null;
   if (PENDING_TALENTS.has(enOf(talent))) return tr('Pas encore dans le jeu.');
   const reasons = [...new Set(talent.none.map((n) => (n === 'other' ? TALENT_WHY[enOf(talent)] ?? NO_MECHANIC_TEXT.other : NO_MECHANIC_TEXT[n])))];
-  return tr`Sans effet dans ce jeu : ${reasons.join(' ; ')}.`;
+  return tr`Sans effet dans ce jeu : ${reasons.join(tr(' ; '))}.`;
 }
 
 /** The script ids a world's talents use that `SCRIPT_TEXT` has no sentence for (the test keeps this count from growing). */

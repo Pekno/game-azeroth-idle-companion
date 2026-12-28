@@ -74,7 +74,7 @@ function draw(g: Game, it: Item): void {
   const held = i >= 0 ? g.player.bag[i] : it;
   const box = $('itemCard');
   box.setAttribute('aria-label', held.name);
-  box.innerHTML = xButton('data-cardx aria-label="Fermer"', '', 'wx') + tipHTML(g, held) + cardActions(g, held);
+  box.innerHTML = xButton(`data-cardx aria-label="${tr('Fermer')}"`, '', 'wx') + tipHTML(g, held) + cardActions(g, held);
 }
 
 function open(g: Game, it: Item, el: Element): void {

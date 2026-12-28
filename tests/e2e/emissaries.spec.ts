@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { watchErrors, boot, dawnSave, hearthTo, inZone, setSpeed, onStage, SHOTS, thoriumSave } from './playthrough/fixture.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { dollOf } from '../unit/helpers/gear.ts';
-import { CONTENT } from '../unit/helpers/content.ts';
+import { CONTENT } from './content.ts';
 
 test('the Argent Dawn’s emissary: its recipes, the turn-ins, the Naxxramas door and the goods, in that order, and the tab scrolls', async ({ page }) => {
   test.setTimeout(240_000);
@@ -11,7 +11,7 @@ test('the Argent Dawn’s emissary: its recipes, the turn-ins, the Naxxramas doo
   await inZone(page);
   await setSpeed(page, 8);
   // The page is the quartermaster's (#516): Argent Dawn's stands in Chillwind Camp.
-  await hearthTo(page, 'Chillwind Camp');
+  await hearthTo(page, 'Camp du Noroît');
   const shop = page.locator('#wTown');
   await expect(shop).toBeVisible({ timeout: 120_000 });
   await setSpeed(page, 1);
@@ -159,9 +159,9 @@ test('a quartermaster in no town: Timbermaw Hold’s Gorn One Eye, a mark on the
     mark = marks.nth(i);
     await mark.hover();
     await page.waitForTimeout(200);
-    if (/Émissaire de Timbermaw Hold : vend/.test((await page.locator('#tip').textContent()) ?? '')) break;
+    if (/Émissaire de Grumegueules : vend/.test((await page.locator('#tip').textContent()) ?? '')) break;
   }
-  await expect(page.locator('#tip')).toContainText('Émissaire de Timbermaw Hold : vend ses biens');
+  await expect(page.locator('#tip')).toContainText('Émissaire de Grumegueules : vend ses biens');
   await expect(page.locator('#tip')).toContainText('Clic : y aller, sa page s’ouvre tant que tu y es');
   for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
     await page.setViewportSize({ width: w, height: 720 });
@@ -181,7 +181,7 @@ test('a quartermaster in no town: Timbermaw Hold’s Gorn One Eye, a mark on the
   await setSpeed(page, 1);
   await expect(shop.locator('.ftabs .ftab')).toHaveCount(1);
   await expect(shop.locator('.ftabs .ftab[data-tab="emissary"]')).toHaveClass(/\bon\b/);
-  await expect(shop).toContainText('Gorn One Eye');
+  await expect(shop).toContainText('Gorn le Borgne');
   await expect(shop).toContainText('ni auberge, ni forge');
   await expect(shop).not.toContainText('Cette nuit');
   const panel = shop.locator('.qscroll.tbody .mpanel');

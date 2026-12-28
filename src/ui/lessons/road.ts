@@ -19,7 +19,7 @@ const spell = (n: number): Target => () => all(SPELLS)[n] ?? null;
 const first = (sel: string): Target => () => document.querySelector(sel);
 
 /** A line of the tracker whose words match. */
-const trackerLine = (re: RegExp): (() => Element | null) => () => all('#tracker .ob, #tracker .ti').find((e) => re.test(e.textContent ?? '')) ?? null;
+const trackerLine = (words: string | RegExp): (() => Element | null) => () => all('#tracker .ob, #tracker .ti').find((e) => (typeof words === 'string' ? e.textContent?.includes(words) : words.test(e.textContent ?? ''))) ?? null;
 
 /** A section of the Aventure window, by the start of its title. */
 const advSection = (title: string): (() => Element | null) => () => all('#wAdv .advs').find((s) => s.querySelector('.advh')?.textContent?.startsWith(title)) ?? null;
@@ -184,14 +184,14 @@ export const ROAD: Record<(typeof ROAD_TIPS)[number], Lesson> = {
           text: tr('Le *suivi* liste tes quêtes en cours : son niveau entre crochets, puis chaque objectif et son compte. En doré ce qui reste, en vert ce qui est fait.'),
         },
         {
-          lit: [trackerLine(/\d\/\d+ quêtes/)],
+          lit: [trackerLine(/ · \d+\/\d+ /)],
           text: tr('Sous les quêtes, la zone dit combien de ses *quêtes* sont faites. « En attente » compte celles mises de côté (sac plein, or, monstres trop forts) : le journal (L) les range.'),
-          when: () => !!trackerLine(/\d\/\d+ quêtes/)(),
+          when: () => !!trackerLine(/ · \d+\/\d+ /)(),
         },
         {
-          lit: [trackerLine(/^Éloignement/)],
+          lit: [trackerLine(tr`Éloignement : ${''}`)],
           text: tr('« *Éloignement* » est l’étape où ton héros en est depuis l’auberge : plus il va loin, plus le retour est long. « Pierre de foyer » dit quand elle sera rechargée.'),
-          when: () => !!trackerLine(/^Éloignement/)(),
+          when: () => !!trackerLine(tr`Éloignement : ${''}`)(),
         },
         {
           lit: ['#tracker .tkit'],
@@ -199,9 +199,9 @@ export const ROAD: Record<(typeof ROAD_TIPS)[number], Lesson> = {
           when: () => shown('#tracker .tkit'),
         },
         {
-          lit: [trackerLine(/niv\/min/)],
+          lit: [trackerLine(tr('niv/min'))],
           text: tr('Dernière ligne : ton gain d’expérience sur la dernière minute, en part de niveau (« % *niv/min* »), puis « solo » ou la taille du groupe. Il sert à comparer les zones.'),
-          when: () => !!trackerLine(/niv\/min/)(),
+          when: () => !!trackerLine(tr('niv/min'))(),
         },
       ],
     }),

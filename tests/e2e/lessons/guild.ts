@@ -3,7 +3,7 @@ import type { GUILD_TIPS } from '../../../src/save/sanitize/tips.ts';
 import { personCrafts } from '../../../src/sim/artisans.ts';
 import { playerName } from '../../../src/sim/names.ts';
 import { levelSkill, mateProfessions } from '../../../src/sim/professions.ts';
-import { CONTENT } from '../../unit/helpers/content.ts';
+import { CONTENT } from '../content.ts';
 import { barrensSave, heroSave, townId } from '../playthrough/fixture.ts';
 import { ga, type Staging } from './kit.ts';
 
@@ -36,7 +36,7 @@ const people = [
   member(ALCH, { cls: 'Mage', role: 'dps', crafts: { alchemy: SKILL }, trial: true, since: Date.now() - 3_600_000 }),
 ];
 
-const met = { how: 'dungeon', where: 'The Deadmines', at: Date.now() - 3_600_000 };
+const met = { how: 'dungeon', where: 'Les Mortemines', at: Date.now() - 3_600_000 };
 const contacts = [
   { name: 'Sombrevent', cls: 'Démoniste', role: 'dps', level: LEVEL, traits: [], known: [], met, times: 2 },
   { name: 'Brumepierre', cls: 'Paladin', role: 'tank', level: LEVEL, traits: [], known: [], met: { ...met, how: 'road', where: 'Durotar' } },

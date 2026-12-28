@@ -52,7 +52,7 @@ function draw(app: App): void {
   v.innerHTML =
     `<div class="prop fwin sframed bgsb" style="width:${sf.width * FRAME_K}px;height:${sf.height * FRAME_K}px"><div class="sback" style="${at(A.head)}"></div>${frameImg(sf)}` +
     frameTitle(A.title, esc(t.title)) +
-    frameX('id="bgsx" aria-label="Fermer"', A.close) +
+    frameX(`id="bgsx" aria-label="${tr('Fermer')}"`, A.close) +
     `<div class="shead" style="${at(A.head)}">${esc(t.head)}</div>` +
     scrollPart('sbody', [bx, by, bw - w - 1, bh], [bx + bw - w - 1, by, w, bh], body) +
     `</div>`;

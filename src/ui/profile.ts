@@ -104,7 +104,7 @@ export function identity(g: Game, o: { name: string; cls: ContactSave['cls']; ra
     `<div class="pid"><img class="por" src="${heroFace(g.content, o)}" alt="" style="width:24px;height:24px">` +
     `<div class="pidt"><div class="pname"><b style="color:${col}">${esc(o.name)}</b>${o.star}</div>` +
     `<div class="pdim">${classMedal(g.content, o.cls, o.gender, 11)} ${race ? classAndRace(esc(className(g.content, o.cls, o.gender)), esc(raceName(race, o.gender))) : esc(className(g.content, o.cls, o.gender))}</div>` +
-    `<div><span title="${esc(levelTip(g, o))}">${tr`Niveau ${o.level}`}</span> · ${im(RL[o.role].ic, 11)} ${RL[o.role].n === 'Soins' ? tr('Soigneur') : RL[o.role].n}</div></div></div>`
+    `<div><span title="${esc(levelTip(g, o))}">${tr`Niveau ${o.level}`}</span> · ${im(RL[o.role].ic, 11)} ${o.role === 'heal' ? tr('Soigneur') : RL[o.role].n}</div></div></div>`
   );
 }
 
@@ -374,7 +374,7 @@ function orientation(g: Game): string {
   const s = guildLean(g);
   const pj = Math.round(s * 100);
   const word = { pve: tr('JcE'), hybrid: tr('hybride'), pvp: tr('JcJ') }[guildKind(s)];
-  const pc = (f: number): string => `${Math.round(f * 100)}\u00a0%`;
+  const pc = (f: number): string => `${Math.round(f * 100)}${percent()}`;
   return (
     `<div class="pblock"><div>${tr`Orientation :`} <b>${word}</b></div>` +
     `<div class="plr"><span style="color:#e6a23c">${tr`JcE ${100 - pj}\u00a0%`}</span>${leanBar(pj)}<span style="color:#d0473c">${tr`${pj}\u00a0% JcJ`}</span></div>` +

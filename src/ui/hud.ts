@@ -530,7 +530,7 @@ export function initPetTip(app: App): void {
       const m = app.game.run ? raidSeat(app.game.run, Number(seat.dataset.seat)) : undefined;
       app.view.hover = m?.name ?? null;
       // The hero's own seat has one too, without the right click's line (the menu is for the others).
-      if (m) placeTip(m.me ? memberTip(app, m).replace(/<div[^>]*>Clic droit[^<]*<\/div>$/, '') : memberTip(app, m), seat);
+      if (m) placeTip(m.me ? memberTip(app, m, false) : memberTip(app, m), seat);
       else hideTip();
       return;
     }
@@ -566,7 +566,7 @@ let tipMember: number | null = null;
  * A teammate's tooltip: their name, class, race and level, their role and life, then what the frame's tags used to say:
  * guild, the traits the hero knows of them (the good in gold, the bad in red), the quests a zone partner has left.
  */
-function memberTip(app: App, m: Mate): string {
+function memberTip(app: App, m: Mate, menu = true): string {
   const g = app.game;
   const c = g.content;
   const race = raceById(c, m.race);
@@ -594,7 +594,7 @@ function memberTip(app: App, m: Mate): string {
     h += line(tr`Encore ${left} quête${pl(left)} avec toi`, 'var(--muted)');
   }
   if (m.gone) h += line(tr('A quitté le groupe'), TONE.red);
-  else h += line(tr('Clic droit : menu'), 'var(--muted)');
+  else if (menu) h += line(tr('Clic droit : menu'), 'var(--muted)');
   return h;
 }
 

@@ -35,24 +35,24 @@ test('Enchanting: a cast on a worn piece and its green line, the Désenchanter v
   await expect(trade.locator('.ftabs .ftab')).toHaveText(['Enchantement']);
   await expect(trade.locator('.tdisbtn')).toContainText('Désenchanter…');
   const row = trade.locator(`[data-tsel="${RECIPE}"]`);
-  await expect(row).toContainText('Enchant Bracer - Minor Stamina');
+  await expect(row).toContainText('Ench. de bracelets (Endurance mineure)');
   await row.click();
   const detail = trade.locator('.tdetail');
-  await expect(detail).toContainText('Enchant Bracer - Minor Stamina');
+  await expect(detail).toContainText('Ench. de bracelets (Endurance mineure)');
   await expect(detail).toContainText('Effet :');
   await expect(detail).toContainText('Enchantement actuel : aucun');
   expect(await dropdownLabels(page, '#ttarget')).toHaveLength(1);
   await expect(detail.locator('#ttarget')).toContainText('Poignets —');
   const reagents = trade.locator('.treagents');
-  await expect(reagents).toContainText('Strange Dust');
+  await expect(reagents).toContainText('Poussière étrange');
   await expect(reagents).toContainText('3/3');
-  await expect(reagents).toContainText('Runed Copper Rod');
+  await expect(reagents).toContainText('Bâtonnet runique en cuivre');
   await expect(reagents).toContainText('Progression : 75 % (jaune)');
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/15-enchant-pane.png` });
   await trade.locator('.qpb', { hasText: 'Enchanter' }).click();
   await expect(reagents).toContainText('File : 1 à fabriquer');
-  await expect(trade.locator('.tq')).toContainText('Enchant Bracer - Minor Stamina → Poignets');
+  await expect(trade.locator('.tq')).toContainText('Ench. de bracelets (Endurance mineure) → Poignets');
   expect(await page.evaluate(() => (window as any).__ga.game.player.craftQueue)).toEqual([{ recipe: RECIPE, n: 1, slot: 'wrist' }]);
 
   // The Désenchanter view: a row each with what the skill asks and a real button; the better piece has its red warning; one is queued.
@@ -82,17 +82,17 @@ test('Enchanting: a cast on a worn piece and its green line, the Désenchanter v
   await expect(panel).toContainText('te salue');
   const mantles = panel.locator('.rrow', { hasText: 'Mantle of the Dawn' });
   expect(await mantles.count()).toBe(6);
-  const flame = panel.locator('.rrow', { hasText: 'Flame Mantle of the Dawn' });
+  const flame = panel.locator('.rrow', { hasText: 'Mantelet de l’Aube de flammes' });
   await expect(flame).toContainText('Dès Révéré');
   await expect(flame).toContainText('Enchante tes épaulières : +5 à la résistance au Feu');
   await expect(flame).toContainText(/10\s*Acheter/);
-  await expect(panel.locator('.rrow', { hasText: 'Chromatic Mantle of the Dawn' })).toContainText(/40\s*Acheter/);
+  await expect(panel.locator('.rrow', { hasText: 'Mantelet de l’Aube chromatique' })).toContainText(/40\s*Acheter/);
   await flame.scrollIntoViewIfNeeded();
   await page.mouse.move(5, 5);
   await onStage(page);
   await page.screenshot({ path: `${SHOTS}/15-emissary-mantles.png` });
   await flame.locator('[data-act="buyMantle"]').click();
-  await expect(page.locator('#chat')).toContainText('Tu achètes [Flame Mantle of the Dawn]');
+  await expect(page.locator('#chat')).toContainText('Tu achètes [Mantelet de l’Aube de flammes]');
   // The queue is not played to its end here (the cast on the chosen piece, the Disenchant's table and rolls, the skill points: unit-covered by
   // tests/unit/enchanting.test.ts « puts the enchantment on the chosen piece after a real cast… » and « is a real cast of the client’s Disenchant »):
   // the Town is closed by hand and the bracers bear what the cast would have put on them, for the sheet's tooltip below.
@@ -106,7 +106,7 @@ test('Enchanting: a cast on a worn piece and its green line, the Désenchanter v
 
   // The mantle: the chat link opens the item's card, its lines and no bag action (#102); a right click in the bag uses it, and the
   // shoulders bear +5 Fire Resistance.
-  const MANTLE = 'Flame Mantle of the Dawn';
+  const MANTLE = 'Mantelet de l’Aube de flammes';
   // No fight meanwhile: an item is not used in one (the sim refuses before any question).
   await setSpeed(page, 0);
   await page.locator('#chat [data-il]', { hasText: MANTLE }).last().click();
@@ -121,7 +121,7 @@ test('Enchanting: a cast on a worn piece and its green line, the Désenchanter v
   await expect(page.locator('#chat')).toContainText('gagne +5 à la résistance au Feu');
   expect(await page.evaluate(() => (window as any).__ga.game.player.equipment.shoulders.enchant)).toBe('enchant:2483');
   // Another mantle over that enchantment: the client's « Remplacer « X » par « Y » ? » first; « Non » keeps it, « Oui » uses it.
-  const FROST = 'Frost Mantle of the Dawn';
+  const FROST = 'Mantelet de l’Aube de givre';
   await page.evaluate((n) => {
     const g = (window as any).__ga.game;
     const [id, t] = Object.entries<any>(g.content.items).find(([, x]) => x.name === n)!;

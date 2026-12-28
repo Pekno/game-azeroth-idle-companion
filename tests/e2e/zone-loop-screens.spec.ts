@@ -13,18 +13,18 @@ const save = (over: Record<string, unknown> = {}) => heroSave({ name: 'Voyageur'
 
 /** The route a zone change plays: the walk to the master, a flight through two lines (one stop), the wait at the pier and the crossing. */
 const LEGS = [
-  { kind: 'walk', ms: 25_000, from: 'Sentinel Hill', to: 'Stormwind City' },
-  { kind: 'fly', ms: 150_000, from: 'Stormwind City', to: 'Ironforge', fare: 1500, learn: [] },
-  { kind: 'fly', ms: 120_000, from: 'Ironforge', to: 'Menethil Harbor', fare: 900 },
-  { kind: 'wait', ms: 60_000, from: 'Menethil Harbor', to: 'Auberdine', by: 'ship', transport: 'transport:test', dockAt: 40_000 },
-  { kind: 'ride', ms: 90_000, from: 'Menethil Harbor', to: 'Auberdine', by: 'ship', transport: 'transport:test' },
+  { kind: 'walk', ms: 25_000, from: 'Colline des Sentinelles', to: 'Hurlevent' },
+  { kind: 'fly', ms: 150_000, from: 'Hurlevent', to: 'Forgefer', fare: 1500, learn: [] },
+  { kind: 'fly', ms: 120_000, from: 'Forgefer', to: 'Port de Menethil', fare: 900 },
+  { kind: 'wait', ms: 60_000, from: 'Port de Menethil', to: 'Auberdine', by: 'ship', transport: 'transport:test', dockAt: 40_000 },
+  { kind: 'ride', ms: 90_000, from: 'Port de Menethil', to: 'Auberdine', by: 'ship', transport: 'transport:test' },
 ];
 
 async function onTrip(page: Page, into: number): Promise<void> {
   await page.evaluate(([legs, into]) => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    z.travel = { to: g.content.zones.find((q: any) => q.name === 'Darkshore').id, route: { ms: legs.reduce((s: number, l: any) => s + l.ms, 0), fare: 2400, paid: true, legs } };
+    z.travel = { to: g.content.zones.find((q: any) => q.name === 'Sombrivage').id, route: { ms: legs.reduce((s: number, l: any) => s + l.ms, 0), fare: 2400, paid: true, legs } };
     z.walk = 0;
     z.phase = 'travel';
     z.t = 2500 + 3500 + into;
@@ -80,24 +80,24 @@ for (const w of [1152, 1512]) {
     await page.evaluate(() => {
       const g = (window as any).__ga.game;
       const [a, b] = g.zone.log.slice(-2);
-      const away = g.content.zones.find((q: any) => q.name === 'Darkshore').id;
+      const away = g.content.zones.find((q: any) => q.name === 'Sombrivage').id;
       const spot = [100, 100, 10, 1];
       a.plan.def = { ...a.plan.def, goals: (a.plan.def.goals ?? []).map((x: any) => ({ ...x, at: [{ zone: away, at: [spot] }] })), at: { ...a.plan.def.at, ender: [{ zone: away, at: [spot] }] } };
       b.plan.def = { ...b.plan.def, goals: (b.plan.def.goals ?? []).map((x: any) => ({ ...x, at: undefined })), at: undefined };
       g.touch('tracker');
     });
     await page.waitForTimeout(500);
-    await expect(page.locator('#tracker')).toContainText('Darkshore');
+    await expect(page.locator('#tracker')).toContainText('Sombrivage');
     await page.screenshot({ path: `${SHOTS}/zone-loop-tracker-${w}.png` });
     await page.evaluate(() => (window as any).__ga.toggleWin('wQuest'));
-    await expect(page.locator('#wQuest')).toContainText('Darkshore');
+    await expect(page.locator('#wQuest')).toContainText('Sombrivage');
     await expect(page.locator('#wQuest')).toContainText('Lieu inconnu');
     await page.screenshot({ path: `${SHOTS}/zone-loop-log-${w}.png` });
     await page.evaluate(() => (window as any).__ga.toggleWin('wQuest'));
     // The trip: the walk, the flight through two lines (the stop named), the wait at the pier, the crossing.
     await onTrip(page, 25_000 + 60_000);
     await settle(page, 400);
-    await expect(page.locator('#tracker')).toContainText('Vol : Stormwind City → Ironforge → Menethil Harbor');
+    await expect(page.locator('#tracker')).toContainText('Vol : Hurlevent → Forgefer → Port de Menethil');
     await expect(page.locator('#tracker')).toContainText('Payé : ');
     await expect(page.locator('#trip .troute .trs')).toHaveCount(7);
     await expect(page.locator('#trip .trs.now')).toContainText('Vol');
@@ -149,7 +149,7 @@ for (const w of [1152, 1512]) {
     // A zone with several masters: the caption names them all, wraps inside the strip and never leaves the frame's width.
     const many = await page.evaluate(() => {
       const g = (window as any).__ga.game;
-      return g.content.zones.find((q: any) => q.name === 'The Barrens')?.id as string;
+      return g.content.zones.find((q: any) => q.name === 'Les Tarides')?.id as string;
     });
     await page.locator(`[data-zone="${many}"]`).first().click();
     await expectLaidOut(page);

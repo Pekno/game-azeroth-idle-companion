@@ -59,7 +59,7 @@ test('a Polymorphed monster is drawn as a sheep that wanders side to side while 
   await expect.poll(seen, { timeout: 180_000, intervals: [60] }).not.toBeNull();
   await page.evaluate(() => (window as any).__ga.setSpeed(0));
   const found = (await seen())!;
-  expect(found.auras).toContain('Polymorph');
+  expect(found.auras).toContain('Métamorphose');
   expect(found.alive).toBeGreaterThanOrEqual(2);
 
   const probe = () => page.evaluate((i) => {
@@ -131,7 +131,7 @@ test('the target frame wears the sheep’s face when the sheep is the target, an
     const foe = f.combat.units.get(f.foeIds[0]);
     // The party holds its blows (a blow would break the spell at once).
     for (const u of f.combat.party) { u.stunnedUntil = f.combat.now + 30_000; u.casting = null; }
-    const spell = Object.values(ga.game.content.spells).find((s: any) => s.name === 'Polymorph' && s.morph) as any;
+    const spell = Object.values(ga.game.content.spells).find((s: any) => s.name === 'Métamorphose' && s.morph) as any;
     foe.auras.push({ id: spell.id, kind: 'stun', key: 'poly', by: 'hero', target: foe.id, until: f.combat.now + 20_000, amount: 0, school: 'arcane', stacks: 1, spell, effect: 0 });
     foe.stunnedUntil = f.combat.now + 20_000;
     f.combat.rec('gain', 'hero', foe.id, spell.id, 'arcane', 0);

@@ -277,7 +277,7 @@ export const GUILD: Record<(typeof GUILD_TIPS)[number], Lesson> = {
           text: tr('Son *orientation* vient de ce que font tes membres titulaires et toi : JcE, hybride ou JcJ. Elle règle ce que rapporte chaque activité à la Renommée.'),
         },
         {
-          lit: [() => all('#wGuild .gpane .pblock').find((b) => /Comment elle bouge/.test(b.textContent ?? '')) ?? document.querySelector(PANE)],
+          lit: [() => all('#wGuild .gpane .pblock').find((b) => b.textContent?.includes(tr('Comment elle bouge'))) ?? document.querySelector(PANE)],
           text: tr('« *Comment elle bouge* » chiffre chaque gain et chaque perte : donjon, boss de raid, bataille gagnée, abandon, départ en colère.'),
         },
       ],
@@ -341,7 +341,7 @@ export const GUILD: Record<(typeof GUILD_TIPS)[number], Lesson> = {
             text: tr`En haut, qui c’est pour toi. Pour un membre, sa *loyauté* : sous ${CONFIG.guild.leaveBelowLoyalty}, il quitte la guilde.`,
           },
           {
-            lit: [() => all(`${PROFILE_LIST} .pblock`).find((b) => /Évaluation/.test(b.textContent ?? '')) ?? document.querySelector(PROFILE_LIST)],
+            lit: [() => all(`${PROFILE_LIST} .pblock`).find((b) => b.textContent?.includes(tr('Évaluation'))) ?? document.querySelector(PROFILE_LIST)],
             text: tr('Pourquoi l’ouvrir : l’*évaluation* d’un membre révèle sa maîtrise, l’entraînement l’améliore, et sa loyauté dit s’il restera pour en profiter.'),
           },
           {
@@ -529,12 +529,12 @@ export const GUILD: Record<(typeof GUILD_TIPS)[number], Lesson> = {
           demo: { point: [first('#wTrade [data-tsel]', '#wTrade')] },
         },
         {
-          lit: [() => all('#wTrade .qpb').find((b) => /^Commander/.test(b.textContent ?? '')) ?? null],
+          lit: [() => all('#wTrade .qpb').find((b) => b.textContent?.startsWith(tr('Commander'))) ?? null],
           text: tr('*Commander* : les réactifs quittent tes sacs, l’artisan fabrique quand il est en ligne et libre, et tu reçois l’objet à ta prochaine nuit en ville, même absent.'),
-          demo: { point: [() => all('#wTrade .qpb').find((b) => /^Commander/.test(b.textContent ?? '')) ?? null] },
+          demo: { point: [() => all('#wTrade .qpb').find((b) => b.textContent?.startsWith(tr('Commander'))) ?? null] },
         },
         {
-          lit: [() => all('#wTrade .qpb').find((b) => /suivre/i.test(b.textContent ?? '')) ?? null],
+          lit: [() => all('#wTrade .qpb').find((b) => b.dataset.act === 'orderWant') ?? null],
           text: tr('*Suivre* une recette garde ses réactifs : l’aubergiste ne les vend pas. « Plans à confier » donne un patron de tes sacs à l’artisan qui peut l’apprendre.'),
         },
       ],

@@ -112,7 +112,7 @@ export function visitNames(world: Any, v: NameVisitor): void {
   each(world.racials, (list) => each(list, (r) => keep(r, 'spell', r.id)));
 
   each(world.crafting?.recipes, (r) => {
-    set(r, 'spell', r.spell);
+    keep(r, 'spell', r.spell);
     set(r, 'focus', undefined, 'focus');
   });
   each(world.crafting?.enchants, (e, id) => {
@@ -133,7 +133,7 @@ export function visitNames(world: Any, v: NameVisitor): void {
   });
   each(world.transports, (t) => {
     set(t, 'route');
-    each(t.docks, (d) => set(d, 'area'));
+    each(t.docks, (d) => keep(d, 'area'));
   });
   each(world.achievements, (a) => {
     set(a, 'achTitle', undefined, 'title');

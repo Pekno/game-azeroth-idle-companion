@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
+import { setLang } from '../../src/i18n/index.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import type { SaveV4 } from '../../src/save/schema.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -161,6 +162,24 @@ describe('the zone change as a played route', () => {
     step(h, () => landed(h));
     expect(h.player.zone).toBe(DUN_MOROGH);
     expect(h.player.gold).toBe(gold);
+  });
+
+  it('a reload in another language plans the route again (its places are named in the first) and still lands, the fare not paid twice', () => {
+    const g = hero(6, 'humain', { taxi: everyMaster('alliance'), gold: 100_000 });
+    g.dispatch({ type: 'travel', zoneId: DUN_MOROGH });
+    step(g, () => g.zone.phase === 'travel' && travelLegOf(g).leg === 'fly');
+    const back = sanitizeV4(JSON.parse(JSON.stringify(toSave(g.player, outingSave(g)))), defaultSave(CONTENT), CONTENT);
+    setLang('en', {});
+    try {
+      const h = new Game({ seed: 6, content: CONTENT, save: back });
+      expect(h.zone.travel!.route).not.toBe(back.outing!.travel!.route);
+      expect(h.zone.travel!.route!.paid).toBe(true);
+      step(h, () => landed(h));
+      expect(h.player.zone).toBe(DUN_MOROGH);
+      expect(h.player.gold).toBe(g.player.gold);
+    } finally {
+      setLang('fr', null);
+    }
   });
 });
 

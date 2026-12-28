@@ -39,13 +39,13 @@ export const xButton = (attrs: string, style = '', cls = '', k = FRAME_K): strin
   `<button class="qx${cls ? ` ${cls}` : ''}" ${attrs}${style ? ` style="${style}"` : ''}>${artImg(art('closeButton'), 'up', '', k)}${artImg(art('closeButtonDown'), 'dn', '', k)}</button>`;
 
 /** A window's close button; `cls` and `style` place it. */
-export const closeButton = (id: WinId, cls = '', style = ''): string => xButton(`data-close="${id}" aria-label="Fermer"`, style, cls);
+export const closeButton = (id: WinId, cls = '', style = ''): string => xButton(`data-close="${id}" aria-label="${tr('Fermer')}"`, style, cls);
 
 /** The × centred on a frame's close area, for its `attrs` (frameClose: a window's); `k` screen pixels per pixel of the frame. */
 export const frameX = (attrs: string, r: Rect, cls = '', k = FRAME_K): string => xButton(attrs, centred(art('closeButton'), r, k), cls, k);
 
 /** A window's close button on its frame's close area. */
-export const frameClose = (id: WinId, r: Rect, k = FRAME_K): string => frameX(`data-close="${id}" aria-label="Fermer"`, r, '', k);
+export const frameClose = (id: WinId, r: Rect, k = FRAME_K): string => frameX(`data-close="${id}" aria-label="${tr('Fermer')}"`, r, '', k);
 
 /**
  * A red button over a bottom well, a little bigger than it, as the game's are: the panel button's picture 3-sliced.

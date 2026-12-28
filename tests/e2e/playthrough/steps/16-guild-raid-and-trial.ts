@@ -38,7 +38,7 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
     gd.applicantsIn = 41 * 60000;
     gd.contacts = [
       { name: 'Mirka', cls: 'Prêtre', role: 'heal', level: 14, traits: [], known: [] },
-      { name: 'Thalorik', cls: 'Mage', role: 'dps', level: 14, traits: ['pro', 'reroll'], known: ['pro', 'reroll'], bosses: 2, why: 'renown', met: { how: 'dungeon', where: 'The Deadmines', at: Date.now() - 2 * 3600000 }, times: 3 },
+      { name: 'Thalorik', cls: 'Mage', role: 'dps', level: 14, traits: ['pro', 'reroll'], known: ['pro', 'reroll'], bosses: 2, why: 'renown', met: { how: 'dungeon', where: 'Les Mortemines', at: Date.now() - 2 * 3600000 }, times: 3 },
     ];
     g.touch('guild');
   });
@@ -52,7 +52,7 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   await expect(guildWin.locator('.gpane')).toContainText('dit oui');
   await guildWin.locator('[data-rsel="Thalorik"]').click();
   await expect(guildWin.locator('.gpane')).toContainText('Thalorik');
-  await expect(guildWin.locator('.gpane')).toContainText('Croisé en donjon : The Deadmines, il y a 2 h');
+  await expect(guildWin.locator('.gpane')).toContainText('Croisé en donjon : Les Mortemines, il y a 2 h');
   await expect(guildWin.locator('.gpane')).toContainText('3 fois');
   await expect(guildWin.locator('.gpane')).toContainText('Vise une guilde plus renommée.');
   await expect(guildWin.locator('.gpane')).not.toContainText('Attend une guilde');

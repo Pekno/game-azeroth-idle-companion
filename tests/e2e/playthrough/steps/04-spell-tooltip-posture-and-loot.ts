@@ -78,7 +78,7 @@ export async function spellTooltipPostureAndLoot(ctx: Ctx): Promise<void> {
   await expect(lootw).toHaveClass(/\bltframed\b/);
   await expect(lootw.locator('.ftitle')).toHaveText('Butin');
   await expect(lootw.locator('.lrow')).toHaveCount(Math.min(pileRows, 4));
-  await expect(lootw.locator('.lrow[data-lr="0"]')).toContainText('Fractured Canine');
+  await expect(lootw.locator('.lrow[data-lr="0"]')).toContainText('Canine cassée');
   await expect(lootw.locator('[data-lootall]')).toHaveText('Tout ramasser');
   await expect(page.locator('#purse')).toHaveCount(0);
   const still = await road();
@@ -122,7 +122,7 @@ export async function spellTooltipPostureAndLoot(ctx: Ctx): Promise<void> {
   const bag0 = await bagSize();
   await lootw.locator('[data-lr="0"]').click();
   await expect.poll(bagSize).toBe(bag0 + 1);
-  await expect(chat).toContainText('Tu ramasses [Fractured Canine] ×2.');
+  await expect(chat).toContainText('Tu ramasses [Canine cassée] ×2.');
   await lootw.locator('[data-lootall]').click();
   await expect(lootw).toBeHidden();
   expect(await page.evaluate(() => (window as any).__ga.game.loot)).toBeNull();

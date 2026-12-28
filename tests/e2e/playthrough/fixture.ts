@@ -1,6 +1,6 @@
 import { type Page, type Locator, type test, expect } from '@playwright/test';
 import { dollOf } from '../../unit/helpers/gear.ts';
-import { CONTENT } from '../../unit/helpers/content.ts';
+import { CONTENT } from '../content.ts';
 import { buildTowns } from '../../../src/sim/towns.ts';
 
 /*
@@ -166,7 +166,7 @@ export const onStage = (page: Page) =>
   }), { timeout: 12_000 }).toBe(true);
 
 /** The world's level-1 bread, the innkeeper's first food tier (world.json supplies). */
-export const BREAD = 'Tough Hunk of Bread';
+export const BREAD = 'Morceau de pain rassis';
 
 /** A string as a literal in a RegExp. */
 export const lit = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

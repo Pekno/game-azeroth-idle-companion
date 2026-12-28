@@ -121,7 +121,7 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
     const g = (window as any).__ga.game;
     return [g.zone.travel?.to, g.player.zone];
   })).toEqual(['zone:17', 'zone:14']);
-  await expect(chat).toContainText(/maître de vol[ ,:]+direction The Barrens/);
+  await expect(chat).toContainText(/maître de vol[ ,:]+direction Les Tarides/);
   const FLIGHT = CONFIG.zone.flight;
   // The first flight of the route: where it starts in the leg's own time, and how long it lasts (the route is planned at take-off).
   const hop = await page.evaluate(() => {
@@ -135,7 +135,7 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   if (hop.home) {
     await flightAt(CONFIG.zone.inn.hearthMs + 0.5 * hop.homeMs);
     await page.waitForTimeout(150);
-    await expect(page.locator('#tracker')).toContainText('Voyage vers The Barrens');
+    await expect(page.locator('#tracker')).toContainText('Voyage vers Les Tarides');
     await expect(page.locator('#tracker')).toContainText('À pied');
   } else {
     await flightAt(CONFIG.zone.inn.hearthMs + 0.55 * FLIGHT.townMs);
@@ -143,14 +143,14 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
     await expect(page.locator('#plates')).toContainText(/Maîtr(e|esse) des coursiers du vent/);
     await expect(page.locator('#plates')).toContainText('Zéphyrin');
     // (The tracker lists the route's legs since #339: the title, then the leg under way, « Au maître de vol ».)
-    await expect(page.locator('#tracker')).toContainText('Voyage vers The Barrens');
+    await expect(page.locator('#tracker')).toContainText('Voyage vers Les Tarides');
     await expect(page.locator('#tracker')).toContainText('Au maître de vol');
   }
   await page.screenshot({ path: `${SHOTS}/02-flight-town.png` });
   // Halfway through the flight (travelMs on foot): the wyvern over the destination's map, on the trail.
   await flightAt(CONFIG.zone.inn.hearthMs + (hop.home ? 0 : FLIGHT.townMs) + hop.at + hop.ms / 2);
   await page.waitForTimeout(150);
-  await expect(page.locator('#tracker')).toContainText('Voyage vers The Barrens');
+  await expect(page.locator('#tracker')).toContainText('Voyage vers Les Tarides');
   await expect(page.locator('#tracker')).toContainText('Vol : Orgrimmar, Durotar');
   await page.screenshot({ path: `${SHOTS}/02-flight-map.png` });
   // The group over the map: the hero alone, then with one and four mates, at the screens of 1152 and 1512 wide.
@@ -194,12 +194,12 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
     return true;
   }, undefined, { timeout: 30_000 });
   await setSpeed(page, 8);
-  await expect(page.locator('#loc')).toHaveText('The Barrens', { timeout: 20_000 });
-  await expect(page.locator('#tracker')).toContainText('The Barrens');
-  await expect(chat).toContainText('Tu arrives : The Barrens.');
+  await expect(page.locator('#loc')).toHaveText('Les Tarides', { timeout: 20_000 });
+  await expect(page.locator('#tracker')).toContainText('Les Tarides');
+  await expect(chat).toContainText('Tu arrives : Les Tarides.');
   await opened;
   await expect(shop).toBeVisible({ timeout: 10_000 });
-  await expect(shop.locator('.ftitle')).toHaveText('The Crossroads'); // the town's name: the subzone the innkeeper stands in (issues #502, #515), no longer « L’auberge »
+  await expect(shop.locator('.ftitle')).toHaveText('La Croisée'); // the town's name: the subzone the innkeeper stands in (issues #502, #515), no longer « L’auberge »
   expect(await page.evaluate(() => (window as any).__ga.game.zone.phase)).toBe('travel');
   await onStage(page);
   await page.screenshot({ path: `${SHOTS}/02-flight-arrival.png` });

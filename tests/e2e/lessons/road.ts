@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import type { ROAD_TIPS } from '../../../src/save/sanitize/tips.ts';
 import { isRareRank } from '../../../src/sim/rares.ts';
 import { chestPoints } from '../../../src/sim/zone/spawns.ts';
-import { CONTENT } from '../../unit/helpers/content.ts';
+import { CONTENT } from '../content.ts';
 import { heroSave } from '../playthrough/fixture.ts';
 import { ga, type Staging } from './kit.ts';
 

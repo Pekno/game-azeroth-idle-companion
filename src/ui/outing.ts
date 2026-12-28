@@ -322,8 +322,8 @@ export function stepTip(g: Game, i: number): string {
   }
   const now = (i === z.outing || last === z.outing) && z.phase !== 'inn' && z.phase !== 'travel';
   if (lastNode.failed) h += line(tr('Abandonnée.'), TONE.red);
-  else if (passed) h += line('Faite.', TONE.green);
-  else if (now) h += line('Maintenant.', TONE.gold);
+  else if (passed) h += line(tr('Faite.'), TONE.green);
+  else if (now) h += line(tr('Maintenant.'), TONE.gold);
   return h;
 }
 

@@ -1,5 +1,5 @@
 import { talentStart, type HERO_TIPS } from '../../../src/save/sanitize/tips.ts';
-import { CONTENT } from '../../unit/helpers/content.ts';
+import { CONTENT } from '../content.ts';
 import { barrensSave, heroSave } from '../playthrough/fixture.ts';
 import { ga, type Staging } from './kit.ts';
 

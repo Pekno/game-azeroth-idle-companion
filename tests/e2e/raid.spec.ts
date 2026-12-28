@@ -288,9 +288,9 @@ test('a raid behind a quest door shows its steps on the card, then opens', async
   const card = page.locator('#wLfg .rcard[data-rcard="raid:249"]');
   await expect(card.locator('.rdoor')).toContainText('Harmonisation : Drakefire Amulet');
   await expect(card.locator('.rdoor .rcount')).toHaveText('2/3');
-  await expect(card.locator('.rstep')).toHaveText(['✓ General Angerforge (Blackrock Depths)', '✓ Golem Lord Argelmach (Blackrock Depths)', '· General Drakkisath (Blackrock Spire – Upper)']);
+  await expect(card.locator('.rstep')).toHaveText(['✓ Général Forgehargne (Profondeurs de Rochenoire)', '✓ Seigneur golem Argelmach (Profondeurs de Rochenoire)', '· Général Drakkisath (Pic Rochenoire – Supérieur)']);
   await expect(card.locator('[data-raidgo]')).toBeDisabled();
-  await expect(card.locator('.rwhy')).toContainText('tue encore General Drakkisath');
+  await expect(card.locator('.rwhy')).toContainText('tue encore Général Drakkisath');
   // Zul'Gurub has no door.
   await expect(page.locator('#wLfg .rcard[data-rcard="raid:309"] .rdoor')).toHaveCount(0);
   await card.scrollIntoViewIfNeeded();

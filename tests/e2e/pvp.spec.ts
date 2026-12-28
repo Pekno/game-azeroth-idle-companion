@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { watchErrors, boot, pvpSave, inZone, setSpeed, SHOTS, closeOpen } from './playthrough/fixture.ts';
-import { CONTENT } from '../unit/helpers/content.ts';
+import { CONTENT } from './content.ts';
 import { dollOf } from '../unit/helpers/gear.ts';
 
 test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honorable kill, the hearthstone before a ganker', async ({ page }) => {
@@ -69,7 +69,7 @@ test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honor
   await expect(ach).toBeVisible();
   await ach.locator('[data-achview="pvp"]').click();
   await expect(ach.locator('[data-achview="pvp"]')).toHaveClass(/\bon\b/);
-  await expect(ach).toContainText('An Honorable Kill');
+  await expect(ach).toContainText('Une victoire honorable');
   await expect(ach.locator('.achit .achrow.on')).toHaveCount(1);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-achievements-pvp.png` });

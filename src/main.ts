@@ -103,7 +103,7 @@ let content: Content;
 try {
   // The login covers the loading screen while the rest loads: its progress frame takes the bar's place.
   hideBoot();
-  await playLogin({ account: BASE.glue.account, ready: loading });
+  await playLogin({ account: localizeBase(BASE).glue.account, ready: loading });
   content = await loading;
 } catch (e) {
   bootFailed(e);
@@ -162,7 +162,7 @@ for (;;) {
     }
     // « Retour »: the login plays again, with nothing left to load.
     if (pick.kind === 'back') {
-      await playLogin({ account: BASE.glue.account, ready: Promise.resolve() });
+      await playLogin({ account: localizeBase(BASE).glue.account, ready: Promise.resolve() });
       continue;
     }
   }

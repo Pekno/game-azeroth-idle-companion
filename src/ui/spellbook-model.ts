@@ -167,10 +167,10 @@ function racialCells(content: Content, cls: ClassId, race: string, shown: Return
     if (r.kind === 'active') {
       const line = content.racialLines?.[cls]?.[enOf(r)];
       if (!line) continue;
-      const at = shown.findIndex((c) => c.line.line === r.name);
+      const at = shown.findIndex((c) => c.line.line === enOf(r));
       out.push({ line: { ...line, fr: r.name }, spell: spellById(content, line.ranks[0].id), kind: 'rotation', sub: tr('Racial actif'), slot: at >= 0 ? shown[at].slot : null, racial: { text } });
     } else {
-      out.push({ line: { line: r.name, fr: r.name, ranks: [{ id: r.id, rank: 1, level: 1, price: 0 }] }, spell: { icon: r.icon } as SpellDef, kind: 'passive', sub: tr('Racial passif'), slot: null, racial: { text } });
+      out.push({ line: { line: enOf(r), fr: r.name, ranks: [{ id: r.id, rank: 1, level: 1, price: 0 }] }, spell: { icon: r.icon } as SpellDef, kind: 'passive', sub: tr('Racial passif'), slot: null, racial: { text } });
     }
   }
   return out;

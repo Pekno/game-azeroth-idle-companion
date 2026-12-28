@@ -81,7 +81,7 @@ function postureButtons(g: Game): string {
 }
 
 /** A state badge in a cell's `.bsub`. */
-const badgeHTML = (text: string, tip = ''): string => `<span class="bbadge${text === 'Choisi' ? ' on' : ''}"${tip ? ` data-stip="${esc(tip)}"` : ''}>${text}</span>`;
+const badgeHTML = (text: string, tip = ''): string => `<span class="bbadge${text === tr('Choisi') ? ' on' : ''}"${tip ? ` data-stip="${esc(tip)}"` : ''}>${text}</span>`;
 
 /** A choice cell of the totems and poisons tabs: the click is the choice (`data` holds the `data-book` attributes), the state a badge. */
 function choiceCell(rect: Rect, o: { cls: string; attrs: string; data: string; icon: SpellDef | null; name: string; sub: string; label: string }): string {
@@ -262,12 +262,12 @@ export function spellbookFramed(app: App, f: Art): string {
     hint = tr('Deux métiers principaux au plus. La compétence monte à chaque récolte sur la route ; les rangs s’achètent chez l’entraîneur des métiers, en ville.');
   } else if (tab === 'totems' && totems) {
     const names = Object.values(wantedTotems(g)).map((l) => lineOf(g.content, p.cls, l).fr);
-    foot = `<b>${esc(totems.label)} :</b> ${esc(names.join(' · ') || tr('aucun'))}`;
+    foot = `<b>${esc(totems.label)}${tr(' :')}</b> ${esc(names.join(' · ') || tr('aucun'))}`;
     hint = tr('Posés au début de chaque combat, un par élément : tu paies leur mana à chaque combat. Un choix vaut pour le combat suivant.');
   } else if (tab === 'poisons' && poisons) {
     const picks = wantedPoisons(g);
     const names = poisonHands(g).map((h) => (picks[h] ? lineOf(g.content, p.cls, picks[h]!).fr : tr('aucun')));
-    foot = `<b>${esc(poisons.label)} :</b> ${esc(names.join(' · ') || tr('aucune arme'))}`;
+    foot = `<b>${esc(poisons.label)}${tr(' :')}</b> ${esc(names.join(' · ') || tr('aucune arme'))}`;
     hint = tr('Une arme, un poison : Choisir lance l’incantation pour de bon (tu t’arrêtes le temps qu’elle dure), puis le poison reste sur l’arme jusqu’au changement. Pendant un combat, elle attend la fin.');
   } else {
     const what = bookFoot(!!app.ui.pick && 'line' in app.ui.pick, shown.length);
@@ -277,7 +277,7 @@ export function spellbookFramed(app: App, f: Art): string {
       const now = activePosture(g);
       const wants = wantedPosture(g);
       const next = wants !== now && g.zone.cast ? ` → ${esc(wants ? lineOf(g.content, p.cls, wants).fr : tr('aucune'))}` : '';
-      foot = `<b>${esc(def!.label)} :</b> ${esc(now ? lineOf(g.content, p.cls, now).fr : tr('aucune'))}${next}`;
+      foot = `<b>${esc(def!.label)}${tr(' :')}</b> ${esc(now ? lineOf(g.content, p.cls, now).fr : tr('aucune'))}${next}`;
       hint = tr('Choisir lance le sort pour de bon : tu t’arrêtes le temps de l’incantation et tu paies son coût. Pendant un combat, elle attend la fin.');
     } else foot = tr('Glisse un sort sur la barre : l’ordre de la barre est la priorité.');
     if (postureFoot) buttons = postureButtons(g);

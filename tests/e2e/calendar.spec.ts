@@ -154,7 +154,7 @@ test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt,
   const expected = await win.locator('.calpane').innerText().then((t) => /Inscrits attendus :\s*≈ (\d+)\/40/.exec(t)![1]);
   await shots(page, 'form', paneHolds);
   await win.locator('[data-calgo]').click();
-  await expect(win.locator(`.calc[data-calday="${plan.key}"] .ci`)).toHaveText('MC');
+  await expect(win.locator(`.calc[data-calday="${plan.key}"] .ci`)).toHaveText('CM');
   await expect(win.locator('.calpane')).toContainText(`Inscrits : ≈ ${expected}/40`);
   await expect(win.locator('.calpane')).toContainText('Chaque semaine : oui');
   await expect(win.locator('.calpane')).toContainText('Dans ');
@@ -186,7 +186,7 @@ test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt,
   await expect(win).toBeHidden();
   const at = await page.evaluate(() => (window as any).__ga.game.player.calendar.events[0].at as number);
   await steer(page, at - 5 * 60_000);
-  await expect(page.locator('#chatbox')).toContainText('se connectent pour Molten Core');
+  await expect(page.locator('#chatbox')).toContainText('se connectent pour Cœur du Magma');
   await expect(page.locator('#nightgo')).toBeVisible({ timeout: 90_000 });
   await expect(page.locator('#pops .nightpop')).toContainText('inscrits sont en ligne');
   await shots(page, 'prompt');
@@ -241,7 +241,7 @@ test('the guild calendar: a Soirée JcJ is planned, its pane, the pop, the strip
   await expect(win.locator('#calbg')).toBeVisible();
   await expect(win.locator('#calraid')).toHaveCount(0);
   await win.locator('#calbg').click();
-  await page.locator('#ddList .ddi', { hasText: 'Arathi Basin' }).click();
+  await page.locator('#ddList .ddi', { hasText: 'Bassin Arathi' }).click();
   await pickDropdown(win, '#calhour', '21:00');
   await expect(win.locator('.calpane')).toContainText(/Inscrits attendus :\s*≈ \d+\/15/);
   await expect(win.locator('.calpane')).not.toContainText('/40');
@@ -252,8 +252,8 @@ test('the guild calendar: a Soirée JcJ is planned, its pane, the pop, the strip
   await win.locator('[data-calgo]').click();
 
   // The pane before the window.
-  await expect(win.locator(`.calc[data-calday="${plan.key}"] .ci`)).toHaveText('AB');
-  await expect(win.locator('.calpane')).toContainText('Soirée JcJ · Arathi Basin');
+  await expect(win.locator(`.calc[data-calday="${plan.key}"] .ci`)).toHaveText('BA');
+  await expect(win.locator('.calpane')).toContainText('Soirée JcJ · Bassin Arathi');
   await expect(win.locator('.calpane')).toContainText('(heure réelle)');
   await expect(win.locator('.calpane')).toContainText(/Inscrits : ≈ \d+\/15/);
   await expect(win.locator('.calpane')).toContainText('même en ton absence');
@@ -267,7 +267,7 @@ test('the guild calendar: a Soirée JcJ is planned, its pane, the pop, the strip
   const ev = await page.evaluate(() => { const e = (window as any).__ga.game.player.calendar.events[0]; return { id: e.id as number, at: e.at as number, kind: e.kind as string }; });
   expect(ev.kind).toBe('bg');
   await steer(page, ev.at + 60_000);
-  await expect(page.locator('#pops .nightpop')).toContainText('Soirée JcJ · Arathi Basin', { timeout: 90_000 });
+  await expect(page.locator('#pops .nightpop')).toContainText('Soirée JcJ · Bassin Arathi', { timeout: 90_000 });
   await expect(page.locator('#nightstopnow')).toBeVisible();
   await shots(page, 'bg-pop');
   await page.locator('#nightok').click();

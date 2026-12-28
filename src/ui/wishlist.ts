@@ -78,7 +78,7 @@ export function setBlock(g: Game): string {
   if (!showsSet(g)) return '';
   const w = gameWish(g);
   const s = w.set;
-  if (!s && !w.extras.length) return `<div class="cset none"><span class="csh">${tr`Tenue de donjon`}</span> ${tr`: aucune pour cette classe.`}</div>`;
+  if (!s && !w.extras.length) return `<div class="cset none"><span class="csh">${tr`Tenue de donjon`}</span>${tr` : aucune pour cette classe.`}</div>`;
   const have = ownedOf(g.player, wishItems(w));
   const row = (id: string, where: string, tip: string, extra = false): string => {
     const it = contentItem(g, id);

@@ -44,14 +44,14 @@ function place(el: HTMLElement): void {
 }
 
 const shell = (): string =>
-  `<div class="bmh"><span class="bmt"></span>${xButton('data-bgmap-close aria-label="Fermer"', '', 'bmx', 2)}</div>` +
+  `<div class="bmh"><span class="bmt"></span>${xButton(`data-bgmap-close aria-label="${tr('Fermer')}"`, '', 'bmx', 2)}</div>` +
   `<div class="bmbox" style="width:${BG_MAP_BOX.w}px;height:${BG_MAP_BOX.h}px"><div class="bmpic"></div><div class="bmdots"></div><svg class="bmord" width="${BG_MAP_BOX.w}" height="${BG_MAP_BOX.h}"></svg><div class="bmbases"></div><div class="bmflags"></div></div>` +
   `<div class="bml1"></div><div class="bml2"></div>` +
   `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>${tr`Annuler l'ordre`}</button><button class="btn red" data-bgmap-scores>${tr`Scores`}</button><button class="btn red" data-bgmap-quit>${tr`Quitter…`}</button></div>`;
 
 /** Alterac Valley's tall window: the strip (150 × 440) on the left, on the right the order's two lines and the list of the road's places. */
 const avShell = (): string =>
-  `<div class="bmh"><span class="bmt"></span>${xButton('data-bgmap-close aria-label="Fermer"', '', 'bmx', 2)}</div>` +
+  `<div class="bmh"><span class="bmt"></span>${xButton(`data-bgmap-close aria-label="${tr('Fermer')}"`, '', 'bmx', 2)}</div>` +
   `<div class="bmav"><div class="bmbox" style="width:${BG_AV_BOX.w}px;height:${BG_AV_BOX.h}px"><div class="bmpic"></div><div class="bmdots"></div><svg class="bmord" width="${BG_AV_BOX.w}" height="${BG_AV_BOX.h}"></svg><div class="bmbases"></div><div class="bmflags"></div></div>` +
   `<div class="bmside"><div class="bml1"></div><div class="bml2"></div><div class="bmlist"></div></div></div>` +
   `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>${tr`Annuler l'ordre`}</button><button class="btn red" data-bgmap-scores>${tr`Scores`}</button><button class="btn red" data-bgmap-quit>${tr`Quitter…`}</button></div>`;

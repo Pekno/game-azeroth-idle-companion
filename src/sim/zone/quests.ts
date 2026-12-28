@@ -108,7 +108,7 @@ export function objectiveText(p: QuestPlan): string {
     const n = p.names[i];
     switch (goal.kind) {
       case 'kill': return tr`abattre ${goal.count} × ${n}`;
-      case 'loot': return `rapporter ${goal.count} × ${n}`;
+      case 'loot': return tr`rapporter ${goal.count} × ${n}`;
       case 'gather': return tr`ramasser ${goal.count} × ${n}`;
       case 'use': return tr`utiliser ${n}${goal.count > 1 ? tr` (${goal.count} fois)` : ''}`;
       case 'bring': return tr`porter [${n}] à ${p.ender}`;

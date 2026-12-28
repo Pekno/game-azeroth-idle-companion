@@ -124,7 +124,7 @@ function infoBox(app: App, M: readonly GuildMember[], hidden = -1, byProf = 0): 
   const S = CONFIG.guild.charter.signatures;
   const n = g.members.length;
   return (
-    `<div><b>${tr`Fonder une guilde`}</b> ${tr`: ${coins(charterPrice(g))} et ${S} signatures (`}<span style="color:${n >= S ? '#4cc75a' : '#ff9a7a'}">${Math.min(n, S)}/${S}</span>${tr`), au registre de la ville, la nuit à l’auberge.`}</div>` +
+    `<div><b>${tr`Fonder une guilde`}</b>${tr` : ${coins(charterPrice(g))} et ${S} signatures (`}<span style="color:${n >= S ? '#4cc75a' : '#ff9a7a'}">${Math.min(n, S)}/${S}</span>${tr`), au registre de la ville, la nuit à l’auberge.`}</div>` +
     `<div class="gsub">${tr`${hideLine(app, hidden)}${filter}${rolesText(M)}. Tes recrues t’accompagnent en zone, pas en donjon.`}</div>`
   );
 }

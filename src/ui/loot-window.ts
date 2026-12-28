@@ -75,7 +75,7 @@ function framed(f: Art, pile: LootPile): string {
     ringImg(art('lootSkull').url, A.portrait) +
     frameTitle(A.title, tr('Butin')) +
     `<div class="lsub" style="${at(sub)}">${esc(pile.name)}${more > 0 ? ` <span class="lmore">(+${more})</span>` : ''}</div>` +
-    frameX('data-lootx="1" aria-label="Fermer"', A.close) +
+    frameX(`data-lootx="1" aria-label="${tr('Fermer')}"`, A.close) +
     rows +
     timer(at(A.nav)) +
     wellButton([nx, ny + nh + 4, nw, 7], tr('Tout ramasser'), 'data-lootall="1"')

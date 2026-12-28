@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { percent, tr } from '../i18n/index.ts';
 import type { BuffDef, Content, SpellDef, SpellEffectDef, StatKey } from '../content/types.ts';
 import { refresh, removeAura } from './combat/auras.ts';
 import type { FightOptions } from './combat/types.ts';
@@ -415,7 +415,7 @@ export function buffText(content: Content, def: BuffDef): string {
   const parts: string[] = [];
   for (const e of s ? auraEffects(s) : []) {
     const n = Math.abs(e.min);
-    const pct = e.pct ? ' %' : '';
+    const pct = e.pct ? percent() : '';
     switch (e.aura) {
       case 'stat': parts.push(`${e.min >= 0 ? '+' : '-'}${n} ${(e.misc ?? 0) >= 0 && (e.misc ?? 0) < 5 ? STAT_NAME[STAT_BY_MISC[e.misc ?? 0]] : tr('à toutes les caractéristiques')}`); break;
       case 'hp': parts.push(tr`+${n} points de vie`); break;

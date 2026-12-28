@@ -391,7 +391,7 @@ export function showSummary(app: App, kind: 'done' | 'kick' | 'gaveUp'): void {
     kind !== 'done'
       ? ''
       : r.prime
-        ? `<div class="prime" style="margin:0 0 8px;font-size:14px"><b style="color:var(--gold)">${tr`Prime du groupe`}</b> ${tr`: ${r.prime.item ? tr`${link(r.prime.item)} et ` : ''}+${repText(r.prime.rep)} de réputation`}</div>`
+        ? `<div class="prime" style="margin:0 0 8px;font-size:14px"><b style="color:var(--gold)">${tr`Prime du groupe`}</b>${tr` : ${r.prime.item ? tr`${link(r.prime.item)} et ` : ''}+${repText(r.prime.rep)} de réputation`}</div>`
         : `<div class="prime" style="margin:0 0 8px;font-size:13px;color:var(--muted)">${tr`Pas de prime du groupe : ${r.abuses ? `${r.abuses > 1 ? tr`${r.abuses} Besoins abusifs` : tr('un Besoin abusif')}` : tr`la patience du groupe est tombée sous ${P.patience}`}.`}</div>`;
   const mates = recruitable(r);
   const founded = p.guild.founded;

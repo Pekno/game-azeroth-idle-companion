@@ -8,6 +8,8 @@
 export interface TransportDock {
   /** The dock's name: its part of the transport's name (« Menethil Harbor »). */
   name: string;
+  /** Classic's English name when `name` is translated (content/names.ts `enOf`). */
+  en?: string;
   /** The world zone whose box holds the stop (`zone:<AreaTable id>`); missing when none does (a capital's street: Orgrimmar, Undercity). */
   zone?: string;
   /** The continent: 0 Eastern Kingdoms, 1 Kalimdor. */

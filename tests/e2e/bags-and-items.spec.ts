@@ -23,7 +23,7 @@ test('the bags: the vendor’s news opens the Town on his tab, a purchase wears 
   await expect(tab('emissary')).toHaveCount(0);
   await expect(tab('merchant')).toHaveClass(/\bon\b/);
   await expect(tab('merchant').locator('.tdot.gold')).toHaveCount(1);
-  await expect(tab('merchant')).toHaveAttribute('title', 'Aucun sac · Nouveau : Heavy Brown Bag');
+  await expect(tab('merchant')).toHaveAttribute('title', 'Aucun sac · Nouveau : Sac lourd marron');
   await expect(tab('inn').locator('.tdot')).toHaveCount(0);
 
   // His bags, fewest cells first, a row each: the pill says what the bag adds, the biggest is out of reach (its reason in its
@@ -32,10 +32,10 @@ test('the bags: the vendor’s news opens the Town on his tab, a purchase wears 
   await expect(vendor).toContainText('Des potions et des sacs pour la route ?');
   const bagRows = vendor.locator('.rrow', { has: page.locator('[data-act="buyBag"]') });
   await expect(bagRows).toHaveCount(4);
-  await expect(bagRows.locator('.sname')).toHaveText([/Small Brown Pouch/, /Brown Leather Satchel/, /Heavy Brown Bag/, /Huge Brown Sack/]);
+  await expect(bagRows.locator('.sname')).toHaveText([/Petite sacoche marron/, /Sacoche marron en cuir/, /Sac lourd marron/, /Grand sac brun/]);
   // Above the bags, the potions he sells (one healing and one mana tier: the world's sold ones), under their heading; « Sacs » and the night's bag.
   await expect(vendor.locator('.tsec')).toHaveText(['Potions', 'Sacs', 'Matériaux de métier']);
-  await expect(vendor.locator('.rrow', { has: page.locator('[data-act="buy"]') }).locator('.sname')).toHaveText([/Lesser Healing Potion/]);
+  await expect(vendor.locator('.rrow', { has: page.locator('[data-act="buy"]') }).locator('.sname')).toHaveText([/Potion de soins inférieure/]);
   await expect(vendor.locator('[data-act="autoBag"] .cbx')).not.toHaveClass(/\bon\b/);
   const buy = (id: string) => vendor.locator(`[data-act="buyBag"][data-item="${id}"]`);
   const row = (id: string) => vendor.locator('.rrow', { has: page.locator(`[data-act="buyBag"][data-item="${id}"]`) });
@@ -59,14 +59,14 @@ test('the bags: the vendor’s news opens the Town on his tab, a purchase wears 
   // A purchase wears the bag at once (the chat says it), in the first free slot; the bag window then has two frames: the
   // backpack's and the bag's, whose icon is round in the ring.
   await buy(HEAVY).click();
-  await expect(chat).toContainText('Tu achètes [Heavy Brown Bag]');
-  await expect(chat).toContainText('Tu équipes [Heavy Brown Bag] : +10 emplacements');
-  expect(await worn()).toEqual(['Heavy Brown Bag', null, null, null]);
+  await expect(chat).toContainText('Tu achètes [Sac lourd marron]');
+  await expect(chat).toContainText('Tu équipes [Sac lourd marron] : +10 emplacements');
+  expect(await worn()).toEqual(['Sac lourd marron', null, null, null]);
   expect(await gold()).toBe(30_000);
   await page.keyboard.press('b');
   const bag = page.locator('#wBag');
   await expect(bag).toBeVisible();
-  await expect(bag.locator('.bframe .btitle')).toHaveText(['Sac à dos', 'Heavy Brown Bag']);
+  await expect(bag.locator('.bframe .btitle')).toHaveText(['Sac à dos', 'Sac lourd marron']);
   await expect(bag.locator('.bframe .bring img')).toHaveCount(1);
   /** The cells the bags have for the bag's items: the backpack's 16 and the bags', less the stone's and the supplies'. */
   const cells = async () => {
@@ -89,7 +89,7 @@ test('the bags: the vendor’s news opens the Town on his tab, a purchase wears 
   await expect(strip.locator('.bsl[data-bag]')).toHaveCount(1);
   await expect(strip.locator('.bsl.empty')).toHaveCount(3);
   await strip.locator('.bsl[data-bag="0"]').hover();
-  await expect(page.locator('#tip')).toContainText('Heavy Brown Bag');
+  await expect(page.locator('#tip')).toContainText('Sac lourd marron');
   await expect(page.locator('#tip')).toContainText('Sac de 10 emplacements');
   await strip.locator('.bsl.empty').first().hover();
   await expect(page.locator('#tip')).toContainText('Emplacement de sac');
@@ -101,18 +101,18 @@ test('the bags: the vendor’s news opens the Town on his tab, a purchase wears 
   // every slot taken a bigger bag replaces the smallest one worn.
   await buy(SATCHEL).click();
   await buy(POUCH).click();
-  expect(await worn()).toEqual(['Heavy Brown Bag', 'Brown Leather Satchel', 'Small Brown Pouch', null]);
+  expect(await worn()).toEqual(['Sac lourd marron', 'Sacoche marron en cuir', 'Petite sacoche marron', null]);
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     g.player.gold = 130_000;
     g.touch('shop');
   });
   await buy(HUGE).click();
-  expect(await worn()).toEqual(['Heavy Brown Bag', 'Brown Leather Satchel', 'Small Brown Pouch', 'Huge Brown Sack']);
+  expect(await worn()).toEqual(['Sac lourd marron', 'Sacoche marron en cuir', 'Petite sacoche marron', 'Grand sac brun']);
   await expect(bag).toBeVisible();
   await expect(strip.locator('.bsl[data-bag]')).toHaveCount(4);
   await expect(strip.locator('.bsl.empty')).toHaveCount(0);
-  await expect(bag.locator('.bframe .btitle')).toHaveText(['Sac à dos', 'Heavy Brown Bag', 'Brown Leather Satchel', 'Small Brown Pouch', 'Huge Brown Sack']);
+  await expect(bag.locator('.bframe .btitle')).toHaveText(['Sac à dos', 'Sac lourd marron', 'Sacoche marron en cuir', 'Petite sacoche marron', 'Grand sac brun']);
   await expect(bag.locator('[data-bi]')).toHaveCount(await cells());
   // The cells are the room: the empty ones are what the bag leaves of it.
   const room = await page.evaluate(() => {
@@ -142,15 +142,15 @@ test('the bags: the vendor’s news opens the Town on his tab, a purchase wears 
   await expect(buy(POUCH)).toBeDisabled();
   await expect(buy(POUCH)).toHaveAttribute('title', 'Tes sacs sont déjà aussi grands.');
   await expect(row(HUGE)).toContainText('12 emplacements · +6');
-  await expect(row(HUGE)).toContainText('Remplace ton plus petit sac (Small Brown Pouch, 6) ; le marchand te le reprend 1 pa 25 pc.');
+  await expect(row(HUGE)).toContainText('Remplace ton plus petit sac (Petite sacoche marron, 6) ; le marchand te le reprend 1 pa 25 pc.');
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     g.player.gold = 130_000;
     g.touch('shop');
   });
   await buy(HUGE).click();
-  await expect(chat).toContainText('Le marchand te reprend [Small Brown Pouch] (1 pa 25 pc)');
-  expect(await worn()).toEqual(['Heavy Brown Bag', 'Brown Leather Satchel', 'Huge Brown Sack', 'Huge Brown Sack']);
+  await expect(chat).toContainText('Le marchand te reprend [Petite sacoche marron] (1 pa 25 pc)');
+  expect(await worn()).toEqual(['Sac lourd marron', 'Sacoche marron en cuir', 'Grand sac brun', 'Grand sac brun']);
   // The potions he sells, in the same tab: a click buys one, a right click five, « garder » steps the night's restock, and the checkbox
   // above the bags is the night's bigger bag.
   const potion = vendor.locator('.rrow', { has: page.locator('[data-act="buy"][data-kind="potion"]') });
@@ -172,11 +172,11 @@ test('the bags: the vendor’s news opens the Town on his tab, a purchase wears 
   await expect.poll(() => page.evaluate(() => (window as any).__ga.game.player.autoBag)).toBe(true);
   await expect(autoBag.locator('.cbx')).toHaveClass(/\bon\b/);
   await potion.locator('.pslot').hover();
-  await expect(page.locator('#tip')).toContainText('Lesser Healing Potion');
+  await expect(page.locator('#tip')).toContainText('Potion de soins inférieure');
   await page.mouse.move(5, 5);
   await page.keyboard.press('b');
   await expect(bag).toBeVisible();
-  await expect(bag.locator('.bframe .btitle')).toHaveText(['Sac à dos', 'Heavy Brown Bag', 'Brown Leather Satchel', 'Huge Brown Sack', 'Huge Brown Sack']);
+  await expect(bag.locator('.bframe .btitle')).toHaveText(['Sac à dos', 'Sac lourd marron', 'Sacoche marron en cuir', 'Grand sac brun', 'Grand sac brun']);
 
   // The worst of it with the Town window open (the sim held, so is its countdown): four of the world's biggest bags (18 cells) and
   // the stone's box. The frames shrink (×3 → ×2 → ×1) before a column would cross the window, never over it (issue #67).

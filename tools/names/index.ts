@@ -198,13 +198,17 @@ async function build(): Promise<void> {
   for (const kind of Object.keys(names).sort() as NameKind[]) file.names[kind] = Object.fromEntries(Object.entries(names[kind]!).filter(([en, to]) => en !== to || kind === 'spell').sort(([a], [b]) => (a < b ? -1 : 1)));
   const out = join(ROOT, 'src/content/names/fr.json');
   mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, JSON.stringify(file));
+  // The client's hand set straight, as the game's own French is: « d’Elwynn » (« C'Thun » is a name, no elision), « Les Tarides » without its « (the Barrens) ».
+  const own = new Set([...seen.values()].flatMap((names) => [...names].flatMap((en) => en.match(/(?<!\p{L})\p{L}'\p{L}+/gu) ?? [])));
+  const set = (to: string): string => to.replaceAll(' (the Barrens)', '').replace(/(?<![\p{L}'’])((?:[cdjlmnst]|qu|jusqu|lorsqu|puisqu|aujourd)')(\p{L}+)/giu, (all, head: string, word: string) => (own.has(all) ? all : head.slice(0, -1) + '’' + word));
+  const text = JSON.stringify(file, (_, x) => (typeof x === 'string' ? set(x) : x));
+  writeFileSync(out, text);
 
   const lines = [...seen].map(([k, s]) => `${k}: ${s.size - (missing.get(k)?.size ?? 0)}/${s.size}`);
   const report = [...lines, '', ...[...missing].flatMap(([k, s]) => [`== ${k}: ${s.size} left in English`, ...s, ''])].join('\n');
   mkdirSync(join(ROOT, 'local/import'), { recursive: true });
   writeFileSync(join(ROOT, 'local/import/names-fr.txt'), report);
-  console.log(`${lines.join('\n')}\n${out}: ${(JSON.stringify(file).length / 1e6).toFixed(1)} MB; the names left in English: local/import/names-fr.txt`);
+  console.log(`${lines.join('\n')}\n${out}: ${(text.length / 1e6).toFixed(1)} MB; the names left in English: local/import/names-fr.txt`);
 }
 const lineAt = new Map<number, number>();
 

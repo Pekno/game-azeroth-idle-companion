@@ -39,7 +39,7 @@ test('Upper Blackrock Spire is queued and played with ten', async ({ page }) => 
   const seats = () => page.evaluate(() => (window as any).__ga.game.queue?.slots.length ?? 0);
   expect(await seats()).toBe(10);
   await page.locator('#qbtn').hover();
-  await expect(page.locator('#tip')).toContainText('Blackrock');
+  await expect(page.locator('#tip')).toContainText('Rochenoire');
   await page.screenshot({ path: `${SHOTS}/23-ten-queue.png` });
 
   // The proposal: ten ready marks.

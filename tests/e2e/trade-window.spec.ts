@@ -30,17 +30,17 @@ test('the trade window: a real craft list, a queue, and a cast played at the Tow
   expect(await rows.count()).toBeGreaterThanOrEqual(8);
   await expect(trade.locator('.tlist .tsec').first()).toBeVisible();
   const bracers = trade.locator(`[data-tsel="${BRACERS}"]`);
-  await expect(bracers).toContainText('Copper Bracers');
+  await expect(bracers).toContainText('Brassards en cuivre');
   await expect(bracers.locator('.tc')).toHaveText('(3)');
   await bracers.click();
   const pane = trade.locator('.treagents');
   await expect(pane).toContainText('Réactifs');
-  await expect(pane).toContainText('Copper Bar');
+  await expect(pane).toContainText('Barre de cuivre');
   await expect(pane).toContainText('6/2');
-  await expect(pane).toContainText('Blacksmith Hammer');
+  await expect(pane).toContainText('Marteau de forgeron');
   await expect(pane).toContainText('Progression : 75 % (jaune)');
   await expect(pane).toContainText('Hors de la ville : la file joue à ta prochaine nuit à l’auberge.');
-  await expect(trade.locator('.tdetail')).toContainText('Copper Bracers');
+  await expect(trade.locator('.tdetail')).toContainText('Brassards en cuivre');
   // « Fabricable seulement » narrows the list.
   const all = await rows.count();
   await trade.locator('.tmk').click();
@@ -52,7 +52,7 @@ test('the trade window: a real craft list, a queue, and a cast played at the Tow
   // The Fonderie tab: the Mining's skill, its recipes.
   await trade.locator('.ftabs .ftab', { hasText: 'Fonderie' }).click();
   await expect(trade.locator('.thead')).toContainText('1/75');
-  await expect(trade.locator('.trow').first()).toContainText('Smelt Copper');
+  await expect(trade.locator('.trow').first()).toContainText('Fonte du cuivre');
   await trade.locator('.ftabs .ftab', { hasText: 'Forge' }).click();
 
   // Two copies queued from here (quantity 2): the queue shows in the window with its cancel buttons.
@@ -61,7 +61,7 @@ test('the trade window: a real craft list, a queue, and a cast played at the Tow
   await expect(trade.locator('.qpb', { hasText: 'Créer (2)' })).toBeVisible();
   await trade.locator('.qpb', { hasText: 'Créer (2)' }).click();
   await expect(trade.locator('.treagents')).toContainText('File : 2 à fabriquer');
-  await expect(trade.locator('.tq')).toContainText('Copper Bracers × 2');
+  await expect(trade.locator('.tq')).toContainText('Brassards en cuivre × 2');
   expect(await page.evaluate(() => (window as any).__ga.game.player.craftQueue)).toEqual([{ recipe: BRACERS, n: 2 }]);
 
   // At the next night the Town window opens by itself on the professions' tab and stays open while the casts run; the product reaches the bags.
@@ -86,7 +86,7 @@ test('the trade window: a real craft list, a queue, and a cast played at the Tow
   await page.screenshot({ path: `${SHOTS}/12-town-professions.png` });
   await shop.locator('.ftab[data-tab="merchant"]').click();
   await expect(shop.locator('.mpanel')).toContainText('Matériaux de métier');
-  await expect(shop.locator('.mpanel')).toContainText('Weak Flux');
+  await expect(shop.locator('.mpanel')).toContainText('Catalyseur léger');
   await expect(shop.locator('.mpanel')).toContainText('Sert en : Forge');
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/12-town-materials.png` });
@@ -97,7 +97,7 @@ test('the trade window: a real craft list, a queue, and a cast played at the Tow
   // stacks… », « is added from anywhere, waits away from the Town, and plays when the window is open, which stays open while a cast runs »): the Town is closed by hand.
   await page.evaluate(() => (window as any).__ga.game.dispatch({ type: 'closeShop' }));
   await expect(shop).toBeHidden({ timeout: 30_000 });
-  await expect(trade.locator('.treagents')).toContainText('Copper Bracers');
+  await expect(trade.locator('.treagents')).toContainText('Brassards en cuivre');
   // The spellbook's professions tab lists the crafts too (Smelting with the Mining's bar).
   await page.keyboard.press('k');
   const book = page.locator('#wSpell');

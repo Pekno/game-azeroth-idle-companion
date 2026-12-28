@@ -509,7 +509,8 @@ export interface OutingSave {
   /** The night's errands are done (the Town window shut), or a landed flight's at its Town. */
   shopDone: boolean;
   /** The trip asked or under way; `to` is the hero's zone once landed (state `travel`: at its Town, or walking in). */
-  travel: { to: string; auto?: boolean; route?: TravelRoute } | null;
+  /** (`lang`: the language its route's places are named in; a save in another one has its route planned again on load.) */
+  travel: { to: string; auto?: boolean; route?: TravelRoute; lang?: string } | null;
   /** The hero (`ME`) and the companion, and the hunters' pets (« Familier de X »), by name: life and mana, 0..100. Partners met on the road (and their pets) don't stay. */
   life: Array<{ name: string; hp: number; mana: number }>;
   /**
