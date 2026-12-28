@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { artCanvas, artTwinCanvas } from '../assets/index.ts';
 import { reduced } from '../fx/anim.ts';
 import { esc, FRAME_K } from './kit.ts';
@@ -119,7 +120,7 @@ export function playTour(host: HTMLElement, tour: Tour, onEnd: (skipped: boolean
   veil.innerHTML =
     `<svg class="tourdim" width="100%" height="100%"><defs><mask id="tourMask"><rect width="100%" height="100%" fill="#fff"/><rect class="tourhole" rx="5"/><rect class="tourhole" rx="5"/></mask></defs><rect width="100%" height="100%" mask="url(#tourMask)"/></svg>` +
     `<i class="tourring"></i><i class="tourring"></i>` +
-    `<div class="pop tourbub" id="tourBubble" role="dialog" aria-modal="true" aria-label="${esc(tour.title)}"><div class="tourhd"><span class="tourtitle">${esc(tour.title)}</span><span class="tourdots"></span></div><p class="tourtxt"></p><div class="tourft"><button class="tourskip" id="tourSkip">Passer</button><button class="btn" id="tourNext"></button></div></div>` +
+    `<div class="pop tourbub" id="tourBubble" role="dialog" aria-modal="true" aria-label="${esc(tour.title)}"><div class="tourhd"><span class="tourtitle">${esc(tour.title)}</span><span class="tourdots"></span></div><p class="tourtxt"></p><div class="tourft"><button class="tourskip" id="tourSkip">${tr`Passer`}</button><button class="btn" id="tourNext"></button></div></div>` +
     `<div class="tourcur" hidden><img class="tourghost" alt="" hidden><img class="tourhand" alt=""></div>`;
   host.appendChild(veil);
   const holes = [...veil.querySelectorAll<SVGRectElement>('.tourhole')];
@@ -205,7 +206,7 @@ export function playTour(host: HTMLElement, tour: Tour, onEnd: (skipped: boolean
     bub.style.top = `${Math.round(y)}px`;
   }
 
-  const tr = (p: { x: number; y: number }): string => `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+  const shift = (p: { x: number; y: number }): string => `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
 
   /** The cursor glides to a control's middle along a slight arc. */
   async function moveTo(t: Target, mine: number): Promise<boolean> {
@@ -217,13 +218,13 @@ export function playTour(host: HTMLElement, tour: Tour, onEnd: (skipped: boolean
     const d = Math.hypot(to.x - at.x, to.y - at.y);
     if (still || d < 2) {
       at = to;
-      cur.style.transform = tr(at);
+      cur.style.transform = shift(at);
       return true;
     }
     const mid = { x: (at.x + to.x) / 2 - ((to.y - at.y) / d) * d * 0.12, y: (at.y + to.y) / 2 + ((to.x - at.x) / d) * d * 0.12 };
-    const a = cur.animate([{ transform: tr(at) }, { transform: tr(mid) }, { transform: tr(to) }], { duration: Math.max(450, Math.min(1100, 350 + d * 0.9)), easing: 'cubic-bezier(.45,.05,.2,1)' });
+    const a = cur.animate([{ transform: shift(at) }, { transform: shift(mid) }, { transform: shift(to) }], { duration: Math.max(450, Math.min(1100, 350 + d * 0.9)), easing: 'cubic-bezier(.45,.05,.2,1)' });
     at = to;
-    cur.style.transform = tr(to);
+    cur.style.transform = shift(to);
     await a.finished.catch(() => undefined);
     return mine === turn;
   }
@@ -248,7 +249,7 @@ export function playTour(host: HTMLElement, tour: Tour, onEnd: (skipped: boolean
   /** The step's gesture, again and again while it is read. */
   async function loop(demo: Demo, mine: number): Promise<void> {
     cur.hidden = false;
-    cur.style.transform = tr(at);
+    cur.style.transform = shift(at);
     await sleep(200);
     // A control that is not there yet (a map still laying out its marks) is tried again at the next round.
     while (mine === turn) {
@@ -292,7 +293,7 @@ export function playTour(host: HTMLElement, tour: Tour, onEnd: (skipped: boolean
     if (i) s.before?.();
     txt.innerHTML = gold(s.text);
     dots.innerHTML = steps.length > 1 ? steps.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('') : '';
-    next.textContent = i === steps.length - 1 ? 'Compris' : 'Suivant';
+    next.textContent = i === steps.length - 1 ? tr('Compris') : tr('Suivant');
     // A window the step opened lays itself out first.
     await new Promise<void>((ok) => requestAnimationFrame(() => ok()));
     if (!tourOpen()) return;

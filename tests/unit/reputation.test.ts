@@ -93,6 +93,7 @@ describe('the ladder', () => {
     expect(ofName('la Garde de l’Aube')).toBe('de la Garde de l’Aube');
     expect(ofName('les Veilleurs du Vent Rouge')).toBe('des Veilleurs du Vent Rouge');
     expect(ofName('le Cercle')).toBe('du Cercle');
+    expect(['Confrérie du thorium', 'Cercle cénarien', 'Aube d’argent', 'Pitons-du-Tonnerre', 'Hautes-terres Arathies', 'Orneval'].map(ofName)).toEqual(['de la Confrérie du thorium', 'du Cercle cénarien', 'de l’Aube d’argent', 'des Pitons-du-Tonnerre', 'des Hautes-terres Arathies', 'd’Orneval']);
     expect(ofName('Argent Dawn')).toBe('d’Argent Dawn');
     expect(ofName('Stormwind')).toBe('de Stormwind');
     // A zone's English name: a vowel elides, an English « The » reads as the French article of its noun's number.

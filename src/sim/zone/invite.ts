@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { zoneById } from '../../content/index.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
@@ -61,11 +62,11 @@ export function acceptInvite(g: Game): void {
   // The partner takes their posture, a real cast, when the group next walks (pet.ts queueMateCast).
   g.unposed.add(v.mate.name);
   stat(g, 'groups');
-  g.say(`Tu rejoins le groupe de ${v.mate.name} (${v.mate.cls}, ${ROLE_NOUN[v.mate.role]}) pour « ${v.quest} ».`, 'gold');
+  g.say(tr`Tu rejoins le groupe de ${v.mate.name} (${tr(v.mate.cls)}, ${ROLE_NOUN[v.mate.role]}) pour « ${v.quest} ».`, 'gold');
   // A carry shows at once: their level says it all.
   if (v.mate.traits.includes('carry')) {
     know(g, v.mate, 'carry');
-    g.say(`${v.mate.name} est niveau ${v.mate.level} : ${g.content.traits.carry}, le temps d’une quête.`, 'gold');
+    g.say(tr`${v.mate.name} est niveau ${v.mate.level} : ${g.content.traits.carry}, le temps d’une quête.`, 'gold');
   }
   g.touch('party', 'pops', 'tracker');
 }
@@ -74,7 +75,7 @@ export function declineInvite(g: Game, expired = false): void {
   const v = g.zone.invite;
   if (!v) return;
   g.zone.invite = null;
-  g.say(expired ? `L’invitation de ${v.mate.name} a expiré.` : `Tu as décliné l’invitation de ${v.mate.name}.`, 'faint');
+  g.say(expired ? tr`L’invitation de ${v.mate.name} a expiré.` : tr`Tu as décliné l’invitation de ${v.mate.name}.`, 'faint');
   g.touch('pops');
 }
 
@@ -95,7 +96,7 @@ export function recruitOffer(g: Game): void {
   const why = renownRefusal(g, m);
   if (why) {
     g.zone.offer = null;
-    g.say(`${m.name} décline : ${why}.`, 'red');
+    g.say(tr`${m.name} décline : ${why}.`, 'red');
     addContact(g, m, { why: 'renown', met: roadMeeting(g) });
     g.touch('pops');
     return;
@@ -107,7 +108,7 @@ export function recruitOffer(g: Game): void {
   g.touch('pops');
   if (g.rng.zone.chance(ch)) joinGuild(g, m, true);
   else {
-    g.say(`${m.name} décline : ${g.content.barks.recruitDecline}`, 'red');
+    g.say(tr`${m.name} décline : ${g.content.barks.recruitDecline}`, 'red');
     addContact(g, m, { why: 'declined', met: roadMeeting(g) });
   }
 }

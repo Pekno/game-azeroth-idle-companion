@@ -403,7 +403,7 @@
   ],
   "restAbility": { "name": "Manger et boire", "desc": "Récupère vie et mana hors combat." },
   "objectDisplays": { "chest": 259 },
-  "dummy": { "name": "Combat Dummy", "display": 3019, "ctype": 9 },
+  "dummy": { "name": "Mannequin de combat", "display": 3019, "ctype": 9 },
   "professionNames": {
     "mining": { "name": "Minage", "cast": "Minage" },
     "herbalism": { "name": "Herboristerie", "cast": "Cueillette d’herbes" },

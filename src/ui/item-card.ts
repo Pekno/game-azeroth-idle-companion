@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { buffOf, openOf, useBlock } from '../sim/buffs.ts';
 import { enchantOf, mantleOf } from '../sim/enchant.ts';
 import { recipeOfItem } from '../sim/crafting.ts';
@@ -52,7 +53,7 @@ export function replaceQuestion(g: Game, index: number): string | null {
   const mantle = it ? mantleOf(g.content, it.id) : undefined;
   const old = mantle ? enchantOf(g.content, g.player.equipment.shoulders) : undefined;
   if (!mantle || !old || useBlock(g, index)) return null;
-  return `Remplacer « ${esc(old.name)} » par « ${esc(mantle.enchant.name)} » ?`;
+  return tr`Remplacer « ${esc(old.name)} » par « ${esc(mantle.enchant.name)} » ?`;
 }
 
 /**
@@ -73,7 +74,7 @@ function draw(g: Game, it: Item): void {
   const held = i >= 0 ? g.player.bag[i] : it;
   const box = $('itemCard');
   box.setAttribute('aria-label', held.name);
-  box.innerHTML = xButton('data-cardx aria-label="Fermer"', '', 'wx') + tipHTML(g, held) + cardActions(g, held);
+  box.innerHTML = xButton(`data-cardx aria-label="${tr('Fermer')}"`, '', 'wx') + tipHTML(g, held) + cardActions(g, held);
 }
 
 function open(g: Game, it: Item, el: Element): void {

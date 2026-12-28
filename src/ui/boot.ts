@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { watchSheets } from '../assets/sheets.ts';
 
 /*
@@ -16,7 +17,7 @@ let failed = false;
 /** What the login's progress frame shows of the bar (watchBoot): the fraction and the stage's line. */
 let sink: ((f: number, text: string) => void) | null = null;
 let at = 0;
-let line = 'Chargement…';
+let line = tr('Chargement…');
 
 const el = (id: string): HTMLElement | null => document.getElementById(id);
 
@@ -47,7 +48,7 @@ export function initBoot(): void {
   const fail = (e: unknown) => {
     if (!shown || failed) return;
     el('boot')?.classList.add('failed');
-    set(1, `Le chargement a échoué : ${e instanceof Error ? e.message : String(e)}. Recharge la page.`);
+    set(1, tr`Le chargement a échoué : ${e instanceof Error ? e.message : String(e)}. Recharge la page.`);
     failed = true;
   };
   addEventListener('error', (ev) => fail(ev.error ?? ev.message));
@@ -61,7 +62,7 @@ export function bootFailed(e: unknown): void {
   const b = el('boot');
   if (b) b.hidden = false;
   b?.classList.add('failed');
-  set(1, `Le chargement a échoué : ${e instanceof Error ? e.message : String(e)}. Recharge la page.`);
+  set(1, tr`Le chargement a échoué : ${e instanceof Error ? e.message : String(e)}. Recharge la page.`);
   failed = true;
 }
 

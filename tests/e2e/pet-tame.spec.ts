@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { watchErrors, boot, inZone, setSpeed, SHOTS, screenBoxes } from './playthrough/fixture.ts';
 import { dollOf } from '../unit/helpers/gear.ts';
-import { CONTENT } from '../unit/helpers/content.ts';
+import { CONTENT } from './content.ts';
 
 /*
  * The « Familier » window (issue #225): a level-12 orc hunter in Durotar (seven families to tame) opens it from the pet frame, sees the list and the pane

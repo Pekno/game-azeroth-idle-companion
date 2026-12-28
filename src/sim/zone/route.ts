@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { zoneById } from '../../content/index.ts';
 import type { FlightLine, FlightNode, TransportDef, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
@@ -347,7 +348,7 @@ export function tripTo(g: Game, dest: Dest, optimistic = false): Trip | null {
   } else {
     const map = dest.map ?? (dest.zone ? mapOfZone(g.content, dest.zone) : null);
     if (map === null) return null;
-    const name = dest.zone ? (zoneById(g.content, dest.zone)?.name ?? dest.zone) : 'la capitale';
+    const name = dest.zone ? (zoneById(g.content, dest.zone)?.name ?? dest.zone) : tr('la capitale');
     for (const at of spotsOf(dest)) goals.push({ place: { map, ...(dest.zone ? { zone: dest.zone } : {}), at }, name });
   }
   if (zone === here.id) {

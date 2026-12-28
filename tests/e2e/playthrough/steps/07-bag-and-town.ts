@@ -89,7 +89,7 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
   await expect(tab('forge')).toHaveAttribute('title', /^Réparé : /);
   await expect(tab('merchant')).toHaveAttribute('title', 'Aucun sac');
   await expect(tab('guild')).toHaveAttribute('title', 'Charte : 0/5 signatures');
-  await expect(tab('emissary')).toHaveAttribute('title', 'Orgrimmar · Darkspear Trolls · 2 factions'); // the quartermasters who stand in Orgrimmar (#516), not the zone's faction
+  await expect(tab('emissary')).toHaveAttribute('title', 'Orgrimmar · Trolls sombrelances · 2 factions'); // the quartermasters who stand in Orgrimmar (#516), not the zone's faction
   await expect(tab('stables')).toHaveAttribute('title', 'À pied · dès le niveau 40');
   await expect(tab('trainer')).toHaveAttribute('title', /Oublier : 1 po$/);
   await tab('forge').hover();

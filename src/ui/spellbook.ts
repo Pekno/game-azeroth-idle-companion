@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Rect } from '../assets/types.ts';
 import { art, professionIcon, spellIcon, type Art } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
@@ -38,9 +39,9 @@ const atPx = (r: Rect): string => at(r, 1);
 
 /** A posture cell's badge: « Active », « Incantation » while its cast runs, « En attente » behind a fight; '' when it is none of them. */
 export function postureBadge(g: Game, line: string): string {
-  if (activePosture(g) === line) return 'Active';
+  if (activePosture(g) === line) return tr('Active');
   const z = g.zone;
-  if (z.cast && z.cast.line === line) return z.phase === 'cast' ? 'Incantation' : 'En attente';
+  if (z.cast && z.cast.line === line) return z.phase === 'cast' ? tr('Incantation') : tr('En attente');
   return '';
 }
 
@@ -59,7 +60,7 @@ function cellHTML(app: App, c: BookCell, i: number): string {
   }
   // A racial passive has no spell to hover: its name and text are its tooltip, and it is neither dragged nor picked.
   const inert = c.racial && c.kind === 'passive';
-  const spellAttr = inert ? ` data-stip="${esc(`${c.line.fr} : ${c.racial!.text}`)}"` : ` data-spell="${esc(c.line.line)}"`;
+  const spellAttr = inert ? ` data-stip="${esc(tr`${c.line.fr} : ${c.racial!.text}`)}"` : ` data-spell="${esc(c.line.line)}"`;
   const chk = c.slot !== null ? `<i class="bchk">${c.slot + 1}</i>` : '';
   return (
     `<div class="bcell ${c.kind}${c.slot !== null ? ' onbar' : ''}${picked ? ' picked' : ''}" style="${atPx(cellRect(i))}"${spellAttr}${attrs} tabindex="0">` +
@@ -74,13 +75,13 @@ function postureButtons(g: Game): string {
   const p = g.player;
   const btn = (val: string, label: string, mine: boolean, tip: string): string =>
     mine
-      ? `<button class="bact on" disabled data-stip="${esc(tip)}" aria-label="${label} (choix actuel)">Choisi</button>`
+      ? `<button class="bact on" disabled data-stip="${esc(tip)}" aria-label="${tr`${label} (choix actuel)`}">${tr`Choisi`}</button>`
       : `<button class="bact" data-book="posture" data-val="${esc(val)}" data-stip="${esc(tip)}" aria-label="${label}">${label}</button>`;
-  return btn('', 'Par défaut', p.posture === null, autoPick(g).tip) + (def.required ? '' : btn(NO_POSTURE, 'Aucune', p.posture === NO_POSTURE, NONE_TIP));
+  return btn('', tr('Par défaut'), p.posture === null, autoPick(g).tip) + (def.required ? '' : btn(NO_POSTURE, tr('Aucune'), p.posture === NO_POSTURE, NONE_TIP));
 }
 
 /** A state badge in a cell's `.bsub`. */
-const badgeHTML = (text: string, tip = ''): string => `<span class="bbadge${text === 'Choisi' ? ' on' : ''}"${tip ? ` data-stip="${esc(tip)}"` : ''}>${text}</span>`;
+const badgeHTML = (text: string, tip = ''): string => `<span class="bbadge${text === tr('Choisi') ? ' on' : ''}"${tip ? ` data-stip="${esc(tip)}"` : ''}>${text}</span>`;
 
 /** A choice cell of the totems and poisons tabs: the click is the choice (`data` holds the `data-book` attributes), the state a badge. */
 function choiceCell(rect: Rect, o: { cls: string; attrs: string; data: string; icon: SpellDef | null; name: string; sub: string; label: string }): string {
@@ -95,12 +96,12 @@ function choiceCell(rect: Rect, o: { cls: string; attrs: string; data: string; i
 /** The totems tab's cell: the choice (a click), its state (« Choisi ») a badge; a reserve totem is no choice, its small print its `.bsub`. */
 function totemRowHTML(r: TotemRow, i: number): string {
   if (r.kind === 'reserve') {
-    return choiceCell(cellRect(i), { cls: 'reserve', attrs: ` data-spell="${esc(r.line!)}"`, data: '', icon: r.spell, name: r.name, sub: esc(r.rank), label: `${r.name} : posé automatiquement` });
+    return choiceCell(cellRect(i), { cls: 'reserve', attrs: ` data-spell="${esc(r.line!)}"`, data: '', icon: r.spell, name: r.name, sub: esc(r.rank), label: tr`${r.name} : posé automatiquement` });
   }
   const attrs = r.line ? ` data-spell="${esc(r.line)}"` : r.stip ? ` data-stip="${esc(r.stip)}"` : '';
   const data = r.chosen ? '' : ` data-book="totem" data-el="${r.element}" data-val="${esc(r.val)}"`;
-  const sub = r.chosen ? badgeHTML('Choisi') : esc([r.tag, r.rank].filter(Boolean).join(' · '));
-  return choiceCell(cellRect(i), { cls: `choice${r.chosen ? ' onbar' : ''}`, attrs, data, icon: r.spell, name: r.name, sub, label: `${r.chosen ? 'Choix actuel' : 'Choisir'} ${r.name}` });
+  const sub = r.chosen ? badgeHTML(tr('Choisi')) : esc([r.tag, r.rank].filter(Boolean).join(' · '));
+  return choiceCell(cellRect(i), { cls: `choice${r.chosen ? ' onbar' : ''}`, attrs, data, icon: r.spell, name: r.name, sub, label: `${r.chosen ? tr('Choix actuel') : tr('Choisir')} ${r.name}` });
 }
 
 /**
@@ -118,11 +119,11 @@ function poisonRowHTML(g: Game, r: PoisonRow, i: number): string {
   const data = r.chosen ? '' : ` data-book="poison" data-hand="${r.hand}" data-val="${esc(r.val)}"`;
   const chance = r.line && r.spell ? poisonChance(g, r.spell) : '';
   let sub: string;
-  if (pending) sub = badgeHTML(r.cast === 'casting' ? 'Incantation' : 'En attente', r.cast === 'casting' ? 'Incantation en cours.' : `En attente : ${waitingWhy(g)}.`);
-  else if (r.chosen) sub = badgeHTML('Choisi');
+  if (pending) sub = badgeHTML(r.cast === 'casting' ? tr('Incantation') : tr('En attente'), r.cast === 'casting' ? tr('Incantation en cours.') : tr`En attente : ${waitingWhy(g)}.`);
+  else if (r.chosen) sub = badgeHTML(tr('Choisi'));
   else sub = esc([r.rank, chance].filter(Boolean).join(' · '));
-  const tip = pending ? ` data-stip="${esc(r.cast === 'casting' ? 'Incantation en cours.' : `En attente : ${waitingWhy(g)}.`)}"` : '';
-  const state = pending ? (r.cast === 'casting' ? 'Incantation' : 'En attente') : r.chosen ? 'Choix actuel' : 'Choisir';
+  const tip = pending ? ` data-stip="${esc(r.cast === 'casting' ? tr('Incantation en cours.') : tr`En attente : ${waitingWhy(g)}.`)}"` : '';
+  const state = pending ? (r.cast === 'casting' ? tr('Incantation') : tr('En attente')) : r.chosen ? tr('Choix actuel') : tr('Choisir');
   return choiceCell(cellRect(i), {
     cls: `choice${r.chosen ? ' onbar' : ''}`, attrs: tip && !r.line ? tip : attrs, data, icon: r.spell, name: r.name, sub,
     label: `${state} ${r.name} (${HAND_FR[r.hand].toLowerCase()})`,
@@ -132,7 +133,7 @@ function poisonRowHTML(g: Game, r: PoisonRow, i: number): string {
 /** « 20 % de chances », from the poison spell's enchant. */
 function poisonChance(g: Game, spell: SpellDef): string {
   const e = poisonEnchantOf(g.content, spell);
-  return e ? `${e.chance} % de chances` : '';
+  return e ? tr`${e.chance} % de chances` : '';
 }
 
 /** A profession's or craft's cell: icon, name and rank, the skill bar with « 12 / 75 », the next rank in a third small line. */
@@ -155,10 +156,10 @@ function profCell(i: number, id: string, name: string, tag: string, skill: numbe
 function professionsHTML(g: Game): string {
   const mine = PROFESSIONS.filter((id) => g.player.professions[id]);
   if (!mine.length && !craftsOf(g).length) {
-    return `<div class="bcell empty" style="${atPx(cellRect(0))}"><span class="bname">Aucun métier : l’entraîneur des métiers, en ville.</span></div>`;
+    return `<div class="bcell empty" style="${atPx(cellRect(0))}"><span class="bname">${tr`Aucun métier : l’entraîneur des métiers, en ville.`}</span></div>`;
   }
   const nextText = (nk: number | null, k: number, req: (n: number) => number, cost: (n: number) => number): string =>
-    nk === null ? `${rankName(g.content, k)} : dernier rang` : `${rankName(g.content, nk)} : à ${req(nk)}, ${money(cost(nk))}`;
+    nk === null ? tr`${rankName(g.content, k)} : dernier rang` : tr`${rankName(g.content, nk)} : à ${req(nk)}, ${money(cost(nk))}`;
   let i = 0;
   const cells = mine.map((id) => {
     const have = g.player.professions[id]!;
@@ -167,7 +168,7 @@ function professionsHTML(g: Game): string {
     const name = profName(g.content, id);
     const pr = professionOf(g.content, id);
     return profCell(i++, id, name, rankName(g.content, k), have.skill, have.max, nextText(nk, k, (n) => pr.ranks[n].reqSkill, (n) => pr.ranks[n].cost),
-      `${name} (${pr.name}) : ${have.skill} sur ${have.max}. La route nourrit la compétence.`);
+      tr`${name} (${pr.name}) : ${have.skill} sur ${have.max}. La route nourrit la compétence.`);
   });
   for (const craft of craftsOf(g)) {
     const st = craftState(g, craft)!;
@@ -175,14 +176,14 @@ function professionsHTML(g: Game): string {
     const k = rankIndex(st.max);
     const name = craftName(craft);
     if (craft === 'smelting') {
-      cells.push(profCell(i++, 'smelting', name, 'avec le Minage', st.skill, st.max, '', `${name} (${def.name}) : la compétence du Minage, ${st.skill} sur ${st.max}. Elle monte à chaque fonte, à la ville.`));
+      cells.push(profCell(i++, 'smelting', name, tr('avec le Minage'), st.skill, st.max, '', tr`${name} (${def.name}) : la compétence du Minage, ${st.skill} sur ${st.max}. Elle monte à chaque fonte, à la ville.`));
       continue;
     }
     const spec = st.spec ? craftSpecName(g.content, craft, st.spec) : '';
     const nk = craftNextRank(g, craft);
     cells.push(profCell(i++, craft, name, spec ? `${rankName(g.content, k)} · ${spec}` : rankName(g.content, k), st.skill, st.max,
       nextText(nk, k, (n) => def.ranks[n].reqSkill, (n) => def.ranks[n].cost),
-      `${name} (${def.name}) : ${st.skill} sur ${st.max}. Les recettes se fabriquent à la ville (fenêtre Fabrication, T).`));
+      tr`${name} (${def.name}) : ${st.skill} sur ${st.max}. Les recettes se fabriquent à la ville (fenêtre Fabrication, T).`));
   }
   return cells.join('');
 }
@@ -193,8 +194,8 @@ function pager(page: number, count: number, area: Area): string {
   const arrow = (dir: 'prev' | 'next', off: boolean, label: string, pic: string): string =>
     `<button class="bpg ${dir}${off ? ' off' : ''}" data-book="${dir}" aria-label="${label}"${off ? ' disabled' : ''}>${artImg(art(pic))}</button>`;
   return (
-    `<div class="bpager" style="${at(area)}">${arrow('prev', page === 0, 'Page précédente', 'scrollUp')}` +
-    `<span class="bpage">Page ${page + 1} / ${count}</span>${arrow('next', page >= count - 1, 'Page suivante', 'scrollDown')}</div>`
+    `<div class="bpager" style="${at(area)}">${arrow('prev', page === 0, tr('Page précédente'), 'scrollUp')}` +
+    `<span class="bpage">${tr`Page ${page + 1} / ${count}`}</span>${arrow('next', page >= count - 1, tr('Page suivante'), 'scrollDown')}</div>`
   );
 }
 
@@ -246,7 +247,7 @@ export function spellbookFramed(app: App, f: Art): string {
       const t = classTabs(g.content, p.cls).find((x) => x.id === id)!;
       return `<button ${attrs} data-stip="${esc(t.name)}" aria-label="${esc(t.name)}"><img class="px" src="${spellIcon({ icon: t.icon })}" alt=""></button>`;
     }
-    const label = id === 'general' ? 'Général' : id === 'totems' ? totems!.label : id === 'poisons' ? poisons!.label : 'Métiers';
+    const label = id === 'general' ? tr('Général') : id === 'totems' ? totems!.label : id === 'poisons' ? poisons!.label : tr('Métiers');
     return `<button ${attrs}>${esc(label)}</button>`;
   };
   const head = `<div class="bhead" style="${at(A.tabs)}"><div class="ftabs" role="tablist">${tabs.map(tabBtn).join('')}</div></div>`;
@@ -257,28 +258,28 @@ export function spellbookFramed(app: App, f: Art): string {
   let buttons = '';
   if (tab === 'professions') {
     const n = professionSlots(p);
-    foot = `<b>Métiers</b> ${n} sur ${CONFIG.professions.max}`;
-    hint = 'Deux métiers principaux au plus. La compétence monte à chaque récolte sur la route ; les rangs s’achètent chez l’entraîneur des métiers, en ville.';
+    foot = `<b>${tr`Métiers`}</b> ${tr`${n} sur ${CONFIG.professions.max}`}`;
+    hint = tr('Deux métiers principaux au plus. La compétence monte à chaque récolte sur la route ; les rangs s’achètent chez l’entraîneur des métiers, en ville.');
   } else if (tab === 'totems' && totems) {
     const names = Object.values(wantedTotems(g)).map((l) => lineOf(g.content, p.cls, l).fr);
-    foot = `<b>${esc(totems.label)} :</b> ${esc(names.join(' · ') || 'aucun')}`;
-    hint = 'Posés au début de chaque combat, un par élément : tu paies leur mana à chaque combat. Un choix vaut pour le combat suivant.';
+    foot = `<b>${esc(totems.label)}${tr(' :')}</b> ${esc(names.join(' · ') || tr('aucun'))}`;
+    hint = tr('Posés au début de chaque combat, un par élément : tu paies leur mana à chaque combat. Un choix vaut pour le combat suivant.');
   } else if (tab === 'poisons' && poisons) {
     const picks = wantedPoisons(g);
-    const names = poisonHands(g).map((h) => (picks[h] ? lineOf(g.content, p.cls, picks[h]!).fr : 'aucun'));
-    foot = `<b>${esc(poisons.label)} :</b> ${esc(names.join(' · ') || 'aucune arme')}`;
-    hint = 'Une arme, un poison : Choisir lance l’incantation pour de bon (tu t’arrêtes le temps qu’elle dure), puis le poison reste sur l’arme jusqu’au changement. Pendant un combat, elle attend la fin.';
+    const names = poisonHands(g).map((h) => (picks[h] ? lineOf(g.content, p.cls, picks[h]!).fr : tr('aucun')));
+    foot = `<b>${esc(poisons.label)}${tr(' :')}</b> ${esc(names.join(' · ') || tr('aucune arme'))}`;
+    hint = tr('Une arme, un poison : Choisir lance l’incantation pour de bon (tu t’arrêtes le temps qu’elle dure), puis le poison reste sur l’arme jusqu’au changement. Pendant un combat, elle attend la fin.');
   } else {
     const what = bookFoot(!!app.ui.pick && 'line' in app.ui.pick, shown.length);
-    if (what === 'pick') foot = 'Clique un emplacement de la barre (clic droit : annuler).';
-    else if (what === 'empty') foot = 'Barre vide : glisse un sort sur la barre.';
+    if (what === 'pick') foot = tr('Clique un emplacement de la barre (clic droit : annuler).');
+    else if (what === 'empty') foot = tr('Barre vide : glisse un sort sur la barre.');
     else if (postureFoot) {
       const now = activePosture(g);
       const wants = wantedPosture(g);
-      const next = wants !== now && g.zone.cast ? ` → ${esc(wants ? lineOf(g.content, p.cls, wants).fr : 'aucune')}` : '';
-      foot = `<b>${esc(def!.label)} :</b> ${esc(now ? lineOf(g.content, p.cls, now).fr : 'aucune')}${next}`;
-      hint = 'Choisir lance le sort pour de bon : tu t’arrêtes le temps de l’incantation et tu paies son coût. Pendant un combat, elle attend la fin.';
-    } else foot = 'Glisse un sort sur la barre : l’ordre de la barre est la priorité.';
+      const next = wants !== now && g.zone.cast ? ` → ${esc(wants ? lineOf(g.content, p.cls, wants).fr : tr('aucune'))}` : '';
+      foot = `<b>${esc(def!.label)}${tr(' :')}</b> ${esc(now ? lineOf(g.content, p.cls, now).fr : tr('aucune'))}${next}`;
+      hint = tr('Choisir lance le sort pour de bon : tu t’arrêtes le temps de l’incantation et tu paies son coût. Pendant un combat, elle attend la fin.');
+    } else foot = tr('Glisse un sort sur la barre : l’ordre de la barre est la priorité.');
     if (postureFoot) buttons = postureButtons(g);
   }
   const [fx, fy, fw, fh] = FOOT_RECT;
@@ -289,7 +290,7 @@ export function spellbookFramed(app: App, f: Art): string {
   return (
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
-    frameTitle(A.title, 'Livre de sorts') +
+    frameTitle(A.title, tr('Livre de sorts')) +
     frameClose('wSpell', A.close) +
     head +
     rowsHTML +

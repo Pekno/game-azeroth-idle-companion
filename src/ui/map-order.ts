@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { ZoneDef } from '../content/types.ts';
 import type { MapMark } from '../render/zone-marks.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -54,12 +55,12 @@ function askOf(app: App, zd: ZoneDef, m: OrderMark): MapOrderAsk | null {
 
 /** What a click does, in the tooltip's words. */
 const DOES: Partial<Record<OrderMark['kind'], string>> = {
-  giver: 'Clic : y aller et prendre',
-  ender: 'Clic : y aller et rendre',
-  objective: 'Clic : remplir cet objectif',
-  met: 'Clic : chasser ici',
-  inn: 'Clic : y aller',
-  emissary: 'Clic : y aller, sa page s’ouvre tant que tu y es',
+  giver: tr('Clic : y aller et prendre'),
+  ender: tr('Clic : y aller et rendre'),
+  objective: tr('Clic : remplir cet objectif'),
+  met: tr('Clic : chasser ici'),
+  inn: tr('Clic : y aller'),
+  emissary: tr('Clic : y aller, sa page s’ouvre tant que tu y es'),
 };
 
 /**
@@ -75,18 +76,18 @@ export function orderAction(app: App, zd: ZoneDef, mark: OrderMark): { ask: MapO
     const far = askOf(app, zd, mark);
     if (!far) return { ask: null, lines: [] };
     const held = g.player.mapOrder;
-    if (held && sameOrder(held, far)) return { ask: far, lines: ['Clic : annuler l’ordre'] };
+    if (held && sameOrder(held, far)) return { ask: far, lines: [tr('Clic : annuler l’ordre')] };
     const no = orderBlock(g, far);
     if (no) return { ask: far, lines: [no] };
-    const then = mark.kind === 'giver' ? 'prendre' : mark.kind === 'ender' ? 'rendre' : 'remplir';
-    return { ask: far, lines: [tripLine(g, zd), `Clic : y aller, puis ${then}`] };
+    const then = mark.kind === 'giver' ? tr('prendre') : mark.kind === 'ender' ? tr('rendre') : tr('remplir');
+    return { ask: far, lines: [tripLine(g, zd), tr`Clic : y aller, puis ${then}`] };
   }
   const ask = askOf(app, zd, mark);
   if (!ask) return { ask: null, lines: [] };
   const pending = g.player.mapOrder;
-  if (pending && sameOrder(pending, ask)) return { ask, lines: ['Clic : annuler l’ordre'] };
+  if (pending && sameOrder(pending, ask)) return { ask, lines: [tr('Clic : annuler l’ordre')] };
   const why = orderBlock(g, ask);
   if (why) return { ask, lines: [why] };
-  if (mark.kind === 'flight') return { ask, lines: [mark.known ? 'Clic : y aller' : 'Clic : y aller (il sera appris)'] };
-  return { ask, lines: [DOES[mark.kind] ?? 'Clic : y aller'] };
+  if (mark.kind === 'flight') return { ask, lines: [mark.known ? tr('Clic : y aller') : tr('Clic : y aller (il sera appris)')] };
+  return { ask, lines: [DOES[mark.kind] ?? tr('Clic : y aller')] };
 }

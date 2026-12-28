@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art, artTinted, type Art } from '../assets/index.ts';
 import { frameClose, frameTitle, ringImg, scrollPart, syncBars, wellButton } from './frame.ts';
 import { at, cbx, CON_COLOR, esc, frameImg } from './kit.ts';
@@ -28,12 +29,12 @@ const lockOf = (app: App, id: TipId): string => LESSONS[id].locked?.(app) ?? '';
 export function pageHTML(app: App, id: TipId): string {
   const l = LESSONS[id];
   const lock = lockOf(app, id);
-  const state = lock ? `Pas encore ouverte à ton héros : ${lock.charAt(0).toLowerCase()}${lock.slice(1)}.` : app.tips.seen.has(id) ? 'Déjà vue. « Rejouer » la montre à nouveau.' : 'Pas encore vue : elle se jouera à son moment, ou tout de suite avec « Rejouer ».';
+  const state = lock ? tr`Pas encore ouverte à ton héros : ${lock.charAt(0).toLowerCase()}${lock.slice(1)}.` : app.tips.seen.has(id) ? tr('Déjà vue. « Rejouer » la montre à nouveau.') : tr('Pas encore vue : elle se jouera à son moment, ou tout de suite avec « Rejouer ».');
   return (
     `<div class="qt">${esc(l.title)}</div>` +
     l.about.split('\n').map((p) => `<p>${esc(p)}</p>`).join('') +
     `<p class="hst">${esc(state)}</p>` +
-    `<div class="rline dr tipsw" id="tipsOn" role="checkbox" aria-checked="${!app.tips.off}" title="Décoché : plus aucune leçon ne se joue seule, et tout l’écran est là dès le début (les boutons et les onglets ne viennent plus un à un).">${cbx(!app.tips.off)}<span>Jouer les leçons à leur moment</span></div>`
+    `<div class="rline dr tipsw" id="tipsOn" role="checkbox" aria-checked="${!app.tips.off}" title="${tr`Décoché : plus aucune leçon ne se joue seule, et tout l’écran est là dès le début (les boutons et les onglets ne viennent plus un à un).`}">${cbx(!app.tips.off)}<span>${tr`Jouer les leçons à leur moment`}</span></div>`
   );
 }
 
@@ -60,16 +61,16 @@ export function helpFramed(app: App, f: Art): string {
   return (
     ringImg(art('questReward').url, A.portrait) +
     frameImg(f) +
-    frameTitle(A.title, 'Aide') +
+    frameTitle(A.title, tr('Aide')) +
     frameClose('wHelp', A.close) +
     `<img class="qtabi" src="${tab.url}" alt="" style="${at([A.tab[0], A.tab[1], tab.width, tab.height])}">` +
-    `<div class="htab" style="${at(A.tab)}">Leçons</div>` +
-    `<div class="qcount" style="${at(A.count)}">Leçon ${sel + 1}/${TIP_IDS.length}</div>` +
+    `<div class="htab" style="${at(A.tab)}">${tr`Leçons`}</div>` +
+    `<div class="qcount" style="${at(A.count)}">${tr`Leçon ${sel + 1}/${TIP_IDS.length}`}</div>` +
     scrollPart('hlist', A.list, A.listBar, listHTML(app, sel)) +
     scrollPart('hdet', A.detail, A.detailBar, pageHTML(app, id)) +
-    wellButton(A.button1, 'Rejouer', 'data-hplay', lockOf(app, id), 'Joue cette leçon maintenant, sur les vrais boutons.') +
-    wellButton(A.button2, 'Tout revoir', 'data-tipreset', '', 'Oublie les leçons vues : chacune se rejoue à son moment.') +
-    wellButton(A.button3, 'Fermer', 'data-close="wHelp"')
+    wellButton(A.button1, tr('Rejouer'), 'data-hplay', lockOf(app, id), tr('Joue cette leçon maintenant, sur les vrais boutons.')) +
+    wellButton(A.button2, tr('Tout revoir'), 'data-tipreset', '', tr('Oublie les leçons vues : chacune se rejoue à son moment.')) +
+    wellButton(A.button3, tr('Fermer'), 'data-close="wHelp"')
   );
 }
 

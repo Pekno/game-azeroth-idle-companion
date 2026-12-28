@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Content, NodeDef, ProfessionDef, ProfessionId } from '../content/types.ts';
 import { PROFESSIONS } from '../content/types.ts';
 import { checkAch } from './achievements.ts';
@@ -132,7 +133,7 @@ export function gatherSkillUp(g: Game, prof: ProfessionId, req: number): boolean
   const chance = skillUpChance(prof, mine.skill, req);
   if (chance <= 0 || g.rng.gather.int(1000) >= chance) return false;
   mine.skill++;
-  g.say(`Ta compétence en ${profName(g.content, prof)} augmente (${mine.skill}).`, 'dim');
+  g.say(tr`Ta compétence en ${profName(g.content, prof)} augmente (${mine.skill}).`, 'dim');
   checkAch(g, 'profession');
   g.touch('hud', 'save');
   return true;
@@ -142,8 +143,8 @@ export function gatherSkillUp(g: Game, prof: ProfessionId, req: number): boolean
 
 /** Why a profession's trainer can't be reached now (null: the hero is at the Town in the zone). */
 export function townBlock(g: Game): string | null {
-  if (g.mode !== 'zone' || g.queue) return 'Tu ne peux pas apprendre un métier en groupe.';
-  if (!g.zone.shop) return 'L’entraîneur des métiers est en ville : passe la nuit à l’auberge.';
+  if (g.mode !== 'zone' || g.queue) return tr('Tu ne peux pas apprendre un métier en groupe.');
+  if (!g.zone.shop) return tr('L’entraîneur des métiers est en ville : passe la nuit à l’auberge.');
   return null;
 }
 
@@ -162,14 +163,14 @@ export const learnBlock = (g: Game, prof: ProfessionId): string | null => townBl
 export function learnNeed(g: Game, prof: ProfessionId): string | null {
   const p = g.player;
   const have = p.professions[prof];
-  if (!have && professionSlots(p) >= P.max) return 'Tu connais déjà deux métiers.';
+  if (!have && professionSlots(p) >= P.max) return tr('Tu connais déjà deux métiers.');
   const k = nextRank(g, prof);
-  if (k === null) return 'Tu es déjà Artisan.';
+  if (k === null) return tr('Tu es déjà Artisan.');
   const rank = professionOf(g.content, prof).ranks[k];
   const name = profName(g.content, prof);
-  if ((have?.skill ?? 0) < rank.reqSkill) return `Il te faut ${rank.reqSkill} en ${name} pour le rang suivant.`;
-  if (p.level < rank.level) return `Dès le niveau ${rank.level}.`;
-  if (p.gold < rank.cost) return `Il te faut ${money(rank.cost)}.`;
+  if ((have?.skill ?? 0) < rank.reqSkill) return tr`Il te faut ${rank.reqSkill} en ${name} pour le rang suivant.`;
+  if (p.level < rank.level) return tr`Dès le niveau ${rank.level}.`;
+  if (p.gold < rank.cost) return tr`Il te faut ${money(rank.cost)}.`;
   return null;
 }
 
@@ -187,7 +188,7 @@ export function learn(g: Game, prof: ProfessionId): boolean {
   if (have) have.max = P.ranks[k].max;
   else p.professions[prof] = { skill: 1, max: P.ranks[k].max };
   const name = profName(g.content, prof);
-  g.say(k === 0 ? `Tu apprends ${name} (${rankName(g.content, k)}).` : `Te voilà ${rankName(g.content, k)} en ${name}.`, 'gold');
+  g.say(k === 0 ? tr`Tu apprends ${name} (${rankName(g.content, k)}).` : tr`Te voilà ${rankName(g.content, k)} en ${name}.`, 'gold');
   g.touch('save', 'hud', 'inventory', 'shop');
   return true;
 }
@@ -203,7 +204,7 @@ export function unlearn(g: Game, prof: ProfessionId): boolean {
   delete g.player.professions[prof];
   // Smelting is Mining's: its recipes go with it.
   if (prof === 'mining') forgetCraftData(g, 'smelting');
-  g.say(`Tu oublies ${profName(g.content, prof)}.`, 'gold');
+  g.say(tr`Tu oublies ${profName(g.content, prof)}.`, 'gold');
   g.touch('save', 'hud', 'shop');
   return true;
 }

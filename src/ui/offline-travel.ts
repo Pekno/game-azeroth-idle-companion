@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import type { OfflineReport } from '../sim/offline.ts';
 import { money, durationText } from '../sim/text.ts';
 
@@ -13,19 +14,19 @@ export function travelLines(t: TravelMade | null | undefined): string[] {
   if (!t || (t.n <= 0 && !t.learned.length && !t.fights)) return [];
   const out: string[] = [];
   if (t.n > 0) {
-    const parts = [`${t.n} changement${t.n > 1 ? 's' : ''} de zone`];
-    if (t.flights) parts.push(`${t.flights} vol${t.flights > 1 ? 's' : ''}`);
-    if (t.boats) parts.push(`${t.boats} traversée${t.boats > 1 ? 's' : ''}`);
-    parts.push(`${durationText(t.ms)} de route`);
-    out.push(`Voyages : ${parts.join(' · ')}`);
-    out.push(t.fare > 0 ? `Tarifs payés aux maîtres de vol : ${money(t.fare)}${t.broke ? ` · ${t.broke} voyage${t.broke > 1 ? 's' : ''} fait${t.broke > 1 ? 's' : ''} à pied faute d’or` : ''}` : t.broke ? `${t.broke} voyage${t.broke > 1 ? 's' : ''} fait${t.broke > 1 ? 's' : ''} à pied faute d’or` : 'Aucun tarif à payer.');
+    const parts = [tr`${t.n} changement${pl(t.n)} de zone`];
+    if (t.flights) parts.push(tr`${t.flights} vol${pl(t.flights)}`);
+    if (t.boats) parts.push(tr`${t.boats} traversée${pl(t.boats)}`);
+    parts.push(tr`${durationText(t.ms)} de route`);
+    out.push(tr`Voyages : ${parts.join(' · ')}`);
+    out.push(t.fare > 0 ? tr`Tarifs payés aux maîtres de vol : ${money(t.fare)}${t.broke ? tr` · ${t.broke} voyage${pl(t.broke)} fait${pl(t.broke)} à pied faute d’or` : ''}` : t.broke ? tr`${t.broke} voyage${pl(t.broke)} fait${pl(t.broke)} à pied faute d’or` : tr('Aucun tarif à payer.'));
   }
   if (t.fights > 0) {
-    const parts = [`${t.fights} combat${t.fights > 1 ? 's' : ''}`];
-    if (t.fightDeaths) parts.push(`${t.fightDeaths} mort${t.fightDeaths > 1 ? 's' : ''}`);
-    if (t.gaveUp) parts.push(`${t.gaveUp} voyage${t.gaveUp > 1 ? 's' : ''} abandonné${t.gaveUp > 1 ? 's' : ''}`);
-    out.push(`Sur la route : ${parts.join(' · ')}`);
+    const parts = [tr`${t.fights} combat${pl(t.fights)}`];
+    if (t.fightDeaths) parts.push(tr`${t.fightDeaths} mort${pl(t.fightDeaths)}`);
+    if (t.gaveUp) parts.push(tr`${t.gaveUp} voyage${pl(t.gaveUp)} abandonné${pl(t.gaveUp)}`);
+    out.push(tr`Sur la route : ${parts.join(' · ')}`);
   }
-  if (t.learned.length) out.push(`Nouveaux trajets aériens : ${t.learned.join(', ')}`);
+  if (t.learned.length) out.push(tr`Nouveaux trajets aériens : ${t.learned.join(', ')}`);
   return out;
 }

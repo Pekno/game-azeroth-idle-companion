@@ -3,6 +3,7 @@
  * where the list opens and how it scrolls. The DOM side is `ui/dropdown.ts`.
  */
 
+import { tr } from '../i18n/index.ts';
 export interface DdOption { value: string; label: string; disabled?: boolean }
 
 export interface DdSpec {
@@ -37,7 +38,7 @@ export function dropdownHTML(spec: DdSpec): string {
   const data = Object.entries(spec.data ?? {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
   return `<button type="button" class="sel dd${spec.cls ?? ''}" id="${esc(spec.id)}" data-dd="${esc(spec.id)}" data-value="${esc(picked?.value ?? '')}" `
     + `data-opts="${esc(JSON.stringify(spec.options))}" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(spec.ariaLabel)}" `
-    + `title="${esc(spec.title ?? label)}"${data}><span class="ddv">${esc(label)}</span></button>`;
+    + `${tr`title="${esc(spec.title ?? label)}"${data}>`}<span class="ddv">${esc(label)}</span></button>`;
 }
 
 /** The options a box carries in its `data-opts`; anything unreadable is no options. */

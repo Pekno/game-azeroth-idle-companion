@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { CONFIG, type TagRule } from './config.ts';
 import { fnv1a } from './rng.ts';
 import type { Game } from './game.ts';
@@ -225,7 +226,7 @@ export function gainInsight(g: Game, m: GuildMember, pts: number, kind: MasteryK
     const after = Math.min(100, before + pts);
     m.insightPvp = after;
     if (after >= 100 && before < 100) {
-      g.say(`[Guilde] Tu connais maintenant la maîtrise JcJ de ${m.name} : ${Math.floor(m.pvpMastery ?? pvpMasteryOf(m.name))}.`, 'guild', 'guild');
+      g.say(tr`[Guilde] Tu connais maintenant la maîtrise JcJ de ${m.name} : ${Math.floor(m.pvpMastery ?? pvpMasteryOf(m.name))}.`, 'guild', 'guild');
       g.touch('guild', 'save', 'party');
     } else if (Math.floor(after) !== Math.floor(before)) g.touch('guild', 'save');
     return;
@@ -236,7 +237,7 @@ export function gainInsight(g: Game, m: GuildMember, pts: number, kind: MasteryK
   m.insight = after;
   if (after >= 100) {
     delete m.audit;
-    g.say(`[Guilde] Tu connais maintenant la maîtrise JcE de ${m.name} : ${Math.floor(m.mastery ?? masteryOf(m.name, m.traits))}.`, 'guild', 'guild');
+    g.say(tr`[Guilde] Tu connais maintenant la maîtrise JcE de ${m.name} : ${Math.floor(m.mastery ?? masteryOf(m.name, m.traits))}.`, 'guild', 'guild');
     g.touch('guild', 'save', 'party');
   } else if (Math.floor(after) !== Math.floor(before)) g.touch('guild', 'save');
 }
@@ -272,7 +273,7 @@ export function learnFromBoss(g: Game, seats: readonly Mate[], kind: 'dungeon' |
       const after = Math.min(100, round2(before + bossGain(before, kind, opts) * teach));
       if (after === before) continue;
       p.mastery = after;
-      if (Math.floor(after) !== Math.floor(before)) g.say(`Ta maîtrise JcE passe à ${Math.floor(after)}.`, 'gold');
+      if (Math.floor(after) !== Math.floor(before)) g.say(tr`Ta maîtrise JcE passe à ${Math.floor(after)}.`, 'gold');
       g.touch('save');
       continue;
     }
@@ -316,7 +317,7 @@ export function learnFromPvp(g: Game, seats: readonly Mate[], opts: { wipe?: boo
       const after = Math.min(100, before + gain(before) * teach);
       if (after === before) continue;
       p.pvpMastery = after;
-      if (Math.floor(after) !== Math.floor(before)) g.say(`Ta maîtrise JcJ passe à ${Math.floor(after)}.`, 'gold');
+      if (Math.floor(after) !== Math.floor(before)) g.say(tr`Ta maîtrise JcJ passe à ${Math.floor(after)}.`, 'gold');
       g.touch('save');
       continue;
     }

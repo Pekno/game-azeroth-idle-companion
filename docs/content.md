@@ -18,6 +18,7 @@ This layer's detail is a folder of topic pages (docs/content/); read the page of
 - `docs/content/importer.md`: the CMaNGOS importer: reading the dump, building, dungeons and raids, gathering, class locks.
 - `docs/content/importer-spells.md`: spells, creatures' combat sheets and level tables, class-dedicated data, wands, casts and areas, stacking.
 - `docs/content/importer-items-and-world.md`: suffixes and effect lines, durability, item sets, the world map, flyers, people, client tables and achievements, the fixture, the report and the config.
+- `docs/content/languages.md`: the two languages (issue #23): the French text and its English table, Classic's names in French and where they come from, a change of language.
 - `docs/content/characters.md`: the game's pictures, the character renderer, poses and the sprite workshop.
 - `docs/content/baked-sheets.md`: baked sheets, the Town's pieces, the instances' scenes, the vegetation and the glue scenes.
 - `docs/content/client-pictures.md`: how `client.json` is built, the interface textures and the main menu bar, quest log, controls, glue art and backdrops.

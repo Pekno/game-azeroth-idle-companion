@@ -29,6 +29,8 @@
     "bake:models": "node tools/bake-models/index.ts",
     "bake:characters": "node tools/bake-models/characters.ts",
     "bake:export": "node tools/bake-models/export.ts",
+    "names": "node tools/names/index.ts",
+    "i18n": "node tools/i18n/index.ts",
     "import:cmangos": "node tools/import-cmangos/index.ts",
     "dungeon-routes": "node tools/dungeon-routes/status.ts",
     "dungeon-sim": "node tools/dungeon-routes/sim.ts",

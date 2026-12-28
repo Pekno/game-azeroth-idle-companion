@@ -26,7 +26,7 @@ async function toTown(page: Page, marks: number): Promise<void> {
   }, [AB_MARK, marks] as const);
   await setSpeed(page, 8);
   // Only the capitals have a PvP quartermaster (issue #502): the Alliance's is Stormwind's.
-  await hearthTo(page, 'Stormwind City');
+  await hearthTo(page, 'Hurlevent');
   await expect(page.locator('#wTown')).toBeVisible({ timeout: 120_000 });
   await setSpeed(page, 1);
 }

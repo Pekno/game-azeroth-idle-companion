@@ -14,7 +14,7 @@ import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixtur
 test.use({ deviceScaleFactor: 2 });
 
 type Kind = 'ship' | 'zeppelin';
-const DOCK = { ship: 'Auberdine', zeppelin: 'Undercity' } as const;
+const DOCK = { ship: 'Auberdine', zeppelin: 'Fossoyeuse' } as const;
 /** The dock the group waits at: a zeppelin's has its tower (transports.json `tower:<dock>`), a ship's dock none. */
 const FROM = { ship: 'Test dock', zeppelin: 'Orgrimmar' } as const;
 /** When, into the wait, the group stands waiting: past the walk out along the ship's pier (render/dock-pier.ts, 11.9 s), past the zeppelin tower's walk, door, climb and upper doorway (render/dock-tower.ts, 15.1 s). */

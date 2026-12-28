@@ -94,7 +94,7 @@ describe("the night's errands", () => {
     startInn(g, 'end');
     const t = townById(CONTENT, g.zone.town!)!;
     expect(townPages(g, t)).toContain('guild');
-    expect(t.name).toBe('Stormwind City');
+    expect(t.name).toBe('Hurlevent');
   });
 
   it('open nothing at another zone\'s town when the night has no route there', () => {

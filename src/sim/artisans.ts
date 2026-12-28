@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Content, CraftId, CraftSkillId, RecipeDef } from '../content/types.ts';
 import { CRAFTS } from '../content/types.ts';
 import { CONFIG } from './config.ts';
@@ -153,15 +154,15 @@ const missingReagents = (g: Game, r: RecipeDef): string =>
 export function orderBlock(g: Game, name: string, recipeId: string, slot?: SlotKey | null, replace = false): string | null {
   const m = g.member(name);
   const r = recipeById(g.content, recipeId);
-  if (!m) return 'Ce membre n’est pas dans ta guilde.';
-  if (!r) return 'Cette recette n’existe pas.';
-  if (!r.product && !r.enchant) return 'Cette recette ne fabrique pas encore d’objet.';
-  if (!memberKnows(g, m, r)) return `${m.name} ne connaît pas cette recette.`;
+  if (!m) return tr('Ce membre n’est pas dans ta guilde.');
+  if (!r) return tr('Cette recette n’existe pas.');
+  if (!r.product && !r.enchant) return tr('Cette recette ne fabrique pas encore d’objet.');
+  if (!memberKnows(g, m, r)) return tr`${m.name} ne connaît pas cette recette.`;
   const orders = g.player.craftOrders;
-  if (orders.some((o) => o.member === name && (o.state === 'cast' || o.state === 'ready'))) return `${m.name} a déjà une commande en cours.`;
-  if (orders.filter((o) => o.state !== 'done').length >= A.orders.max) return `Tu as trop de commandes (${A.orders.max}).`;
+  if (orders.some((o) => o.member === name && (o.state === 'cast' || o.state === 'ready'))) return tr`${m.name} a déjà une commande en cours.`;
+  if (orders.filter((o) => o.state !== 'done').length >= A.orders.max) return tr`Tu as trop de commandes (${A.orders.max}).`;
   const lack = missingReagents(g, r);
-  if (lack) return `Il te manque : ${lack}.`;
+  if (lack) return tr`Il te manque : ${lack}.`;
   if (r.enchant) return enchantBlock(g, r, slot ?? null, replace);
   return null;
 }
@@ -178,7 +179,7 @@ export function placeOrder(g: Game, name: string, recipeId: string, slot?: SlotK
   for (const x of r.reagents) removeItems(p, x.item, x.count);
   if (p.craftOrders.length >= A.orders.max) p.craftOrders.splice(p.craftOrders.findIndex((o) => o.state === 'done'), 1);
   p.craftOrders.push({ seq: ++p.orderSeq, member: name, recipe: r.id, reagents: r.reagents.map((x) => ({ item: x.item, count: x.count })), t: 0, state: 'cast', ...(r.enchant && slot ? { slot } : {}), ...(r.enchant && replace ? { replace: true } : {}) });
-  g.say(`Commande passée à ${name} : ${r.name}.`, 'gold');
+  g.say(tr`Commande passée à ${name} : ${r.name}.`, 'gold');
   g.touch('save', 'inventory', 'shop', 'guild');
   return true;
 }
@@ -196,7 +197,7 @@ function finishOrder(g: Game, o: CraftOrder, m: GuildMember, r: RecipeDef): void
   }
   if (r.cooldownMs) (m.craftCds ??= {})[r.id] = r.cooldownMs;
   o.state = 'ready';
-  g.say(`[Guilde] ${m.name} : ta commande est prête (${r.name}), je te la donne en ville.`, 'guild', 'guild');
+  g.say(tr`[Guilde] ${m.name} : ta commande est prête (${r.name}), je te la donne en ville.`, 'guild', 'guild');
   g.touch('save', 'inventory', 'guild', 'shop');
   // Already in the Town: hand it over now rather than at the next visit.
   if (g.zone.phase === 'inn') deliverOrders(g);
@@ -225,20 +226,20 @@ export function ordersStep(g: Game, dt: number): void {
 /** An order as the window says it: the state's word and, as text, why it waits or what it is. */
 export function orderStatus(g: Game, o: CraftOrder): { state: 'En cours' | 'Prête' | 'Livrée' | 'Annulée'; note: string } {
   if (o.state === 'done') return { state: 'Livrée', note: '' };
-  if (o.state === 'back') return { state: 'Annulée', note: 'réactifs rendus en ville' };
+  if (o.state === 'back') return { state: 'Annulée', note: tr('réactifs rendus en ville') };
   if (o.state === 'ready') {
     const r = recipeById(g.content, o.recipe);
     const n = o.n ?? r?.product?.count ?? 1;
     const blocked = !!r?.product && !r.enchant && (atUniqueLimit(g, r.product.item, n) || !stacksFit(g, [{ item: r.product.item, count: n }]));
-    return { state: 'Prête', note: blocked ? 'ton sac est plein' : '' };
+    return { state: 'Prête', note: blocked ? tr('ton sac est plein') : '' };
   }
   const m = g.member(o.member);
-  if (!m) return { state: 'En cours', note: `${o.member} n’est plus dans la guilde` };
-  if (!m.online) return { state: 'En cours', note: `${m.name} est hors ligne` };
-  if (m.busy) return { state: 'En cours', note: `${m.name} est en donjon` };
-  if (m.train) return { state: 'En cours', note: `${m.name} est à l’entraînement` };
+  if (!m) return { state: 'En cours', note: tr`${o.member} n’est plus dans la guilde` };
+  if (!m.online) return { state: 'En cours', note: tr`${m.name} est hors ligne` };
+  if (m.busy) return { state: 'En cours', note: tr`${m.name} est en donjon` };
+  if (m.train) return { state: 'En cours', note: tr`${m.name} est à l’entraînement` };
   const cd = m.craftCds?.[o.recipe] ?? 0;
-  if (cd > 0) return { state: 'En cours', note: `recharge : encore ${cdText(cd)}` };
+  if (cd > 0) return { state: 'En cours', note: tr`recharge : encore ${cdText(cd)}` };
   return { state: 'En cours', note: '' };
 }
 
@@ -273,7 +274,7 @@ export function cancelOrder(g: Game, seq: number): boolean {
   const o = orders.find((x) => x.seq === seq);
   if (!o) return false;
   if (o.state === 'ready') {
-    g.say('Elle est déjà fabriquée : elle t’attend en ville.', 'red');
+    g.say(tr('Elle est déjà fabriquée : elle t’attend en ville.'), 'red');
     return false;
   }
   if (o.state === 'done') orders.splice(orders.indexOf(o), 1);
@@ -281,11 +282,11 @@ export function cancelOrder(g: Game, seq: number): boolean {
     if (stacksFit(g, o.reagents)) {
       giveBack(g, o);
       orders.splice(orders.indexOf(o), 1);
-      g.say(`Commande annulée : tes réactifs te sont rendus (${recipeById(g.content, o.recipe)?.name ?? o.recipe}).`, 'dim');
+      g.say(tr`Commande annulée : tes réactifs te sont rendus (${recipeById(g.content, o.recipe)?.name ?? o.recipe}).`, 'dim');
     } else {
       o.state = 'back';
       o.why = 'cancel';
-      g.say('Commande annulée : tes réactifs te seront rendus en ville.', 'dim');
+      g.say(tr('Commande annulée : tes réactifs te seront rendus en ville.'), 'dim');
     }
   } else return false;
   g.touch('save', 'shop', 'guild');
@@ -300,7 +301,7 @@ export function ordersOfGone(g: Game, name: string): void {
     o.state = 'back';
     o.why = 'gone';
     n++;
-    g.say(`La commande passée à ${name} est annulée : tes réactifs te seront rendus en ville.`, 'red');
+    g.say(tr`La commande passée à ${name} est annulée : tes réactifs te seront rendus en ville.`, 'red');
   }
   if (n) g.touch('save', 'inventory', 'shop', 'guild');
 }
@@ -321,7 +322,7 @@ export function deliverOrders(g: Game): void {
         if (why) {
           o.state = 'back';
           o.why = 'failed';
-          g.say(`${o.member} n’a pas pu enchanter (${r.name}) : ${why} Tes réactifs te seront rendus.`, 'red');
+          g.say(tr`${o.member} n’a pas pu enchanter (${r.name}) : ${why} Tes réactifs te seront rendus.`, 'red');
         } else {
           const def = enchantOfRecipe(g.content, r)!;
           const it = putEnchant(g, o.slot!, def);
@@ -338,7 +339,7 @@ export function deliverOrders(g: Game): void {
         if (n > 1) it.count = n;
         g.say(msg`${o.member} te remet ${it}${n > 1 ? ` ×${n}` : ''} (${r.name}).`, 'gold', 'loot');
         addBag(g, it, true);
-        addLoot(g, it, ME, 'Commande');
+        addLoot(g, it, ME, tr('Commande'));
         o.state = 'done';
         changed = true;
       }
@@ -350,7 +351,7 @@ export function deliverOrders(g: Game): void {
     if (o.state === 'back') {
       if (!stacksFit(g, o.reagents)) continue;
       giveBack(g, o);
-      g.say(`Tes réactifs te sont rendus : ${o.reagents.map((x) => `${x.count} × ${itemName(g, x.item)}`).join(', ')}.`, 'gold', 'loot');
+      g.say(tr`Tes réactifs te sont rendus : ${o.reagents.map((x) => `${x.count} × ${itemName(g, x.item)}`).join(', ')}.`, 'gold', 'loot');
       p.craftOrders.splice(p.craftOrders.indexOf(o), 1);
       changed = true;
     }
@@ -383,17 +384,17 @@ export const learnersOf = (g: Game, r: RecipeDef, itemId?: string): GuildMember[
 /** Why the recipe item of a bag cell can't be handed to a member now (null: it can). */
 export function giveRecipeBlock(g: Game, bagIndex: number, name: string): string | null {
   const it = g.player.bag[bagIndex];
-  if (!it) return 'Il n’y a rien là.';
+  if (!it) return tr('Il n’y a rien là.');
   const r = recipeOfItem(g.content, it.id);
-  if (!r) return 'Cet objet n’enseigne rien.';
+  if (!r) return tr('Cet objet n’enseigne rien.');
   const m = g.member(name);
-  if (!m) return 'Ce membre n’est pas dans ta guilde.';
-  if (craftSkillOf(m, r.craft) <= 0 || !craftEnabled(r.craft)) return `${m.name} n’a pas ${craftName(r.craft)}.`;
-  if (memberKnows(g, m, r)) return `${m.name} connaît déjà cette recette.`;
-  if (craftSkillOf(m, r.craft) < r.skill) return `${m.name} n’a pas ${r.skill} en ${craftName(r.craft)}.`;
-  if (!canLearn(g, m, r)) return `${m.name} n’a pas la spécialisation qu’il faut.`;
+  if (!m) return tr('Ce membre n’est pas dans ta guilde.');
+  if (craftSkillOf(m, r.craft) <= 0 || !craftEnabled(r.craft)) return tr`${m.name} n’a pas ${craftName(r.craft)}.`;
+  if (memberKnows(g, m, r)) return tr`${m.name} connaît déjà cette recette.`;
+  if (craftSkillOf(m, r.craft) < r.skill) return tr`${m.name} n’a pas ${r.skill} en ${craftName(r.craft)}.`;
+  if (!canLearn(g, m, r)) return tr`${m.name} n’a pas la spécialisation qu’il faut.`;
   const need = g.content.items[it.id!]?.req ?? 0;
-  if (m.level < need) return `${m.name} n’a pas le niveau ${need}.`;
+  if (m.level < need) return tr`${m.name} n’a pas le niveau ${need}.`;
   return null;
 }
 
@@ -427,11 +428,11 @@ export function orderWant(g: Game, recipeId: string, on: boolean): boolean {
   } else {
     if (at >= 0) return false;
     if (!r || !(r.product || r.enchant) || !g.members.some((m) => memberKnows(g, m, r))) {
-      g.say('Aucun membre de ta guilde ne connaît cette recette.', 'red');
+      g.say(tr('Aucun membre de ta guilde ne connaît cette recette.'), 'red');
       return false;
     }
     if (p.orderWants.length >= A.orders.wants) {
-      g.say(`Tu suis déjà ${A.orders.wants} recettes.`, 'red');
+      g.say(tr`Tu suis déjà ${A.orders.wants} recettes.`, 'red');
       return false;
     }
     p.orderWants.push(recipeId);

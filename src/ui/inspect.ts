@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art, im } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import { classColor } from '../content/index.ts';
@@ -5,7 +6,7 @@ import { STAT_KEYS } from '../content/types.ts';
 import { mateSpec, actorSprite } from '../render/actor.ts';
 import { POWER_MAX } from '../render/power.ts';
 import type { Game } from '../sim/game.ts';
-import { className, raceById, raceName } from '../sim/hero.ts';
+import { classAndRace, className, raceById, raceName } from '../sim/hero.ts';
 import { guildTagOf } from '../sim/guild.ts';
 import { mateMastery, matePvpMastery } from '../sim/mastery.ts';
 import { recommendedGs, underRecommended } from '../sim/levels.ts';
@@ -83,7 +84,7 @@ let scrolled: string | null = null;
 let shown: ReturnType<typeof wornItems> = {};
 
 /** How the hero knows a member: of the founded guild, or a recruit of the guild-to-be. */
-const memberTag = (g: Game): string => (g.player.guild.founded ? 'Membre de ta guilde' : 'Recrue de ta future guilde');
+const memberTag = (g: Game): string => (g.player.guild.founded ? tr('Membre de ta guilde') : tr('Recrue de ta future guilde'));
 
 /** Someone by name: in the group (a pet, the hero and those who left are nobody), else a member of the hero's. */
 function personOf(g: Game, name: string): Person | null {
@@ -111,7 +112,7 @@ function personBare(g: Game, name: string): Person | null {
     const applicant = g.player.guild.applicants.includes(c);
     const former = g.player.guild.former.find((x) => x === c);
     // A former member keeps the evaluation they had; a contact or an applicant is never read.
-    return { name: c.name, cls: c.cls, race: m.race, gender: m.gender, role: c.role, level: c.level, gear: peekGear(g, m), tag: applicant ? 'Candidat' : former ? 'Ancien membre' : 'Contact', mastery: former ? masteryShown(former, former.insight ?? 0).text : '?', pvpMastery: former ? masteryShown(former, former.insightPvp ?? 0, 'pvp').text : '?', known: c.known };
+    return { name: c.name, cls: c.cls, race: m.race, gender: m.gender, role: c.role, level: c.level, gear: peekGear(g, m), tag: applicant ? tr('Candidat') : former ? tr('Ancien membre') : tr('Contact'), mastery: former ? masteryShown(former, former.insight ?? 0).text : '?', pvpMastery: former ? masteryShown(former, former.insightPvp ?? 0, 'pvp').text : '?', known: c.known };
   }
   const tag = memberTag(g);
   return { name: gm.name, cls: gm.cls, race: gm.race, gender: gm.gender, role: gm.role, level: gm.level, gear: peekMemberGear(g.content, gm), tag, guild: g.player.guild.founded ? g.player.guild.name : undefined, guildOwn: true, mastery: masteryShown(gm, gm.insight ?? 0).text, pvpMastery: masteryShown(gm, gm.insightPvp ?? 0, 'pvp').text, known: gm.known ?? gm.traits };
@@ -130,20 +131,20 @@ function sheetBlock(g: Game, p: Person, who: Who): string {
   const row = (name: string, v: string, cls = '') => `<div class="cs"><span>${name}</span><b${cls ? ` class="${cls}"` : ''}>${v}</b></div>`;
   const stats = STAT_KEYS.map((k) => row(STAT_NAME[k], thousands(Math.round(u[k])), s.gear[k] > 0 || Math.round(u[k]) > Math.round(bare[k]) ? 'up' : ''));
   const kind = powerOf(c, p.cls);
-  const power = kind === 'mana' ? row('Mana', s.mana === null ? '—' : thousands(unit.manaMax)) : row(POWER_NAME[kind], String(POWER_MAX));
+  const power = kind === 'mana' ? row(tr('Mana'), s.mana === null ? '—' : thousands(unit.manaMax)) : row(POWER_NAME[kind], String(POWER_MAX));
   const d = s.dmg;
   const gs = gearScoreOf(c, who, p.gear);
   const rec = recommendedGs(p.level);
-  const score = `<div class="cs"><span>Score</span><b style="color:${gsColor(gs, rec, underRecommended(gs, p.level))}">${gs}</b></div>`;
+  const score = `<div class="cs"><span>${tr`Score`}</span><b style="color:${gsColor(gs, rec, underRecommended(gs, p.level))}">${gs}</b></div>`;
   const ilvl = averageItemLevel(c, p.gear);
-  const left = [...stats, row('Maîtrise JcE', p.mastery), row('Maîtrise JcJ', p.pvpMastery)];
+  const left = [...stats, row(tr('Maîtrise JcE'), p.mastery), row(tr('Maîtrise JcJ'), p.pvpMastery)];
   const right = [
-    row('Vie', thousands(u.hpMax)),
+    row(tr('Vie'), thousands(u.hpMax)),
     power,
-    row('Armure', thousands(Math.round(u.armor))),
-    row('Dégâts', d ? `${d.min} - ${d.max}` : '—'),
+    row(tr('Armure'), thousands(Math.round(u.armor))),
+    row(tr('Dégâts'), d ? `${d.min} - ${d.max}` : '—'),
     score,
-    row('Niv. d’objet', ilvl ? String(Math.round(ilvl)) : '—'),
+    row(tr('Niv. d’objet'), ilvl ? String(Math.round(ilvl)) : '—'),
   ];
   return `<div class="cstat2"><div>${left.join('')}</div><div>${right.join('')}</div></div>`;
 }
@@ -165,8 +166,8 @@ function inspectFramed(app: App, p: Person, build: Build): string {
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
     frameTitle(A.title, esc(p.title ? `${p.title} ${p.name}` : p.name)) +
-    frameX('data-inspect-close aria-label="Fermer"', A.close) +
-    `<div class="clevel" style="${at(A.level)}"><span style="color:${col}">${esc(className(g.content, p.cls, p.gender))}</span>&nbsp;${race ? esc(raceName(race, p.gender).toLowerCase()) : ''} de niveau ${p.level}</div>` +
+    frameX(`data-inspect-close aria-label="${tr('Fermer')}"`, A.close) +
+    `<div class="clevel" style="${at(A.level)}"><span>${tr`${race ? classAndRace(`<span style="color:${col}">${esc(className(g.content, p.cls, p.gender))}</span>`, esc(raceName(race, p.gender))) : `<span style="color:${col}">${esc(className(g.content, p.cls, p.gender))}</span>`} de niveau ${p.level}`}</span></div>` +
     slots +
     `<div class="cmodel" style="${at(A.model)}"><div class="xtitle">${p.guild ? `<div style="color:${p.guildOwn ? '#40fb40' : '#fff'}">${esc(`<${p.guild}>`)}</div>` : ''}${p.tag ? `<div style="color:#ffd100">${esc(p.tag)}</div>` : ''}${p.known.length ? `<div class="ctags">${traitTags(g, p.known)}</div>` : ''}<div class="csrole">${im(RL[p.role].ic, 11)} ${esc([RL[p.role].n, buildLine(build)].filter(Boolean).join(' · '))}</div></div>${img}</div>` +
     `<div class="cstats" style="${at(A.stats)}">${sheetBlock(g, p, who)}</div>` +
@@ -176,8 +177,8 @@ function inspectFramed(app: App, p: Person, build: Build): string {
 
 /** The window's tabs: « Personnage », « Talents » and, for someone with a profile, « Profil ». */
 function tabList(g: Game, p: Person): Array<readonly [id: NonNullable<typeof page>, label: string]> {
-  const tabs: Array<readonly [NonNullable<typeof page>, string]> = [['doll', 'Personnage'], ['talents', 'Talents']];
-  if (profileSubject(g, p.name)) tabs.push(['profile', 'Profil']);
+  const tabs: Array<readonly [NonNullable<typeof page>, string]> = [['doll', tr('Personnage')], ['talents', tr('Talents')]];
+  if (profileSubject(g, p.name)) tabs.push(['profile', tr('Profil')]);
   return tabs;
 }
 
@@ -203,10 +204,10 @@ function talentsFramed(app: App, p: Person, build: Build): string {
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
     frameTitle(A.title, esc(p.title ? `${p.title} ${p.name}` : p.name)) +
-    frameX('data-inspect-close aria-label="Fermer"', A.close) +
+    frameX(`data-inspect-close aria-label="${tr('Fermer')}"`, A.close) +
     tree +
     `<div class="ttabs" role="tablist" style="left:${A.tree[0] * FRAME_K}px;top:calc(${A.tree[1] * FRAME_K}px - var(--ttab-h) + 4px);width:${A.tree[2] * FRAME_K}px">${build.tabs.map(top).join('')}</div>` +
-    `<div class="tpts" style="${at(A.points)}">Talents : <b>${build.split.join(' / ')}</b></div>` +
+    `<div class="tpts" style="${at(A.points)}">${tr`Talents :`} <b>${build.split.join(' / ')}</b></div>` +
     tabsBar(g, p, f)
   );
 }
@@ -220,11 +221,11 @@ function profileFramed(app: App, p: Person, head: string, body: string): string 
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
     frameTitle(A.title, esc(p.title ? `${p.title} ${p.name}` : p.name)) +
-    frameX('data-inspect-close aria-label="Fermer"', A.close) +
+    frameX(`data-inspect-close aria-label="${tr('Fermer')}"`, A.close) +
     `<div class="iprohead gpanei" style="${at(A.head)}">${head}</div>` +
     scrollPart('iprolist', A.list, A.listBar, `<div class="gpanei">${body}</div>`) +
     `<div class="iprostrip" style="${at(A.strip)}">${esc(p.tag)}</div>` +
-    wellButton(A.button3, 'Fermer', 'data-inspect-close') +
+    wellButton(A.button3, tr('Fermer'), 'data-inspect-close') +
     tabsBar(g, p, f)
   );
 }

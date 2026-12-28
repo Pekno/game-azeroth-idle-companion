@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { CONFIG } from './config.ts';
 import type { FightOptions, Unit } from './combat/types.ts';
 import type { SpellDef } from '../content/types.ts';
@@ -112,7 +113,7 @@ function rezzed(g: Game, m: Mate, by: Mate, line: string): void {
   if (g.run) g.run.rezzes++;
   g.touch('party');
   const spell = Object.values(g.content.classSpells).flatMap((c) => c.lines).find((l) => l.line === line)!.fr;
-  if (by === m) g.say(`${m.me ? 'Tu te relèves' : `${m.name} se relève`} en plein combat (${spell}).`, 'gold');
-  else if (by.me) g.say(`Tu ressuscites ${m.name} en plein combat (${spell}).`, 'gold');
-  else g.say(`${by.name} ${m.me ? 'te ressuscite' : `ressuscite ${m.name}`} en plein combat (${spell}).`, 'gold');
+  if (by === m) g.say(tr`${m.me ? tr('Tu te relèves') : tr`${m.name} se relève`} en plein combat (${spell}).`, 'gold');
+  else if (by.me) g.say(tr`Tu ressuscites ${m.name} en plein combat (${spell}).`, 'gold');
+  else g.say(tr`${by.name} ${m.me ? tr('te ressuscite') : tr`ressuscite ${m.name}`} en plein combat (${spell}).`, 'gold');
 }

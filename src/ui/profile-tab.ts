@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { frameMates } from '../sim/auras.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
@@ -52,11 +53,11 @@ export function profileSubject(g: Game, name: string): ProfileSubject | null {
 export function withYou(g: Game, m: Mate): string {
   if (g.mode === 'dungeon' && g.run) {
     const bosses = g.run.bossesWith?.[m.name] ?? 0;
-    return `<div>${bosses} boss tué${bosses > 1 ? 's' : ''} ensemble</div>`;
+    return `<div>${tr`${bosses} boss tué${pl(bosses)} ensemble`}</div>`;
   }
   if (m.temp && g.mode === 'zone') {
     const left = m.questsLeft ?? 0;
-    return `<div>Encore ${left} quête${left > 1 ? 's' : ''} avec toi</div>`;
+    return `<div>${tr`Encore ${left} quête${pl(left)} avec toi`}</div>`;
   }
   return '';
 }
@@ -64,21 +65,21 @@ export function withYou(g: Game, m: Mate): string {
 /** The recruiting verdict on someone of the group, in the contact pane's words: another guild, a tag seen that bars them, the renown, a full roster, else the chance and when. */
 export function verdict(g: Game, m: Mate): string {
   const bad = (s: string): string => `<div class="pbad">✗ ${esc(s)}</div>`;
-  if (m.rivalGuild) return bad('Membre d’une autre guilde.');
+  if (m.rivalGuild) return bad(tr('Membre d’une autre guilde.'));
   const barred = m.known.find((t) => t === 'ninja' || t === 'carry');
-  if (barred) return bad(`« ${g.content.traits[barred]} » vu : on ne le recrute pas.`);
-  if (renownRefusal(g, m)) return bad('Vise une guilde plus renommée.');
+  if (barred) return bad(tr`« ${g.content.traits[barred]} » vu : on ne le recrute pas.`);
+  if (renownRefusal(g, m)) return bad(tr('Vise une guilde plus renommée.'));
   const full = recruitBlock(g);
   if (full) return bad(full);
   const c: ContactSave = { name: m.name, cls: m.cls, role: m.role, level: m.level ?? g.player.level, traits: [...m.traits], known: [...m.known], ...(m.affinity !== undefined ? { aff: m.affinity } : {}) };
-  const when = g.mode === 'dungeon' ? 'Tu pourras l’inviter à la fin du donjon.' : 'Tu pourras l’inviter à son départ du groupe.';
-  return `<div style="color:#4cc75a">Peut-être : ${Math.round(contactChance(g, c) * 100)} % de chances.</div>${dim(when)}`;
+  const when = g.mode === 'dungeon' ? tr('Tu pourras l’inviter à la fin du donjon.') : tr('Tu pourras l’inviter à son départ du groupe.');
+  return `<div style="color:#4cc75a">${tr`Peut-être : ${Math.round(contactChance(g, c) * 100)} % de chances.`}</div>${dim(when)}`;
 }
 
 /** A member's loyalty, its drift and the threshold under which they go. A former member has none: it is not saved. */
 function loyaltyRows(g: Game, m: GuildMember): string {
-  const leave = `Sous ${CONFIG.guild.leaveBelowLoyalty}, ils s’en vont.`;
-  return stat('Loyauté', Math.round(m.loyalty), m.loyalty, loyaltyColor(m), `${driftLine(g)} ${leave}`, esc(driftShort(g))) + dim(leave);
+  const leave = tr`Sous ${CONFIG.guild.leaveBelowLoyalty}, ils s’en vont.`;
+  return stat(tr('Loyauté'), Math.round(m.loyalty), m.loyalty, loyaltyColor(m), `${driftLine(g)} ${leave}`, esc(driftShort(g))) + dim(leave);
 }
 
 /** The top of the tab: who they are and where they stand. */
@@ -88,7 +89,7 @@ export function profileHead(g: Game, s: ProfileSubject): string {
     const st = stateOf(m);
     return (
       identity(g, { name: m.name, cls: m.cls, race: m.race, gender: m.gender, level: m.level, role: m.role, star: evalMark(m) + star(g, m.known ?? m.traits, m.traits) }) +
-      `<div title="${esc(st.text)}"><span class="pdot" style="background:${st.color}"></span> ${esc(st.text)}${g.player.companion === m.name ? ' · avec toi' : ''} · <span class="pdim">${esc(assiduity(m))}</span></div>` +
+      `<div title="${esc(st.text)}"><span class="pdot" style="background:${st.color}"></span> ${esc(st.text)}${g.player.companion === m.name ? tr(' · avec toi') : ''} · <span class="pdim">${esc(assiduity(m))}</span></div>` +
       loyaltyRows(g, m)
     );
   }
@@ -101,7 +102,7 @@ export function profileHead(g: Game, s: ProfileSubject): string {
   }
   const c = s.kind === 'contact' ? s.e.c : s.c;
   const look = mateLook(g.content, g.player.race, c.name, c.cls);
-  const state = s.kind === 'former' ? formerLine(g, s.c) : s.e.applicant ? 'Candidat : cherche une guilde' : 'Contact';
+  const state = s.kind === 'former' ? formerLine(g, s.c) : s.e.applicant ? tr('Candidat : cherche une guilde') : tr('Contact');
   return (
     identity(g, { name: c.name, cls: c.cls, race: look.race, gender: look.gender, level: c.level, role: c.role, star: star(g, c.known, c.traits) }) +
     `<div>${esc(state)}</div>`
@@ -111,16 +112,16 @@ export function profileHead(g: Game, s: ProfileSubject): string {
 /** A member's blocks: since when, gear, mastery, what you did together, professions, tags, then the training, the trial and a rival's offer as text. */
 function memberBody(g: Game, m: GuildMember): string {
   const founded = g.player.guild.founded;
-  const since = `<div>${founded ? 'Membre' : 'Recrue'} depuis le ${dateText(m.since)}</div>`;
+  const since = `<div>${tr`${founded ? tr('Membre') : tr('Recrue')} depuis le ${dateText(m.since)}`}</div>`;
   const offer = founded ? courtText(g, m) : '';
   return (
-    block(founded ? '' : 'Recrue · signera la charte', since) +
+    block(founded ? '' : tr('Recrue · signera la charte'), since) +
     block('', memberGearRows(g, m)) +
     block('', masteryRows(g, m, masteryShown(m, m.insight ?? 0))) +
-    block('Avec toi', doneWithYou(g, m)) +
+    block(tr('Avec toi'), doneWithYou(g, m)) +
     professionsBlock(g, m) +
-    block('Étiquettes', mindBlock(m) + tagList(g, m.traits, m.known ?? m.traits, 'Aucune')) +
-    (founded ? block('Entraînement', trainingRows(m, (kind) => trainText(g, m, kind))) : '') +
+    block(tr('Étiquettes'), mindBlock(m) + tagList(g, m.traits, m.known ?? m.traits, tr('Aucune'))) +
+    (founded ? block(tr('Entraînement'), trainingRows(m, (kind) => trainText(g, m, kind))) : '') +
     (founded && m.trial ? block('', trialText(g, m)) : '') +
     (offer ? block('', offer) : '')
   );
@@ -132,11 +133,11 @@ function outsideBody(g: Game, e: Entry, insight?: number, insightPvp?: number): 
   const { gender } = mateLook(g.content, g.player.race, c.name, c.cls);
   const met = metLine(g, c);
   return (
-    block('Verdict', verdictLine(g, e, declineReason(g, e)) + (met ? `<div>${met}</div>` : '')) +
+    block(tr('Verdict'), verdictLine(g, e, declineReason(g, e)) + (met ? `<div>${met}</div>` : '')) +
     block('', seenGearRows(g, c)) +
     block('', outsideMasteryRows(g, { name: c.name, traits: c.traits, gender, insight, insightPvp })) +
     professionsBlock(g, c) +
-    block('Étiquettes vues', tagList(g, c.traits, c.known, 'Aucune vue'))
+    block(tr('Étiquettes vues'), tagList(g, c.traits, c.known, tr('Aucune vue')))
   );
 }
 
@@ -147,12 +148,12 @@ function strangerBody(g: Game, m: Mate): string {
   const gs = gearScoreOf(g.content, { name: m.name, cls: m.cls, role: m.role, level, mastery: masteryOf(m.name, m.traits), traits: m.traits }, peekGear(g, m));
   const mine = withYou(g, m);
   return (
-    block('Recrutement', verdict(g, m)) +
-    block('', stat('Équipement', gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) + dim(`conseillé ${rec}`)) +
+    block(tr('Recrutement'), verdict(g, m)) +
+    block('', stat(tr('Équipement'), gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) + dim(tr`conseillé ${rec}`)) +
     block('', outsideMasteryRows(g, { name: m.name, traits: m.traits, gender: m.gender })) +
-    (mine ? block('Avec toi', mine) : '') +
+    (mine ? block(tr('Avec toi'), mine) : '') +
     professionsBlock(g, { name: m.name, level }) +
-    block('Étiquettes', tagList(g, m.traits, m.known, 'Aucune vue'))
+    block(tr('Étiquettes'), tagList(g, m.traits, m.known, tr('Aucune vue')))
   );
 }
 

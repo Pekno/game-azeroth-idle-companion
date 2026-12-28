@@ -70,7 +70,7 @@ export async function rollsAndPartners(ctx: Ctx): Promise<void> {
   await page.locator('#home').click();
   await expect(dmap).toBeHidden();
   await expect(page.locator('#tracker')).toContainText('Quêtes');
-  await expect(page.locator('#loc')).toHaveText('The Barrens');
+  await expect(page.locator('#loc')).toHaveText('Les Tarides');
 
   // A zone invitation arrives; accepting adds a party frame (a frame that threw would have stopped the game: no error so far).
   // (The hero has the gold to restock at the inn: the engine's mage drinks a lot, and a poor one would go back every step.)

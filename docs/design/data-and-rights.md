@@ -24,10 +24,18 @@ Do not reintroduce a second content or a pack mechanism.
 - **Format and licence**: a downloadable SQL dump (`ClassicDB_1_12_1_z2815.sql.gz`), **GPL v3, derived data included**.
 - **What the importer makes of it** (`npm run import:cmangos -- build`): one compact JSON, the world: zones and their monsters with spawn frequencies, drop rates, items, quests (texts, givers, rewards, objectives), dungeons and raids (bosses, packs, maps from creature positions), item sets, reputation factions, innkeepers' supplies and the world map.
   Counts at the first import (2026-10-24) were 39 zones, 28 dungeons, 7 raids, 7,777 items, 3,412 loot tables, 1,720 quests, 19 sets and 15 factions; they have grown since.
-- **Names stay English**: classic-db has no French locale.
-  Finding a translation source is issue #17.
+- **The names in the world are English**: classic-db has no French locale. The French ones are a file of their own (below).
 - **One committed config**, `tools/import-cmangos/config.json` (ids, levels, English names of zones, dungeons, wings, the 36 factions, continents), plus the boss spell lists in `tools/import-cmangos/bosses/*.json` transcribed from CMaNGOS's public boss scripts where the dump has no timers.
 - The game manipulates **ids only** (`item:19019`, `zone:12`, `dungeon:36`, `raid:409`); two derived files map them to names, numbers and pictures.
+
+## The French names
+
+Since issue #23 (the owner, 2026-12-28) the game plays in French or English, and Classic's names with it. `src/content/names/fr.json` is built by `npm run names` (`docs/content/languages.md`) from:
+
+- **the client's own tables in frFR**, Classic Era's and retail's, read from Blizzard's CDN through wow.export's remote mode, like retail's UiMap tables below: names by id;
+- **AzerothCore**'s world database (https://github.com/azerothcore/azerothcore-wotlk, its `*_locale` tables, GPL v2 or later) and **MangosZero**'s French translations (https://github.com/mangoszero/database, GPL v2 or later) for the creatures and the quests, which no table of the client holds. Both are pinned to a commit in `tools/names/sources.ts`.
+
+The file is under the GPL v3, like the world it is laid over (« or later » allows it), and `NOTICE.md` credits them. The sources stay in the gitignored `local/locales/`.
 
 ## The pictures: the owner's own client
 
@@ -38,7 +46,7 @@ Do not reintroduce a second content or a pack mechanism.
 - **The baked sheets** (`src/assets/sheets/`): indexed PNGs rendered from the client's 3D models (heroes, creatures, mounts, nodes, the Town's buildings, vegetation, glue scenes) by a local pipeline (`npm run bake:export`, `bake:models`), committed beside the two JSON files.
 - **The dungeon maps** (`src/assets/dungeon-maps/<uiMap>.webp`): the instances' floor pictures from the same client, not pixelized, committed as lossy WebP (about 10 MB). One exception: Wailing Caverns' floor (279) is the full map the owner supplied (2026-11-23), committed as `tools/dungeon-maps/overrides/279.png`, because the Classic client's picture lacks its eastern caves; and Scholomance's four floors (306 to 309) are the Classic maps the owner took from Wowpedia (2026-11-23), because the client's own Scholomance pictures are another drawing that retail's boxes don't place the spawns on.
   Classic Era's tables don't place them, so `npm run dungeon-maps -- export` reads **retail's** UiMap tables (UiMapAssignment, UiMap, UiMapXMapArt, UiMapArtTile, UiMapGroupMember) from Blizzard's CDN through wow.export's remote mode: Blizzard's own client data, the rows of the 26 instances only, kept in the gitignored `local/client/dungeon-maps/` (the owner, 2026-11-22, issue #226).
-  It is the one input not read from the owner's install, and only coordinates and floor names come from it.
+  With the French names (above) it is the only input not read from the owner's install; only coordinates and floor names come from it.
 - **What the code draws itself** (`src/assets/drawn.ts`): what the client has no picture for, such as the dungeon themes and the dimmed icons' bases.
 - **The client's tables** (the Classic Era DB2 tables exported as CSV, about 330 files) are read before guessing or using Wowhead. The flight network reads `TaxiNodes`, `TaxiPath` and `TaxiPathNode` (the lines, fares and paths of Classic's flight masters: facts of the game, as the boats' paths are; issue #326).
 
@@ -47,6 +55,7 @@ Do not reintroduce a second content or a pack mechanism.
 | Committed | Gitignored, in `local/` |
 |---|---|
 | `src/content/world.json` (about 14 MB, minified) | `local/cmangos/`: the dump |
+| `src/content/names/fr.json` (about 2.3 MB), `base.en.json` | `local/locales/`: the French names' sources |
 | `src/content/base.json` | `local/client/`: the wow.export output and the CSV tables (and the glTF models) |
 | `src/assets/client.json` (about 5 MB) | `local/import/`: the importer's diagnostics (`data-report.txt`, check images) |
 | `src/assets/sheets/` (about 21 MB for creatures alone) | `local/wow.export/`: the clone driven by the bake |

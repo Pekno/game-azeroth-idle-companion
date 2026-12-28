@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { glueSceneOf } from '../assets/sheets.ts';
 import { zoneById } from '../content/index.ts';
 import type { Content } from '../content/types.ts';
@@ -9,6 +10,7 @@ import type { CharSave, RosterV5 } from '../save/schema.ts';
 import { CONFIG } from '../sim/config.ts';
 import { className } from '../sim/hero.ts';
 import { bindBars, frameArt, scrollPart, setFramed, syncBars } from './frame.ts';
+import { glueLanguage } from './language.ts';
 import { $, esc, frameImg } from './kit.ts';
 import { unseenReleases } from './changelog.ts';
 import { showNotes } from './notes.ts';
@@ -36,7 +38,7 @@ function away(roster: RosterV5): number {
 /** One hero's row on the panel. */
 function row(content: Content, c: CharSave, on: boolean, gone: number): string {
   const zone = zoneById(content, c.zone)?.name ?? '';
-  return `<button class="csrow${on ? ' on' : ''}" data-id="${esc(c.id)}" role="option" aria-selected="${on}"><i class="rhl"></i><span class="rname">${esc(c.name)}</span><span class="rinfo">Niveau ${c.level} ${esc(className(content, c.cls, c.gender))}</span><span class="rzone">${esc(zone)}</span>${gone ? `<span class="rabs">Absence : ${hm(gone)}</span>` : ''}</button>`;
+  return `<button class="csrow${on ? ' on' : ''}" data-id="${esc(c.id)}" role="option" aria-selected="${on}"><i class="rhl"></i><span class="rname">${esc(c.name)}</span><span class="rinfo">${tr`Niveau ${c.level} ${esc(className(content, c.cls, c.gender))}`}</span><span class="rzone">${esc(zone)}</span>${gone ? `<span class="rabs">${tr`Absence : ${hm(gone)}`}</span>` : ''}</button>`;
 }
 
 /** Shows the select and resolves with what was asked; the screen is gone by then. The roster must not be empty. */
@@ -48,18 +50,19 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
   root.className = 'glue charselect';
   root.id = 'charselect';
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', 'Sélection du personnage');
+  root.setAttribute('aria-label', tr('Sélection du personnage'));
   root.innerHTML = `<canvas id="csScene" class="world" width="${W}" height="${H}"></canvas>
 <div class="wlogo" aria-hidden="true"></div>
 <div class="cspanel" id="csPanel"></div>
-<button class="gbtn" id="csCreate">Créer un personnage</button>
-<button class="gbtn" id="csDelete">Supprimer le personnage</button>
-<button class="gbtn" id="csMenu">Menu</button>
-<button class="gbtn" id="csNotes">Nouveautés</button>
-<button class="gbtn" id="csBack">Retour</button>
-<button class="gbig" id="csEnter">Entrer dans le monde</button>
-<button class="csrot l" id="csRotL" aria-label="Tourner le personnage vers la gauche"></button>
-<button class="csrot" id="csRotR" aria-label="Tourner le personnage vers la droite"></button>`;
+<button class="gbtn" id="csCreate">${tr`Créer un personnage`}</button>
+<button class="gbtn" id="csDelete">${tr`Supprimer le personnage`}</button>
+<button class="gbtn" id="csMenu">${tr`Menu`}</button>
+<button class="gbtn" id="csNotes">${tr`Nouveautés`}</button>
+<button class="gbtn" id="csBack">${tr`Retour`}</button>
+<button class="gbig" id="csEnter">${tr`Entrer dans le monde`}</button>
+<button class="csrot l" id="csRotL" aria-label="${tr`Tourner le personnage vers la gauche`}"></button>
+<button class="csrot" id="csRotR" aria-label="${tr`Tourner le personnage vers la droite`}"></button>`;
+  glueLanguage(root);
   $('screen').appendChild(root);
   const panel = $('csPanel');
   setFramed(panel, info, 'cspanel');
@@ -75,7 +78,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
     const full = roster.chars.length >= CONFIG.roster.max;
     const create = $<HTMLButtonElement>('csCreate');
     create.disabled = full;
-    create.title = full ? `Un royaume garde ${CONFIG.roster.max} personnages au plus.` : '';
+    create.title = full ? tr`Un royaume garde ${CONFIG.roster.max} personnages au plus.` : '';
   }
 
   /** The hero picked: their row lit, their scene and their gear on it. */
@@ -117,7 +120,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
       const veil = document.createElement('div');
       veil.className = 'csveil';
       veil.id = 'csDelVeil';
-      veil.innerHTML = `<div class="pop csdlg" id="csDelDialog" role="alertdialog" aria-label="Supprimer le personnage"><div class="wt"><span class="wtt">Supprimer le personnage</span></div><p>Tapez <b>SUPPRIMER</b> pour confirmer la suppression de <b class="csname">${esc(c.name)}</b>.</p><input class="geb" id="csDelInput" autocomplete="off" spellcheck="false" aria-label="Confirmation"><div class="csdbtn"><button class="btn" id="csDelGo" disabled>Supprimer</button><button class="btn" id="csDelCancel">Annuler</button></div></div>`;
+      veil.innerHTML = `<div class="pop csdlg" id="csDelDialog" role="alertdialog" aria-label="${tr`Supprimer le personnage`}"><div class="wt"><span class="wtt">${tr`Supprimer le personnage`}</span></div><p>${tr`Tapez`} <b>${tr`SUPPRIMER`}</b> ${tr`pour confirmer la suppression de`} <b class="csname">${esc(c.name)}</b>.</p><input class="geb" id="csDelInput" autocomplete="off" spellcheck="false" aria-label="${tr`Confirmation`}"><div class="csdbtn"><button class="btn" id="csDelGo" disabled>${tr`Supprimer`}</button><button class="btn" id="csDelCancel">${tr`Annuler`}</button></div></div>`;
       root.appendChild(veil);
       const input = $<HTMLInputElement>('csDelInput');
       const go = $<HTMLButtonElement>('csDelGo');
@@ -125,7 +128,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
         veil.remove();
         $('csDelete').focus();
       };
-      const ok = () => input.value.trim().toLowerCase() === 'supprimer';
+      const ok = () => input.value.trim().toLowerCase() === tr('supprimer');
       input.addEventListener('input', () => (go.disabled = !ok()));
       input.addEventListener('keydown', (e) => {
         e.stopPropagation();
@@ -153,7 +156,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
       const veil = document.createElement('div');
       veil.className = 'gmveil';
       veil.id = 'csMenuVeil';
-      veil.innerHTML = `<div class="pop gmdlg" role="dialog" aria-label="Menu"><div class="wt"><span class="wtt">Menu</span></div><button class="btn" id="csmReset">Réinitialiser la sauvegarde</button><button class="btn" id="csmClose">Fermer</button><div class="gmver">${esc(versionLine())}</div></div>`;
+      veil.innerHTML = `<div class="pop gmdlg" role="dialog" aria-label="${tr`Menu`}"><div class="wt"><span class="wtt">${tr`Menu`}</span></div><button class="btn" id="csmReset">${tr`Réinitialiser la sauvegarde`}</button><button class="btn" id="csmClose">${tr`Fermer`}</button><div class="gmver">${esc(versionLine())}</div></div>`;
       root.appendChild(veil);
       veil.addEventListener('pointerdown', (e) => {
         if (e.target === veil) closeMenu();
@@ -176,7 +179,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
       const veil = document.createElement('div');
       veil.className = 'csveil';
       veil.id = 'csResetVeil';
-      veil.innerHTML = `<div class="pop csdlg" id="csResetDialog" role="alertdialog" aria-label="Réinitialiser la sauvegarde"><div class="wt"><span class="wtt">Réinitialiser la sauvegarde</span></div><p>Tous les personnages, les guildes, les amis et la réputation de la recherche de groupe des deux factions seront perdus définitivement.</p><p>Tapez <b>SUPPRIMER</b> pour confirmer.</p><input class="geb" id="csResetInput" autocomplete="off" spellcheck="false" aria-label="Confirmation"><div class="csdbtn"><button class="btn" id="csResetGo" disabled>Réinitialiser</button><button class="btn" id="csResetCancel">Annuler</button></div></div>`;
+      veil.innerHTML = `<div class="pop csdlg" id="csResetDialog" role="alertdialog" aria-label="${tr`Réinitialiser la sauvegarde`}"><div class="wt"><span class="wtt">${tr`Réinitialiser la sauvegarde`}</span></div><p>${tr`Tous les personnages, les guildes, les amis et la réputation de la recherche de groupe des deux factions seront perdus définitivement.`}</p><p>${tr`Tapez`} <b>${tr`SUPPRIMER`}</b> ${tr`pour confirmer.`}</p><input class="geb" id="csResetInput" autocomplete="off" spellcheck="false" aria-label="${tr`Confirmation`}"><div class="csdbtn"><button class="btn" id="csResetGo" disabled>${tr`Réinitialiser`}</button><button class="btn" id="csResetCancel">${tr`Annuler`}</button></div></div>`;
       root.appendChild(veil);
       const input = $<HTMLInputElement>('csResetInput');
       const go = $<HTMLButtonElement>('csResetGo');
@@ -184,7 +187,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
         veil.remove();
         openMenu();
       };
-      const ok = () => input.value.trim().toLowerCase() === 'supprimer';
+      const ok = () => input.value.trim().toLowerCase() === tr('supprimer');
       input.addEventListener('input', () => (go.disabled = !ok()));
       input.addEventListener('keydown', (e) => {
         e.stopPropagation();
@@ -201,7 +204,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
         if (!veil.querySelector('.csderr')) {
           const err = document.createElement('p');
           err.className = 'csderr';
-          err.textContent = "La sauvegarde n'a pas pu être effacée (un autre onglet joue).";
+          err.textContent = tr("La sauvegarde n'a pas pu être effacée (un autre onglet joue).");
           veil.querySelector('.csdbtn')!.before(err);
         }
       };

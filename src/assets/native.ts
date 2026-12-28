@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { ClientAtlas } from './client.ts';
 
 /*
@@ -10,7 +11,7 @@ import type { ClientAtlas } from './client.ts';
 let atlas: ClientAtlas | null = null;
 let page: HTMLImageElement | null = null;
 
-const REMEDY = 'src/assets/ui-atlas.png is missing or does not match client.json: run npm run client:pixelize';
+const REMEDY = tr('src/assets/ui-atlas.png is missing or does not match client.json: run npm run client:pixelize');
 
 /**
  * Decodes the atlas page (before the first screen is skinned). Without an `atlas` it throws; a page

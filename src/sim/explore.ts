@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { ZoneArea, ZoneDef } from '../content/types.ts';
 import { checkAch } from './achievements.ts';
 import { CONFIG } from './config.ts';
@@ -28,7 +29,7 @@ export function exploreStep(g: Game): void {
   if (!left.length) return;
   const area = g.rng.explore.pick(left);
   (g.player.explored[zone.id] ??= []).push(area.id);
-  g.say(`Découverte : ${area.name}.`, 'gold');
+  g.say(tr`Découverte : ${area.name}.`, 'gold');
   g.emit({ type: 'discover', zone: zone.id, area: area.id });
   stat(g, 'discovered');
   g.touch('achievements', 'save');

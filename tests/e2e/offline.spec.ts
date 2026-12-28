@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { watchErrors, boot, awaySave, H, SHOTS, inZone, savedHero, setSpeed } from './playthrough/fixture.ts';
 import { dollOf } from '../unit/helpers/gear.ts';
-import { CONTENT } from '../unit/helpers/content.ts';
+import { CONTENT } from './content.ts';
 import { isoWeekAt } from '../../src/sim/calendar.ts';
 
 test('catches up the time away: at boot, then when a hidden tab comes back', async ({ page }) => {
@@ -11,7 +11,7 @@ test('catches up the time away: at boot, then when a hidden tab comes back', asy
   const sum = page.locator('#offsum');
   await expect(sum).toBeVisible();
   await expect(sum).toContainText('Pendant ton absence (2 h)');
-  await expect(sum).toContainText('Ton aventure a continué : Elwynn Forest');
+  await expect(sum).toContainText('Ton aventure a continué : Forêt d’Elwynn');
   await expect(sum).toContainText('Pas de donjon ni de raid en ton absence');
   await expect(sum).not.toContainText('plafonné');
   const report = await page.evaluate(() => (window as any).__ga.offline);
@@ -97,7 +97,7 @@ test('says when the zone was grey for the hero, and switches auto-travel on from
   expect(report.grey.zone).toBe('zone:12');
   expect(report.grey.ms).toBe(report.played);
   const line = sum.locator('.ogrey');
-  await expect(line).toContainText('Elwynn Forest était grise pour toi pendant 1 h : presque pas d’expérience.');
+  await expect(line).toContainText('Forêt d’Elwynn était grise pour toi pendant 1 h : presque pas d’expérience.');
   await expect(line).toContainText('Le voyage automatique t’aurait emmenée plus loin.');
   await page.screenshot({ path: `${SHOTS}/12-offline-grey.png` });
   await line.locator('button').click();
@@ -185,7 +185,7 @@ test('plays battleground nights in the absence: one inside the cap, two past it,
   expect(report.nights.length, JSON.stringify(report.nights.map((n: any) => n.at))).toBe(3);
   expect(report.played).toBe(8 * H);
   await expect(sum.locator('.onight')).toHaveCount(3);
-  await expect(sum.locator('.onight').first()).toContainText('Soirée JcJ : Arathi Basin');
+  await expect(sum.locator('.onight').first()).toContainText('Soirée JcJ : Bassin Arathi');
   await expect(sum.locator('.onight').first()).toContainText('matchs');
   await expect(page.locator('#chat')).toContainText('3 soirées JcJ');
   // The footer stays in view however many blocks the report holds.

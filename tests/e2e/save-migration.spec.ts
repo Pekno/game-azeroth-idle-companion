@@ -52,7 +52,7 @@ test('migrates a prototype v2 save', async ({ page }) => {
   const setLevel = (lv: number) => page.evaluate((n) => ((window as any).__ga.game.player.level = n), lv);
   await setLevel(60);
   await page.keyboard.press('c');
-  await expect(set).toContainText('Tenue de donjon : Cadaverous 0/1');
+  await expect(set).toContainText('Tenue de donjon : Atours cadavériques 0/1');
   await expect(set).toContainText('Compléments : 0/');
   await expect(set).toContainText('remplacée par');
   await expect(set.locator('.csp.own')).toHaveCount(0);
@@ -71,7 +71,7 @@ test('migrates a prototype v2 save', async ({ page }) => {
   // A piece of the set wished: the dungeons that drop it get their star.
   const wished = await page.evaluate(() => {
     const g = (window as any).__ga.game;
-    const s = Object.values(g.content.sets as Record<string, { name: string; pieces: Array<{ item: string; from: Array<{ dungeon: string }> }> }>).find((x) => x.name === 'Cadaverous')!;
+    const s = Object.values(g.content.sets as Record<string, { name: string; pieces: Array<{ item: string; from: Array<{ dungeon: string }> }> }>).find((x) => x.name === 'Atours cadavériques')!;
     const pc = s.pieces.find((p) => p.from.length)!;
     g.dispatch({ type: 'wish', item: pc.item });
     return [...new Set(pc.from.map((f) => f.dungeon))];
@@ -83,7 +83,7 @@ test('migrates a prototype v2 save', async ({ page }) => {
   await page.locator('#wLfg .cat[data-c="raid"]').first().click();
   const cards = page.locator('#wLfg .rcard');
   await expect(cards).toHaveCount(7);
-  await expect(page.locator('#wLfg .rcard[data-rcard="raid:409"]')).toContainText('Molten Core');
+  await expect(page.locator('#wLfg .rcard[data-rcard="raid:409"]')).toContainText('Cœur du Magma');
   await expect(page.locator('#wLfg .dr.lk')).toHaveCount(0);
   const go = page.locator('#wLfg [data-raidgo]');
   await expect(go).toHaveCount(7);

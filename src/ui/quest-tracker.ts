@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { zoneById } from '../content/index.ts';
 import type { Game } from '../sim/game.ts';
 import { zoneLevel } from '../sim/levels.ts';
@@ -34,19 +35,19 @@ function questHTML(g: Game, t: ZoneTask, worked: boolean, compact: boolean): str
   const zone = zoneById(g.content, t.zone);
   const level = t.plan.level ?? t.plan.def.level ?? (zone ? zoneLevel(p.level, zone) : p.level);
   const away = !w.here;
-  const title = `<div class="ti">${imWhole(objOf(t.plan).ic, 12)} [${conLevel(p.level, level)}] ${esc(t.plan.name)}${t.plan.def.group ? ' (Groupe)' : ''}</div>`;
+  const title = `<div class="ti">${imWhole(objOf(t.plan).ic, 12)} [${conLevel(p.level, level)}] ${esc(t.plan.name)}${t.plan.def.group ? tr(' (Groupe)') : ''}</div>`;
   const mark = worked ? ' cur' : '';
   if (compact && !worked) return `<div class="tkq${mark}">${away ? title : title.replace('class="ti"', `class="ti"${t.done ? ' style="color:#4cc75a"' : ''}`)}</div>`;
   if (away) return `<div class="tkq${mark}" data-tq="away">${title}<div class="ob" style="color:#9aa4b0">${esc(whereText(w))}</div></div>`;
-  if (t.done) return `<div class="tkq${mark} met">${title}<div class="ob" style="color:#4cc75a">Objectif atteint : à rendre</div></div>`;
+  if (t.done) return `<div class="tkq${mark} met">${title}<div class="ob" style="color:#4cc75a">${tr`Objectif atteint : à rendre`}</div></div>`;
   const lines = planLines(g, t.plan, t);
   const chain = worked ? chainOf(g, t.plan.def) : null;
   return (
     `<div class="tkq${mark}">${title}` +
     lines.map((l) => `<div class="ob" style="color:${l.met ? '#4cc75a' : '#ffd36b'}">${esc(l.text)}${l.met ? '&nbsp;✓' : ''}</div>`).join('') +
-    (w.unknown ? `<div class="ob" style="color:#9aa4b0">Lieu inconnu : jouée ici</div>` : '') +
-    (chain ? `<div class="ob" style="color:#9aa4b0">Chaîne : étape ${chain.step}/${chain.of}</div>` : '') +
-    (t.tries ? `<div class="ob" style="color:#ff9a7a">Échecs : ${t.tries}/${CONFIG.zone.quest.maxTries}</div>` : '') +
+    (w.unknown ? `<div class="ob" style="color:#9aa4b0">${tr`Lieu inconnu : jouée ici`}</div>` : '') +
+    (chain ? `<div class="ob" style="color:#9aa4b0">${tr`Chaîne : étape ${chain.step}/${chain.of}`}</div>` : '') +
+    (t.tries ? `<div class="ob" style="color:#ff9a7a">${tr`Échecs : ${t.tries}/${CONFIG.zone.quest.maxTries}`}</div>` : '') +
     '</div>'
   );
 }
@@ -57,6 +58,6 @@ export function questsHTML(g: Game, cap = TRACKED_MAX, compact = false): string 
   if (!shown.length) return '';
   return (
     shown.map((t) => questHTML(g, t, t === g.zone.task, compact)).join('') +
-    (more ? `<div class="ob tqmore" style="padding-left:0;color:#c8ccd8">+ ${more} autre${more > 1 ? 's' : ''} quête${more > 1 ? 's' : ''} · Journal (L)</div>` : '')
+    (more ? `<div class="ob tqmore" style="padding-left:0;color:#c8ccd8">${tr`+ ${more} autre${pl(more)} quête${pl(more)} · Journal (L)`}</div>` : '')
   );
 }

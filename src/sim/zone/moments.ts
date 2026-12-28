@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { isEliteRank, type MobDef, type NodeDef, type QuestDef, type Spot } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
@@ -52,7 +53,7 @@ function gone(g: Game): boolean {
 }
 
 /** The words the chat says the moment's subject with. */
-const subject = (m: RoadMoment): string => (m.kind === 'camp' ? 'les joueurs ennemis' : m.name);
+const subject = (m: RoadMoment): string => (m.kind === 'camp' ? tr('les joueurs ennemis') : m.name);
 
 /**
  * Raises the moment the node at `z.outing` makes on the walk just planned to it (called from the zone step's `wait` phase). One timed frame at a time: not
@@ -91,7 +92,7 @@ export function shunPack(g: Game, node: OutingNode): boolean {
   if (node.kind !== 'fight' || !node.met || node.asked || !node.pack || !node.mob || wouldPull(g, node.pack)) return false;
   g.zone.aroundMs = sec(aroundMsOf(g, node.mob));
   node.around = true;
-  g.say(`Tu contournes ${packName(node)} (+${Math.round(g.zone.aroundMs / 1000)} s).`, 'faint');
+  g.say(tr`Tu contournes ${packName(node)} (+${Math.round(g.zone.aroundMs / 1000)} s).`, 'faint');
   return true;
 }
 
@@ -110,7 +111,7 @@ export function momentStep(g: Game, dt: number): void {
     if (g.time < m.waitUntil) return;
     if (g.rng.pvp.chance(M.pvpLeave)) {
       if (g.zone.sum) g.zone.sum.roads.n++;
-      return resolve(g, 'skip', 'Les joueurs sont partis.');
+      return resolve(g, 'skip', tr('Les joueurs sont partis.'));
     }
     return resolve(g, 'fight');
   }
@@ -125,7 +126,7 @@ function resolve(g: Game, pick: RoadPick, line?: string): void {
   const opt = m.options.find((o) => o.pick === pick);
   if (pick === 'wait') {
     m.waitUntil = g.time + M.pvpWaitMs;
-    g.say(`Tu attends : ${subject(m)}.`, 'faint');
+    g.say(tr`Tu attends : ${subject(m)}.`, 'faint');
     g.touch('pops');
     return;
   }
@@ -140,21 +141,21 @@ function resolve(g: Game, pick: RoadPick, line?: string): void {
   if (pick === 'rest' || pick === 'push') {
     if (pick === 'push') {
       if (node && z.sum) node.roadPick = { xp0: xpTotal(g.player.level, g.player.xp), gathers0: z.sum.gathers };
-      g.say('Tu continues, blessé.', 'faint');
-    } else startMeal(g, Z.rest.eatBelow, 'Tu te reposes avant le combat');
+      g.say(tr('Tu continues, blessé.'), 'faint');
+    } else startMeal(g, Z.rest.eatBelow, tr('Tu te reposes avant le combat'));
     return;
   }
   if (pick === 'go' || pick === 'fight') {
     if (node && z.sum) node.roadPick = { xp0: xpTotal(g.player.level, g.player.xp), gathers0: z.sum.gathers };
-    g.say(pick === 'go' ? `Tu vas vers ${subject(m)}.` : `Tu engages ${subject(m)}.`, 'faint');
+    g.say(pick === 'go' ? tr`Tu vas vers ${subject(m)}.` : tr`Tu engages ${subject(m)}.`, 'faint');
     return;
   }
   // skip, around: the node is passed unplayed.
   if (pick === 'around') {
     z.aroundMs = opt?.addMs ?? 0;
     if (node) node.around = true;
-    g.say(`Tu contournes ${subject(m)} (+${Math.round(z.aroundMs / 1000)} s).`, 'faint');
-  } else g.say(line ?? 'Tu continues ta route.', 'faint');
+    g.say(tr`Tu contournes ${subject(m)} (+${Math.round(z.aroundMs / 1000)} s).`, 'faint');
+  } else g.say(line ?? tr('Tu continues ta route.'), 'faint');
   markStep(g);
   z.leg = null;
   afterStep(g);
@@ -167,7 +168,7 @@ function helpStranger(g: Game, m: RoadMoment): void {
   const node = z.track[z.outing];
   if (!mob || !node || !z.sum) return;
   z.track.splice(z.outing, 0, { kind: 'fight', mob, met: true, help: true, ...(node.at ? { at: [node.at[0], node.at[1]] as [number, number] } : {}), roadPick: { xp0: xpTotal(g.player.level, g.player.xp), gathers0: z.sum.gathers } });
-  g.say(`Tu viens en aide à un aventurier : ${mob.name}.`, 'faint');
+  g.say(tr`Tu viens en aide à un aventurier : ${mob.name}.`, 'faint');
   z.leg = null;
   z.t = 0;
 }
@@ -182,7 +183,7 @@ function takeGiver(g: Game, m: RoadMoment): void {
   z.at = [here[0], here[1]];
   z.atZone = g.player.zone;
   z.track.splice(z.outing, 0, { kind: 'quest', at: [at[0], at[1]], passing: true, roadPick: { xp0: xpTotal(g.player.level, g.player.xp), gathers0: z.sum.gathers } });
-  g.say(`Tu t’arrêtes voir ${found.def.giver ?? m.name}.`, 'faint');
+  g.say(tr`Tu t’arrêtes voir ${found.def.giver ?? m.name}.`, 'faint');
   z.leg = null;
   z.t = 0;
 }
@@ -397,9 +398,9 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
     return {
       ...base, name, quest: giverKey(f.def), defaultPick: 'on',
       options: [
-        { pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' },
+        { pick: 'on', label: tr('Continuer'), addMs: 0, risk: 0, xp: 0, reward: '' },
         // The quest's XP comes at its hand-in, after its work (#564): the time is the detour and the work the planner prices for it.
-        { pick: 'take', label: 'Prendre la quête', addMs: sec(2 * f.d / ypms + CONFIG.zone.eventMs.quest + CONFIG.zone.eventMs.offer + questWorkMs(g, f.def)), risk: 0, xp, reward: `${xp} XP à la remise, « ${f.def.name} »` },
+        { pick: 'take', label: tr('Prendre la quête'), addMs: sec(2 * f.d / ypms + CONFIG.zone.eventMs.quest + CONFIG.zone.eventMs.offer + questWorkMs(g, f.def)), risk: 0, xp, reward: tr`${xp} XP à la remise, « ${f.def.name} »` },
       ],
     };
   }
@@ -410,10 +411,10 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
     const rest = sec(restMs(g));
     const cost = foeCost(g, mob.id, meetLevel(mob, L));
     return {
-      ...base, name: hurtCause(g) === 'life' ? 'blessé' : 'à court de mana', defaultPick: 'rest',
+      ...base, name: hurtCause(g) === 'life' ? tr('blessé') : tr('à court de mana'), defaultPick: 'rest',
       options: [
-        { pick: 'rest', label: 'Se reposer', addMs: rest, risk: 0, xp: 0, reward: '' },
-        { pick: 'push', label: 'Continuer', addMs: 0, risk: pips(cost / Math.max(1, me.hp / 100)), xp: 0, reward: `évite ~${Math.round(rest / 1000)} s de repos` },
+        { pick: 'rest', label: tr('Se reposer'), addMs: rest, risk: 0, xp: 0, reward: '' },
+        { pick: 'push', label: tr('Continuer'), addMs: 0, risk: pips(cost / Math.max(1, me.hp / 100)), xp: 0, reward: tr`évite ~${Math.round(rest / 1000)} s de repos` },
       ],
     };
   }
@@ -425,8 +426,8 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
     return {
       ...base, name: mob.name, mob: mob.id, defaultPick: 'on',
       options: [
-        { pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' },
-        { pick: 'help', label: 'Aider', addMs: sec(f.ms), risk: f.risk, xp, reward: `${mob.name}, ${xp} XP` },
+        { pick: 'on', label: tr('Continuer'), addMs: 0, risk: 0, xp: 0, reward: '' },
+        { pick: 'help', label: tr('Aider'), addMs: sec(f.ms), risk: f.risk, xp, reward: tr`${mob.name}, ${xp} XP` },
       ],
     };
   }
@@ -435,13 +436,13 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
     const xp = Math.round(f.xp);
     return {
       ...base, name: node.mob.name, defaultPick: 'skip',
-      options: [skip('Continuer'), { pick: 'go', label: 'Y aller', addMs: sec(detourMs(g, leg) + f.ms), risk: f.risk, xp, reward: `rare, ${xp} XP` }],
+      options: [skip(tr('Continuer')), { pick: 'go', label: tr('Y aller'), addMs: sec(detourMs(g, leg) + f.ms), risk: f.risk, xp, reward: tr`rare, ${xp} XP` }],
     };
   }
   if (kind === 'node' && node.node) {
     return {
       ...base, name: node.node.name, defaultPick: 'skip',
-      options: [skip('Continuer'), { pick: 'go', label: 'Détour', addMs: sec(detourMs(g, leg) + CONFIG.zone.route.gatherMs), risk: 0, xp: 0, reward: `1 récolte : ${node.node.name}`, copper: nodeWorth(g, node.node) }],
+      options: [skip(tr('Continuer')), { pick: 'go', label: tr('Détour'), addMs: sec(detourMs(g, leg) + CONFIG.zone.route.gatherMs), risk: 0, xp: 0, reward: tr`1 récolte : ${node.node.name}`, copper: nodeWorth(g, node.node) }],
     };
   }
   if (kind === 'pack' && node.mob) {
@@ -452,8 +453,8 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
     return {
       ...base, name: packName(node), defaultPick: 'around',
       options: [
-        { pick: 'around', label: 'Contourner', addMs: sec(aroundMsOf(g, node.mob)), risk: 0, xp: 0, reward: '' },
-        { pick: 'fight', label: 'Combattre', addMs: sec(foes.reduce((s, f) => s + f.ms, 0)), risk: many ? 3 : foes[0].risk, xp, reward: many ? `${foes.length} monstres, ${xp} XP` : `élite, ${xp} XP` },
+        { pick: 'around', label: tr('Contourner'), addMs: sec(aroundMsOf(g, node.mob)), risk: 0, xp: 0, reward: '' },
+        { pick: 'fight', label: tr('Combattre'), addMs: sec(foes.reduce((s, f) => s + f.ms, 0)), risk: many ? 3 : foes[0].risk, xp, reward: many ? tr`${foes.length} monstres, ${xp} XP` : tr`élite, ${xp} XP` },
       ],
     };
   }
@@ -461,12 +462,12 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
     const n = node.pvp.length;
     const top = Math.max(...node.pvp.map((e) => e.level));
     const risk = Math.max(1, Math.min(3, n + (top - L >= 3 ? 1 : 0))) as 1 | 2 | 3;
-    const options: RoadOption[] = [{ pick: 'around', label: 'Contourner', addMs: M.pvpAroundMs, risk: 0, xp: 0, reward: '' }];
+    const options: RoadOption[] = [{ pick: 'around', label: tr('Contourner'), addMs: M.pvpAroundMs, risk: 0, xp: 0, reward: '' }];
     // The PvP fight has no estimate of its own: one typical monster of the zone, once for each enemy.
     const typical = pullPool(g)[0];
-    if (typical) options.push({ pick: 'fight', label: 'Combattre', addMs: sec(foeSeconds(g, typical.id, meetLevel(typical, L)) * 1000 * n), risk, xp: 0, reward: `honneur, ${bits(n, 'ennemi', 'ennemis')}` });
-    options.push({ pick: 'wait', label: 'Attendre', addMs: M.pvpWaitMs, risk: 1, xp: 0, reward: '' });
-    return { ...base, name: 'Joueurs ennemis', defaultPick: 'around', options };
+    if (typical) options.push({ pick: 'fight', label: tr('Combattre'), addMs: sec(foeSeconds(g, typical.id, meetLevel(typical, L)) * 1000 * n), risk, xp: 0, reward: tr`honneur, ${bits(n, tr('ennemi'), tr('ennemis'))}` });
+    options.push({ pick: 'wait', label: tr('Attendre'), addMs: M.pvpWaitMs, risk: 1, xp: 0, reward: '' });
+    return { ...base, name: tr('Joueurs ennemis'), defaultPick: 'around', options };
   }
   return null;
 }

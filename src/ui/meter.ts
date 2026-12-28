@@ -1,3 +1,4 @@
+import { decimal, tr } from '../i18n/index.ts';
 import { classColor } from '../content/index.ts';
 import type { Game } from '../sim/game.ts';
 import { dummyMeter, dummyRunning } from '../sim/dummy.ts';
@@ -42,10 +43,10 @@ export interface MeterRow {
   rate: number;
 }
 
-const TABS: ReadonlyArray<readonly [MeterTab, string]> = [['dmg', 'Dégâts'], ['heal', 'Soins']];
+const TABS: ReadonlyArray<readonly [MeterTab, string]> = [['dmg', tr('Dégâts')], ['heal', tr('Soins')]];
 
 /** « 12 345 » and « 208 » (a rate under 10 keeps a decimal). */
-export const rateText = (v: number): string => (v < 10 ? v.toFixed(1).replace('.', ',') : thousands(v));
+export const rateText = (v: number): string => (v < 10 ? v.toFixed(1).replace('.', decimal()) : thousands(v));
 
 /** The run's members with their meters (a raid's every seat: the hero's five, then the others), in the group's order. */
 export function standings(g: Game, r: Run): Standing[] {
@@ -88,8 +89,8 @@ function markup(app: App, r: Run | null): string {
   const open = app.ui.meterOpen;
   const head =
     `<div class="mh">${TABS.map(([id, label]) => `<button class="cat ftab${id === tab ? ' on' : ''}" data-mt="${id}">${label}</button>`).join('')}` +
-    (r ? '' : `<button class="mreset" data-md aria-label="Réinitialiser le mannequin" title="Range l’essai et remet le compteur à zéro">Réinit.</button>`) +
-    `<button class="mx${r ? '' : ' mxd'}" data-mx aria-label="${open ? 'Réduire' : 'Agrandir'}" title="${open ? 'Réduire' : 'Agrandir'}">${open ? '–' : '+'}</button></div>`;
+    (r ? '' : `<button class="mreset" data-md aria-label="${tr`Réinitialiser le mannequin`}" title="${tr`Range l’essai et remet le compteur à zéro`}">${tr`Réinit.`}</button>`) +
+    `<button class="mx${r ? '' : ' mxd'}" data-mx aria-label="${open ? tr('Réduire') : tr('Agrandir')}" title="${open ? tr('Réduire') : tr('Agrandir')}">${open ? '–' : '+'}</button></div>`;
   if (!open) return head;
   const body = rows
     .map(
@@ -149,8 +150,8 @@ export function renderMeter(app: App): void {
     if (mb && at) mb.scrollTop = at;
   }
   // Right under the tracker (its height changes with the run); a raid's rows end above the speed buttons (its forty scroll). The dummy's has its own place (main.css .meter.dm).
-  const tr = $('tracker');
-  const top = dummy ? '' : `${tr.offsetTop + tr.offsetHeight + 6}px`;
+  const tracker = $('tracker');
+  const top = dummy ? '' : `${tracker.offsetTop + tracker.offsetHeight + 6}px`;
   if (el.style.top !== top) el.style.top = top;
   if (el.hidden) el.hidden = false;
   const mb = el.querySelector<HTMLElement>('.mb');

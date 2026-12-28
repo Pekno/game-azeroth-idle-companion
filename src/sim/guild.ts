@@ -1,3 +1,4 @@
+import { decimal, tr } from '../i18n/index.ts';
 import { artisanTick, initCrafts, ordersOfGone, ordersStep } from './artisans.ts';
 import { drawnOut } from './draws.ts';
 import { farmDungeon, fitsOwn, needWinner } from './guild-farm.ts';
@@ -137,7 +138,7 @@ export function guildStep(g: Game, dt: number): void {
   if (g.guildChatIn <= 0) {
     g.guildChatIn = r.range(...G.chatMs);
     const on = g.members.filter((m) => available(m) && m.name !== g.player.companion);
-    if (on.length) g.say(`[Guilde] ${r.pick(on).name} : ${r.pick(g.content.barks.guildChat)}`, 'guild', 'guild');
+    if (on.length) g.say(tr`[Guilde] ${r.pick(on).name} : ${r.pick(g.content.barks.guildChat)}`, 'guild', 'guild');
   }
 }
 
@@ -173,7 +174,7 @@ function presence(g: Game, dt: number, seats: ReadonlySet<string>): void {
     m.online = r.chance(onlineShare(g, m));
     if (m.online === was) continue;
     const e = m.gender === 'f' ? 'e' : '';
-    if (founded(g)) g.say(`[Guilde] ${m.name} s’est ${m.online ? 'connecté' : 'déconnecté'}${e}.`, 'guild', 'guild');
+    if (founded(g)) g.say(tr`[Guilde] ${m.name} s’est ${m.online ? tr('connecté') : tr('déconnecté')}${e}.`, 'guild', 'guild');
     g.touch('guild');
   }
 }
@@ -192,12 +193,12 @@ function companionWalk(g: Game): void {
     g.group.push(companionMate(c));
     // Back in the group, they take their posture again: a real cast (pet.ts queueMateCast).
     g.unposed.add(c.name);
-    g.say(`${c.name} est de retour.`, 'guild', 'guild');
+    g.say(tr`${c.name} est de retour.`, 'guild', 'guild');
     g.touch('party');
   } else if (k >= 0) {
     g.group.splice(k, 1);
     // A sulker still in the group goes without a line (their leave said it).
-    if (!available(c)) g.say(c.busy ? `[Groupe] ${c.name} : go ${c.busy.what}, je reviens !` : `[Groupe] ${c.name} : je dois y aller, à plus !`, 'party');
+    if (!available(c)) g.say(c.busy ? tr`[Groupe] ${c.name} : go ${c.busy.what}, je reviens !` : tr`[Groupe] ${c.name} : je dois y aller, à plus !`, 'party');
     g.touch('party');
   }
 }
@@ -222,7 +223,7 @@ function drift(g: Game, dt: number): void {
     if (m.warned) continue;
     m.warned = true;
     const line = g.rng.guild.pick(g.content.barks.loyaltyWarn);
-    g.say(founded(g) ? `[Guilde] ${m.name} : ${line}` : `${m.name} te chuchote : ${line}`, 'guild', 'guild');
+    g.say(founded(g) ? tr`[Guilde] ${m.name} : ${line}` : tr`${m.name} te chuchote : ${line}`, 'guild', 'guild');
     g.touch('guild');
   }
 }
@@ -279,7 +280,7 @@ const RANK: Readonly<Record<Quality, number>> = { gray: 0, white: 1, green: 2, b
 export function equipMember(g: Game, m: GuildMember, it: Item): boolean {
   // Rank gear is bound to the hero's grade: a member never wears it (a member's gear is a stand-in score, they buy nothing at the quartermaster).
   if (itemRank(g.content, it.id) > 0) {
-    g.say('Cet objet est lié à ton grade.', 'red');
+    g.say(tr('Cet objet est lié à ton grade.'), 'red');
     return false;
   }
   const who = { name: m.name, cls: m.cls, role: m.role, level: m.level };
@@ -305,7 +306,7 @@ function roadFinds(g: Game, all: readonly GuildMember[]): void {
     const p = findChance(g, m);
     if (!(p > 0) || !r.chance(p)) continue;
     const it = findGear(g.content, { name: m.name, cls: m.cls, role: m.role, level: m.level }, memberGear(g.content, m), r);
-    if (it && equipMember(g, m, it)) sayFound(g, m, it, 'trouvé');
+    if (it && equipMember(g, m, it)) sayFound(g, m, it, tr('trouvé'));
   }
 }
 
@@ -325,7 +326,7 @@ export function ownDungeon(g: Game, r: Rng, level: number): DungeonDef | null {
 }
 
 /** « Bouclidur », « Bouclidur et Lumifoi », « Bouclidur, Lumifoi et Pyrofou ». */
-const andList = (names: readonly string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : (names[0] ?? ''));
+const andList = (names: readonly string[]): string => (names.length > 1 ? tr`${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : (names[0] ?? ''));
 
 /** The members free for a dungeon of their own: online, not in one, not seated with the hero, not walking with them. */
 const idleMembers = (g: Game, seats: ReadonlySet<string>): GuildMember[] => g.members.filter((m) => available(m) && !seats.has(m.name) && !walking(g, m));
@@ -350,9 +351,9 @@ function ownRuns(g: Game, dt: number, seats: ReadonlySet<string>): void {
     if (b.farm) {
       // A farming run: the loot first, so the line can count the pieces worn.
       const worn = ownLoot(g, group, b.what, true);
-      g.say(`[Guilde] ${group[0].name} : ${b.what} nettoyé, gg !${worn ? ` (${worn} ${worn > 1 ? 'pièces équipées' : 'pièce équipée'})` : ''}`, 'guild', 'guild');
+      g.say(tr`[Guilde] ${group[0].name} : ${b.what} nettoyé, gg !${worn ? ` (${worn} ${worn > 1 ? tr('pièces équipées') : tr('pièce équipée')})` : ''}`, 'guild', 'guild');
     } else {
-      g.say(`[Guilde] ${group[0].name} : ${b.what} nettoyé, gg !`, 'guild', 'guild');
+      g.say(tr`[Guilde] ${group[0].name} : ${b.what} nettoyé, gg !`, 'guild', 'guild');
       ownLoot(g, group, b.what);
     }
     g.touch('guild', 'save');
@@ -399,7 +400,7 @@ function ownLoot(g: Game, group: readonly GuildMember[], what: string, farm = fa
       const it = m && itemOf(g.content, m.name, drop.id);
       if (it && equipMember(g, m, it)) {
         worn++;
-        sayFound(g, m, it, 'obtenu');
+        sayFound(g, m, it, tr('obtenu'));
       }
     }
   }
@@ -427,7 +428,7 @@ function startOwnRun(g: Game, idle: readonly GuildMember[]): void {
   // One object for the group: its end is said once.
   const busy = { until: g.time + r.range(...OWN.runMs), what: d.name, ...(farm ? { farm: true } : {}) };
   for (const m of [lead, ...mates]) m.busy = busy;
-  g.say(`[Guilde] ${lead.name} : go ${d.name}${mates.length ? ` avec ${andList(mates.map((m) => m.name))}` : ''}, à toute !`, 'guild', 'guild');
+  g.say(tr`[Guilde] ${lead.name} : go ${d.name}${mates.length ? tr` avec ${andList(mates.map((m) => m.name))}` : ''}, à toute !`, 'guild', 'guild');
   g.touch('guild');
 }
 
@@ -490,16 +491,16 @@ export const placePrice = (g: Game): number | null => {
 };
 
 /** The registrar is at the Town: its purchases only happen while the Town window is open, like the innkeeper's. */
-const TOWN = 'Le registre des guildes est en ville : passe la nuit à l’auberge.';
+const TOWN = tr('Le registre des guildes est en ville : passe la nuit à l’auberge.');
 
 /** Why the charter can't be bought now (null: it can). */
 export function charterBlock(g: Game): string | null {
   const p = g.player;
-  if (p.guild.founded) return 'Ta guilde est déjà fondée.';
+  if (p.guild.founded) return tr('Ta guilde est déjà fondée.');
   const n = g.members.length;
   const S = G.charter.signatures;
-  if (n < S) return `Il faut ${S} signatures sur la charte : ${n}/${S} recrues.`;
-  if (p.gold < charterPrice(g)) return `Il te faut ${money(charterPrice(g))} pour la charte.`;
+  if (n < S) return tr`Il faut ${S} signatures sur la charte : ${n}/${S} recrues.`;
+  if (p.gold < charterPrice(g)) return tr`Il te faut ${money(charterPrice(g))} pour la charte.`;
   if (!g.zone.shop) return TOWN;
   return null;
 }
@@ -507,10 +508,10 @@ export function charterBlock(g: Game): string | null {
 /** Why the next tier can't be bought now (null: it can). */
 export function tierBlock(g: Game): string | null {
   const p = g.player;
-  if (!p.guild.founded) return 'Fonde d’abord ta guilde.';
+  if (!p.guild.founded) return tr('Fonde d’abord ta guilde.');
   const t = nextTier(g);
-  if (!t) return `Ta guilde a déjà sa plus grande taille (${rosterSize(g)} membres).`;
-  if (p.gold < t.price) return `Il te faut ${money(t.price)} pour agrandir la guilde.`;
+  if (!t) return tr`Ta guilde a déjà sa plus grande taille (${rosterSize(g)} membres).`;
+  if (p.gold < t.price) return tr`Il te faut ${money(t.price)} pour agrandir la guilde.`;
   if (!g.zone.shop) return TOWN;
   return null;
 }
@@ -518,10 +519,10 @@ export function tierBlock(g: Game): string | null {
 /** Why the next place can't be bought now (null: it can). */
 export function placeBlock(g: Game): string | null {
   const p = g.player;
-  if (!p.guild.founded) return 'Fonde d’abord ta guilde.';
+  if (!p.guild.founded) return tr('Fonde d’abord ta guilde.');
   const price = placePrice(g);
-  if (price === null) return `Ta guilde a déjà ses ${MAX_PLACES} places de groupe.`;
-  if (p.gold < price) return `Il te faut ${money(price)} pour cette place.`;
+  if (price === null) return tr`Ta guilde a déjà ses ${MAX_PLACES} places de groupe.`;
+  if (p.gold < price) return tr`Il te faut ${money(price)} pour cette place.`;
   if (!g.zone.shop) return TOWN;
   return null;
 }
@@ -541,7 +542,7 @@ export function foundGuild(g: Game, weekId: string): boolean {
   p.guild.places = clamp(p.guild.places, 1, MAX_PLACES);
   // The recruits signed the charter: they were never on trial, they are full members of the founded guild.
   const names = g.members.map((m) => m.name);
-  g.say(`Tu achètes une charte de guilde (${money(price)}) : ${names.join(', ')} la signent et fondent « ${p.guild.name} » avec toi.`, 'guild', 'guild');
+  g.say(tr`Tu achètes une charte de guilde (${money(price)}) : ${names.join(', ')} la signent et fondent « ${p.guild.name} » avec toi.`, 'guild', 'guild');
   g.emit({ type: 'guildFounded' });
   g.touch('guild', 'save', 'shop', 'hud', 'party', 'queue');
   return true;
@@ -558,7 +559,7 @@ export function buyTier(g: Game): boolean {
   const t = nextTier(g)!;
   p.gold -= t.price;
   p.guild.tier++;
-  g.say(`« ${p.guild.name} » peut maintenant compter ${t.size} membres (${money(t.price)}).`, 'guild', 'guild');
+  g.say(tr`« ${p.guild.name} » peut maintenant compter ${t.size} membres (${money(t.price)}).`, 'guild', 'guild');
   g.touch('guild', 'save', 'shop', 'hud');
   return true;
 }
@@ -574,7 +575,7 @@ export function buyPlace(g: Game): boolean {
   const price = placePrice(g)!;
   p.gold -= price;
   p.guild.places++;
-  g.say(`Places de guilde dans tes groupes : ${p.guild.places}/${MAX_PLACES} (${money(price)}).`, 'guild', 'guild');
+  g.say(tr`Places de guilde dans tes groupes : ${p.guild.places}/${MAX_PLACES} (${money(price)}).`, 'guild', 'guild');
   g.touch('guild', 'save', 'shop', 'hud', 'queue');
   return true;
 }
@@ -611,8 +612,8 @@ export function recruitBlock(g: Game): string | null {
   const size = rosterSize(g);
   if (g.members.length < size) return null;
   return p.guild.founded
-    ? `« ${p.guild.name} » est pleine (${g.members.length}/${size}) : agrandis-la au registre de la ville.`
-    : `Ta future guilde est complète (${g.members.length}/${size}) : fonde-la au registre de la ville.`;
+    ? tr`« ${p.guild.name} » est pleine (${g.members.length}/${size}) : agrandis-la au registre de la ville.`
+    : tr`Ta future guilde est complète (${g.members.length}/${size}) : fonde-la au registre de la ville.`;
 }
 
 /**
@@ -685,7 +686,7 @@ export function joinGuild(g: Game, m: Mate, fromZone: boolean): boolean {
   let extra = '';
   if (!p.companion) {
     p.companion = gm.name;
-    extra = ' et t’accompagnera';
+    extra = tr(' et t’accompagnera');
     if (fromZone && g.mode === 'zone' && g.group.length < CONFIG.zone.party.max) {
       g.group.push(companionMate(gm));
       g.unposed.add(gm.name);
@@ -694,7 +695,7 @@ export function joinGuild(g: Game, m: Mate, fromZone: boolean): boolean {
   }
   const goods = gm.traits.filter(isGoodTrait);
   const good = goods.length ? ` (${goods.map((t) => g.content.traits[t]).join(', ')})` : '';
-  g.say(founded ? `${gm.name}${good} rejoint « ${p.guild.name} »${extra}.` : `${gm.name}${good} rejoint ta future guilde${extra}.`, 'guild', 'guild');
+  g.say(founded ? tr`${gm.name}${good} rejoint « ${p.guild.name} »${extra}.` : tr`${gm.name}${good} rejoint ta future guilde${extra}.`, 'guild', 'guild');
   g.touch('guild', 'save');
   return true;
 }
@@ -775,7 +776,7 @@ export const renownPoints = (g: Game): number => Math.floor(g.player.guild.renow
 
 /** A renown gain paid per member present: `rate` × `count`, times the kind's factor (renownPay), not rounded. */
 export const renownEvent = (g: Game, rate: number, count: number, what: string, kind: RenownKind): number =>
-  changeRenown(g, rate * count, `${count} guildés, ${what}`, kind);
+  changeRenown(g, rate * count, tr`${count} guildés, ${what}`, kind);
 
 /** The seats the guild holds in a group: its titularised members (not the trials; the recruits of the guild-to-be count), and the hero (CONFIG.guild.renown.dungeonSeats). */
 export const guildSeats = (g: Game, mates: readonly Mate[]): number => mates.filter((m) => !m.gone && (m.me || (m.guild && !g.member(m.name)?.trial))).length;
@@ -798,12 +799,12 @@ export function changeRenown(g: Game, points: number, why: string, kind?: Renown
     g.touch('guild', 'save');
     return 0;
   }
-  g.say(`Renommée de ${gd.founded ? 'la guilde' : 'ta future guilde'} : ${d > 0 ? '+' : '−'}${Math.abs(d)} (${why}).`, 'guild', 'guild');
+  g.say(tr`Renommée de ${gd.founded ? tr('la guilde') : tr('ta future guilde')} : ${d > 0 ? '+' : '−'}${Math.abs(d)} (${why}).`, 'guild', 'guild');
   const now = rankIndex(g);
   if (now !== was) {
     const name = RANKS[now].name;
-    const who = gd.founded ? `« ${gd.name} »` : 'Ta future guilde';
-    g.say(now > was ? `${who} est maintenant ${name}.` : `${who} n’est plus que ${name}.`, now > was ? 'gold' : 'red', 'guild');
+    const who = gd.founded ? tr`« ${gd.name} »` : tr('Ta future guilde');
+    g.say(now > was ? tr`${who} est maintenant ${name}.` : tr`${who} n’est plus que ${name}.`, now > was ? 'gold' : 'red', 'guild');
   }
   g.touch('guild', 'save');
   return d;
@@ -826,7 +827,7 @@ export function admissionMastery(g: Game, pve: number, pvp: number): number {
 export function renownRefusal(g: Game, m: Mate | ContactSave): string | null {
   const mastery = 'mastery' in m && m.mastery !== undefined ? m.mastery : masteryOf(m.name, m.traits);
   const pvp = 'pvpMastery' in m && typeof m.pvpMastery === 'number' ? m.pvpMastery : pvpMasteryOf(m.name);
-  return renownAdmits(g, admissionMastery(g, mastery, pvp)) ? null : 'ta guilde n’est pas assez renommée';
+  return renownAdmits(g, admissionMastery(g, mastery, pvp)) ? null : tr('ta guilde n’est pas assez renommée');
 }
 
 /* ---------- contacts ---------- */
@@ -909,13 +910,13 @@ export function inviteContact(g: Game, name: string): boolean {
   const why = renownRefusal(g, c);
   if (why) {
     c.why = 'renown';
-    g.say(`${c.name} décline : ${why}.`, 'red', 'guild');
+    g.say(tr`${c.name} décline : ${why}.`, 'red', 'guild');
     g.touch('guild', 'save');
     return false;
   }
   if (g.rng.social.chance(contactChance(g, c))) return joinGuild(g, contactMate(g, c), false);
   c.why = 'declined';
-  g.say(`${c.name} a décliné ta demande.`, 'red', 'guild');
+  g.say(tr`${c.name} a décliné ta demande.`, 'red', 'guild');
   g.touch('guild', 'save');
   return false;
 }
@@ -1005,7 +1006,7 @@ export function refreshApplicants(g: Game): void {
     .slice(0, A.max)
     .sort((a, b) => Number(missing.includes(b.role)) - Number(missing.includes(a.role)));
   p.guild.applicants = kept.map(({ mastery: _m, pvp: _p, ...c }) => c);
-  if (kept.length) g.say(`[Guilde] ${kept.length > 1 ? `${kept.length} joueurs cherchent` : 'Un joueur cherche'} une guilde : ${andList(kept.map((c) => c.name))}.`, 'guild', 'guild');
+  if (kept.length) g.say(tr`[Guilde] ${kept.length > 1 ? tr`${kept.length} joueurs cherchent` : tr('Un joueur cherche')} une guilde : ${andList(kept.map((c) => c.name))}.`, 'guild', 'guild');
   g.touch('guild', 'save');
 }
 
@@ -1034,7 +1035,7 @@ const masteryOfMember = (m: Pick<GuildMember, 'name' | 'traits' | 'mastery' | 'p
   kind === 'pvp' ? m.pvpMastery ?? pvpMasteryOf(m.name) : m.mastery ?? masteryOf(m.name, m.traits);
 
 /** The French name of a Maîtrise, for the lines. */
-const kindWord = (kind: MasteryKind): string => (kind === 'pvp' ? 'JcJ' : 'JcE');
+const kindWord = (kind: MasteryKind): string => (kind === 'pvp' ? tr('JcJ') : tr('JcE'));
 
 /**
  * The mastery the hero reckons a member at (training's price and gain): the true one once known, else the middle of the range they
@@ -1065,16 +1066,16 @@ export const inTraining = (g: Game): GuildMember[] => g.members.filter((m) => m.
 /** Why a member can't be sent to train now (null: they can). */
 export function trainBlock(g: Game, name: string, kind: MasteryKind = 'pve'): string | null {
   const m = g.member(name);
-  if (!m) return 'Ce n’est pas un membre de ta guilde.';
-  if (!g.player.guild.founded) return 'Fonde d’abord ta guilde.';
-  if (['unknown', 'word'].includes(insightStage((kind === 'pvp' ? m.insightPvp : m.insight) ?? 0))) return `Évalue d’abord ${m.name} : il faut au moins une fourchette de sa maîtrise ${kindWord(kind)} pour choisir son entraînement.`;
-  if (m.train) return `${m.name} est déjà à l’entraînement.`;
-  if (seated(g, m.name)) return `${m.name} est avec toi : il ne peut pas partir s’entraîner.`;
-  if (m.busy) return `${m.name} est en donjon (${m.busy.what}) : il ne peut pas partir s’entraîner.`;
-  if (walking(g, m)) return `${m.name} marche avec toi : laisse-le derrière toi d’abord.`;
-  if (inTraining(g).length >= trainSlots(g)) return `Les ${trainSlots(g)} places d’entraînement de ta guilde sont prises.`;
+  if (!m) return tr('Ce n’est pas un membre de ta guilde.');
+  if (!g.player.guild.founded) return tr('Fonde d’abord ta guilde.');
+  if (['unknown', 'word'].includes(insightStage((kind === 'pvp' ? m.insightPvp : m.insight) ?? 0))) return tr`Évalue d’abord ${m.name} : il faut au moins une fourchette de sa maîtrise ${kindWord(kind)} pour choisir son entraînement.`;
+  if (m.train) return tr`${m.name} est déjà à l’entraînement.`;
+  if (seated(g, m.name)) return tr`${m.name} est avec toi : il ne peut pas partir s’entraîner.`;
+  if (m.busy) return tr`${m.name} est en donjon (${m.busy.what}) : il ne peut pas partir s’entraîner.`;
+  if (walking(g, m)) return tr`${m.name} marche avec toi : laisse-le derrière toi d’abord.`;
+  if (inTraining(g).length >= trainSlots(g)) return tr`Les ${trainSlots(g)} places d’entraînement de ta guilde sont prises.`;
   const price = trainPrice(g, m, kind);
-  if (g.player.gold < price) return `Il te faut ${money(price)} pour entraîner ${m.name}.`;
+  if (g.player.gold < price) return tr`Il te faut ${money(price)} pour entraîner ${m.name}.`;
   return null;
 }
 
@@ -1089,7 +1090,7 @@ export function trainMember(g: Game, name: string, kind: MasteryKind = 'pve'): b
   const price = trainPrice(g, m, kind);
   g.player.gold -= price;
   m.train = { left: trainMs(m), gain: trainGain(m, kind), ...(kind === 'pvp' ? { kind } : {}) };
-  g.say(`[Guilde] ${m.name} part à l’entraînement (${money(price)}).`, 'guild', 'guild');
+  g.say(tr`[Guilde] ${m.name} part à l’entraînement (${money(price)}).`, 'guild', 'guild');
   g.touch('guild', 'save', 'hud', 'queue');
   return true;
 }
@@ -1110,8 +1111,8 @@ function finishTraining(g: Game, m: GuildMember, say: boolean): void {
   const got = round2(after - before);
   if (say) {
     g.say(knew
-      ? `[Guilde] ${m.name} revient de l’entraînement : maîtrise ${kindWord(kind)} ${Math.floor(after)} (+${String(got).replace('.', ',')}).`
-      : `[Guilde] ${m.name} revient de l’entraînement : sa maîtrise ${kindWord(kind)} a progressé.`, 'guild', 'guild');
+      ? tr`[Guilde] ${m.name} revient de l’entraînement : maîtrise ${kindWord(kind)} ${Math.floor(after)} (+${String(got).replace('.', decimal())}).`
+      : tr`[Guilde] ${m.name} revient de l’entraînement : sa maîtrise ${kindWord(kind)} a progressé.`, 'guild', 'guild');
   }
   for (const tag of ['tryhard', 'slacker'] as const) knowMember(g, m, tag, say);
   g.touch('guild', 'save', 'queue');
@@ -1213,7 +1214,7 @@ export function sharedXp(g: Game, mates: readonly Mate[], points: (level: number
 
 /** « Niveau supérieur : Bouclidur (19), Lumifoi (20) » in the guild's chat, for those who got one. */
 export function sayLevels(g: Game, who: GuildMember[]): void {
-  if (who.length) g.say(`[Guilde] Niveau supérieur : ${who.map((m) => `${m.name} (${m.level})`).join(', ')}.`, 'guild', 'guild');
+  if (who.length) g.say(tr`[Guilde] Niveau supérieur : ${who.map((m) => `${m.name} (${m.level})`).join(', ')}.`, 'guild', 'guild');
 }
 
 /**
@@ -1262,9 +1263,9 @@ export function offlineMembers(g: Game, hours: number): number {
  */
 export function companionBlock(g: Game, name: string): string | null {
   const m = g.member(name);
-  if (!m) return 'Ce n’est pas un membre de ta guilde.';
+  if (!m) return tr('Ce n’est pas un membre de ta guilde.');
   if (g.player.companion === m.name || m.online || m.train) return null;
-  return `${m.name} est hors ligne : tu ne peux pas l’emmener.`;
+  return tr`${m.name} est hors ligne : tu ne peux pas l’emmener.`;
 }
 
 export function toggleCompanion(g: Game, name: string): void {
@@ -1277,8 +1278,8 @@ export function toggleCompanion(g: Game, name: string): void {
     return;
   }
   p.companion = p.companion === m.name ? null : m.name;
-  const where = founded(g) ? 'en zone et en donjon' : 'en zone';
-  g.say(p.companion ? `${m.name} t’accompagnera ${where}.` : `${m.name} ne t’accompagne plus.`, 'guild', 'guild');
+  const where = founded(g) ? tr('en zone et en donjon') : tr('en zone');
+  g.say(p.companion ? tr`${m.name} t’accompagnera ${where}.` : tr`${m.name} ne t’accompagne plus.`, 'guild', 'guild');
   if (g.mode === 'zone') {
     g.group = g.group.filter((x) => x.me || x.temp);
     const c = g.companion();
@@ -1338,7 +1339,7 @@ export function knowMember(g: Game, m: GuildMember, tag: Trait, say = true): boo
   if (!m.traits.includes(tag) || !m.known || m.known.includes(tag)) return false;
   m.known.push(tag);
   const line = g.content.barks.tagFound[tag];
-  if (say && line) g.say(`[Guilde] ${line.replace('{who}', m.name)}`, 'guild', 'guild');
+  if (say && line) g.say(tr`[Guilde] ${line.replace('{who}', m.name)}`, 'guild', 'guild');
   g.touch('guild', 'save', 'party');
   return true;
 }
@@ -1353,7 +1354,7 @@ const leftLoyalty = (member: GuildMember): void => {
  */
 export function memberLeftRun(g: Game, member: GuildMember): void {
   leftLoyalty(member);
-  changeRenown(g, G.renown.memberLeft, 'départ d’un membre');
+  changeRenown(g, G.renown.memberLeft, tr('départ d’un membre'));
   g.touch('guild', 'save');
 }
 
@@ -1364,7 +1365,7 @@ export function memberLeftRun(g: Game, member: GuildMember): void {
 export function memberLeftRoad(g: Game, member: GuildMember): void {
   leftLoyalty(member);
   member.sulk = G.roadSulkMs;
-  g.say(`${member.name} boude et reviendra plus tard.`, 'guild', 'guild');
+  g.say(tr`${member.name} boude et reviendra plus tard.`, 'guild', 'guild');
   g.touch('guild', 'save');
 }
 
@@ -1391,12 +1392,12 @@ export function runFailed(g: Game, mates: readonly Mate[]): void {
 export function quitGuild(g: Game, m: GuildMember): void {
   const list = takeOff(g, m);
   if (!list) return;
-  g.say(founded(g) ? `${m.name} a quitté la guilde.` : `${m.name} ne signera pas ta charte.`, 'red', 'guild');
+  g.say(founded(g) ? tr`${m.name} a quitté la guilde.` : tr`${m.name} ne signera pas ta charte.`, 'red', 'guild');
   g.touch('guild', 'save', 'party', 'queue');
 }
 
 /** The participle of « titularisé(e) » as it agrees. */
-const titularisé = (m: { gender: string }): string => (m.gender === 'f' ? 'titularisée' : 'titularisé');
+const titularisé = (m: { gender: string }): string => (m.gender === 'f' ? tr('titularisée') : tr('titularisé'));
 
 /** « Titulariser » a trial (the `titularise` command): a full member, `trial.promoteLoyalty` more loyal, said in the guild's chat. */
 export function titularise(g: Game, name: string): boolean {
@@ -1404,7 +1405,7 @@ export function titularise(g: Game, name: string): boolean {
   if (!m?.trial) return false;
   delete m.trial;
   m.loyalty = clamp(m.loyalty + G.trial.promoteLoyalty, 0, 100);
-  g.say(`[Guilde] ${m.name} est ${titularisé(m)} dans « ${g.player.guild.name} ».`, 'guild', 'guild');
+  g.say(tr`[Guilde] ${m.name} est ${titularisé(m)} dans « ${g.player.guild.name} ».`, 'guild', 'guild');
   g.touch('guild', 'save');
   return true;
 }
@@ -1432,7 +1433,7 @@ export function rejectTrial(g: Game, name: string): boolean {
   if (!m?.trial) return false;
   if (!takeOff(g, m)) return false;
   remember(g, m, 'trial');
-  g.say(`Tu as mis fin à l’essai de ${m.name}.`, 'red', 'guild');
+  g.say(tr`Tu as mis fin à l’essai de ${m.name}.`, 'red', 'guild');
   g.touch('guild', 'save', 'party', 'queue');
   return true;
 }
@@ -1475,9 +1476,9 @@ export function kickMember(g: Game, name: string): void {
   if (!m || !list) return;
   // A recruit removed before the charter is kept among the former members; an excluded member is gone.
   if (!g.player.guild.founded) remember(g, m, 'recruit');
-  g.say(g.player.guild.founded ? `Tu as exclu ${m.name} de la guilde.` : `Tu as retiré ${m.name} de ta future guilde.`, 'red', 'guild');
+  g.say(g.player.guild.founded ? tr`Tu as exclu ${m.name} de la guilde.` : tr`Tu as retiré ${m.name} de ta future guilde.`, 'red', 'guild');
   if (cost.points > 0) {
-    changeRenown(g, -cost.points, 'exclusion d’un membre');
+    changeRenown(g, -cost.points, tr('exclusion d’un membre'));
     g.player.guild.kickHeat = (g.player.guild.kickHeat ?? 0) + 1;
   }
   g.touch('guild', 'save');
@@ -1493,10 +1494,10 @@ export const auditing = (g: Game): GuildMember[] => g.members.filter((m) => m.au
 /** Why this person can't be evaluated now (null: they can, or they already are and « Arrêter l’évaluation » applies). */
 export function auditBlock(g: Game, name: string): string | null {
   const m = g.member(name);
-  if (!m) return 'Ce n’est pas un membre de ta guilde.';
+  if (!m) return tr('Ce n’est pas un membre de ta guilde.');
   if (m.audit) return null;
-  if (masteryKnown(m)) return `Tu connais déjà sa maîtrise JcE : sa maîtrise JcJ se découvre en combattant des joueurs avec ${m.gender === 'f' ? 'elle' : 'lui'}.`;
-  if (auditing(g).length >= AU.slots) return `Les ${AU.slots} évaluations sont prises.`;
+  if (masteryKnown(m)) return tr`Tu connais déjà sa maîtrise JcE : sa maîtrise JcJ se découvre en combattant des joueurs avec ${m.gender === 'f' ? tr('elle') : tr('lui')}.`;
+  if (auditing(g).length >= AU.slots) return tr`Les ${AU.slots} évaluations sont prises.`;
   return null;
 }
 
@@ -1505,15 +1506,15 @@ export function toggleAudit(g: Game, name: string): boolean {
   const m = g.member(name);
   const why = auditBlock(g, name);
   if (why || !m) {
-    g.say(why ?? 'Ce n’est pas un membre de ta guilde.', 'red', 'guild');
+    g.say(why ?? tr('Ce n’est pas un membre de ta guilde.'), 'red', 'guild');
     return false;
   }
   if (m.audit) {
     delete m.audit;
-    g.say(`[Guilde] Tu arrêtes d’évaluer ${m.name}.`, 'guild', 'guild');
+    g.say(tr`[Guilde] Tu arrêtes d’évaluer ${m.name}.`, 'guild', 'guild');
   } else {
     m.audit = true;
-    g.say(`[Guilde] Tu évalues ${m.name} : joue avec ${m.gender === 'f' ? 'elle' : 'lui'} pour connaître sa maîtrise.`, 'guild', 'guild');
+    g.say(tr`[Guilde] Tu évalues ${m.name} : joue avec ${m.gender === 'f' ? tr('elle') : tr('lui')} pour connaître sa maîtrise.`, 'guild', 'guild');
   }
   g.touch('guild', 'save', 'party');
   return true;
@@ -1528,6 +1529,6 @@ function roadInsight(g: Game, dt: number): void {
 export function renameGuild(g: Game, raw: string): void {
   const name = raw.trim().slice(0, G.nameMax) || g.content.guildDefaultName;
   g.player.guild.name = name;
-  g.say(`Ta guilde s’appelle désormais « ${name} ».`, 'guild', 'guild');
+  g.say(tr`Ta guilde s’appelle désormais « ${name} ».`, 'guild', 'guild');
   g.touch('guild', 'save');
 }

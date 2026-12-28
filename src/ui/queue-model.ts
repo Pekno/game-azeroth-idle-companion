@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Game } from '../sim/game.ts';
 import { inQueue } from '../sim/queue.ts';
 import { bgQueueLines } from './bg-model.ts';
@@ -14,9 +15,9 @@ export function queueMenuEntries(g: Game): QueueMenuEntry[] {
   const bg = g.bgQueue ? bgQueueLines(g) : null;
   const both = !!dj && !!bg;
   const out: QueueMenuEntry[] = [];
-  if (dj) out.push({ act: 'leaveDj', label: both ? `Quitter la file : ${dj.label}` : 'Quitter la file' });
-  if (bg) out.push({ act: 'leaveBg', label: both ? `Quitter la file : ${bg.pill}` : 'Quitter la file' });
-  out.push({ act: 'cancel', label: 'Annuler' });
+  if (dj) out.push({ act: 'leaveDj', label: both ? tr`Quitter la file : ${dj.label}` : tr('Quitter la file') });
+  if (bg) out.push({ act: 'leaveBg', label: both ? tr`Quitter la file : ${bg.pill}` : tr('Quitter la file') });
+  out.push({ act: 'cancel', label: tr('Annuler') });
   return out;
 }
 

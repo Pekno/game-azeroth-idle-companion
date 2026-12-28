@@ -1,3 +1,5 @@
+import { enOf } from './names.ts';
+import { tr } from '../i18n/index.ts';
 import base from './base.json' with { type: 'json' };
 import { withCamps } from './camps.ts';
 import type { Base, ClassSpellLine, Content, CreatureDef, DungeonDef, RacialDef, SpellDef, WalkGrids, ZoneDef } from './types.ts';
@@ -54,7 +56,7 @@ function racialLinesOf(b: Base, c: Record<string, unknown>): Record<string, Reco
         // (A racial with one spell for every class — Blood Fury — serves them all, whatever the power the dump gives it.)
         const id = r.spells.find((s) => (spells[s] as { power?: string } | undefined)?.power === power) ?? (r.spells.length === 1 ? r.spells[0] : undefined);
         if (id === undefined) continue;
-        (lines[cls] ??= {})[r.name] ??= { line: r.name, fr: '', ranks: [{ id, rank: 1, level: 1, price: 0 }] };
+        (lines[cls] ??= {})[enOf(r)] ??= { line: enOf(r), fr: r.en ? r.name : '', ranks: [{ id, rank: 1, level: 1, price: 0 }] };
       }
     }
   }
@@ -113,7 +115,7 @@ export const startZoneFor = (content: Content, race: string): string => content.
 export const startAtFor = (content: Content, race: string, cls: string): [number, number] | null => content.hero.startAtClass?.[race]?.[cls] ?? content.hero.startAt?.[race] ?? null;
 
 /** The zone's inn, as it reads after « à » (« l’auberge du Moulin »). */
-export const innOf = (zone: ZoneDef): string => zone.inn ?? 'l’auberge';
+export const innOf = (zone: ZoneDef): string => zone.inn ?? tr('l’auberge');
 
 /** The zone's Town, where its inn and its forge are (« Comté-de-l’Or »); without a name, its inn's (« l’auberge du Moulin »). */
 export const townOf = (zone: ZoneDef): string => zone.town ?? innOf(zone);

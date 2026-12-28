@@ -13,15 +13,16 @@
  *   the hero's name reaches them, a bad one makes them leave (under guild.leaveBelowLoyalty, at a natural moment).
  * The queue wait (queue.repFactor) and the strangers' ninja chance (traits.ninja) follow the reputation itself.
  */
+import { tr } from '../../i18n/index.ts';
 export const rep = {
   restAt: 60,
   /** 3 points an hour (1 at first: a rank, once earned, was kept for days without a dungeon). */
   decayPerHour: 3,
   ranks: [
-    { id: 'ninja', min: 0, name: 'Ninja notoire', roll: 0, price: 1.4, needIfUsable: 1, needK: 1, incidents: 1, patience: 80, goodTraits: 0.02, loyalty: -6 },
-    { id: 'douteux', min: 20, name: 'Douteux', roll: 0, price: 1.2, needIfUsable: 0.9, needK: 1, incidents: 1, patience: 90, goodTraits: 0.05, loyalty: -3 },
-    { id: 'correct', min: 40, name: 'Correct', roll: 0, price: 1, needIfUsable: null, needK: 1, incidents: 0, patience: null, goodTraits: 0.1, loyalty: 0 },
-    { id: 'fiable', min: 70, name: 'Fiable', roll: 10, price: 0.9, needIfUsable: null, needK: 0.85, incidents: 0, patience: null, goodTraits: 0.18, loyalty: 1 },
-    { id: 'exemplaire', min: 90, name: 'Exemplaire', roll: 20, price: 0.8, needIfUsable: null, needK: 0.7, incidents: 0, patience: null, goodTraits: 0.25, loyalty: 2 },
+    { id: 'ninja', min: 0, name: tr('Ninja notoire'), roll: 0, price: 1.4, needIfUsable: 1, needK: 1, incidents: 1, patience: 80, goodTraits: 0.02, loyalty: -6 },
+    { id: 'douteux', min: 20, name: tr('Douteux'), roll: 0, price: 1.2, needIfUsable: 0.9, needK: 1, incidents: 1, patience: 90, goodTraits: 0.05, loyalty: -3 },
+    { id: 'correct', min: 40, name: tr('Correct'), roll: 0, price: 1, needIfUsable: null, needK: 1, incidents: 0, patience: null, goodTraits: 0.1, loyalty: 0 },
+    { id: 'fiable', min: 70, name: tr('Fiable'), roll: 10, price: 0.9, needIfUsable: null, needK: 0.85, incidents: 0, patience: null, goodTraits: 0.18, loyalty: 1 },
+    { id: 'exemplaire', min: 90, name: tr('Exemplaire'), roll: 20, price: 0.8, needIfUsable: null, needK: 0.7, incidents: 0, patience: null, goodTraits: 0.25, loyalty: 2 },
   ],
 } as const;

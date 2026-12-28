@@ -12,6 +12,8 @@ export interface RacialDef {
   id: number;
   /** The spell's English name (« Blood Fury »): what the base's texts name it by. */
   name: string;
+  /** Classic's English name when `name` is translated (content/names.ts `enOf`). */
+  en?: string;
   /** A client icon name, as `SpellDef.icon`. */
   icon: string;
   kind: 'passive' | 'active';

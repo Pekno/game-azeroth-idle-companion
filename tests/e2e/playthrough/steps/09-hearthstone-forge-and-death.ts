@@ -31,13 +31,13 @@ export async function hearthstoneForgeAndDeath(ctx: Ctx): Promise<void> {
   await expect(stone).toHaveClass(/\blit\b/);
   await closeOpen(page);
   // (A loot window left open at that moment holds the cast until its time runs out: more than the 20 s of a hero who had cleared it.)
-  await expect(chat).toContainText(new RegExp(`Tu utilises ta pierre de foyer pour rentrer à Razor Hill \\(étape \\d+/\\d+\\)`), { timeout: 45_000 });
+  await expect(chat).toContainText(new RegExp(`Tu utilises ta pierre de foyer pour rentrer à Tranchecolline \\(étape \\d+/\\d+\\)`), { timeout: 45_000 });
   await expect(shop).toBeVisible({ timeout: 10_000 });
   // No repair by itself this time: the blacksmith's tab lists the worn staff, its durability and price, and « Réparer tout ».
   await expect(tab('forge')).toHaveAttribute('title', /^\d+ objets? usés? · \d+ p[co]/);
   await tab('forge').click();
   const staff = tabPage.locator('.frow[data-slot="weapon"]');
-  await expect(staff).toContainText('Bent Staff');
+  await expect(staff).toContainText('Bâton tordu');
   await expect(staff).toContainText(/Durabilité \d+ \/ \d+/);
   await expect(tabPage.locator('[data-act="repair"]')).toBeEnabled();
   await page.mouse.move(5, 5);
@@ -96,7 +96,7 @@ export async function hearthstoneForgeAndDeath(ctx: Ctx): Promise<void> {
   await expect(dura.locator('img')).toHaveAttribute('src', /^data:image\/png/);
   await dura.hover();
   await expect(page.locator('#tip')).toContainText('Ton équipement est abîmé : répare-le à la forge');
-  await expect(page.locator('#tip')).toContainText("Apprentice's Robe");
+  await expect(page.locator('#tip')).toContainText("Robe d’apprenti");
   await page.screenshot({ path: `${SHOTS}/01-durability.png` });
   await page.mouse.move(5, 5);
 

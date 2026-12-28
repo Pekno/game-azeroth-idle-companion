@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art, spellIcon } from '../assets/index.ts';
 import { talentArrowId, talentBgId, talentBranchId, TALENT_RANK_ID, type TalentArrow, type TalentBranch } from '../assets/talents.ts';
 import type { Rect } from '../assets/types.ts';
@@ -96,7 +97,7 @@ function nodeHTML(content: Content, cls: ClassId, level: number, def: TalentDef,
   const plate = st === 'locked' ? '' : `<span class="trk">${pic(TALENT_RANK_ID, 0, 0, 3, undefined, undefined, 'tplate')}<b>${r}/${m}</b></span>`;
   const pend = pending.includes(def.id);
   return (
-    `<button class="tnode ${st}${pend ? ' pend' : ''}" data-talent="${def.id}" style="left:${nodeX(def.col)}px;top:${nodeY(def.tier)}px" aria-label="${esc(`${def.name}, rang ${r} sur ${m}`)}">` +
+    `<button class="tnode ${st}${pend ? ' pend' : ''}" data-talent="${def.id}" style="left:${nodeX(def.col)}px;top:${nodeY(def.tier)}px" aria-label="${esc(tr`${def.name}, rang ${r} sur ${m}`)}">` +
     `<img class="ticon" src="${spellIcon(def)}" alt="">${plate}</button>`
   );
 }
@@ -128,11 +129,11 @@ export function talentTipHTML(content: Content, def: TalentDef, rank: number, un
   const detail = (s: Parameters<typeof describe>[0], scope?: Parameters<typeof describe>[2]): string[] => describe(s, unit ? spellPreview(unit, s) : { cost: 0, castMs: 0, channel: false, cooldownMs: 0, crit: 0, effects: [] }, scope);
   // (A number keeps its unit on its line: « 30 s », « 15 % » never break between the two.)
   const gold = (lines: string[]): string => lines.map((t) => `<div style="color:${TIP_GOLD}">${esc(t).replace(/(\d) (%|s|min)(?![\p{L}])/gu, '$1&nbsp;$2')}</div>`).join('');
-  let h = `<div style="color:#fff;font-weight:700;font-size:14px">${esc(def.name)}</div><div style="color:#a8b0c8">Rang ${rank}/${m}</div>${before}`;
+  let h = `<div style="color:#fff;font-weight:700;font-size:14px">${esc(def.name)}</div><div style="color:#a8b0c8">${tr`Rang ${rank}/${m}`}</div>${before}`;
   // (A talent with no point yet reads its first rank, labelled when it has more.)
-  if (rank === 0 && m > 1) h += '<div style="color:#a8b0c8">Rang 1 :</div>';
+  if (rank === 0 && m > 1) h += '<div style="color:#a8b0c8">' + tr('Rang 1 :') + '</div>';
   h += gold(talentText(content, def, Math.max(rank, 1), detail));
-  if (rank >= 1 && rank < m) h += `<div style="color:#a8b0c8;margin-top:4px">Rang suivant :</div>${gold(talentText(content, def, rank + 1, detail))}`;
+  if (rank >= 1 && rank < m) h += `<div style="color:#a8b0c8;margin-top:4px">${tr`Rang suivant :`}</div>${gold(talentText(content, def, rank + 1, detail))}`;
   const none = noMechanicLine(def);
   if (none) h += `<div style="color:#858ca3">${esc(none)}</div>`;
   return h + after;

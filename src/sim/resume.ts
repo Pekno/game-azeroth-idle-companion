@@ -1,3 +1,5 @@
+import { lang } from '../i18n/index.ts';
+import { enOf } from '../content/names.ts';
 import { zoneById } from '../content/index.ts';
 import { cloneRoute } from './zone/route.ts';
 import { routeStops } from './zone/stops.ts';
@@ -15,7 +17,7 @@ import { questById, questOfEntry, questZone } from './quests.ts';
 import { clamp } from './text.ts';
 import { townById } from './towns.ts';
 import type { Mate } from './types.ts';
-import { planQuest, rezzer, type OutingNode, type QuestPlan, type ZoneState, type ZoneTask } from './zone.ts';
+import { planQuest, rezzer, travelRoute, type OutingNode, type QuestPlan, type ZoneState, type ZoneTask } from './zone.ts';
 
 /*
  * The outing under way, in the save: a reload goes on from where the group stood (the step reached, the quest in hand,
@@ -36,7 +38,10 @@ const roadPile = (g: Game): LootPile | null => (g.mode === 'zone' && g.loot && g
 const round2 = (v: number): number => Math.round(v * 100) / 100;
 
 /** A plan is its def's entry and name: the rest is the world's (planQuest). */
-const planSave = (p: QuestPlan): QuestPlanSave => ({ name: p.name, quest: p.quest });
+const planSave = (p: QuestPlan): QuestPlanSave => ({ name: enOf(p.def), quest: p.quest });
+
+/** The hero in the save's `life`, whatever the language in play calls them (player.ts `ME`). */
+const HERO = 'Toi';
 
 /** The outing as the save keeps it (toSave's second argument). */
 export function outingSave(g: Game): OutingSave {
@@ -70,7 +75,7 @@ export function outingSave(g: Game): OutingSave {
   });
   // The log: every quest the hero holds, by its dump entry (a quest with none, a hand-made one, is not saved), and which is being worked.
   const kept = z.log.filter((t) => t.plan.quest >= 1);
-  const log = kept.map((t): QuestLogSave => ({ quest: t.plan.quest, name: t.plan.name, got: [...t.got], tries: t.tries, turns: t.turns, ready: t.ready, ...(t.done ? { done: true as const } : {}) }));
+  const log = kept.map((t): QuestLogSave => ({ quest: t.plan.quest, name: enOf(t.plan.def), got: [...t.got], tries: t.tries, turns: t.turns, ready: t.ready, ...(t.done ? { done: true as const } : {}) }));
   const active = z.task ? kept.indexOf(z.task) : -1;
   const state = stateOf(z);
   const pile = state === 'loot' || state === 'fallen' || state === 'mourn' ? roadPile(g) : null;
@@ -105,9 +110,9 @@ export function outingSave(g: Game): OutingSave {
     // The Town window open: its errands run again on load (nothing left to sell or buy), and it opens again.
     ...(z.town && state === 'inn' ? { town: z.town } : {}),
     shopDone: z.shopDone && !z.shop,
-    travel: z.travel ? { to: z.travel.to, ...(z.travel.auto ? { auto: true as const } : {}), ...(z.travel.route ? { route: cloneRoute(z.travel.route) } : {}) } : null,
+    travel: z.travel ? { to: z.travel.to, ...(z.travel.auto ? { auto: true as const } : {}), ...(z.travel.route ? { route: cloneRoute(z.travel.route), lang: lang() } : {}) } : null,
     // The non-temporary members and their pets (a stranger's pet, like the stranger, doesn't stay).
-    life: lifeRoster(g).map((m) => ({ name: m.name, hp: round2(m.hp), mana: round2(m.mana) })),
+    life: lifeRoster(g).map((m) => ({ name: m.me ? HERO : m.name, hp: round2(m.hp), mana: round2(m.mana) })),
     loot: pile ? lootSave(pile) : null,
   };
 }
@@ -126,7 +131,7 @@ function trackOf(g: Game, zd: ZoneDef, s: OutingSave): { track: OutingNode[] } |
   for (const q of s.plans) {
     // Its def by quest entry, when it is still the one of that name: the plan is made from it again (a quest the world lost makes it a new outing).
     const def = questOfEntry(zd, q.quest);
-    if (!def || def.name !== q.name) return null;
+    if (!def || enOf(def) !== q.name) return null;
     plans.push(planQuest(g, def));
   }
   const track: OutingNode[] = [];
@@ -184,7 +189,7 @@ function logOf(g: Game, s: OutingSave): { log: ZoneTask[]; active: ZoneTask | nu
     if (log.length >= CONFIG.zone.quest.logMax || log.some((t) => t.plan.quest === e.quest)) return;
     const def = questById(g.content, `quest:${e.quest}`);
     const zd = questZone(g.content, e.quest);
-    if (!def || !zd || def.name !== e.name) return;
+    if (!def || !zd || enOf(def) !== e.name) return;
     const plan = planQuest(g, def, zd);
     const got = plan.goals.map((_, i) => e.got[i] ?? 0);
     g.player.questGot[e.quest] = got;
@@ -228,7 +233,7 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
   const z = g.zone;
   resumePosture(g, s);
   for (const l of s.life ?? []) {
-    const m = g.group.find((x) => x.name === l.name) ?? petsOf(g).find((p) => p.name === l.name);
+    const m = g.group.find((x) => (x.me ? HERO : x.name) === l.name) ?? petsOf(g).find((p) => p.name === l.name);
     if (!m) continue;
     m.hp = clamp(l.hp, 0, 100);
     m.mana = clamp(l.mana, 0, 100);
@@ -278,7 +283,7 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
   // trip asked to where the hero already is has nothing left to do.
   const known = s.travel && zoneById(g.content, s.travel.to) ? s.travel : null;
   const to = known && (known.to !== zd.id || s.state === 'travel') ? known : null;
-  if (to) z.travel = { ...to, ...(to.route ? { route: cloneRoute(to.route) } : {}) };
+  if (to) z.travel = { to: to.to, ...(to.auto ? { auto: true } : {}), ...(to.route && to.lang === lang() ? { route: cloneRoute(to.route) } : {}) };
   z.phase = 'wait';
   z.t = 0;
   switch (s.state) {
@@ -308,6 +313,11 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
       z.t = s.t;
       z.walk = s.walk ?? 0;
       z.shopDone = s.shopDone;
+      // (Its route dropped for its language: planned again in this one, the fare it paid still paid.)
+      if (to.route?.paid && !z.travel!.route) {
+        const again = travelRoute(g);
+        if (again) again.paid = true;
+      }
       break;
     case 'fallen': {
       // A resurrection or a ghost run under way, the pile still held on the corpse; the road when nobody is down any more.

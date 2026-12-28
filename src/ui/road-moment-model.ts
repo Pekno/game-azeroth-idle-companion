@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { durationText } from '../sim/text.ts';
 import type { RoadMoment, RoadOption, RoadPick } from '../sim/zone/types.ts';
 
@@ -6,7 +7,7 @@ import type { RoadMoment, RoadOption, RoadPick } from '../sim/zone/types.ts';
  * time added, risk and reward, the bar's fill and the countdown. Pure, so a unit test reads it (issue #482).
  */
 
-export const RISK_WORDS = ['aucun', 'faible', 'moyen', 'élevé'] as const;
+export const RISK_WORDS = [tr('aucun'), 'faible', tr('moyen'), tr('élevé')] as const;
 
 export interface RoadOptionView {
   pick: RoadPick;
@@ -46,18 +47,18 @@ export interface HeroShares {
 }
 
 function lineOf(m: RoadMoment, metres: number | null, hero: HeroShares | null): string {
-  if (m.kind === 'help') return `Un aventurier se bat contre ${m.name}.`;
-  if (m.kind === 'giver') return `${m.name} a une quête pour toi.`;
+  if (m.kind === 'help') return tr`Un aventurier se bat contre ${m.name}.`;
+  if (m.kind === 'giver') return tr`${m.name} a une quête pour toi.`;
   if (m.kind === 'hurt') {
-    const mana = m.name === 'à court de mana';
-    if (!hero) return mana ? 'Tu arrives à court de mana.' : 'Tu arrives blessé.';
-    return mana ? `Tu arrives à court de mana (${Math.round(hero.mana)} %).` : `Tu arrives blessé (${Math.round(hero.hp)} % de vie).`;
+    const mana = m.name === tr('à court de mana');
+    if (!hero) return mana ? tr('Tu arrives à court de mana.') : tr('Tu arrives blessé.');
+    return mana ? tr`Tu arrives à court de mana (${Math.round(hero.mana)} %).` : tr`Tu arrives blessé (${Math.round(hero.hp)} % de vie).`;
   }
-  if (m.kind === 'camp') return 'Des joueurs ennemis campent sur ta route.';
+  if (m.kind === 'camp') return tr('Des joueurs ennemis campent sur ta route.');
   // (A pack's name lists its monsters, « 2 × Bloodsail Raider, Bloodsail Mage »: several bar the way.)
-  if (m.kind === 'pack') return `${m.name} ${/ × |, /.test(m.name) ? 'barrent' : 'barre'} le chemin.`;
-  const near = metres !== null ? `à ${metres} m de ta route` : 'près de ta route';
-  return `${m.name} est ${near}.`;
+  if (m.kind === 'pack') return tr`${m.name} ${/ × |, /.test(m.name) ? tr('barrent') : tr('barre')} le chemin.`;
+  const near = metres !== null ? tr`à ${metres} m de ta route` : tr('près de ta route');
+  return tr`${m.name} est ${near}.`;
 }
 
 function optionView(o: RoadOption, defaultPick: RoadPick): RoadOptionView {
@@ -81,11 +82,11 @@ export function roadMomentView(m: RoadMoment | null, metres: number | null = nul
   const waiting = m.waitUntil !== undefined;
   const left = Math.max(0, m.dur - m.t);
   return {
-    title: 'Sur la route',
+    title: tr('Sur la route'),
     line: lineOf(m, metres, hero),
     options: ordered.map((o) => optionView(o, m.defaultPick)),
     pct: waiting ? 0 : Math.min(100, Math.max(0, (left / m.dur) * 100)),
-    countdown: waiting ? 'Les joueurs attendent…' : `${def.label} dans ${Math.ceil(left / 1000)} s`,
+    countdown: waiting ? tr('Les joueurs attendent…') : tr`${def.label} dans ${Math.ceil(left / 1000)} s`,
     defaultLabel: def.label,
     key: `${m.id}|${m.options.map((o) => o.pick).join(',')}|${waiting}`,
   };

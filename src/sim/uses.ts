@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Content, SpellDef, SpellEffectDef, SupplyTier } from '../content/types.ts';
 import { holderOf, modded, modsOf, NO_MODS, talentSetOf } from './combat/mods.ts';
 import { castMsOf, cost, isRez } from './combat/spells.ts';
@@ -165,7 +166,7 @@ export const UTILITIES: Record<UtilityKind, Utility> = {
       g.say(msg`Tu invoques ${e.n} × ${tierRef(g.content, e.tier)}.`, 'faint', 'loot');
       g.touch('inventory', 'save', 'tracker');
     },
-    text: 'jusqu’au compte de ton ravitaillement, quand tu as la mana pour l’invoquer',
+    text: tr('jusqu’au compte de ton ravitaillement, quand tu as la mana pour l’invoquer'),
   },
   conjureItem: {
     // A stone is made when the hero holds none of it (the core's maxcount 1: Spell.cpp:5319) and has the mana; the Firestone and the Spellstone wait for the gear rules to wear them.
@@ -180,7 +181,7 @@ export const UTILITIES: Record<UtilityKind, Utility> = {
       if (it) g.say(msg`Tu invoques ${it}.`, 'faint', 'loot');
       g.touch('inventory', 'save', 'hud');
     },
-    text: 'quand tu n’as pas déjà la pierre, si tu as la mana pour l’invoquer',
+    text: tr('quand tu n’as pas déjà la pierre, si tu as la mana pour l’invoquer'),
   },
   lifeTap: {
     holds(g, spell) {
@@ -201,10 +202,10 @@ export const UTILITIES: Record<UtilityKind, Utility> = {
       const got = mods === NO_MODS ? pts : modded(pts, mods.ptsPct, mods.ptsFlat);
       me.mana = Math.min(100, me.mana + (got / Math.max(1, u.manaMax)) * 100);
       if (spell.cooldownMs > 0) startCooldown(g, HERO_ID, spell, spell.cooldownMs);
-      g.say(`${frOf(g, spell)} : ${Math.round(pts)} points de vie en mana.`, 'faint');
+      g.say(tr`${frOf(g, spell)} : ${Math.round(pts)} points de vie en mana.`, 'faint');
       g.touch('party', 'hud');
     },
-    text: `quand la mana manque pour le prochain combat et que la vie dépasse ${Math.round(U.lifeTapHpFloor * 100)} %`,
+    text: tr`quand la mana manque pour le prochain combat et que la vie dépasse ${Math.round(U.lifeTapHpFloor * 100)} %`,
   },
   evocation: {
     holds(g, spell) {
@@ -220,14 +221,14 @@ export const UTILITIES: Record<UtilityKind, Utility> = {
       g.say(`${frOf(g, spell)}.`, 'faint');
       g.touch('party', 'hud', 'save');
     },
-    text: 'quand la mana manque pour le prochain combat et que le sort est prêt',
+    text: tr('quand la mana manque pour le prochain combat et que le sort est prêt'),
   },
   rez: {
     // Never the hero's utility turn: the zone's fallen phase (zone/step.ts, with rez.ts) and the dungeon's break cast it, with the spell's own cast and mana.
     holds: () => false,
     holdMs: () => 0,
     apply() {},
-    text: 'après un combat, sur un membre du groupe tombé',
+    text: tr('après un combat, sur un membre du groupe tombé'),
   },
 };
 

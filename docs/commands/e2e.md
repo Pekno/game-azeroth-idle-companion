@@ -193,3 +193,6 @@ The second Maîtrise (2026-12-04, #238): the guild steps (`15-guild-window`, `16
 `battleground.spec.ts` also checks the hero's side shown as raid frames (#423): Warsong Gulch's 10 seats in two groups of five and the party frames back after the match, Alterac Valley's 40 in eight groups.
 
 `dropdowns.spec.ts` (#418, at ×8): the finder's Type, Aventure's roll policy and the inn's food pick, the calendar's Heure (more than 10 rows), the loot rule, the guild's Métier and the trade window's Filtre each open their list and keep it open for a second of real time while the window re-renders; a pick reaches the sim's state (`rollPolicy`, `supplyPick.food`, `guild.lootRule`) and the box's label; Escape closes the list and leaves the window, a second Escape closes it; Down/Enter on a focused box picks the next row; a click outside closes without picking; the finder's and the calendar's open lists at 1152 and 1512 wide, `dropdown-finder-*.png` and `dropdown-calendar-*.png`.
+
+`language.spec.ts` (#23): English from the login's button, every window opened without a French text left, back to French from the Game Menu.
+The specs play the game in French, its default: they take the world's names from `tests/e2e/content.ts` (`CONTENT` with the French names laid over it), never from the unit tests' English `CONTENT`.

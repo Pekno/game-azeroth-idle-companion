@@ -101,7 +101,7 @@ describe('the chat of a match', () => {
     const c = (e: Parameters<typeof bgChat>[0]) => bgChat(e, g);
     expect(c({ type: 'bgProposal', bg: BG, auto: true })).toBe('Proposition acceptée automatiquement : Arathi Basin.');
     expect(c({ type: 'bgProposal', bg: BG, auto: false })).toBeNull();
-    expect(c({ type: 'bgDeclined', bg: BG, expired: true })).toBe("Proposition expirée : tu as quitté la file d'Arathi Basin.");
+    expect(c({ type: 'bgDeclined', bg: BG, expired: true })).toBe("Proposition expirée : tu as quitté la file (Arathi Basin).");
     expect(c({ type: 'bgDeclined', bg: BG, expired: false })).toBeNull();
     expect(c({ type: 'bgStart', bg: BG })).toBe('La bataille pour Arathi Basin commence dans 2 minutes.');
     expect(c({ type: 'bgGates', bg: BG })).toBe('La bataille pour Arathi Basin a commencé !');
@@ -495,7 +495,7 @@ describe('Warsong Gulch’s texts', () => {
     expect(ord(`flag:${foe}`, {})).toBe(`Ordre : prendre le drapeau de ${foeWord}`);
     expect(ord(`flag:${foe}`, { [foe]: { state: 'carried', carrier: 'Elwyna' } })).toBe(`Ordre : escorter Elwyna (drapeau de ${foeWord})`);
     expect(ord(`flag:${foe}`, { [foe]: { state: 'dropped', left: 5000 } })).toBe('Ordre : ramasser le drapeau');
-    expect(ord(`flag:${own}`, {})).toBe(`Ordre : défendre ${own === 'alliance' ? 'Silverwing Hold' : 'Warsong Lumber Mill'}`);
+    expect(ord(`flag:${own}`, {})).toBe(`Ordre : défendre ${own === 'alliance' ? 'le fort d’Aile-argent' : 'la scierie des Chanteguerres'}`);
     expect(ord(`flag:${own}`, { [own]: { state: 'carried', carrier: 'Grukk' } })).toBe('Ordre : poursuivre Grukk');
     expect(ord(`flag:${foe}`, { [foe]: { state: 'carried', carrier: me.name } })).toBe('Ordre : ramener le drapeau');
     expect(ord('mid', {})).toBe('Ordre : tenir le milieu');
@@ -549,7 +549,7 @@ describe('Warsong Gulch’s texts', () => {
     expect(mb.flags.find((q) => q.side === foe)).toMatchObject({ state: 'back', bar: null, text: '0:18' });
     // The hero carries: the way home leads.
     const hc = bgMapModel(withFlags({ ...v, hero: own }, { [foe]: { state: 'carried', carrier: me.name } }));
-    expect(hc.carryLine).toBe(`Tu portes le drapeau : retour à ${own === 'alliance' ? 'Silverwing Hold' : 'Warsong Lumber Mill'}`);
+    expect(hc.carryLine).toBe(`Tu portes le drapeau : retour ${own === 'alliance' ? 'au fort d’Aile-argent' : 'à la scierie des Chanteguerres'}`);
   });
 });
 
@@ -618,6 +618,11 @@ describe('Alterac Valley’s texts', () => {
     expect(bgChat({ type: 'bgTower', bg: AV, tower: 'tower:11', name: 'Iceblood Tower', side: 'horde', state: 'destroyed' }, g)).toBe('Iceblood Tower est détruite !');
     expect(bgChat({ type: 'bgTaken', bg: AV, place: 'av:gy:169', side: 'horde', name: 'Snowfall Grave' }, g)).toBe('La Horde a pris Snowfall Grave.');
     expect(bgChat({ type: 'bgDefended', bg: AV, place: 'av:gy:169', side: 'alliance', name: 'Snowfall Grave' }, g)).toBe("L'Alliance a défendu Snowfall Grave.");
+    // The French names take their article, and a bunker its gender.
+    expect(bgChat({ type: 'bgAssault', bg: AV, place: 'x', side: 'horde', name: 'Écuries' }, g)).toBe('La Horde attaque les écuries !');
+    expect(bgChat({ type: 'bgTaken', bg: AV, place: 'x', side: 'horde', name: 'Antre des Profanateurs' }, g)).toBe('La Horde a pris l’antre des Profanateurs.');
+    expect(bgChat({ type: 'bgTower', bg: AV, tower: 'x', name: 'Fortin de Gîtepierre', side: 'alliance', state: 'destroyed' }, g)).toBe('Le fortin de Gîtepierre est détruit !');
+    expect(bgChat({ type: 'bgTower', bg: AV, tower: 'x', name: 'Tour de Glace-sang', side: 'horde', state: 'destroyed' }, g)).toBe('La tour de Glace-sang est détruite !');
     expect(bgChat({ type: 'bgNpcDead', bg: AV, npc: 'x', name: 'Captain Galvangar', kind: 'captain', side: 'horde' }, g)).toBe('Le capitaine Galvangar est mort !');
     expect(bgChat({ type: 'bgNpcDead', bg: AV, npc: 'x', name: 'Slidore', kind: 'guard', side: 'horde' }, g)).toBeNull();
     const general = bgChat({ type: 'bgGeneral', bg: AV, side: 'horde' }, g)!;
@@ -729,16 +734,6 @@ describe('Alterac Valley’s texts', () => {
       expect(r.count).toBe('9 – 2');
       match.npcs.find((n) => n.kind === 'captain' && n.side === 'horde')!.dead = true;
       expect(bgAvModel(view(match)).rows.find((x) => x.id === 'av:captain:horde')!.subs.map((s) => s.text)).toContain('Galvangar : mort');
-    });
-
-    it('cuts a long name with « … » and keeps the full one', () => {
-      const { match } = make();
-      const v = view(match);
-      const places = v.places.map((p) => p.id === 'av:tower:13' ? { ...p, name: 'A very long tower name indeed' } : p);
-      const r = bgAvModel({ ...v, places }).rows.find((x) => x.id === 'av:tower:13')!;
-      expect(r.full).toBe('A very long tower name indeed');
-      expect(r.name).toHaveLength(20);
-      expect(r.name.endsWith('…')).toBe(true);
     });
 
     it('draws the objectives with the client’s icon for their state, the starts, the dots and the order’s ends', () => {

@@ -1,3 +1,4 @@
+import { lang, tr } from '../i18n/index.ts';
 import type { PvpFactionDef, ReputationDef, ZoneDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { checkAch } from './achievements.ts';
@@ -53,13 +54,23 @@ export function rankProgress(points: number): number {
  * reads as the French article of its noun's number: « des Barrens », « des Hinterlands », « du Stockade ».
  */
 export function ofName(name: string): string {
+  if (lang() !== 'fr') return name;
   if (/^les /i.test(name)) return `des ${name.slice(4)}`;
   if (/^le /i.test(name)) return `du ${name.slice(3)}`;
   if (/^(la |l’|l')/i.test(name)) return `de ${name}`;
   const the = /^the (\S+)/i.exec(name);
   if (the) return `${/s$/i.test(the[1]) ? 'des' : 'du'} ${name.slice(4)}`;
+  const article = Object.keys(NOUNS).find((a) => NOUNS[a].includes(/^[^\s-]+/.exec(name)?.[0] ?? ''));
+  if (article) return `${article}${name}`;
   return /^[aeiouyàâéèêëîïôöûüœæ]/i.test(name) ? `d’${name}` : `de ${name}`;
 }
+/** The nouns the client's French names of factions and zones start with, by what « de » and their article make (« Confrérie du thorium » : « de la Confrérie du thorium »). */
+const NOUNS: Record<string, string[]> = {
+  'de la ': ['Confrérie', 'Forêt', 'Garde', 'Gorge', 'Ligue', 'Marche', 'Vallée'],
+  'du ': ['Berceau', 'Bois', 'Cercle', 'Clan', 'Cratère', 'Défilé', 'Marais', 'Marécage'],
+  'de l’': ['Aube'],
+  'des ': ['Clairières', 'Contreforts', 'Exilés', 'Grumegueules', 'Hautes', 'Maleterres', 'Montagnes', 'Pitons', 'Profanateurs', 'Sentinelles', 'Steppes', 'Terres', 'Trolls', 'Voltigeurs'],
+};
 
 /** One of the other side's cities (FactionDef.reputations): the hero can have no standing with it. */
 export const factionClosed = (g: Game, id: string): boolean =>
@@ -136,7 +147,7 @@ export function gainReputation(g: Game, id: string, n: number, cap?: number): nu
   const was = reputationRank(before);
   const now = reputationRank(after);
   if (now.id !== was.id) {
-    g.say(`Tu es maintenant ${now.name} auprès ${ofName(f.name)} !`, 'gold', undefined, 'rank', f.id);
+    g.say(tr`Tu es maintenant ${now.name} auprès ${ofName(f.name)} !`, 'gold', undefined, 'rank', f.id);
     g.touch('inventory', 'hud', 'shop');
     if (now.id === 'exalte') {
       checkAch(g, 'exaltedWith', id);
@@ -193,7 +204,7 @@ export function killsRep(g: Game, kills: ReadonlyArray<{ id: string; n: number }
     }
   }
   if (paid.size) {
-    const text = [...paid].map(([fid, n]) => `+${thousands(n)} réputation auprès ${ofName(factionById(g, fid)!.name)}`).join(', ');
+    const text = [...paid].map(([fid, n]) => tr`+${thousands(n)} réputation auprès ${ofName(factionById(g, fid)!.name)}`).join(', ');
     g.say(`${text}.`, 'faint');
   }
   return paid;
@@ -209,10 +220,10 @@ export const goodRank = (good: Good | 'discount'): FactionRank => R.ranks[rankIn
 /** A good's price as the hero pays it, at their reputation rank's rate (rep.ts pricedFor). */
 export const goodPrice = (g: Game, good: Good): number => pricedFor(g, R.prices[good]);
 
-export const tabardName = (f: ReputationDef): string => `Tabard ${ofName(f.name)}`;
+export const tabardName = (f: ReputationDef): string => tr`Tabard ${ofName(f.name)}`;
 
 /** Their emissary is at the Town: its purchases only happen while the Town window is open, like the innkeeper's. */
-const TOWN = 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
+const TOWN = tr('L’émissaire de la faction est en ville : passe la nuit à l’auberge.');
 
 /**
  * Why a good of the zone's faction can't be bought now (null: it can): no faction here, the rank not reached, bought
@@ -220,12 +231,12 @@ const TOWN = 'L’émissaire de la faction est en ville : passe la nuit à l’a
  */
 export function goodBlock(g: Game, good: Good, factionId?: string): string | null {
   const f = factionId ? factionsHere(g).find((x) => x.id === factionId) : factionsHere(g)[0];
-  if (!f) return 'Aucune faction n’a d’émissaire ici.';
+  if (!f) return tr('Aucune faction n’a d’émissaire ici.');
   const p = g.player;
   const rank = goodRank(good);
-  if (!reached(g, f.id, rank.id)) return `Il faut être ${rank.name} auprès ${ofName(f.name)}.`;
-  if (good === 'tabard' && p.tabards.includes(f.id)) return 'Tu as déjà ce tabard.';
-  if (p.gold < goodPrice(g, good)) return `Il te faut ${money(goodPrice(g, good))}.`;
+  if (!reached(g, f.id, rank.id)) return tr`Il faut être ${rank.name} auprès ${ofName(f.name)}.`;
+  if (good === 'tabard' && p.tabards.includes(f.id)) return tr('Tu as déjà ce tabard.');
+  if (p.gold < goodPrice(g, good)) return tr`Il te faut ${money(goodPrice(g, good))}.`;
   if (!pageOpen(g)) return TOWN;
   return null;
 }
@@ -247,7 +258,7 @@ export function buyTabard(g: Game, factionId?: string): boolean {
   p.tabards.push(f.id);
   if (!p.tabard) p.tabard = f.id;
   checkAch(g, 'tabard');
-  g.say(`Tu achètes le ${tabardName(f)} (${money(price)})${p.tabard === f.id ? ' et tu le portes' : ''}.`, 'gold', 'loot');
+  g.say(tr`Tu achètes le ${tabardName(f)} (${money(price)})${p.tabard === f.id ? tr(' et tu le portes') : ''}.`, 'gold', 'loot');
   g.touch('inventory', 'hud', 'save', 'shop');
   return true;
 }
@@ -260,7 +271,7 @@ export function wearTabard(g: Game, id: string | null): boolean {
   p.tabard = id;
   checkAch(g, 'tabard');
   const f = id ? factionById(g, id) : null;
-  g.say(f ? `Tu portes le ${tabardName(f)}.` : 'Tu ranges ton tabard.', 'dim');
+  g.say(f ? tr`Tu portes le ${tabardName(f)}.` : tr('Tu ranges ton tabard.'), 'dim');
   g.touch('inventory', 'save');
   return true;
 }

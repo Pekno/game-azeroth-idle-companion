@@ -20,10 +20,10 @@ describe('honorRows', () => {
 
   it('rank 4 mid-week: title, grade, bar and next rank', () => {
     const m = honorRows(honor({ kills: 20, points: 3000, rp: 12_400, best: 4 }), 'alliance', '2026-W49', NOW, 41);
-    expect(m.rankLine).toBe('Master Sergeant (Grade 4)');
+    expect(m.rankLine).toBe('Sergent-chef (Grade 4)');
     expect(m.barLabel).toBe('12 400/15 000');
     expect(m.fill).toBeCloseTo(0.48, 2);
-    expect(m.next).toBe('Prochain grade : Sergeant Major');
+    expect(m.next).toBe('Prochain grade : Sergent-major');
     expect(m.sections[0]!.rows.find((r) => r.label === 'Classement estimé')!.value).toMatch(/e$/);
     expect(m.sections.at(-1)!.rows[0]!.value).toBe('41');
   });
@@ -31,7 +31,7 @@ describe('honorRows', () => {
   it('rank 14: the top, the Horde’s title', () => {
     const m = honorRows(honor({ rp: 70_000, best: 14 }), 'horde', '2026-W49', NOW);
     expect(m.rank).toBe(14);
-    expect(m.rankLine).toBe('High Warlord (Grade 14)');
+    expect(m.rankLine).toBe('Grand seigneur de guerre (Grade 14)');
     expect(m.barLabel).toBe('Grade maximum');
     expect(m.fill).toBe(1);
   });
@@ -41,7 +41,7 @@ describe('honorRows', () => {
     const m = honorRows(honor({ rp: 3000, best: 3, last }), 'alliance', '2026-W49', NOW);
     const rows = m.sections.find((s) => s.head === 'Semaine dernière')!.rows;
     expect(rows.find((r) => r.label === 'Points de grade')!.value).toBe('+2 900 (−2 380)');
-    expect(rows.find((r) => r.label === 'Grade perdu')!.value).toBe('Sergeant');
+    expect(rows.find((r) => r.label === 'Grade perdu')!.value).toBe('Sergent');
     expect(rows.find((r) => r.label === 'Classement')!.value).toBe('640e');
   });
 

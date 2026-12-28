@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Content } from '../content/index.ts';
 import type { QuestDef, ZoneDef } from '../content/types.ts';
 import type { Game } from './game.ts';
@@ -228,7 +229,7 @@ export function questsWaitFor(g: Game, zone: ZoneDef = g.zoneDef()): number | nu
 export function questsWaitRep(g: Game, zone: ZoneDef = g.zoneDef()): string | null {
   const q = questsLeft(g, zone).find((x) => questShut(g, x));
   const need = !q || questsWaitFor(g, zone) !== null ? undefined : q.minRep;
-  return need ? `d’être ${reputationRank(need.min).name} auprès ${ofName(factionById(g, need.faction)?.name ?? need.faction)}` : null;
+  return need ? tr`d’être ${reputationRank(need.min).name} auprès ${ofName(factionById(g, need.faction)?.name ?? need.faction)}` : null;
 }
 
 /** The next quest the hero will be given in a zone, or null while none is open to them (questsOpen) or all are done. */

@@ -1,3 +1,4 @@
+import { lang, piecesOf, tr } from '../i18n/index.ts';
 import type { Item, Role } from './types.ts';
 
 /*
@@ -9,7 +10,7 @@ export type Tone = 'gold' | 'red' | 'dim' | 'party' | 'guild' | 'green' | 'orang
 export type ChatCat = 'sys' | 'party' | 'guild' | 'loot';
 export type Seg = string | { item: Item };
 
-/** Tagged template: msg`Tu reçois ${item}.` keeps the item as a segment. */
+/** Tagged template, in the game's language as `tr` is: msg`Tu reçois ${item}.` keeps the item as a segment. */
 export function msg(strings: TemplateStringsArray, ...vals: Array<string | number | Item>): Seg[] {
   const out: Seg[] = [];
   const push = (s: string) => {
@@ -18,14 +19,11 @@ export function msg(strings: TemplateStringsArray, ...vals: Array<string | numbe
     if (typeof last === 'string') out[out.length - 1] = last + s;
     else out.push(s);
   };
-  strings.forEach((s, i) => {
-    push(s);
-    if (i < vals.length) {
-      const v = vals[i];
-      if (typeof v === 'object') out.push({ item: v });
-      else push(String(v));
-    }
-  });
+  for (const p of piecesOf(strings)) {
+    const v = typeof p === 'number' ? vals[p] : p;
+    if (typeof v === 'object') out.push({ item: v });
+    else push(String(v));
+  }
   return out;
 }
 
@@ -35,7 +33,7 @@ export const plainText = (segs: readonly Seg[]): string =>
 /** « A, B et C »: parts joined as French lists them. */
 export function joinSegs(parts: readonly Seg[][]): Seg[] {
   const out: Seg[] = [];
-  parts.forEach((p, i) => out.push(...(i === 0 ? [] : [i === parts.length - 1 ? ' et ' : ', ']), ...p));
+  parts.forEach((p, i) => out.push(...(i === 0 ? [] : [i === parts.length - 1 ? tr(' et ') : ', ']), ...p));
   return out;
 }
 
@@ -69,9 +67,9 @@ export function coinParts(copper: number): [number, number, number] {
 export function money(copper: number): string {
   const [po, pa, pc] = coinParts(copper);
   const out: string[] = [];
-  if (po) out.push(`${po} po`);
-  if (pa) out.push(`${pa} pa`);
-  if (pc || !out.length) out.push(`${pc} pc`);
+  if (po) out.push(tr`${po} po`);
+  if (pa) out.push(tr`${pa} pa`);
+  if (pc || !out.length) out.push(tr`${pc} pc`);
   return out.join(' ');
 }
 
@@ -79,7 +77,7 @@ export function money(copper: number): string {
  * A whole number with its thousands apart, as French writes them: 23200 → « 23 200 ». A no-break space:
  * the game's fonts have no narrow one (it shows as nothing).
  */
-export const thousands = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+export const thousands = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, lang() === 'fr' ? '\u00a0' : ',');
 
 /** Milliseconds → "m:ss". */
 export function fmtT(ms: number): string {
@@ -101,8 +99,8 @@ export function isNight(gameMs: number): boolean {
   return m >= 21 * 60 || m < 5 * 60 + 30;
 }
 
-export const ROLE_LABEL: Record<Role, string> = { tank: 'Tank', heal: 'Soins', dps: 'DPS' };
-export const ROLE_NOUN: Record<Role, string> = { tank: 'tank', heal: 'soigneur', dps: 'DPS' };
+export const ROLE_LABEL: Record<Role, string> = { tank: tr('Tank'), heal: tr('Soins'), dps: 'DPS' };
+export const ROLE_NOUN: Record<Role, string> = { tank: 'tank', heal: tr('soigneur'), dps: 'DPS' };
 
 export const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
@@ -112,13 +110,13 @@ export const clamp = (v: number, a: number, b: number): number => Math.max(a, Ma
  */
 export function durationText(ms: number): string {
   const min = Math.max(1, Math.round(ms / 60_000));
-  if (min < 60) return `${min} min`;
+  if (min < 60) return tr`${min} min`;
   const step = Math.round(min / 5) * 5;
   const h = Math.floor(step / 60);
   const m = step % 60;
-  if (h >= 24) return `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ''}`;
+  if (h >= 24) return tr`${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ''}`;
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
 
 /** « de X », or « d’X » before a vowel (Classic's elision, the typographic apostrophe like the barks'). */
-export const ofOwner = (owner: string): string => (/^[aeiouyàâäéèêëîïôöùûüÿœæ]/i.test(owner) ? `d’${owner}` : `de ${owner}`);
+export const ofOwner = (owner: string): string => (/^[aeiouyàâäéèêëîïôöùûüÿœæ]/i.test(owner) ? tr`d’${owner}` : tr`de ${owner}`);

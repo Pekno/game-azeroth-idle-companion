@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art } from '../assets/index.ts';
 import type { Rect } from '../assets/types.ts';
 import { reduced } from '../fx/anim.ts';
@@ -103,7 +104,7 @@ export function renderCombo(app: App): void {
     html += `</i>`;
   });
   el.innerHTML = html;
-  el.dataset.stip = `Points de combo : ${n}`;
+  el.dataset.stip = tr`Points de combo : ${n}`;
   el.hidden = false;
   const flash = el.querySelector<HTMLElement>('.cpf');
   if (flash) {

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art } from '../assets/index.ts';
 import type { ChatCat, Seg, Tone } from '../sim/text.ts';
 import { $, artImg, esc, segsHtml, TONE } from './kit.ts';
@@ -39,7 +40,7 @@ export function initChat(): void {
   initScroll(list, combat);
 }
 
-const LABEL = { up: 'Remonter', down: 'Descendre', end: 'Aller en bas' } as const;
+const LABEL = { up: tr('Remonter'), down: tr('Descendre'), end: tr('Aller en bas') } as const;
 
 /**
  * The scroll buttons: the game's scroll bar arrows (the chat's own arrows lose their point when pixelized), the bottom

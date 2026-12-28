@@ -92,7 +92,7 @@ describe('the assets', () => {
     const menubar = sources('ui').find(([f]) => f === 'ui/menubar.ts')![1];
     // Only the micro menu's table: WINDOWS also lists the windows that have a key but no button (the Aventure window).
     const table = menubar.match(/export const MICRO[^=]*=\s*\[([\s\S]*?)\n\];/)![1];
-    const micro = [...table.matchAll(/\['(\w+)', '[^']+', '[^']*'\]/g)].map((m) => m[1]);
+    const micro = [...table.matchAll(/\['(\w+)', tr\('[^']+'\), (?:'[^']*'|tr\('[^']*'\))\]/g)].map((m) => m[1]);
     expect(micro.length).toBe(10);
     for (const w of micro) ids.add(`micro:${w}`);
     for (const f of BASE.factions ?? []) {

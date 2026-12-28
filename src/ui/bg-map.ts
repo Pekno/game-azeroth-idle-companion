@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art } from '../assets/index.ts';
 import { zoneMapNative } from '../assets/zone-maps.ts';
 import { matchView } from '../sim/bg/engine.ts';
@@ -43,20 +44,20 @@ function place(el: HTMLElement): void {
 }
 
 const shell = (): string =>
-  `<div class="bmh"><span class="bmt"></span>${xButton('data-bgmap-close aria-label="Fermer"', '', 'bmx', 2)}</div>` +
+  `<div class="bmh"><span class="bmt"></span>${xButton(`data-bgmap-close aria-label="${tr('Fermer')}"`, '', 'bmx', 2)}</div>` +
   `<div class="bmbox" style="width:${BG_MAP_BOX.w}px;height:${BG_MAP_BOX.h}px"><div class="bmpic"></div><div class="bmdots"></div><svg class="bmord" width="${BG_MAP_BOX.w}" height="${BG_MAP_BOX.h}"></svg><div class="bmbases"></div><div class="bmflags"></div></div>` +
   `<div class="bml1"></div><div class="bml2"></div>` +
-  `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>Annuler l'ordre</button><button class="btn red" data-bgmap-scores>Scores</button><button class="btn red" data-bgmap-quit>Quitter…</button></div>`;
+  `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>${tr`Annuler l'ordre`}</button><button class="btn red" data-bgmap-scores>${tr`Scores`}</button><button class="btn red" data-bgmap-quit>${tr`Quitter…`}</button></div>`;
 
 /** Alterac Valley's tall window: the strip (150 × 440) on the left, on the right the order's two lines and the list of the road's places. */
 const avShell = (): string =>
-  `<div class="bmh"><span class="bmt"></span>${xButton('data-bgmap-close aria-label="Fermer"', '', 'bmx', 2)}</div>` +
+  `<div class="bmh"><span class="bmt"></span>${xButton(`data-bgmap-close aria-label="${tr('Fermer')}"`, '', 'bmx', 2)}</div>` +
   `<div class="bmav"><div class="bmbox" style="width:${BG_AV_BOX.w}px;height:${BG_AV_BOX.h}px"><div class="bmpic"></div><div class="bmdots"></div><svg class="bmord" width="${BG_AV_BOX.w}" height="${BG_AV_BOX.h}"></svg><div class="bmbases"></div><div class="bmflags"></div></div>` +
   `<div class="bmside"><div class="bml1"></div><div class="bml2"></div><div class="bmlist"></div></div></div>` +
-  `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>Annuler l'ordre</button><button class="btn red" data-bgmap-scores>Scores</button><button class="btn red" data-bgmap-quit>Quitter…</button></div>`;
+  `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>${tr`Annuler l'ordre`}</button><button class="btn red" data-bgmap-scores>${tr`Scores`}</button><button class="btn red" data-bgmap-quit>${tr`Quitter…`}</button></div>`;
 
 const avRowHTML = (r: BgAvRow): string =>
-  `<div class="avrow${r.ordered ? ' ord' : ''}" data-base="${esc(r.id)}"><div class="avh"><span class="avmk">${esc(r.mark)}</span><span class="avnm" title="${esc(r.full)}">${esc(r.name)}</span><span class="avn">${esc(r.count)}</span></div>` +
+  `<div class="avrow${r.ordered ? ' ord' : ''}" data-base="${esc(r.id)}"><div class="avh"><span class="avmk">${esc(r.mark)}</span><span class="avnm" title="${esc(r.name)}">${esc(r.name)}</span><span class="avn">${esc(r.count)}</span></div>` +
   r.subs.map((u) => `<div class="avsub${u.dim ? ' dim' : ''}">${esc(u.text)}${u.bar ? `<span class="bmbar"><i class="${u.bar.side}" style="width:${Math.round(u.bar.share * 100)}%"></i></span>` : ''}</div>`).join('') +
   `</div>`;
 
@@ -68,7 +69,7 @@ const baseHTML = (b: BgMapBase, hero: string, mk: number): string => {
   // any other place keeps its holder's emblem, a grey ring while neutral.
   const node = b.id.startsWith('node:') ? b.id.slice('node:'.length) : null;
   const ring = node !== null
-    ? artImg(art(`bgPoi:${node}:${b.assault ? `${b.assault}Assault` : (b.holder ?? 'neutral')}`), b.assault ? 'px bmpulse' : 'px', '', mk)
+    ? artImg(art(`bgPoi:${node}:${b.assault ? tr`${b.assault}Assault` : (b.holder ?? 'neutral')}`), b.assault ? 'px bmpulse' : 'px', '', mk)
     : b.emblem ? pvpIcon(b.emblem, Math.round(22 * mk), b.assault ? 'bmpulse' : '') : '<span class="bmneutral"></span>';
   const count = `<span class="bmn"><span class="${hero}">${b.mine}</span> – <span class="${hero === 'alliance' ? 'horde' : 'alliance'}">${b.theirs}</span></span>`;
   const bar = b.bar ? `<span class="bmbar"><i class="${b.bar.side}" style="width:${Math.round(b.bar.share * 100)}%"></i></span><span class="bmtime ${b.bar.side}">${esc(b.bar.text)}</span>` : '';
@@ -100,7 +101,7 @@ function syncFlags(layer: HTMLElement, flags: BgMapFlag[]): void {
     const bar = f.bar === null ? '' : `<span class="bmbar"><i class="${f.side}" style="width:${Math.round(f.bar * 100)}%"></i></span>`;
     const html = `<span class="bmfg">⚑</span>${bar}${f.text && f.state !== 'carried' ? `<span class="bmtime ${f.side}">${esc(f.text)}</span>` : ''}`;
     if (el.innerHTML !== html) el.innerHTML = html;
-    el.title = f.state === 'carried' ? `Drapeau ${f.side === 'alliance' ? "de l'Alliance" : 'de la Horde'} · ${f.text}` : `Drapeau ${f.side === 'alliance' ? "de l'Alliance" : 'de la Horde'}`;
+    el.title = f.state === 'carried' ? tr`Drapeau ${f.side === 'alliance' ? tr("de l'Alliance") : tr('de la Horde')} · ${f.text}` : tr`Drapeau ${f.side === 'alliance' ? tr("de l'Alliance") : tr('de la Horde')}`;
   }
   for (const [side, el] of flagEls) {
     if (flags.some((f) => f.side === side)) continue;
@@ -126,7 +127,7 @@ function syncDots(layer: HTMLElement, dots: BgMapDot[], app: App): void {
     el.className = `bmdot ${d.team}${d.me ? ' me' : ''}${d.guild ? ' gld' : ''}`;
     el.style.left = `${d.x}px`;
     el.style.top = `${d.y}px`;
-    el.title = d.me ? d.name : `${d.name} · ${d.cls}`;
+    el.title = d.me ? d.name : `${d.name} · ${tr(d.cls)}`;
     el.style.setProperty('--cc', classColor(app.game.content, d.cls));
   }
 }
@@ -255,7 +256,7 @@ export function bindBgMap(app: App): void {
     if (t.closest('[data-bgmap-scores]')) return showBgScore(app, null, false);
     if (t.closest('[data-bgmap-quit]')) {
       const min = Math.round(CONFIG.bg.deserterMs / 60_000);
-      return askConfirm(`Quitter le champ de bataille ? Tu seras déserteur pendant ${min} min.`, () => app.game.dispatch({ type: 'bgQuit' }));
+      return askConfirm(tr`Quitter le champ de bataille ? Tu seras déserteur pendant ${min} min.`, () => app.game.dispatch({ type: 'bgQuit' }));
     }
     const flag = t.closest<HTMLElement>('[data-flag]');
     if (flag) {

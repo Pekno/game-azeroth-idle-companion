@@ -71,7 +71,7 @@ describe('the raid encounters fought together', () => {
     const r = g.run!;
     const first = r.map.route.find((n) => n.t === 'boss' && CONFIG.raid.encounters[2].bosses.includes((n.def as BossDef).id))!;
     const enc = encounterAt(r, first)!;
-    expect(enc.def.name).toBe('The Four Horsemen');
+    expect(enc.def.name).toBe('Les quatre cavaliers');
     expect(enc.nodes.length).toBe(4);
     startFight(g, first);
     expect(r.fight!.combat.foes.map((u) => u.creature?.id).sort()).toEqual([...CONFIG.raid.encounters[2].bosses].sort());

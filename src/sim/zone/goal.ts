@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { CAMP_RADIUS, MAX_CAMPS, campsOf } from '../../content/camps.ts';
 import { PROFESSIONS, isEliteRank, type MobDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
@@ -125,7 +126,7 @@ export function goalLines(g: Game): GoalLines {
     seen.set(r.label, k);
     if (k > 1) r.label += ` (${k})`;
   }
-  const hunt: HuntRow[] = rows.length ? [{ ...rows[0], target: null, at: null, label: 'le meilleur' }, ...rows.slice(0, 40)] : [];
+  const hunt: HuntRow[] = rows.length ? [{ ...rows[0], target: null, at: null, label: tr('le meilleur') }, ...rows.slice(0, 40)] : [];
   // Récolter: each material the hero can gather, and the time of the default count (its nearest points, one by one).
   const gather: GoalLines['gather'] = [];
   const nodePts = nodePoints(zd).filter((p) => inPool(g, zd.id, 'n', p));
@@ -148,5 +149,5 @@ export function goalLines(g: Game): GoalLines {
     if (at === undefined || !m.at?.length) continue;
     track.push({ target: m.id, name: m.name, seenMin: Math.max(0, Math.round((now - at) / 60000)), up: rareUp(g.player, m) });
   }
-  return { quests: { todo, handin, min: Math.round(ms / 60000) }, hunt, gather, track, trackNone: track.length ? null : 'aucun rare vu dans la zone' };
+  return { quests: { todo, handin, min: Math.round(ms / 60000) }, hunt, gather, track, trackNone: track.length ? null : tr('aucun rare vu dans la zone') };
 }

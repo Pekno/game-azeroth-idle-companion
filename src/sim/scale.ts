@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { STAT_KEYS, type ClassLevel, type Content, type PowerKind, type StatKey, type SupplyTier } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { enchantArmor, enchantDamage, enchantOf } from './enchant.ts';
@@ -80,7 +81,7 @@ export function roundQuestXp(xp: number): number {
 export const STAT_OF: Readonly<Record<string, StatKey>> = { Force: 'str', 'Agilité': 'agi', Endurance: 'sta', Intelligence: 'int', Esprit: 'spi' };
 
 /** A stat's name as the character sheet shows it. */
-export const STAT_NAME: Readonly<Record<StatKey, string>> = { str: 'Force', agi: 'Agilité', sta: 'Endurance', int: 'Intelligence', spi: 'Esprit' };
+export const STAT_NAME: Readonly<Record<StatKey, string>> = { str: tr('Force'), agi: tr('Agilité'), sta: tr('Endurance'), int: tr('Intelligence'), spi: tr('Esprit') };
 
 export type Stats = Record<StatKey, number>;
 

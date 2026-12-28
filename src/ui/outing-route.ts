@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Game } from '../sim/game.ts';
 import { CONFIG } from '../sim/config.ts';
 import { routed, stopYards } from '../sim/zone/stops.ts';
@@ -73,8 +74,8 @@ export function routeCaption(g: Game): string | null {
   const name = grind?.mob?.name;
   // A pending order is the next stop (issue #500).
   const o = g.player.mapOrder;
-  if (o && z.track.slice(z.outing).some((n) => n.order)) return `Prochain : ${orderLabel(g, o)}`;
-  if (z.stuck) return name ? `Itinéraire bloqué : chasse ${name}` : 'Itinéraire bloqué';
-  if (g.player.outingGoal.kind === 'quests' && name && z.track.slice(z.outing).every((n) => n.grind || n.met)) return `Chasse : ${name} (rien à faire au journal)`;
+  if (o && z.track.slice(z.outing).some((n) => n.order)) return tr`Prochain : ${orderLabel(g, o)}`;
+  if (z.stuck) return name ? tr`Itinéraire bloqué : chasse ${name}` : tr('Itinéraire bloqué');
+  if (g.player.outingGoal.kind === 'quests' && name && z.track.slice(z.outing).every((n) => n.grind || n.met)) return tr`Chasse : ${name} (rien à faire au journal)`;
   return null;
 }

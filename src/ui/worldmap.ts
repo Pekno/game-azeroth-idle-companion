@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { art, artCanvas, type Art } from '../assets/index.ts';
 import { zoneMapNative } from '../assets/zone-maps.ts';
 import { isEliteRank, type ZoneDef } from '../content/types.ts';
@@ -32,11 +33,11 @@ import { clampView, DRAG_PX, panBy, VIEW_1, zoomAt, zoomLabel, type MapView } fr
 const ART_BOX = { w: 600, h: 400 };
 
 const DIFFICULTY: Record<Con, string> = {
-  gray: 'Trop facile pour toi : plus aucune XP ici.',
-  green: 'Facile : l’XP y baisse déjà.',
-  yellow: 'À ton niveau.',
-  orange: 'Difficile : des monstres plus forts que toi.',
-  red: 'Très dangereux à ton niveau.',
+  gray: tr('Trop facile pour toi : plus aucune XP ici.'),
+  green: tr('Facile : l’XP y baisse déjà.'),
+  yellow: tr('À ton niveau.'),
+  orange: tr('Difficile : des monstres plus forts que toi.'),
+  red: tr('Très dangereux à ton niveau.'),
 };
 
 /**
@@ -45,13 +46,13 @@ const DIFFICULTY: Record<Con, string> = {
  */
 const zoneCon = (app: App, z: ZoneDef): Con => gearCon(app.game.player.level, z, app.game.gearScore());
 
-const GEAR_TIP = 'Un équipement vert complet du niveau moyen de la zone. Ton équipement réduit les coups que tu prends ; passé le niveau 20, loin en dessous, la zone compte comme plus difficile.';
+const GEAR_TIP = tr('Un équipement vert complet du niveau moyen de la zone. Ton équipement réduit les coups que tu prends ; passé le niveau 20, loin en dessous, la zone compte comme plus difficile.');
 
 /** How much harder than with the recommended gear the zone's monsters will hit the hero (gearK), « » when no different. */
 function hitText(app: App, z: ZoneDef): string {
   const g = app.game;
   const d = Math.round(gearDamageVs(g.player, z, g.content) * 100);
-  return d > 0 ? ` : les monstres frapperont +${d} %` : d < 0 ? ` : les monstres frapperont ${d} %` : '';
+  return d > 0 ? tr` : les monstres frapperont +${d} %` : d < 0 ? tr` : les monstres frapperont ${d} %` : '';
 }
 
 /** The hero's score against a zone's, in red only where it weighs (levels.ts underGeared: past level 20), gold once reached. */
@@ -66,7 +67,7 @@ const zoneGsColor = (app: App, z: ZoneDef): string => {
  */
 function gearLine(app: App, z: ZoneDef): string {
   const gs = app.game.gearScore();
-  return `<div class="mzi mzg" title="${esc(GEAR_TIP)}">Équipement conseillé : ${zoneGs(z)} · le tien : <b style="color:${zoneGsColor(app, z)}">${gs}</b>${esc(hitText(app, z))}</div>`;
+  return `<div class="mzi mzg" title="${esc(GEAR_TIP)}">${tr`Équipement conseillé : ${zoneGs(z)} · le tien :`} <b style="color:${zoneGsColor(app, z)}">${gs}</b>${esc(hitText(app, z))}</div>`;
 }
 
 /** The list's « Équip. » cell: the zone's recommended score in the hero's color for it (muted once the zone is gray). */
@@ -74,7 +75,7 @@ function gsCell(app: App, z: ZoneDef): string {
   const gs = app.game.gearScore();
   const rec = zoneGs(z);
   const col = zoneCon(app, z) === 'gray' ? 'var(--muted)' : zoneGsColor(app, z);
-  return `<span class="mzgs" style="color:${col}" title="${esc(`Équipement conseillé : ${rec} · le tien : ${gs}${hitText(app, z)}`)}">${rec}</span>`;
+  return `<span class="mzgs" style="color:${col}" title="${esc(tr`Équipement conseillé : ${rec} · le tien : ${gs}${hitText(app, z)}`)}">${rec}</span>`;
 }
 
 const selected = (app: App): ZoneDef => zoneById(app.game.content, app.ui.mapSel ?? '') ?? app.game.zoneDef();
@@ -82,7 +83,7 @@ const selected = (app: App): ZoneDef => zoneById(app.game.content, app.ui.mapSel
 /** A zone's faction rank for the hero, in its color (« Honoré »), or « — » for a zone without a faction: the list's column. */
 function repCell(app: App, z: ZoneDef): string {
   const f = factionOfZone(app.game, z);
-  if (!f) return '<span class="mzr" title="Pas de faction dans cette zone">—</span>';
+  if (!f) return '<span class="mzr" title="' + tr('Pas de faction dans cette zone') + '">—</span>';
   const r = reputationRank(factionPoints(app.game, f.id));
   return `<span class="mzr" style="color:${FACTION_COLOR[r.id]}" title="${esc(cap(f.name))}">${r.name}</span>`;
 }
@@ -90,10 +91,10 @@ function repCell(app: App, z: ZoneDef): string {
 /** The picked zone's faction and the hero's standing with it (« Honoré 12 340 / 21 000 »), or that it has none. */
 function factionLine(app: App, z: ZoneDef): string {
   const f = factionOfZone(app.game, z);
-  if (!f) return `<div class="mzi">Faction : aucune</div>`;
+  if (!f) return `<div class="mzi">${tr`Faction : aucune`}</div>`;
   const pts = factionPoints(app.game, f.id);
-  const tip = `Ses quêtes et ses monstres font ta réputation auprès ${ofName(f.name)} ; son émissaire, en ville, vend selon ton rang.`;
-  return `<div class="mzi mzf" title="${esc(tip)}">Faction : ${esc(cap(f.name))} · <b style="color:${FACTION_COLOR[reputationRank(pts).id]}">${esc(standingText(pts))}</b>${repBar(pts, 'mzbar')}</div>`;
+  const tip = tr`Ses quêtes et ses monstres font ta réputation auprès ${ofName(f.name)} ; son émissaire, en ville, vend selon ton rang.`;
+  return `<div class="mzi mzf" title="${esc(tip)}">${tr`Faction : ${esc(cap(f.name))} ·`} <b style="color:${FACTION_COLOR[reputationRank(pts).id]}">${esc(standingText(pts))}</b>${repBar(pts, 'mzbar')}</div>`;
 }
 
 /**
@@ -113,14 +114,14 @@ function raresLine(app: App, z: ZoneDef): string {
     .map((m) => {
       if (!m) return '?';
       const left = rareLeft(g.player, m);
-      return `${m.name}${left ? ` (absent, de retour dans ≈ ${durationText(left)})` : ''}`;
+      return `${m.name}${left ? tr` (absent, de retour dans ≈ ${durationText(left)})` : ''}`;
     });
   const tip = [
-    `Les rares de ${z.name} : un rare abattu ne revient qu’après un long moment ; son nom n’est connu qu’une fois abattu.`,
+    tr`Les rares ${ofName(z.name)} : un rare abattu ne revient qu’après un long moment ; son nom n’est connu qu’une fois abattu.`,
     ...names,
-    c.done ? 'Collection complète.' : `Abats-les tous : une bourse${f ? ` et un présent ${ofName(f.name)}` : ''}.`,
+    c.done ? tr('Collection complète.') : tr`Abats-les tous : une bourse${f ? tr` et un présent ${ofName(f.name)}` : ''}.`,
   ].join('\n');
-  return ` · <span class="mzrare" title="${esc(tip)}">Rares : <b style="color:${c.done ? 'var(--gold)' : 'inherit'}">${c.got}/${c.total}</b>${c.done ? ', collection complète' : ''}</span>`;
+  return ` · <span class="mzrare" title="${esc(tip)}">${tr`Rares :`} <b style="color:${c.done ? 'var(--gold)' : 'inherit'}">${c.got}/${c.total}</b>${c.done ? tr(', collection complète') : ''}</span>`;
 }
 
 /** The picture under the world map grid (every world has one: the asset tests check it). */
@@ -178,7 +179,7 @@ const TERRITORY_COLOR: Record<Territory, string> = { own: '#1aff1a', enemy: '#ff
 const caption = (app: App, z: ZoneDef): string => {
   const [done, all] = zoneProgress(app.game, z);
   const L = app.game.player.level;
-  return `<b>${esc(z.name)}</b> <span style="color:${TERRITORY_COLOR[territory(app.game, z)]}">${territoryLabel(z)}</span> · niveau ${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)} · quêtes ${done}/${all}`;
+  return `<b>${esc(z.name)}</b> <span style="color:${TERRITORY_COLOR[territory(app.game, z)]}">${territoryLabel(z)}</span> ${tr`· niveau ${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)} · quêtes ${done}/${all}`}`;
 };
 
 /**
@@ -196,7 +197,7 @@ function zoneList(app: App): string {
     .map((z) => {
       const [done, all] = zoneProgress(g, z);
       const mark = z.id === g.player.zone ? imPx('mapPlayer') : z.id === road ? '→' : '';
-      return `<button class="mz${z.id === sel.id ? ' on' : ''}" data-zone="${esc(z.id)}">${bar}<span class="mzm">${mark}</span><span class="mzn" title="${esc(`${z.name} ${territoryLabel(z)}`)}">${esc(z.name)}</span><span class="mzl">${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)}</span>${gsCell(app, z)}<span class="mzq" title="Quêtes faites">${done}/${all}</span>${repCell(app, z)}</button>`;
+      return `<button class="mz${z.id === sel.id ? ' on' : ''}" data-zone="${esc(z.id)}">${bar}<span class="mzm">${mark}</span><span class="mzn" title="${esc(`${z.name} ${territoryLabel(z)}`)}">${esc(z.name)}</span><span class="mzl">${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)}</span>${gsCell(app, z)}<span class="mzq" title="${tr`Quêtes faites`}">${done}/${all}</span>${repCell(app, z)}</button>`;
     })
     .join('');
 }
@@ -205,11 +206,11 @@ function zoneList(app: App): string {
 const mobNames = (mobs: readonly { name: string }[], n: number): string => esc(mobs.slice(0, n).map((m) => m.name).join(', ')) + (mobs.length > n ? '…' : '');
 
 /** What « Voyager automatiquement vers la meilleure zone » does (here and in the Aventure window, ui/adventure.ts). */
-export const AUTO_TRAVEL_TIP = 'Tu pars de toi-même, entre deux étapes, pour la zone où tes quêtes et tes combats rapportent le plus';
+export const AUTO_TRAVEL_TIP = tr('Tu pars de toi-même, entre deux étapes, pour la zone où tes quêtes et tes combats rapportent le plus');
 
 /** « Voyager automatiquement vers la meilleure zone »: the sim's own trip, wherever the planner finds the work pays best (#356). */
 const autoTravelBox = (app: App): string =>
-  `<div class="dr mzauto" data-act="autoTravel" title="${AUTO_TRAVEL_TIP}">${cbx(app.game.settings.autoTravel)}<span>Voyager automatiquement vers la meilleure zone</span></div>`;
+  `<div class="dr mzauto" data-act="autoTravel" title="${AUTO_TRAVEL_TIP}">${cbx(app.game.settings.autoTravel)}<span>${tr`Voyager automatiquement vers la meilleure zone`}</span></div>`;
 
 /** The picked zone: its level and difficulty, quests, monsters, the trip (a click on a learned flight master's icon on the map; « Y aller » or « Rester ici » as a button only where no master can do it), and the auto-travel option. */
 function zoneDetail(app: App): string {
@@ -228,13 +229,13 @@ function zoneDetail(app: App): string {
       : `<span class="mzhere${pa.kind === 'hint' ? ' mzhint' : ''}">${pa.text}</span>`;
   return (
     `<div class="wmd"><div class="mzb"><div class="h mzt">${esc(sel.name)}</div>` +
-    `<div class="mzi">Niveau ${conLevel(L, sel.minLevel)} à ${conLevel(L, sel.maxLevel)} · <span style="color:${CON_COLOR[con]}">${DIFFICULTY[con]}</span></div>` +
+    `<div class="mzi">${tr`Niveau ${conLevel(L, sel.minLevel)} à ${conLevel(L, sel.maxLevel)} ·`} <span style="color:${CON_COLOR[con]}">${DIFFICULTY[con]}</span></div>` +
     gearLine(app, sel) +
-    `<div class="mzi">Quêtes faites : ${done}/${all}${raresLine(app, sel)}</div>` +
+    `<div class="mzi">${tr`Quêtes faites : ${done}/${all}${raresLine(app, sel)}`}</div>` +
     factionLine(app, sel) +
     // Where the hero is going and what stands round it, live (ui/map-marks.ts legendHTML): only on the hero's own zone.
     (sel.id === g.player.zone ? '<div class="mzleg" id="wmleg"></div>' : '') +
-    `<div class="mzs">Monstres : ${mobNames(normal, 6)}${special.length ? ` · Élites : ${mobNames(special, 4)}` : ''}</div>${autoTravelBox(app)}</div>` +
+    `<div class="mzs">${tr`Monstres : ${mobNames(normal, 6)}${special.length ? tr` · Élites : ${mobNames(special, 4)}` : ''}`}</div>${autoTravelBox(app)}</div>` +
     `<div class="row mza">${action}</div></div>`
   );
 }
@@ -249,8 +250,8 @@ function flightsLine(app: App, z: ZoneDef): string {
   const known = nodes.filter((n) => n.known).length;
   const names = nodes.map((n) => `<span class="mzfm ${n.known ? 'known' : 'unknown'}">${imWhole(n.ic, 16)}${esc(n.title)}</span>`).join(' ');
   const fm = nodes.length
-    ? `<div class="mzi mzfl">${imWhole('townFlight', 12)} Maîtres de vol : <b style="color:${known === nodes.length ? 'var(--gold)' : 'inherit'}">${known}/${nodes.length}</b> découvert${known > 1 ? 's' : ''} · ${names}</div>`
-    : '<div class="mzi mzfl">Pas de maître de vol de ton camp dans cette zone.</div>';
+    ? `<div class="mzi mzfl">${tr`${imWhole('townFlight', 12)} Maîtres de vol :`} <b style="color:${known === nodes.length ? 'var(--gold)' : 'inherit'}">${known}/${nodes.length}</b> ${tr`découvert${pl(known)} · ${names}`}</div>`
+    : '<div class="mzi mzfl">' + tr('Pas de maître de vol de ton camp dans cette zone.') + '</div>';
   if (z.id === g.player.zone || g.mode !== 'zone') return fm;
   const way = tripLine(g, z);
   return `${fm}<div class="mzi mztr">${esc(way)}</div>`;
@@ -260,11 +261,11 @@ function flightsLine(app: App, z: ZoneDef): string {
 export function orderStripHTML(app: App): string {
   const o = app.game.player.mapOrder;
   if (!o) return '';
-  const label = `Ordre : ${orderLabel(app.game, o)}`;
-  return `<div class="mzi mzord"><span class="mzol" data-tip="${esc(label)}">${esc(label)}</span><button class="btn red" data-maporder-cancel>Annuler</button></div>`;
+  const label = tr`Ordre : ${orderLabel(app.game, o)}`;
+  return `<div class="mzi mzord"><span class="mzol" data-tip="${esc(label)}">${esc(label)}</span><button class="btn red" data-maporder-cancel>${tr`Annuler`}</button></div>`;
 }
 
-const HOVER_HINT = 'Survole une zone, clique pour voir sa carte.';
+const HOVER_HINT = tr('Survole une zone, clique pour voir sa carte.');
 
 /** Under the map (on the frame's band): the hovered zone, or the zoomed zone and the way back to the world. */
 function captionHTML(app: App): string {
@@ -273,8 +274,8 @@ function captionHTML(app: App): string {
   const z = selected(app);
   const [done, all] = zoneProgress(app.game, z);
   const L = app.game.player.level;
-  const tip = `${z.name} ${territoryLabel(z)} · niveau ${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)} · quêtes ${done}/${all}`;
-  return `<div class="wmcap wmzbar"><button class="btn" data-mapstep="-1" title="Zoom arrière">−</button><button class="btn" data-mapstep="1" title="Zoom avant">+</button><button class="btn" data-mapzoom="out" title="Clic droit sur la carte aussi">◂ Monde</button><span title="${esc(tip)}">${html}</span></div>`;
+  const tip = tr`${z.name} ${territoryLabel(z)} · niveau ${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)} · quêtes ${done}/${all}`;
+  return `<div class="wmcap wmzbar"><button class="btn" data-mapstep="-1" title="${tr`Zoom arrière`}">−</button><button class="btn" data-mapstep="1" title="${tr`Zoom avant`}">+</button><button class="btn" data-mapzoom="out" title="${tr`Clic droit sur la carte aussi`}">${tr`◂ Monde`}</button><span title="${esc(tip)}">${html}</span></div>`;
 }
 
 /* ---------- the game's world map frame ---------- */
@@ -287,11 +288,11 @@ const STRIP_H = 150;
 
 /** The zone list's columns, as its rows share their width (main.css .mz): each header's word whole in its column tab. */
 const ZONE_COLS: Columns = [
-  ['Zone', 0.41],
-  ['Niv.', 0.15, 'Niveau des monstres de la zone'],
-  ['Éq.', 0.11, 'Équipement conseillé : un équipement vert complet du niveau moyen de la zone'],
-  ['Qu.', 0.14, 'Quêtes faites'],
-  ['Rép.', 0.19, 'Réputation : ton rang auprès de la faction de la zone'],
+  [tr('Zone'), 0.41],
+  [tr('Niv.'), 0.15, tr('Niveau des monstres de la zone')],
+  [tr('Éq.'), 0.11, tr('Équipement conseillé : un équipement vert complet du niveau moyen de la zone')],
+  ['Qu.', 0.14, tr('Quêtes faites')],
+  [tr('Rép.'), 0.19, tr('Réputation : ton rang auprès de la faction de la zone')],
 ];
 
 /**
@@ -308,7 +309,7 @@ export function mapFramed(app: App, f: Art): string {
   const close = `left:${Math.round((cx + cw / 2) * k - (x.width * FRAME_K) / 2)}px;top:${Math.round((cy + ch / 2) * k - (x.height * FRAME_K) / 2)}px`;
   return (
     `<img class="ufr" src="${f.url}" alt="" style="width:${f.width * k}px;height:${f.height * k}px">` +
-    `<div class="ftitle" style="${at(A.title, k)}">Carte du monde</div>` +
+    `<div class="ftitle" style="${at(A.title, k)}">${tr`Carte du monde`}</div>` +
     closeButton('wMap', '', close) +
     `<div class="mband" style="${at(A.band, k)}">${captionHTML(app)}</div>` +
     // The clip (issue #501): the picture, its marks and the world pin, which the zone map's zoom moves and grows inside it.
@@ -319,7 +320,7 @@ export function mapFramed(app: App, f: Art): string {
     // The hero on the whole-world canvas: an image over it, pixelated (the canvas is smoothed by the screen; issue #411).
     `<img id="wmpin" class="wmhero wmpin" alt="" hidden></div>` +
     // Under the frame, the zone's flight masters and the trip to it: they were the zone detail's tallest lines, which left the list four rows at 1152.
-    `<div class="wmstrip" style="left:0;top:${f.height * k + 2}px;width:${f.width * k}px;min-height:${STRIP_H - 2}px">${app.ui.mapZoom ? `${orderStripHTML(app)}<div class="mzi mzgest"><span>Molette : zoom · Glisser : déplacer</span><b id="wmzk">×1</b></div><div class="mzi mzgest"><span>Clic sur une icône : un ordre (quête, monstre, auberge, vol) · Clic droit : le monde</span></div>` : ''}${flightsLine(app, selected(app))}</div>` +
+    `<div class="wmstrip" style="left:0;top:${f.height * k + 2}px;width:${f.width * k}px;min-height:${STRIP_H - 2}px">${app.ui.mapZoom ? `${orderStripHTML(app)}<div class="mzi mzgest"><span>${tr`Molette : zoom · Glisser : déplacer`}</span><b id="wmzk">×1</b></div><div class="mzi mzgest"><span>${tr`Clic sur une icône : un ordre (quête, monstre, auberge, vol) · Clic droit : le monde`}</span></div>` : ''}${flightsLine(app, selected(app))}</div>` +
     `<div class="mside" style="left:${f.width * k + 6}px;top:0;height:${f.height * k + STRIP_H}px">` +
     scrollWell('mlist', zoneList(app), `<div class="fcols mcols">${columnTabs(ZONE_COLS)}</div>`) +
     `<div class="mdiv"></div>${zoneDetail(app)}</div>`

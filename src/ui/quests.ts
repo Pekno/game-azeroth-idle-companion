@@ -1,3 +1,4 @@
+import { decimal, nth, percent, tr } from '../i18n/index.ts';
 import { art, artTinted, im, itemIcon, itemIconSide, type Art } from '../assets/index.ts';
 import type { Rect } from '../assets/types.ts';
 import { zoneById } from '../content/index.ts';
@@ -133,8 +134,8 @@ const flat = (l: Listing): Row[] => [...l.zones.flatMap((b) => b.rows), ...l.wai
 
 /** A waiting quest's tag in the list: « Groupe » for a group quest too strong alone, else the reason in a word. */
 function waitTag(g: Game, r: Row): string {
-  if (r.def && r.why === skullBlock(g, r.def)) return r.def.group ? 'Groupe' : 'Trop fort';
-  return r.why?.startsWith('Ton sac') ? 'Sac plein' : 'Or';
+  if (r.def && r.why === skullBlock(g, r.def)) return r.def.group ? tr('Groupe') : tr('Trop fort');
+  return r.why?.startsWith(tr('Ton sac')) ? tr('Sac plein') : tr('Or');
 }
 
 /** The quest picked in the list, else the one in hand, else the first one handed in the log, else the first of the log. */
@@ -150,8 +151,8 @@ function picked(app: App, list: Row[]): Row | null {
 }
 
 /** A number the French way (2,4), and a fraction as a percentage (4,3 %). */
-const num = (x: number) => String(Math.round(x * 100) / 100).replace('.', ',');
-const pct = (x: number) => `${num(Math.round(x * 1000) / 10)} %`;
+const num = (x: number) => String(Math.round(x * 100) / 100).replace('.', decimal());
+const pct = (x: number) => `${num(Math.round(x * 1000) / 10)}${percent()}`;
 
 /* ---------- the list ---------- */
 
@@ -172,15 +173,15 @@ function listHTML(app: App, ls: Listing, sel: Row | null): string {
     // Met: « À rendre »; the one worked: « En cours »; else a group quest says so (Classic's « (Groupe) »), a part of a chain where it stands (3/13).
     const tag =
       r.state === 'waiting' ? waitTag(g, r)
-      : r.state === 'ready' ? 'À rendre'
-      : r.state === 'doing' ? 'En cours'
-      : r.state === 'failed' ? 'Échec'
-      : r.where?.unknown ? 'Lieu inconnu'
+      : r.state === 'ready' ? tr('À rendre')
+      : r.state === 'doing' ? tr('En cours')
+      : r.state === 'failed' ? tr('Échec')
+      : r.where?.unknown ? tr('Lieu inconnu')
       : r.state === 'passed' ? (r.zone.id === zd.id ? '' : r.zone.name)
-      : def?.group && r.state !== 'done' ? 'Groupe'
-      : c ? `étape ${c.step}/${c.of}` : '';
+      : def?.group && r.state !== 'done' ? tr('Groupe')
+      : c ? tr`étape ${c.step}/${c.of}` : '';
     const color = CON_COLOR[conOf(g.player.level, r.level)];
-    const title = `Niveau ${r.level}${c && !['waiting', 'ready', 'doing', 'failed', 'passed'].includes(r.state) ? ` · étape ${c.step} sur ${c.of} de la chaîne « ${c.first} »` : ''}${r.state === 'waiting' ? ` · en attente : ${r.why}` : r.state === 'failed' ? ' · abandonnée après ' + Z.quest.maxTries + ' morts' : ''}`;
+    const title = tr`Niveau ${r.level}${c && !['waiting', 'ready', 'doing', 'failed', 'passed'].includes(r.state) ? tr` · étape ${c.step} sur ${c.of} de la chaîne « ${c.first} »` : ''}${r.state === 'waiting' ? tr` · en attente : ${r.why}` : r.state === 'failed' ? tr(' · abandonnée après ') + Z.quest.maxTries + tr(' morts') : ''}`;
     // The game lights the picked row (and the one under the mouse) with its highlight, tinted in the quest's color.
     return (
       `<button class="qr${on ? ' on' : ''}${r.state === 'done' ? ' qdone' : ''}" data-qsel="${r.key}" style="--c:${color}" title="${esc(title)}"${on ? ' aria-current="true"' : ''}>` +
@@ -192,42 +193,42 @@ function listHTML(app: App, ls: Listing, sel: Row | null): string {
   const zones = ls.zones.map(({ zone, rows }) => {
     const shut = folded.has(zone.id);
     const here = zone.id === zd.id;
-    const head = `<button class="qh" data-qfold="${esc(zone.id)}" aria-expanded="${!shut}" title="Zone de niveau ${zone.minLevel} à ${zone.maxLevel}${here ? ` · ${did} quêtes faites sur ${all}` : ''}">${fold(shut)}<span class="qn">${esc(zone.name)}</span>${here ? `<span class="qtag">${did}/${all} faites</span>` : ''}</button>`;
+    const head = `<button class="qh" data-qfold="${esc(zone.id)}" aria-expanded="${!shut}" title="${tr`Zone de niveau ${zone.minLevel} à ${zone.maxLevel}${here ? tr` · ${did} quêtes faites sur ${all}` : ''}`}">${fold(shut)}<span class="qn">${esc(zone.name)}</span>${here ? `<span class="qtag">${tr`${did}/${all} faites`}</span>` : ''}</button>`;
     if (shut) return head;
-    return head + (rows.length ? rows.map(row).join('') : `<div class="qnone">${here ? (ls.waiting.length ? 'Aucune quête dans ton journal : voir « En attente », plus bas.' : 'Aucune quête dans ton journal.') : ''}</div>`);
+    return head + (rows.length ? rows.map(row).join('') : `<div class="qnone">${here ? (ls.waiting.length ? tr('Aucune quête dans ton journal : voir « En attente », plus bas.') : tr('Aucune quête dans ton journal.')) : ''}</div>`);
   });
-  return zones.join('') + section('qwaithead', 'En attente', ls.waiting) + section('qdonehead', 'Terminées', ls.done) + section('qpasshead', 'Passées', ls.passed) + section('qeasyhead', 'Trop faciles', ls.easy);
+  return zones.join('') + section('qwaithead', tr('En attente'), ls.waiting) + section('qdonehead', tr('Terminées'), ls.done) + section('qpasshead', tr('Passées'), ls.passed) + section('qeasyhead', tr('Trop faciles'), ls.easy);
 }
 
 /* ---------- the picked quest's text ---------- */
 
 /** How each kind of goal plays, as its description (with the game's numbers). */
 const HOW: Record<QuestGoalKind, (p: QuestPlan, i: number) => string> = {
-  kill: () => 'Les monstres à abattre se présentent un par un (ou par groupe, selon ton rôle) : chaque mort compte, même celle d’un monstre croisé en chemin.',
-  loot: () => 'L’objet tombe de ces monstres, à leur chance dans le jeu : il ne tombe que tant que tu as la quête. Il va dans ton sac.',
-  gather: () => `Rien à combattre, il n’y a qu’à ouvrir ces objets, un à la fois… mais gare à une embuscade (${pct(O.gather.ambush)} de risque). L’objet va dans ton sac.`,
-  use: () => 'Il n’y a qu’à utiliser ce qu’elle demande, un à la fois.',
-  bring: () => 'L’objet est dans ton sac dès que tu prends la quête (ou le marchand le vend, à son prix) : il n’y a qu’à le porter.',
-  explore: () => 'Il faut marcher jusqu’au lieu demandé : la quête avance quand on y arrive.',
-  escort: (p, i) => `${cap(p.names[i])} fait la route avec toi : il faudra repousser ${O.escort.ambushes} embuscades en chemin.`,
-  standing: () => 'Elle ne s’ouvre que lorsque ta réputation est assez haute : elle est rendue aussitôt.',
+  kill: () => tr('Les monstres à abattre se présentent un par un (ou par groupe, selon ton rôle) : chaque mort compte, même celle d’un monstre croisé en chemin.'),
+  loot: () => tr('L’objet tombe de ces monstres, à leur chance dans le jeu : il ne tombe que tant que tu as la quête. Il va dans ton sac.'),
+  gather: () => tr`Rien à combattre, il n’y a qu’à ouvrir ces objets, un à la fois… mais gare à une embuscade (${pct(O.gather.ambush)} de risque). L’objet va dans ton sac.`,
+  use: () => tr('Il n’y a qu’à utiliser ce qu’elle demande, un à la fois.'),
+  bring: () => tr('L’objet est dans ton sac dès que tu prends la quête (ou le marchand le vend, à son prix) : il n’y a qu’à le porter.'),
+  explore: () => tr('Il faut marcher jusqu’au lieu demandé : la quête avance quand on y arrive.'),
+  escort: (p, i) => tr`${cap(p.names[i])} fait la route avec toi : il faudra repousser ${O.escort.ambushes} embuscades en chemin.`,
+  standing: () => tr('Elle ne s’ouvre que lorsque ta réputation est assez haute : elle est rendue aussitôt.'),
 };
 
 
 function stateLine(g: Game, r: Row): string {
   const away = r.where ? !r.where.here : r.zone.id !== g.zoneDef().id;
   const at = r.where?.name ?? r.zone.name;
-  const unknown = r.where?.unknown ? ' Le jeu ne donne pas de lieu pour cette étape : elle se joue là où tu es, dans la zone qui la compte.' : '';
+  const unknown = r.where?.unknown ? tr(' Le jeu ne donne pas de lieu pour cette étape : elle se joue là où tu es, dans la zone qui la compte.') : '';
   switch (r.state) {
-    case 'doing': return `En cours${r.task!.tries ? ` · échecs : ${r.task!.tries}/${Z.quest.maxTries}` : ''}.`;
-    case 'open': return (away ? `Dans ton journal : sa prochaine étape se fait dans ${at}, où le groupe ira quand le travail d’ici sera fini.` : 'Dans ton journal : elle se fait à l’un des prochains objectifs, les quêtes les plus faciles d’abord.') + unknown;
-    case 'ready': return `Objectif atteint : à rendre à ${r.plan!.ender}${away ? `, dans ${at}` : ''}.${unknown}`;
-    case 'done': return 'Terminée : récompense reçue.';
-    case 'failed': return `Abandonnée après ${Z.quest.maxTries} morts. Elle reviendra quand tu auras gagné un niveau.`;
-    case 'waiting': return `En attente : ${r.why ?? ''}`;
-    case 'passed': return `Passée : elle ne te sera plus proposée. « Reprendre » la fait proposer par le prochain donneur de quêtes${away ? ` de ${r.zone.name}` : ''}.`;
-    case 'ahead': return 'Ton groupe est là : son donneur de quête est sur la route, quelques étapes plus loin.';
-    case 'easy': return 'Trop facile : elle est grise, tes donneurs ne te la proposent pas d’eux-mêmes. « Reprendre » la fait proposer par le prochain donneur de quêtes.';
+    case 'doing': return tr`En cours${r.task!.tries ? tr` · échecs : ${r.task!.tries}/${Z.quest.maxTries}` : ''}.`;
+    case 'open': return (away ? tr`Dans ton journal : sa prochaine étape se fait dans ${at}, où le groupe ira quand le travail d’ici sera fini.` : tr('Dans ton journal : elle se fait à l’un des prochains objectifs, les quêtes les plus faciles d’abord.')) + unknown;
+    case 'ready': return tr`Objectif atteint : à rendre à ${r.plan!.ender}${away ? tr`, dans ${at}` : ''}.${unknown}`;
+    case 'done': return tr('Terminée : récompense reçue.');
+    case 'failed': return tr`Abandonnée après ${Z.quest.maxTries} morts. Elle reviendra quand tu auras gagné un niveau.`;
+    case 'waiting': return tr`En attente : ${r.why ?? ''}`;
+    case 'passed': return tr`Passée : elle ne te sera plus proposée. « Reprendre » la fait proposer par le prochain donneur de quêtes${away ? ` (${r.zone.name})` : ''}.`;
+    case 'ahead': return tr('Ton groupe est là : son donneur de quête est sur la route, quelques étapes plus loin.');
+    case 'easy': return tr('Trop facile : elle est grise, tes donneurs ne te la proposent pas d’eux-mêmes. « Reprendre » la fait proposer par le prochain donneur de quêtes.');
   }
 }
 
@@ -243,7 +244,7 @@ function rewardItem(it: Item, pick = false): string {
     `<div class="qitem${pick ? ' pick' : ''}"${tip}>` +
     (pick ? `<i class="qpk qpki"${bg}></i><i class="qpk qpkn"${bg}></i>` : '') +
     `<span class="qic"><img src="${itemIcon(it)}" alt="" width="${side}" height="${side}"></span>` +
-    `<span class="qin"${linkAttr(it)} style="color:${QC[it.quality]}">${esc(it.name)}${pick ? '<span class="qpt">ton choix</span>' : ''}</span></div>`
+    `<span class="qin"${linkAttr(it)} style="color:${QC[it.quality]}">${esc(it.name)}${pick ? '<span class="qpt">' + tr('ton choix') + '</span>' : ''}</span></div>`
   );
 }
 
@@ -266,15 +267,15 @@ export function rewardsHTML(g: Game, plan: QuestPlan, at: number): string {
   const pick = choices.length ? questPick(g, R.choices!) : null;
   const supplies = rewardSupplies(g, R);
   return (
-    `<div class="qhd">Récompenses</div>` +
-    `<p>Tu recevras : ${coins(questGold(g, plan))}</p>` +
+    `<div class="qhd">${tr`Récompenses`}</div>` +
+    `<p>${tr`Tu recevras : ${coins(questGold(g, plan))}`}</p>` +
     given.map((it) => rewardItem(it)).join('') +
-    (choices.length ? `<p class="qch">Choisis ta récompense :</p>${choices.map((it) => rewardItem(it, it.id === pick?.id)).join('')}` : '') +
+    (choices.length ? `<p class="qch">${tr`Choisis ta récompense :`}</p>${choices.map((it) => rewardItem(it, it.id === pick?.id)).join('')}` : '') +
     supplies.map((s) => supplyRow(s.kind, s.n, s.tier.name, linkAttr(tierItem(g.content, s.tier)))).join('') +
     // At the level cap the quest pays its money and no XP (as in the genre, where it turns into more money): its
     // reputation shows in its place.
-    (g.player.level >= CONFIG.levels.max ? (reps.length ? '' : `<p>Expérience : (niveau maximum : plus d’XP)</p>`) : `<p>Expérience : ${thousands(xp)} XP.</p>`) +
-    reps.map(({ faction, points }) => `<p>Réputation : +${thousands(points)} auprès ${esc(ofName(faction.name))}.</p>`).join('')
+    (g.player.level >= CONFIG.levels.max ? (reps.length ? '' : `<p>${tr`Expérience : (niveau maximum : plus d’XP)`}</p>`) : `<p>${tr`Expérience : ${thousands(xp)} XP.`}</p>`) +
+    reps.map(({ faction, points }) => `<p>${tr`Réputation : +${thousands(points)} auprès ${esc(ofName(faction.name))}.`}</p>`).join('')
   );
 }
 
@@ -293,7 +294,7 @@ export function textHTML(g: Game, raw: string | undefined, cls = ''): string {
 function chainLine(g: Game, def: QuestDef | null): string {
   const c = def ? chainOf(g, def) : null;
   if (!c) return '';
-  return `<p class="qchain">${c.step > 1 ? `Suite de « ${esc(c.first)} »` : `Début de la chaîne « ${esc(c.first)} »`} · étape ${c.step} sur ${c.of}</p>`;
+  return `<p class="qchain">${tr`${c.step > 1 ? tr`Suite de « ${esc(c.first)} »` : tr`Début de la chaîne « ${esc(c.first)} »`} · étape ${c.step} sur ${c.of}`}</p>`;
 }
 
 /**
@@ -302,13 +303,13 @@ function chainLine(g: Game, def: QuestDef | null): string {
  */
 function groupLine(g: Game, def: QuestDef | null, state: QuestState): string {
   if (!def?.group) return '';
-  if (state === 'done' || state === 'failed') return `<p class="qgrp">Quête de groupe</p>`;
+  if (state === 'done' || state === 'failed') return `<p class="qgrp">${tr`Quête de groupe`}</p>`;
   const entry = questEntry(def);
   const why = seekBlock(g, entry);
   const { members, contacts } = seekCandidates(g, entry);
-  const who = [members.length ? plural(members.length, 'membre') + ' de ta guilde en ligne' : '', contacts.length ? plural(contacts.length, 'contact') + ' à ton niveau' : ''].filter(Boolean).join(' et ');
-  const call = why ? why : `« Chercher un groupe » appelle ${who} (jusqu’à ${CONFIG.zone.party.max} dans le groupe) : ils font cette quête avec toi, puis le groupe se sépare.`;
-  return `<p class="qgrp">Quête de groupe</p><p class="qseek">${esc(call)}</p>`;
+  const who = [members.length ? plural(members.length, tr('membre')) + tr(' de ta guilde en ligne') : '', contacts.length ? plural(contacts.length, 'contact') + tr(' à ton niveau') : ''].filter(Boolean).join(tr(' et '));
+  const call = why ? why : tr`« Chercher un groupe » appelle ${who} (jusqu’à ${CONFIG.zone.party.max} dans le groupe) : ils font cette quête avec toi, puis le groupe se sépare.`;
+  return `<p class="qgrp">${tr`Quête de groupe`}</p><p class="qseek">${esc(call)}</p>`;
 }
 
 function detailHTML(g: Game, r: Row | null): string {
@@ -318,11 +319,11 @@ function detailHTML(g: Game, r: Row | null): string {
     const over = !questsLeft(g, zd).length;
     const wait = questsOpen(g, zd).length ? null : questsWaitFor(g, zd);
     const rep = questsOpen(g, zd).length ? null : questsWaitRep(g, zd);
-    const asks = wait ? `le niveau ${wait}` : rep ? esc(rep) : '';
+    const asks = wait ? tr`le niveau ${wait}` : rep ? esc(rep) : '';
     return (
-      `<div class="qt">${esc(zd.name)}</div><p>${over ? `Tu as fait toutes les quêtes ${esc(ofName(zd.name))} : plus aucun donneur de quête ici.` : asks ? `Les prochaines quêtes ${esc(ofName(zd.name))} demandent ${asks} : d’ici là, plus de donneur de quête.` : 'Ton journal est vide : les donneurs de quête de la zone t’en proposeront.'}</p>` +
-      `<div class="qhd">Le journal</div><p>Il garde jusqu’à ${Z.quest.logMax} quêtes, de toutes les zones : celles de la zone où tu es se font d’abord, la plus facile en premier, et chaque monstre tué compte pour toutes celles qui le demandent. ` +
-      `Chaque quête ne se fait qu’une fois${over ? ' : d’autres zones en ont encore (la carte du monde, M).' : '.'}</p>`
+      `<div class="qt">${esc(zd.name)}</div><p>${over ? tr`Tu as fait toutes les quêtes ${esc(ofName(zd.name))} : plus aucun donneur de quête ici.` : asks ? tr`Les prochaines quêtes ${esc(ofName(zd.name))} demandent ${asks} : d’ici là, plus de donneur de quête.` : tr('Ton journal est vide : les donneurs de quête de la zone t’en proposeront.')}</p>` +
+      `<div class="qhd">${tr`Le journal`}</div><p>${tr`Il garde jusqu’à ${Z.quest.logMax} quêtes, de toutes les zones : celles de la zone où tu es se font d’abord, la plus facile en premier, et chaque monstre tué compte pour toutes celles qui le demandent.`} ` +
+      `${tr`Chaque quête ne se fait qu’une fois${over ? tr(' : d’autres zones en ont encore (la carte du monde, M).') : '.'}`}</p>`
     );
   }
   // One of a zone's list (handed in, given up, put off, passed, grey): its own words and its state (its objective is rolled when it is taken).
@@ -333,7 +334,7 @@ function detailHTML(g: Game, r: Row | null): string {
       groupLine(g, r.def, r.state) +
       chainLine(g, r.def) +
       textHTML(g, text?.objectives) +
-      (text?.details ? `<div class="qhd">Description</div>${textHTML(g, text.details)}` : '') +
+      (text?.details ? `<div class="qhd">${tr`Description`}</div>${textHTML(g, text.details)}` : '') +
       `<p class="qst ${r.state}">${esc(stateLine(g, r))}</p>`
     );
   }
@@ -348,10 +349,10 @@ function detailHTML(g: Game, r: Row | null): string {
     chainLine(g, r.def ?? p.def) +
     textHTML(g, text?.objectives) +
     `<p>${esc(cap(objectiveText(p)))}.</p>${lines}` +
-    `<div class="qhd">Description</div>` +
+    `<div class="qhd">${tr`Description`}</div>` +
     textHTML(g, text?.details) +
-    `<p class="qhow"><b>Comment ça se joue :</b> ${esc(p.goals.length ? [...new Set(p.goals.map((x, i) => HOW[x.kind](p, i)))].join(' ') : `Il n’y a rien à faire qu’aller voir ${p.ender} : il vient à ta rencontre sur la route.`)} ` +
-    `On mange à fond avant de s’y mettre (avec tes provisions), et on recommence après une mort. À la ${Z.quest.maxTries}e mort, la quête est abandonnée.</p>` +
+    `<p class="qhow"><b>${tr`Comment ça se joue :`}</b> ${esc(p.goals.length ? [...new Set(p.goals.map((x, i) => HOW[x.kind](p, i)))].join(' ') : tr`Il n’y a rien à faire qu’aller voir ${p.ender} : il vient à ta rencontre sur la route.`)} ` +
+    `${tr`On mange à fond avant de s’y mettre (avec tes provisions), et on recommence après une mort. À la ${nth(Z.quest.maxTries)} mort, la quête est abandonnée.`}</p>` +
     `<p class="qst ${r.state}">${esc(stateLine(g, r))}</p>` +
     rewardsHTML(g, p, g.zone.outing + 1)
   );
@@ -368,18 +369,18 @@ function wells(g: Game, A: Art['areas'], sel: Row | null): string {
   const def = sel?.plan?.def ?? sel?.def;
   const seek = def?.group && sel && (sel.state === 'doing' || sel.state === 'open' || sel.state === 'waiting' || sel.state === 'ahead') ? questEntry(def) : null;
   const first = !sel || !sel.task && sel.state !== 'passed' && sel.state !== 'easy'
-    ? wellButton(A.button1, 'Abandonner', '', 'Cette quête n’est pas dans ton journal.')
+    ? wellButton(A.button1, tr('Abandonner'), '', tr('Cette quête n’est pas dans ton journal.'))
     : sel.state === 'passed' || sel.state === 'easy'
-      ? wellButton(A.button1, 'Reprendre', `data-qtake="${sel.entry}"`, '', 'Le prochain donneur de quêtes te la propose de nouveau.')
+      ? wellButton(A.button1, tr('Reprendre'), `data-qtake="${sel.entry}"`, '', tr('Le prochain donneur de quêtes te la propose de nouveau.'))
       : sel.entry < 1
-        ? wellButton(A.button1, 'Abandonner', '', 'Cette quête n’est pas celle d’un donneur du monde : elle ne s’abandonne pas.')
-        : wellButton(A.button1, 'Abandonner', `data-qdrop="${sel.entry}"`, '', 'La quête quitte ton journal et ne te sera plus proposée, jusqu’à ce que tu la reprennes (« Passées »).');
+        ? wellButton(A.button1, tr('Abandonner'), '', tr('Cette quête n’est pas celle d’un donneur du monde : elle ne s’abandonne pas.'))
+        : wellButton(A.button1, tr('Abandonner'), `data-qdrop="${sel.entry}"`, '', tr('La quête quitte ton journal et ne te sera plus proposée, jusqu’à ce que tu la reprennes (« Passées »).'));
   return (
     first +
     (seek != null
-      ? wellButton(A.button2, 'Chercher un groupe', `data-qseek="${seek}"`, seekBlock(g, seek) ?? '', 'Appelle des membres de ta guilde en ligne, puis tes contacts, pour cette quête.')
-      : wellButton(A.button2, 'Partager', '', 'Tes partenaires font déjà la quête avec toi.')) +
-    wellButton(A.button3, 'Fermer', 'data-close="wQuest"')
+      ? wellButton(A.button2, tr('Chercher un groupe'), `data-qseek="${seek}"`, seekBlock(g, seek) ?? '', tr('Appelle des membres de ta guilde en ligne, puis tes contacts, pour cette quête.'))
+      : wellButton(A.button2, tr('Partager'), '', tr('Tes partenaires font déjà la quête avec toi.'))) +
+    wellButton(A.button3, tr('Fermer'), 'data-close="wQuest"')
   );
 }
 
@@ -392,10 +393,10 @@ function framedHTML(app: App, f: Art, list: string, detail: string, count: strin
   return (
     ringImg(art('questBook').url, A.portrait) +
     frameImg(f) +
-    frameTitle(A.title, 'Journal de quêtes') +
+    frameTitle(A.title, tr('Journal de quêtes')) +
     frameClose('wQuest', A.close) +
     `<img class="qtabi" src="${tab.url}" alt="" style="${at([A.tab[0], A.tab[1], tab.width, tab.height])}">` +
-    `<button class="qtab" data-qfoldall aria-label="Tout replier ou déplier" style="${at(A.tab)}">${fold(app.ui.questFold)}Tout</button>` +
+    `<button class="qtab" data-qfoldall aria-label="${tr`Tout replier ou déplier`}" style="${at(A.tab)}">${tr`${fold(app.ui.questFold)}Tout`}</button>` +
     `<div class="qcount" style="${at(A.count)}">${count}</div>` +
     scrollPart('qlist', listRect(A.list), A.listBar, list) +
     scrollPart('qdet', A.detail, A.detailBar, detail) +
@@ -415,7 +416,7 @@ export function renderQuestLog(app: App, el: HTMLElement): void {
   const list = flat(ls);
   const sel = picked(app, list);
   const n = g.zone.log.length;
-  const count = `<span title="Quêtes dans ton journal (au plus ${Z.quest.logMax}), de toutes les zones. Faites cette session : ${g.zone.quests}">Quêtes : ${n}/${Z.quest.logMax}</span>`;
+  const count = `<span title="${tr`Quêtes dans ton journal (au plus ${Z.quest.logMax}), de toutes les zones. Faites cette session : ${g.zone.quests}`}">${tr`Quêtes : ${n}/${Z.quest.logMax}`}</span>`;
   const lh = listHTML(app, ls, sel);
   const dh = detailHTML(g, sel);
   const f = frameArt('questLog');
@@ -463,7 +464,7 @@ export function renderQuestLog(app: App, el: HTMLElement): void {
     b.addEventListener('click', () => {
       const entry = Number(b.dataset.qdrop);
       const r = list.find((x) => x.entry === entry && x.task);
-      if (r) askConfirm(`Abandonner la quête « ${esc(r.name)} » ?`, () => app.send({ type: 'skipQuest', quest: entry }));
+      if (r) askConfirm(tr`Abandonner la quête « ${esc(r.name)} » ?`, () => app.send({ type: 'skipQuest', quest: entry }));
     }),
   );
   el.querySelectorAll<HTMLElement>('[data-qtake]').forEach((b) =>

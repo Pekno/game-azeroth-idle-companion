@@ -68,6 +68,8 @@ export interface QuestDef {
   /** « quest:<entry> » (the dump's quest entry): unique in the world; prerequisites point at it. */
   id?: string;
   name: string;
+  /** Classic's English name when `name` is translated (content/names.ts `enOf`). */
+  en?: string;
   /** Its level for the XP it gives (the zone's band, clamped to the hero, if missing). */
   level?: number;
   /** The hero's level it asks before its giver offers it (Classic's MinLevel; missing: any). */

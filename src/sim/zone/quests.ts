@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { type MobDef, type QuestDef, type QuestGoal, type QuestReward, type SupplyTier, type ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import { checkAch } from '../achievements.ts';
@@ -54,7 +55,7 @@ export function planQuest(g: Game, def: QuestDef, zd: ZoneDef = g.zoneDef()): Qu
       case 'standing': return factionById(g, goal.faction)?.name ?? goal.faction;
     }
   });
-  const plan: QuestPlan = { name: def.name, quest: questEntry(def), reward: def.reward ?? {}, level: def.level, def, goals, names, ender: def.ender ?? def.giver ?? 'un voyageur' };
+  const plan: QuestPlan = { name: def.name, quest: questEntry(def), reward: def.reward ?? {}, level: def.level, def, goals, names, ender: def.ender ?? def.giver ?? tr('un voyageur') };
   if (def.xp != null) plan.xp = def.xp;
   if (def.money != null) plan.money = def.money;
   if (def.rep != null) plan.rep = def.rep;
@@ -106,17 +107,17 @@ export function objectiveText(p: QuestPlan): string {
   const parts = p.goals.map((goal, i) => {
     const n = p.names[i];
     switch (goal.kind) {
-      case 'kill': return `abattre ${goal.count} × ${n}`;
-      case 'loot': return `rapporter ${goal.count} × ${n}`;
-      case 'gather': return `ramasser ${goal.count} × ${n}`;
-      case 'use': return `utiliser ${n}${goal.count > 1 ? ` (${goal.count} fois)` : ''}`;
-      case 'bring': return `porter [${n}] à ${p.ender}`;
-      case 'explore': return `explorer ${n}`;
-      case 'escort': return `escorter ${n} à travers ${O.escort.ambushes} embuscades`;
-      case 'standing': return `gagner la confiance de ${n}`;
+      case 'kill': return tr`abattre ${goal.count} × ${n}`;
+      case 'loot': return tr`rapporter ${goal.count} × ${n}`;
+      case 'gather': return tr`ramasser ${goal.count} × ${n}`;
+      case 'use': return tr`utiliser ${n}${goal.count > 1 ? tr` (${goal.count} fois)` : ''}`;
+      case 'bring': return tr`porter [${n}] à ${p.ender}`;
+      case 'explore': return tr`explorer ${n}`;
+      case 'escort': return tr`escorter ${n} à travers ${O.escort.ambushes} embuscades`;
+      case 'standing': return tr`gagner la confiance de ${n}`;
     }
   });
-  return parts.length ? parts.join(', ') : `parler à ${p.ender}`;
+  return parts.length ? parts.join(', ') : tr`parler à ${p.ender}`;
 }
 
 /** One line of the tracker and the quest log: « Kobold Vermin : 7/10 », « Utiliser : X 0/1 », « Porter [X] à Y », « Escorter X : embuscade 1/2 ». */
@@ -125,18 +126,18 @@ export function goalLine(g: Game, t: ZoneTask, i: number): string {
   const n = t.plan.names[i];
   const got = goalGot(g, t, i);
   switch (goal.kind) {
-    case 'kill': case 'loot': case 'gather': return `${n} : ${got}/${goal.count}`;
-    case 'use': return `Utiliser : ${n} ${got}/${goal.count}`;
-    case 'bring': return `Porter [${n}] à ${t.plan.ender}`;
-    case 'explore': return `Explorer : ${n}`;
-    case 'escort': return `Escorter ${n} : embuscade ${Math.min(got + 1, goalNeed(goal))}/${goalNeed(goal)}`;
-    case 'standing': return `Réputation : ${n}`;
+    case 'kill': case 'loot': case 'gather': return tr`${n} : ${got}/${goal.count}`;
+    case 'use': return tr`Utiliser : ${n} ${got}/${goal.count}`;
+    case 'bring': return tr`Porter [${n}] à ${t.plan.ender}`;
+    case 'explore': return tr`Explorer : ${n}`;
+    case 'escort': return tr`Escorter ${n} : embuscade ${Math.min(got + 1, goalNeed(goal))}/${goalNeed(goal)}`;
+    case 'standing': return tr`Réputation : ${n}`;
   }
 }
 
 /** The lines of the quest in hand (a quest with no goal: go and see the ender). */
 export function objectiveLines(g: Game, t: ZoneTask): string[] {
-  return t.plan.goals.length ? t.plan.goals.map((_, i) => goalLine(g, t, i)) : [`Parler à ${t.plan.ender}`];
+  return t.plan.goals.length ? t.plan.goals.map((_, i) => goalLine(g, t, i)) : [tr`Parler à ${t.plan.ender}`];
 }
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -147,7 +148,7 @@ export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  */
 export function giveUp(g: Game, t: ZoneTask, why: string): void {
   const z = g.zone;
-  g.say(`Tu renonces à la quête « ${t.plan.name} » : ${why}.`, 'faint');
+  g.say(tr`Tu renonces à la quête « ${t.plan.name} » : ${why}.`, 'faint');
   questOver(g, t.plan.quest, true);
   giveUpItems(g, t.plan.def);
   questGroupEnd(g, t.plan.quest);
@@ -224,7 +225,7 @@ function questReward(g: Game, plan: QuestPlan): void {
     if (!it) return;
     g.say(msg`Récompense : ${it}.`, 'gold', 'loot');
     addBag(g, it);
-    addLoot(g, it, ME, 'Quête');
+    addLoot(g, it, ME, tr('Quête'));
     tally.items[it.quality]++;
   };
   for (const id of R.items ?? []) give(instantiate(g.content, id, g.rng.loot));
@@ -261,14 +262,14 @@ export function questDone(g: Game, plan: QuestPlan): void {
   const repText = questReps(g, plan)
     .flatMap(({ faction, points }) => {
       const rep = gainReputation(g, faction.id, points);
-      return rep ? [`+${thousands(rep)} réputation auprès ${ofName(faction.name)}`] : [];
+      return rep ? [tr`+${thousands(rep)} réputation auprès ${ofName(faction.name)}`] : [];
     })
     .join(', ');
   if (p.level >= CONFIG.levels.max) {
-    const reward = [repText, cash ? money(cash) : ''].filter(Boolean).join(' et ');
-    g.say(`Quête terminée : ${plan.name}.${reward ? ` ${reward}.` : ''}`, 'gold');
+    const reward = [repText, cash ? money(cash) : ''].filter(Boolean).join(tr(' et '));
+    g.say(tr`Quête terminée : ${plan.name}.${reward ? ` ${reward}.` : ''}`, 'gold');
   } else {
-    gainXP(g, xp, `Quête terminée : ${plan.name}. +${thousands(xp)} XP${cash ? ` et ${money(cash)}` : ''}.`, 'gold');
+    gainXP(g, xp, tr`Quête terminée : ${plan.name}. +${thousands(xp)} XP${cash ? tr` et ${money(cash)}` : ''}.`, 'gold');
     if (repText) g.say(`${repText}.`, 'faint');
   }
   // Its own reward (Classic's): after the XP, so an item for the level just reached is worn at once.
@@ -280,7 +281,7 @@ export function questDone(g: Game, plan: QuestPlan): void {
   const wasDone = zoneProgress(g, zd)[0];
   questOver(g, plan.quest, false);
   const [done, all] = zoneProgress(g, zd);
-  if (done === all && wasDone < all) g.say(`Tu as terminé toutes les quêtes ${ofName(zd.name)} !`, 'gold', undefined, 'zone');
+  if (done === all && wasDone < all) g.say(tr`Tu as terminé toutes les quêtes ${ofName(zd.name)} !`, 'gold', undefined, 'zone');
   checkAch(g, 'quests');
   checkAch(g, 'lore', zd.id);
   for (const m of g.group) if (m.temp && m.forQuest == null) partnerQuest(m);
@@ -303,7 +304,7 @@ export function questKills(g: Game, t: ZoneTask, mobId: string, n: number): bool
     t.got[i] = Math.min(goal.count, before + n);
     if (t.got[i] === before) return;
     moved = true;
-    g.say(`${t.plan.names[i]} : ${t.got[i]}/${goal.count}`, 'dim', 'loot');
+    g.say(tr`${t.plan.names[i]} : ${t.got[i]}/${goal.count}`, 'dim', 'loot');
     g.emit({ type: 'questItem', by: 'kill' });
     g.touch('tracker');
   });
@@ -326,7 +327,7 @@ export function questItemsSaid(g: Game, t: ZoneTask): void {
     const now = goalGot(g, t, i);
     if (now <= (t.got[i] ?? 0)) return t.got[i] = now;
     t.got[i] = now;
-    g.say(`${t.plan.names[i]} : ${now}/${goal.count}`, 'dim', 'loot');
+    g.say(tr`${t.plan.names[i]} : ${now}/${goal.count}`, 'dim', 'loot');
     g.emit({ type: 'questItem', by: goal.kind === 'gather' ? 'object' : 'kill' });
     g.touch('tracker');
   });
@@ -375,7 +376,7 @@ export function takeQuest(g: Game, plan: QuestPlan): ZoneTask {
   t.plan.goals.forEach((goal, i) => {
     if (goal.kind === 'loot' || goal.kind === 'gather') t.got[i] = goalGot(g, t, i);
   });
-  g.say(`${before?.some((n) => n > 0) ? 'Tu reprends' : 'Nouvelle quête :'} « ${plan.name} » : ${objectiveText(plan)}.`.replace('Tu reprends «', 'Tu reprends la quête «'), 'gold');
+  g.say(before?.some((n) => n > 0) ? tr`Tu reprends la quête « ${plan.name} » : ${objectiveText(plan)}.` : tr`Nouvelle quête : « ${plan.name} » : ${objectiveText(plan)}.`, 'gold');
   g.touch('tracker', 'save', 'inventory');
   return t;
 }
@@ -388,7 +389,7 @@ export function putOff(g: Game, plan: QuestPlan, why: string): void {
   const later = g.player.questsLater;
   if (plan.quest >= 0 && !later.includes(plan.quest)) later.push(plan.quest);
   stat(g, 'questsPutOff');
-  g.say(`« ${plan.name} » attendra : ${why}`, 'orange');
+  g.say(tr`« ${plan.name} » attendra : ${why}`, 'orange');
   questGroupEnd(g, plan.quest);
   g.touch('tracker', 'save');
 }

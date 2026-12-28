@@ -1,3 +1,4 @@
+import { enOf } from '../content/names.ts';
 import type { School } from '../assets/types.ts';
 import type { SpellDef, SpellEffectDef, SpellTarget } from '../content/types.ts';
 import { WAND_CLASSES } from '../sim/combat/stats.ts';
@@ -690,7 +691,7 @@ export function spellFx(spell: SpellDef | undefined, rec: Pick<CombatRecord, 'ki
   const base = classify(spell, rec, caster, lookup);
   if (!spell) return base;
   Object.assign(base, frostStateOf(spell), rootStateOf(spell));
-  const over = !spell.line && ONLY_CLASS.has(spell.name) ? undefined : FX_BY_LINE[spell.line || spell.name];
+  const over = !spell.line && ONLY_CLASS.has(enOf(spell)) ? undefined : FX_BY_LINE[spell.line || enOf(spell)];
   const fx: SpellFx = over ? { ...base, ...over } : base;
   // A permanent party aura of holy magic is the paladin's: Devotion's runes unless its line says another (the monsters' of the kind wear them too).
   if (fx.family === 'buff' && fx.aura === undefined && spell.school === 'holy' && spell.permanent && spell.effects.length > 0 && spell.effects.every((e) => e.kind === 'aura' && e.target === 'party')) fx.aura = 'devotion';
@@ -727,7 +728,7 @@ export function frostStateOf(spell: SpellDef): Pick<SpellFx, 'iceBlock' | 'froze
  */
 export function rootStateOf(spell: SpellDef): Pick<SpellFx, 'root'> {
   // (Feral Charge's own line holds the `charge` look's roots; the effect it triggers adds none.)
-  if (spell.school === 'frost' || spell.name === 'Feral Charge Effect') return {};
+  if (spell.school === 'frost' || enOf(spell) === 'Feral Charge Effect') return {};
   if (!spell.effects.some((e) => e.kind === 'aura' && e.aura === 'root' && onEnemy(e.target))) return {};
   return { root: spell.school === 'nature' ? 'roots' : spell.school === 'physical' ? 'web' : 'school' };
 }
@@ -807,7 +808,7 @@ function markOf(spell: SpellDef, E: readonly SpellEffectDef[]): MarkKind {
   // A silence of the shadow school (the priest's, the Felhunter's Spell Lock): the breath held at the mouth. The weapons' (Kick, Shield Bash)
   // and the other schools' (a monster's nature Silence, Counterspell) keep their cracks and flicker.
   if (auras.includes('silence') && spell.school === 'shadow') return 'silence';
-  if (/^Curse of /.test(spell.line || spell.name)) return 'curse';
+  if (/^Curse of /.test(spell.line || enOf(spell))) return 'curse';
   if (auras.includes('dot')) return 'dot';
   if (auras.includes('rapTaken')) return 'sigil';
   return spell.school === 'physical' ? 'crack' : 'flicker';
@@ -831,7 +832,7 @@ const GOLD_AURAS = new Set(['hot', 'stat', 'resist', 'damageTakenFlat', 'rangedT
  */
 export function totemFx(spell: SpellDef | undefined): TotemLook | undefined {
   if (!spell) return undefined;
-  const byLine = TOTEM_BY_LINE[spell.line || spell.name];
+  const byLine = TOTEM_BY_LINE[spell.line || enOf(spell)];
   if (byLine) return byLine;
   for (const e of spell.effects) {
     if (e.kind === 'damage' && e.aoe && e.area?.at === 'caster') return (e.area.r ?? 0) >= 10 ? 'nova' : 'magma';

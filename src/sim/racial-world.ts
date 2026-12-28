@@ -1,3 +1,4 @@
+import { enOf } from '../content/names.ts';
 import { CONFIG } from './config.ts';
 import { racialsOf } from '../content/index.ts';
 import type { Game } from './game.ts';
@@ -17,7 +18,7 @@ export function ghostSpeedK(g: Game): number {
 
 /** Regeneration's factor on the rest's rate (meals and the natural rest): 1 + CONFIG.racials.regeneration.restPct / 100 for a hero whose race holds it, else 1. */
 export function restK(g: Game): number {
-  return worldRacial(g, 'rest').some((r) => r.name === 'Regeneration') ? 1 + CONFIG.racials.regeneration.restPct / 100 : 1;
+  return worldRacial(g, 'rest').some((r) => enOf(r) === 'Regeneration') ? 1 + CONFIG.racials.regeneration.restPct / 100 : 1;
 }
 
 /** Cannibalize's state per game: game time it is ready at, when its effect ends, and the time since its last tick. Not saved: a reload resets it. */
@@ -28,7 +29,7 @@ const cannibal = new WeakMap<Game, { ready: number; until: number; acc: number }
  * its cooldown, then gives hpPctPerTick every tickMs for ms. 0 for a race without it.
  */
 export function cannibalizeHp(g: Game, dt: number, hp: number): number {
-  if (!worldRacial(g, 'rest').some((r) => r.name === 'Cannibalize')) return 0;
+  if (!worldRacial(g, 'rest').some((r) => enOf(r) === 'Cannibalize')) return 0;
   const C = CONFIG.racials.cannibalize;
   const now = g.tick * CONFIG.tickMs;
   let s = cannibal.get(g);

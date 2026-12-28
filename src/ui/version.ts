@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { normalizeVersion } from '../version.ts';
 import { GAME_VERSION } from './changelog.ts';
 
@@ -13,7 +14,7 @@ export const GAME = {
   built: typeof __GAME_BUILT__ === 'string' ? __GAME_BUILT__ : '',
 } as const;
 
-const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const MONTHS = [tr('janv.'), tr('févr.'), tr('mars'), tr('avr.'), tr('mai'), tr('juin'), tr('juil.'), tr('août'), tr('sept.'), tr('oct.'), tr('nov.'), tr('déc.')];
 
 /** 'YYYY-MM-DD' as « 10 nov. 2026 »; '' for anything else. */
 export function frenchDate(iso: string): string {

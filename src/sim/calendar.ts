@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import type { BattlegroundDef, RaidDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
@@ -112,15 +113,15 @@ export function planBlock(g: Game, draft: CalendarEvent): string | null {
   const raid = bg ? undefined : raidOf(g, draft.raidId);
   const def = bg ? bgOf(g, draft.bg) : undefined;
   const cal = g.player.calendar;
-  if (!g.player.guild.founded) return 'Tu n’as pas de guilde.';
-  if (g.clock === 0) return 'L’heure réelle n’est pas connue.';
-  if (bg ? !def || !RULES[def.id] : !raid) return bg ? 'Ce champ de bataille n’existe pas.' : 'Ce raid n’existe pas.';
-  if (draft.at <= g.clock) return 'Cette heure est passée.';
-  if (draft.at > g.clock + C.aheadDays * DAY) return `On ne planifie pas à plus de ${C.aheadDays} jours.`;
-  if (cal.events.some((e) => localDay(e) === localDay(draft))) return 'Il y a déjà un événement ce jour-là.';
-  if (cal.events.length >= C.maxEvents) return 'Le calendrier est plein.';
-  if (def && g.player.level < def.minLevel) return `Niveau ${def.minLevel} requis.`;
-  if (raid && lockedOut(g, raid, draft.weekId)) return `${raid.name} est verrouillé cette semaine-là.`;
+  if (!g.player.guild.founded) return tr('Tu n’as pas de guilde.');
+  if (g.clock === 0) return tr('L’heure réelle n’est pas connue.');
+  if (bg ? !def || !RULES[def.id] : !raid) return bg ? tr('Ce champ de bataille n’existe pas.') : tr('Ce raid n’existe pas.');
+  if (draft.at <= g.clock) return tr('Cette heure est passée.');
+  if (draft.at > g.clock + C.aheadDays * DAY) return tr`On ne planifie pas à plus de ${C.aheadDays} jours.`;
+  if (cal.events.some((e) => localDay(e) === localDay(draft))) return tr('Il y a déjà un événement ce jour-là.');
+  if (cal.events.length >= C.maxEvents) return tr('Le calendrier est plein.');
+  if (def && g.player.level < def.minLevel) return tr`Niveau ${def.minLevel} requis.`;
+  if (raid && lockedOut(g, raid, draft.weekId)) return tr`${raid.name} est verrouillé cette semaine-là.`;
   return null;
 }
 
@@ -146,8 +147,8 @@ export function cancelEvent(g: Game, id: number): boolean {
   return true;
 }
 
-const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const DAYS = [tr('dimanche'), tr('lundi'), tr('mardi'), tr('mercredi'), tr('jeudi'), tr('vendredi'), tr('samedi')];
+const MONTHS = [tr('janv.'), tr('févr.'), tr('mars'), tr('avr.'), tr('mai'), tr('juin'), tr('juil.'), tr('août'), tr('sept.'), tr('oct.'), tr('nov.'), tr('déc.')];
 const local = (ms: number, tz: number): Date => new Date(ms + tz * 60_000);
 const two = (n: number): string => String(n).padStart(2, '0');
 
@@ -171,8 +172,8 @@ export function weekdayText(at: number, tz: number): string {
 /** The line of a missed night or series, said in the chat and in the return summary (without the « Calendrier : » lead). */
 export function missedText(g: Game, m: MissedNight): string {
   const name = eventName(g, m);
-  if (m.repeat && m.n > 1) return `${name}, chaque ${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)}, manqué ×${m.n}`;
-  return `${name}, ${dateText(m.at, m.tz)} ${hourText(m.at, m.tz)}, manqué`;
+  if (m.repeat && m.n > 1) return tr`${name}, chaque ${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)}, manqué ×${m.n}`;
+  return tr`${name}, ${dateText(m.at, m.tz)} ${hourText(m.at, m.tz)}, manqué`;
 }
 
 /**
@@ -197,7 +198,7 @@ export function calendarClock(g: Game): void {
       const block = ev.kind === 'raid' ? ev.result?.block : undefined;
       const m: MissedNight = { kind: ev.kind, raidId: ev.raidId, ...(ev.bg ? { bg: ev.bg } : {}), at: ev.at, tz: ev.tz, n: 1, repeat: false, ...(block ? { block } : {}) };
       g.missed.push(m);
-      g.say(`Calendrier : ${missedText(g, m)}.`, 'gold');
+      g.say(tr`Calendrier : ${missedText(g, m)}.`, 'gold');
       continue;
     }
     delete ev.repeat;
@@ -208,14 +209,14 @@ export function calendarClock(g: Game): void {
     if (n > 0) {
       const m: MissedNight = { kind: ev.kind, raidId: ev.raidId, ...(ev.bg ? { bg: ev.bg } : {}), at: ev.done ? ev.at + 7 * DAY : ev.at, tz: ev.tz, n, repeat: true };
       g.missed.push(m);
-      g.say(`Calendrier : ${missedText(g, m)}.`, 'gold');
+      g.say(tr`Calendrier : ${missedText(g, m)}.`, 'gold');
     }
     const next: CalendarEvent = { id: cal.nextId, kind: ev.kind, raidId: ev.raidId, ...(ev.bg ? { bg: ev.bg } : {}), at: ev.at + k * 7 * DAY, tz: ev.tz, weekId: '', repeat: true };
     next.weekId = isoWeekAt(next.at, next.tz);
     const known = ev.kind === 'bg' ? !!bgOf(g, ev.bg) : !!raidOf(g, ev.raidId);
     const taken = [...cal.events, ...news].some((e) => localDay(e) === localDay(next));
     if (!known || taken || cal.events.length + news.length >= C.maxEvents) {
-      g.say(`Calendrier : la série ${eventName(g, ev)} s’arrête.`, 'gold');
+      g.say(tr`Calendrier : la série ${eventName(g, ev)} s’arrête.`, 'gold');
       continue;
     }
     cal.nextId++;
@@ -237,7 +238,7 @@ export function calendarClock(g: Game): void {
     if (e.missed || e.done || e.at <= now || g.reminded.has(e.id) || g.night?.id === e.id) continue;
     if (localDay(e) !== Math.floor((now + e.tz * 60_000) / DAY)) continue;
     g.reminded.add(e.id);
-    g.say(`Calendrier : ${eventName(g, e)} ce soir à ${hourText(e.at, e.tz)} (heure réelle).`, 'gold');
+    g.say(tr`Calendrier : ${eventName(g, e)} ce soir à ${hourText(e.at, e.tz)} (heure réelle).`, 'gold');
   }
   // (d) the night
   const live = cal.events.find((e) => {
@@ -256,7 +257,7 @@ export function calendarClock(g: Game): void {
   if (was?.id === live.id) return;
   const names = new Set(signedUp(g, live).map((m) => m.name));
   g.night = { id: live.id, kind: live.kind, raidId: live.raidId, ...(live.bg ? { bg: live.bg } : {}), names };
-  g.say(`[Guilde] ${names.size} inscrit${names.size > 1 ? 's' : ''} se connecte${names.size > 1 ? 'nt' : ''} pour ${eventName(g, live)}, ${hourText(live.at, live.tz)} (heure réelle).`, 'gold');
+  g.say(tr`[Guilde] ${names.size} inscrit${pl(names.size)} se connecte${names.size > 1 ? 'nt' : ''} pour ${eventName(g, live)}, ${hourText(live.at, live.tz)} (heure réelle).`, 'gold');
   g.touch('guild');
 }
 

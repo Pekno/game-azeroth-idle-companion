@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { CONFIG } from './config.ts';
 import { checkAch } from './achievements.ts';
 import { highestKnown } from './combat/spells.ts';
@@ -130,7 +131,7 @@ export const flyerMasters = (g: Game): string => flyerNamesOf(g.content, flyerOf
 /** A mount's name: the hero's race's (the base's `mounts`), else « Monture » and « Monture épique ». */
 export function mountName(g: Game, tier: 1 | 2): string {
   const own = raceById(g.content, g.player.race)?.mounts?.[tier - 1];
-  return own ?? (tier === 1 ? 'Monture' : 'Monture épique');
+  return own ?? (tier === 1 ? tr('Monture') : tr('Monture épique'));
 }
 
 /** The epic mount's discount here: the Town's faction (the zone's) holds the hero Exalté (CONFIG.reputation.goods.discount). */
@@ -143,15 +144,15 @@ export const mountDiscount = (g: Game): boolean => {
 export const mountPrice = (g: Game, tier: 1 | 2): number => pricedFor(g, Math.round(M.price[tier - 1] * (tier === 2 && mountDiscount(g) ? 1 - M.discount : 1)));
 
 /** The stables are at the Town: their purchases only happen while the Town window is open, like the innkeeper's. */
-const TOWN = 'Les écuries sont en ville : passe la nuit à l’auberge.';
+const TOWN = tr('Les écuries sont en ville : passe la nuit à l’auberge.');
 
 /** Why a mount can't be bought now (null: it can): the level, one as fast or faster already, the gold, the Town. */
 export function mountBlock(g: Game, tier: 1 | 2): string | null {
   const p = g.player;
-  if (p.level < M.level[tier - 1]) return `Il faut être niveau ${M.level[tier - 1]}.`;
-  if (p.mount >= tier) return p.mount === tier ? 'Tu as déjà cette monture.' : 'Tu as déjà une monture plus rapide.';
+  if (p.level < M.level[tier - 1]) return tr`Il faut être niveau ${M.level[tier - 1]}.`;
+  if (p.mount >= tier) return p.mount === tier ? tr('Tu as déjà cette monture.') : tr('Tu as déjà une monture plus rapide.');
   const price = mountPrice(g, tier);
-  if (p.gold < price) return `Il te faut ${money(price)}.`;
+  if (p.gold < price) return tr`Il te faut ${money(price)}.`;
   if (!g.zone.shop) return TOWN;
   return null;
 }
@@ -169,8 +170,8 @@ export function buyMount(g: Game, tier: 1 | 2): boolean {
   p.gold -= price;
   p.mount = tier as MountTier;
   checkAch(g, 'mount');
-  const off = tier === 2 && mountDiscount(g) && f ? ` (−${Math.round(M.discount * 100)} %, Exalté auprès ${ofName(f.name)})` : '';
-  g.say(`Tu achètes ta monture : ${mountName(g, tier)}, ${money(price)}${off}. +${Math.round((M.speed[tier - 1] - 1) * 100)} % de vitesse sur la route !`, 'gold', 'loot');
+  const off = tier === 2 && mountDiscount(g) && f ? tr` (−${Math.round(M.discount * 100)} %, Exalté auprès ${ofName(f.name)})` : '';
+  g.say(tr`Tu achètes ta monture : ${mountName(g, tier)}, ${money(price)}${off}. +${Math.round((M.speed[tier - 1] - 1) * 100)} % de vitesse sur la route !`, 'gold', 'loot');
   g.touch('inventory', 'hud', 'save', 'shop', 'tracker');
   return true;
 }

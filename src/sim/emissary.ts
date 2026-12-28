@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Person, ReputationDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
@@ -72,7 +73,7 @@ export function arrivedAtQuartermaster(g: Game): void {
   if (!r) return;
   for (const p of quartermastersAmong(g, r.dungeon.people ?? [])) {
     if (stopIndex(g, p) !== r.i) continue;
-    g.say(`${p.name} se tient là : sa page (Émissaire) s’ouvre depuis le suivi du donjon, jusqu’à la fin de la sortie.`, 'gold');
+    g.say(tr`${p.name} se tient là : sa page (Émissaire) s’ouvre depuis le suivi du donjon, jusqu’à la fin de la sortie.`, 'gold');
     g.touch('shop', 'tracker');
   }
 }

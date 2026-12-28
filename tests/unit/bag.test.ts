@@ -40,11 +40,14 @@ const chat = (g: Game): string[] => g.takeEvents().flatMap((e) => (e.type === 'c
  * The world's vendor trash: a gray template that stacks (Prowler Teeth…), one of its own for each name a
  * test gives (two names never share a stack), its price set by the test.
  */
-const GRAYS = Object.values(CONTENT.items).filter((it) => it.quality === 'gray' && !it.slot && (it.stack ?? 1) >= 10).map((it) => it.id!);
+const GRAYS = Object.values(CONTENT.items).filter((it) => it.quality === 'gray' && !it.slot && (it.stack ?? 1) >= 10 && !['Prowler Teeth', 'Broken Boar Tusk'].includes(it.name)).map((it) => it.id!);
 const grayOf = new Map<string, string>();
 const trash = (name: string, price: number): Item => {
   if (!grayOf.has(name)) grayOf.set(name, GRAYS[grayOf.size]);
-  return { ...structuredClone(CONTENT.items[grayOf.get(name)!]), name, price };
+  // The template takes the name too: a loaded bag reads its items' names from the world.
+  const t = CONTENT.items[grayOf.get(name)!];
+  t.name = name;
+  return { ...structuredClone(t), price };
 };
 /** A trade good of the world: Linen Cloth, whose template stacks to 20. */
 const linen = (): Item => structuredClone(CONTENT.items['item:2589']);

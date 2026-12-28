@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import type { MobDef, MobRank, ZoneDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { checkAch } from './achievements.ts';
@@ -149,13 +150,13 @@ export function rareKilled(g: Game, m: MobDef): void {
   p.rares[m.id] = (p.rares[m.id] ?? 0) + 1;
   const ms = respawnMs(m);
   setRareDown(p, m.id, ms);
-  g.say(`${m.name} ne reviendra pas avant ≈ ${durationText(ms)}.`, 'faint');
+  g.say(tr`${m.name} ne reviendra pas avant ≈ ${durationText(ms)}.`, 'faint');
   stat(g, 'rares');
   g.touch('save', 'tracker', 'inventory');
   const zone = g.zoneDef();
   if (!first || !zoneRares(zone).some((x) => x.id === m.id)) return;
   const c = collectionOf(g, zone);
-  g.say(`Collection ${ofName(zone.name)} : ${c.got}/${c.total} rare${c.total > 1 ? 's' : ''}.`, c.done ? 'gold' : 'dim');
+  g.say(tr`Collection ${ofName(zone.name)} : ${c.got}/${c.total} rare${pl(c.total)}.`, c.done ? 'gold' : 'dim');
   if (c.done && !p.collections.includes(zone.id)) completeCollection(g, zone);
   // The collection's own achievement (« <Zone> Rares »), and the metas that count them.
   checkAch(g, 'rare', zone.id);
@@ -170,7 +171,7 @@ function completeCollection(g: Game, zone: ZoneDef): void {
   p.gold += gold;
   const f = factionOfZone(g, zone);
   const rep = f ? gainReputation(g, f.id, C.collection.rep) : 0;
-  const gift = [money(gold), rep ? `+${thousands(rep)} réputation auprès ${ofName(f!.name)}` : ''].filter(Boolean).join(' et ');
-  g.say(`Collection complète : tu as abattu tous les rares ${ofName(zone.name)} ! ${gift}.`, 'gold', undefined, 'collection');
+  const gift = [money(gold), rep ? tr`+${thousands(rep)} réputation auprès ${ofName(f!.name)}` : ''].filter(Boolean).join(tr(' et '));
+  g.say(tr`Collection complète : tu as abattu tous les rares ${ofName(zone.name)} ! ${gift}.`, 'gold', undefined, 'collection');
   g.touch('save', 'hud', 'inventory');
 }

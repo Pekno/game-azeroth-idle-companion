@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art, uiIconHeight, uiIconSide, uiTwinCanvas } from '../assets/index.ts';
 import { zoneMapNative } from '../assets/zone-maps.ts';
 import { zoneById } from '../content/index.ts';
@@ -230,7 +231,7 @@ function drawNodes(c: Ctx2D, game: Game, to: (p: readonly number[]) => [number, 
   for (const { p, prof } of nearNodes(game)) {
     const [x, y] = to(p.at);
     if (Math.hypot(x - mid, y - mid) > mid * 0.92) continue;
-    icon(c, NODE_ICON[prof], x, y, MARK_H.node, k, { title: p.node.name, lines: [prof === 'mining' ? 'Filon' : 'Herbe'], at: p.at });
+    icon(c, NODE_ICON[prof], x, y, MARK_H.node, k, { title: p.node.name, lines: [prof === 'mining' ? tr('Filon') : tr('Herbe')], at: p.at });
   }
 }
 
@@ -269,7 +270,7 @@ function drawRoute(c: Ctx2D, game: Game, to: (p: readonly number[]) => [number, 
   c.setLineDash([]);
   for (const p of routeMet(game)) {
     const [x, y] = to(p);
-    if (Math.hypot(x - mid, y - mid) <= rim) icon(c, 'objPack', x, y, MARK_H.objective, k, { title: MARK_NAME.met, lines: ['Un monstre te voit passer ici.'], at: p });
+    if (Math.hypot(x - mid, y - mid) <= rim) icon(c, 'objPack', x, y, MARK_H.objective, k, { title: MARK_NAME.met, lines: [tr('Un monstre te voit passer ici.')], at: p });
   }
   c.restore();
 }
@@ -312,7 +313,7 @@ function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, nu
     if (Math.hypot(x - mid, y - mid) > mid * 0.92) continue;
     icon(c, m.ic, x, y, MARK_H[m.kind], k, m);
   }
-  if (dest?.ic && held) icon(c, dest.ic, held[0], held[1], MARK_H.dest, k, { title: 'Destination', lines: [walkLine({ ...dest.walk, seg: undefined })], at: dest.at });
+  if (dest?.ic && held) icon(c, dest.ic, held[0], held[1], MARK_H.dest, k, { title: tr('Destination'), lines: [walkLine({ ...dest.walk, seg: undefined })], at: dest.at });
   c.imageSmoothingEnabled = smooth;
 }
 

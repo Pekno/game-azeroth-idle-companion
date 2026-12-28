@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { watchErrors, boot, pvpSave, inZone, setSpeed, SHOTS, closeOpen } from './playthrough/fixture.ts';
-import { CONTENT } from '../unit/helpers/content.ts';
+import { CONTENT } from './content.ts';
 import { dollOf } from '../unit/helpers/gear.ts';
 
 test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honorable kill, the hearthstone before a ganker', async ({ page }) => {
@@ -69,7 +69,7 @@ test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honor
   await expect(ach).toBeVisible();
   await ach.locator('[data-achview="pvp"]').click();
   await expect(ach.locator('[data-achview="pvp"]')).toHaveClass(/\bon\b/);
-  await expect(ach).toContainText('An Honorable Kill');
+  await expect(ach).toContainText('Une victoire honorable');
   await expect(ach.locator('.achit .achrow.on')).toHaveCount(1);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-achievements-pvp.png` });
@@ -122,7 +122,7 @@ test('PvP: an enemy player under the engine’s Polymorph is drawn as a sheep', 
   const sheep = await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const combat = g.zone.fight.combat;
-    const spell = Object.values(g.content.spells as Record<string, any>).find((s) => s.morph && s.breaksOnDamage && /^Polymorph$/.test(s.name));
+    const spell = Object.values(g.content.spells as Record<string, any>).find((s) => s.morph && s.breaksOnDamage && /^Métamorphose$/.test(s.name));
     const by = [...combat.units.values()].find((u: any) => u.side === 'party');
     const to = combat.foes.find((u: any) => u.kind === 'mate');
     if (!spell || !by || !to) return false;

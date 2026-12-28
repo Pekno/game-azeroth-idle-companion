@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { $ } from './kit.ts';
 import { closeConfirm } from './confirm.ts';
 import { recapRows, releaseView } from './release-model.ts';
@@ -42,8 +43,8 @@ function syncRecapPane(app: App): void {
     paneKey = 'on';
     const cell = (t: string) => `<td title="${esc(t)}">${esc(t)}</td>`;
     el.innerHTML =
-      `<div class="h">Récapitulatif de mort<button class="rcx" id="recapX" aria-label="Fermer">×</button></div>` +
-      `<table class="rct"><thead><tr><th>Il y a</th><th>Source</th><th>Sort</th><th>Dégâts</th><th>Vie</th></tr></thead><tbody>` +
+      `<div class="h">${tr`Récapitulatif de mort`}<button class="rcx" id="recapX" aria-label="${tr`Fermer`}">×</button></div>` +
+      `<table class="rct"><thead><tr><th>${tr`Il y a`}</th><th>${tr`Source`}</th><th>${tr`Sort`}</th><th>${tr`Dégâts`}</th><th>${tr`Vie`}</th></tr></thead><tbody>` +
       recapRows(r).map((w) => `<tr${w.last ? ' class="last"' : ''}>${cell(w.ago)}${cell(w.source)}${cell(w.spell)}${cell(w.damage)}${cell(w.life)}</tr>`).join('') +
       `</tbody></table>`;
     $('recapX').onclick = () => {
@@ -78,8 +79,8 @@ export function syncReleasePop(app: App): void {
     key = k;
     el.innerHTML =
       `<div class="h">${v.title}</div><div class="rl">${v.line}</div><div class="bar"><i id="relbar" style="width:${v.pct}%"></i></div>` +
-      `<div class="row" style="justify-content:center"><button class="btn red" id="relGo">Libérer l’esprit</button>` +
-      `<button class="btn" id="relRecap"${v.canRecap ? '' : ' disabled'}>Récapitulatif</button></div>`;
+      `<div class="row" style="justify-content:center"><button class="btn red" id="relGo">${tr`Libérer l’esprit`}</button>` +
+      `<button class="btn" id="relRecap"${v.canRecap ? '' : ' disabled'}>${tr`Récapitulatif`}</button></div>`;
     el.hidden = false;
     $('relGo').onclick = () => app.send({ type: 'releaseSpirit' });
     $('relRecap').onclick = () => {

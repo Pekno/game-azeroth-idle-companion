@@ -1,3 +1,4 @@
+import { percent, tr } from '../i18n/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import { goalLines, type GoalLines } from '../sim/zone/goal.ts';
@@ -13,7 +14,7 @@ import { thousands } from '../sim/text.ts';
 /** Where the window was opened from: « Repartir » in the Town (the outing has not started) or the outing bar (under way). */
 export type GoalContext = 'town' | 'bar';
 
-export const GOAL_NAMES = { quests: 'Quêtes', hunt: 'Chasser', gather: 'Récolter', track: 'Traquer' } as const;
+export const GOAL_NAMES = { quests: tr('Quêtes'), hunt: tr('Chasser'), gather: tr('Récolter'), track: tr('Traquer') } as const;
 
 /** The counts « Récolter » offers. */
 export const GATHER_COUNTS = [5, 10, 20, 40] as const;
@@ -79,8 +80,8 @@ export function goalDraft(g: Game, lines: GoalLines = goalLines(g)): GoalDraft {
   return { kind: goal.kind, hunt, gather, count: goal.kind === 'gather' && goal.count ? goal.count : CONFIG.zone.route.gatherCount, track };
 }
 
-const minutes = (n: number): string => `≈ ${n} min`;
-const ago = (min: number): string => (min < 1 ? 'vu à l’instant' : `vu il y a ${min} min`);
+const minutes = (n: number): string => tr`≈ ${n} min`;
+const ago = (min: number): string => (min < 1 ? tr('vu à l’instant') : tr`vu il y a ${min} min`);
 
 /** The window's rows, boxes and buttons for a draft. */
 export function goalModel(g: Game, d: GoalDraft, ctx: GoalContext, lines: GoalLines = goalLines(g)): GoalModel {
@@ -92,17 +93,17 @@ export function goalModel(g: Game, d: GoalDraft, ctx: GoalContext, lines: GoalLi
   const nothing = q.todo + q.handin === 0;
   rows.push({
     kind: 'quests', name: GOAL_NAMES.quests, off: false, options: [], value: '',
-    line: nothing ? 'rien à faire au journal : la chasse du meilleur camp' : `${q.todo} à faire · ${q.handin} à rendre${q.min > 0 ? `  ${minutes(q.min)}` : ''}`,
+    line: nothing ? tr('rien à faire au journal : la chasse du meilleur camp') : tr`${q.todo} à faire · ${q.handin} à rendre${q.min > 0 ? `  ${minutes(q.min)}` : ''}`,
   });
 
   const best = lines.hunt[0];
   const pick = lines.hunt[Math.min(d.hunt, Math.max(0, lines.hunt.length - 1))];
   rows.push({
     kind: 'hunt', name: GOAL_NAMES.hunt, off: !best,
-    options: lines.hunt.map((r, i) => ({ value: String(i), label: i === 0 ? 'le meilleur' : `${r.label} · ≈ ${thousands(r.xpH)} XP/h` })),
+    options: lines.hunt.map((r, i) => ({ value: String(i), label: i === 0 ? tr('le meilleur') : tr`${r.label} · ≈ ${thousands(r.xpH)} XP/h` })),
     value: String(Math.min(d.hunt, Math.max(0, lines.hunt.length - 1))),
-    line: best ? `≈ ${thousands(pick!.xpH)} XP/h` : 'aucun camp connu dans la zone',
-    sub: best && d.hunt === 0 ? `${best.label} · ≈ ${thousands(best.xpH)} XP/h` : undefined,
+    line: best ? tr`≈ ${thousands(pick!.xpH)} XP/h` : tr('aucun camp connu dans la zone'),
+    sub: best && d.hunt === 0 ? tr`${best.label} · ≈ ${thousands(best.xpH)} XP/h` : undefined,
   });
 
   const gp = lines.gather.find((x) => x.target === d.gather) ?? lines.gather[0];
@@ -112,7 +113,7 @@ export function goalModel(g: Game, d: GoalDraft, ctx: GoalContext, lines: GoalLi
     value: gp?.target ?? '',
     counts: GATHER_COUNTS.map((n) => ({ value: String(n), label: `×${n}` })),
     count: String(d.count),
-    line: gp ? minutes(gp.min) : 'aucune matière pour tes métiers',
+    line: gp ? minutes(gp.min) : tr('aucune matière pour tes métiers'),
   });
 
   const tp = lines.track.find((x) => x.target === d.track) ?? lines.track[0];
@@ -120,16 +121,16 @@ export function goalModel(g: Game, d: GoalDraft, ctx: GoalContext, lines: GoalLi
     kind: 'track', name: GOAL_NAMES.track, off: !tp,
     options: lines.track.map((x) => ({ value: x.target, label: x.name })),
     value: tp?.target ?? '',
-    line: tp ? `${ago(tp.seenMin)}${tp.up ? '' : ' · pas encore revenu'}` : `— ${lines.trackNone ?? 'aucun rare vu dans la zone'} —`,
+    line: tp ? `${ago(tp.seenMin)}${tp.up ? '' : tr(' · pas encore revenu')}` : `— ${lines.trackNone ?? tr('aucun rare vu dans la zone')} —`,
   });
 
-  const wornOpts = R.wornOptions.filter((v) => v > 0).map((v) => ({ value: String(v), label: `${Math.round(v * 100)} %` }));
+  const wornOpts = R.wornOptions.filter((v) => v > 0).map((v) => ({ value: String(v), label: `${Math.round(v * 100)}${percent()}` }));
   const boxes: GoalBox[] = [
-    { act: 'hearthFull', label: 'sacs pleins', on: p.hearthWhenFull },
-    { act: 'hearthOut', label: 'provisions épuisées', on: p.hearthWhenOut },
+    { act: 'hearthFull', label: tr('sacs pleins'), on: p.hearthWhenFull },
+    { act: 'hearthOut', label: tr('provisions épuisées'), on: p.hearthWhenOut },
     {
-      act: 'wornOff', label: 'équipement <', on: p.wornBelow > 0,
-      off: p.autoRepair ? undefined : 'Active « Réparer automatiquement » : sans lui, le forgeron ne répare pas',
+      act: 'wornOff', label: tr('équipement <'), on: p.wornBelow > 0,
+      off: p.autoRepair ? undefined : tr('Active « Réparer automatiquement » : sans lui, le forgeron ne répare pas'),
       options: wornOpts, value: String(p.wornBelow > 0 ? p.wornBelow : R.wornBelow),
     },
   ];
@@ -143,10 +144,10 @@ export function goalModel(g: Game, d: GoalDraft, ctx: GoalContext, lines: GoalLi
     else send = tp ? { kind: 'track', target: tp.target } : null;
   }
   return {
-    title: 'Objectif de la sortie',
+    title: tr('Objectif de la sortie'),
     rows, boxes,
-    buttons: ctx === 'town' ? { ok: 'Partir', cancel: 'Annuler' } : { ok: 'D’accord', cancel: 'Annuler' },
-    note: ctx === 'bar' ? 'Effet à la prochaine étape' : null,
+    buttons: ctx === 'town' ? { ok: tr('Partir'), cancel: tr('Annuler') } : { ok: tr('D’accord'), cancel: tr('Annuler') },
+    note: ctx === 'bar' ? tr('Effet à la prochaine étape') : null,
     send,
   };
 }

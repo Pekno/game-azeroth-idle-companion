@@ -1,6 +1,8 @@
+import { tr } from '../i18n/index.ts';
 import { GlueScene } from '../render/glue-scene.ts';
 import { fxRng, H, W } from '../render/pixel.ts';
 import { watchBoot } from './boot.ts';
+import { glueLanguage } from './language.ts';
 import { $, esc } from './kit.ts';
 import { versionLine } from './version.ts';
 
@@ -25,11 +27,11 @@ const reduced = (): boolean => {
 function markup(): string {
   return `<canvas id="loginScene" class="world" width="${W}" height="${H}"></canvas>
 <div class="wlogo" aria-hidden="true"></div>
-<div class="lform" id="loginFrame"><label class="llabel" for="loginUser">Nom du compte</label><div class="lfld" id="loginUser" aria-label="Nom du compte"></div><label class="llabel" for="loginPass">Mot de passe</label><div class="lfld" id="loginPass" aria-label="Mot de passe"></div></div>
-<button class="gbtn lgo" id="loginGo" tabindex="-1">Connexion</button>
-<div class="lremember"><span class="gcb on" id="loginRemember" role="checkbox" aria-checked="true" aria-label="Mémoriser le nom de compte"></span><span>Mémoriser le nom de compte</span></div>
+<div class="lform" id="loginFrame"><label class="llabel" for="loginUser">${tr`Nom du compte`}</label><div class="lfld" id="loginUser" aria-label="${tr`Nom du compte`}"></div><label class="llabel" for="loginPass">${tr`Mot de passe`}</label><div class="lfld" id="loginPass" aria-label="${tr`Mot de passe`}"></div></div>
+<button class="gbtn lgo" id="loginGo" tabindex="-1">${tr`Connexion`}</button>
+<div class="lremember"><span class="gcb on" id="loginRemember" role="checkbox" aria-checked="true" aria-label="${tr`Mémoriser le nom de compte`}"></span><span>${tr`Mémoriser le nom de compte`}</span></div>
 <div class="lprog" id="loginProgress" hidden><p id="loginLine1"></p><p id="loginLine2"></p><div class="lpbar"><i id="loginBar"></i></div></div>
-<div class="lversion" id="loginVersion">${esc(versionLine())}<br>Azeroth Idle Companion</div>`;
+<div class="lversion" id="loginVersion">${esc(versionLine())}<br>${tr`Azeroth Idle Companion`}</div>`;
 }
 
 /**
@@ -41,8 +43,9 @@ export async function playLogin(opts: { account: string; ready: Promise<unknown>
   root.className = 'glue login';
   root.id = 'login';
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', 'Connexion');
+  root.setAttribute('aria-label', tr('Connexion'));
   root.innerHTML = markup();
+  glueLanguage(root);
   $('screen').appendChild(root);
   const go = $<HTMLButtonElement>('loginGo');
   const remember = $('loginRemember');
@@ -107,12 +110,12 @@ export async function playLogin(opts: { account: string; ready: Promise<unknown>
     go.hidden = true;
     root.querySelector<HTMLElement>('.lremember')!.hidden = true;
     $('loginProgress').hidden = false;
-    $('loginLine1').textContent = 'Connexion…';
+    $('loginLine1').textContent = tr('Connexion…');
     const fill = $('loginBar');
     // The boot's bar is this one's now, over its 0.95 (the world and the heroes; the rest is the game's own).
     watchBoot((f) => (fill.style.width = `${Math.round(Math.min(1, f / 0.95) * 100)}%`));
     await hold(550);
-    $('loginLine2').textContent = 'Récupération de la liste des personnages';
+    $('loginLine2').textContent = tr('Récupération de la liste des personnages');
     await opts.ready;
     fill.style.width = '100%';
     await hold(350);

@@ -1,3 +1,4 @@
+import { low, tr } from '../../i18n/index.ts';
 import { lineOf, spellById } from '../../content/index.ts';
 import { type SpellDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
@@ -31,7 +32,7 @@ import { gatherPoint } from './spawns.ts';
 const Z = CONFIG.zone;
 
 /** « posture défensive » from « Posture défensive »: a French name as it reads inside a sentence. */
-const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
+const lower = (s: string): string => low(s.charAt(0)) + s.slice(1);
 
 /**
  * How much of the walk to the next step a group that stood `stood` game ms at a loot window skips: that much of it,
@@ -72,7 +73,7 @@ export function restOrWait(g: Game, stood = 0, chain = 0): void {
   z.t = 0;
   const rezzed = z.rezzed;
   z.rezzed = false;
-  if (tired) startMeal(g, R.eatBelow, rezzed ? 'Le groupe se repose après la résurrection' : g.group.length > 1 ? 'Le groupe fait une pause' : 'Tu fais une pause');
+  if (tired) startMeal(g, R.eatBelow, rezzed ? tr('Le groupe se repose après la résurrection') : g.group.length > 1 ? tr('Le groupe fait une pause') : tr('Tu fais une pause'));
   else {
     z.phase = 'wait';
     z.t = walkSkipped(g, stood);
@@ -95,12 +96,12 @@ export function postureLine(g: Game, line: string): string {
   switch (kind) {
     case 'demon': {
       const name = lower((pet?.creature && g.content.minionNames[pet.creature]) || fr);
-      return `Tu invoques ${/^succube/.test(name) ? 'ta' : 'ton'} ${name}.`;
+      return tr`Tu invoques ${/^succube/.test(name) ? 'ta' : 'ton'} ${name}.`;
     }
-    case 'stance': return `Tu passes en ${lower(fr)}.`;
-    case 'form': return formOfSpell(postureSpell(g, line)) === 'prowl' ? 'Tu rôderas avant chaque combat.' : `Tu prends la ${lower(fr)}.`;
-    case 'stealth': return 'Tu te camoufleras avant chaque combat.';
-    default: return `${fr} : en vigueur.`;
+    case 'stance': return tr`Tu passes en ${lower(fr)}.`;
+    case 'form': return formOfSpell(postureSpell(g, line)) === 'prowl' ? tr('Tu rôderas avant chaque combat.') : tr`Tu prends la ${lower(fr)}.`;
+    case 'stealth': return tr('Tu te camoufleras avant chaque combat.');
+    default: return tr`${fr} : en vigueur.`;
   }
 }
 
@@ -108,11 +109,11 @@ export function postureLine(g: Game, line: string): string {
 export function matePostureLine(g: Game, m: Mate, spell: SpellDef): string {
   const fr = lineOf(g.content, m.cls, spell.line).fr;
   switch (postureDef(g.content, m.cls)?.kind) {
-    case 'demon': return `${m.name} invoque son démon.`;
-    case 'stance': return `${m.name} passe en ${lower(fr)}.`;
-    case 'form': return formOfSpell(spell) === 'prowl' ? `${m.name} rôdera avant chaque combat.` : `${m.name} prend la ${lower(fr)}.`;
-    case 'stealth': return `${m.name} se camouflera avant chaque combat.`;
-    default: return `${m.name} : ${fr}.`;
+    case 'demon': return tr`${m.name} invoque son démon.`;
+    case 'stance': return tr`${m.name} passe en ${lower(fr)}.`;
+    case 'form': return formOfSpell(spell) === 'prowl' ? tr`${m.name} rôdera avant chaque combat.` : tr`${m.name} prend la ${lower(fr)}.`;
+    case 'stealth': return tr`${m.name} se camouflera avant chaque combat.`;
+    default: return tr`${m.name} : ${fr}.`;
   }
 }
 
@@ -191,11 +192,11 @@ export function beginCast(g: Game): void {
     // (A rest ends at 99.5 %: a cost of the whole pool, Summon Voidwalker's 100 %, is met by a full one.)
     if (c.who.mana < Math.min(pct, 99.5)) {
       z.t = 0;
-      return startMeal(g, pct, joining ? `${c.who.name} boit avant de se préparer` : `${c.who.name} boit avant d’invoquer son démon`, 'drink');
+      return startMeal(g, pct, joining ? tr`${c.who.name} boit avant de se préparer` : tr`${c.who.name} boit avant d’invoquer son démon`, 'drink');
     }
     // (A partner's instant posture, a stance, is just taken: no line before it.)
-    if (!joining) g.say(`${c.who.name} invoque de nouveau son démon : le groupe attend.`, 'faint');
-    else if (c.ms > 0) g.say(`${c.who.name} se prépare : le groupe attend.`, 'faint');
+    if (!joining) g.say(tr`${c.who.name} invoque de nouveau son démon : le groupe attend.`, 'faint');
+    else if (c.ms > 0) g.say(tr`${c.who.name} se prépare : le groupe attend.`, 'faint');
   } else {
     // A gathering costs nothing: the cast is the work itself.
     const pct = c.gather ? 0 : Math.min(100, castCostPct(g, spell));
@@ -207,7 +208,7 @@ export function beginCast(g: Game): void {
     if (pct > 0 && me.mana < pct) {
       const fr = lineOf(g.content, g.player.cls, spell.line).fr;
       z.t = 0;
-      return startMeal(g, pct, supplyKinds(g).includes('drink') ? `Tu bois avant de lancer ${fr}` : `Tu te reposes avant de lancer ${fr}`, 'drink');
+      return startMeal(g, pct, supplyKinds(g).includes('drink') ? tr`Tu bois avant de lancer ${fr}` : tr`Tu te reposes avant de lancer ${fr}`, 'drink');
     }
   }
   c.from = z.t;
@@ -293,7 +294,7 @@ export function startNode(g: Game, node: OutingNode): void {
   if (!def) return stepDone(g);
   const who = gathererFor(g, def.prof, def.skill);
   if (!who) {
-    if (heroShort(g, def.prof, def.skill)) g.say(`${def.prof === 'mining' ? 'Un filon' : 'Une plante'} : ${def.name}. Il te faudrait ${profName(g.content, def.prof)} (${def.skill}).`, 'faint');
+    if (heroShort(g, def.prof, def.skill)) g.say(tr`${def.prof === 'mining' ? tr('Un filon') : tr('Une plante')} : ${def.name}. Il te faudrait ${profName(g.content, def.prof)} (${def.skill}).`, 'faint');
     stepDone(g);
     // Passed without stopping: the next step comes at the next tick (the walk to this one was the walk).
     if (z.phase === 'wait') z.t = stepWaitMs(g);
@@ -353,7 +354,7 @@ export function gatherUse(g: Game, c: ZoneCast, gt: ZoneGather): void {
     }
     return gt.src === 'node' ? afterStep(g) : lootDone(g);
   }
-  g.say(gt.src === 'node' ? `${gt.who.name} récolte ${gt.name}.` : `${gt.who.name} dépèce les corps.`, 'faint');
+  g.say(gt.src === 'node' ? tr`${gt.who.name} récolte ${gt.name}.` : tr`${gt.who.name} dépèce les corps.`, 'faint');
   if (gt.src === 'node') stepDone(g);
   else lootDone(g);
 }
@@ -392,8 +393,8 @@ export function startMeal(g: Game, below: number, lead: string, only?: MealKind)
   z.walkFrom = 0;
   const node = z.track[z.outing];
   if (node) node.meals = (node.meals ?? 0) + 1;
-  const more = missing ? `. Plus rien ${want.food && !has.food ? 'à manger' : 'à boire'} : tu récupères lentement` : '';
-  g.say(eaten.length ? [`${lead} : `, ...commaSegs(eaten), `${more}.`] : missing ? `${lead} sans provisions : tu récupères lentement.` : `${lead}.`, missing ? 'orange' : 'faint');
+  const more = missing ? tr`. Plus rien ${want.food && !has.food ? tr('à manger') : tr('à boire')} : tu récupères lentement` : '';
+  g.say(eaten.length ? [tr`${lead} : `, ...commaSegs(eaten), `${more}.`] : missing ? tr`${lead} sans provisions : tu récupères lentement.` : `${lead}.`, missing ? 'orange' : 'faint');
   g.emit({ type: 'rest' });
   if (eaten.length) g.touch('inventory', 'save', 'tracker');
 }
@@ -425,12 +426,12 @@ export function eatBlock(g: Game, kind: MealKind): EatRefusal | null {
 export function eatRefusal(kind: MealKind, why: EatRefusal): string {
   const food = kind === 'food';
   switch (why) {
-    case 'none': return food ? 'Tu n’as plus rien à manger.' : 'Tu n’as plus rien à boire.';
-    case 'dead': return 'Tu ne peux pas manger : tu es mort.';
-    case 'dungeon': return 'En donjon, le groupe mange entre deux combats, à son rythme.';
-    case 'busy': return food ? 'Tu ne peux manger qu’en chemin, entre deux étapes.' : 'Tu ne peux boire qu’en chemin, entre deux étapes.';
-    case 'eating': return food ? 'Tu manges déjà.' : 'Tu bois déjà.';
-    case 'full': return food ? 'Tu es déjà en pleine forme.' : 'Ton mana est déjà au maximum.';
+    case 'none': return food ? tr('Tu n’as plus rien à manger.') : tr('Tu n’as plus rien à boire.');
+    case 'dead': return tr('Tu ne peux pas manger : tu es mort.');
+    case 'dungeon': return tr('En donjon, le groupe mange entre deux combats, à son rythme.');
+    case 'busy': return food ? tr('Tu ne peux manger qu’en chemin, entre deux étapes.') : tr('Tu ne peux boire qu’en chemin, entre deux étapes.');
+    case 'eating': return food ? tr('Tu manges déjà.') : tr('Tu bois déjà.');
+    case 'full': return food ? tr('Tu es déjà en pleine forme.') : tr('Ton mana est déjà au maximum.');
   }
 }
 
@@ -461,7 +462,7 @@ export function eatByHand(g: Game, kind: MealKind): void {
   p.supplies[kind]--;
   z.meal[kind] = { left: supplyShare(g, kind, tier), rate: supplyRate(g, kind, tier) };
   if (kind === 'drink') drinkDropsForm(g);
-  const lead = kind === 'food' ? (sits ? 'Tu t’assois pour manger' : 'Tu manges aussi') : sits ? 'Tu t’assois pour boire' : 'Tu bois aussi';
+  const lead = kind === 'food' ? (sits ? tr('Tu t’assois pour manger') : tr('Tu manges aussi')) : sits ? tr('Tu t’assois pour boire') : tr('Tu bois aussi');
   g.say(msg`${lead} : ${tierRef(g.content, tier)} (encore ${p.supplies[kind]}).`, 'faint');
   g.touch('inventory', 'save', 'tracker');
 }

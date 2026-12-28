@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Fight } from './combat/index.ts';
 import { heroUnitOf } from './combat-party.ts';
 import type { Game } from './game.ts';
@@ -16,11 +17,11 @@ export const inFight = (g: Game): boolean => fightNow(g) !== null;
 /** The reason a potion is not drunk, in one French line. */
 function refusal(g: Game, why: 'none' | 'dead' | 'cooldown' | 'stunned' | 'full', kind: PotionKind): string {
   switch (why) {
-    case 'none': return kind === 'mana' ? 'Tu n’as plus de potion de mana.' : 'Tu n’as plus de potion de soins.';
-    case 'dead': return 'Tu ne peux pas boire de potion : tu es mort.';
-    case 'cooldown': return `Ta potion n’est pas prête : encore ${Math.ceil(g.player.potionCd / 1000)} s.`;
-    case 'stunned': return 'Tu ne peux pas boire de potion : tu es étourdi.';
-    case 'full': return kind === 'mana' ? 'Ton mana est déjà plein.' : 'Tu es déjà en pleine forme.';
+    case 'none': return kind === 'mana' ? tr('Tu n’as plus de potion de mana.') : tr('Tu n’as plus de potion de soins.');
+    case 'dead': return tr('Tu ne peux pas boire de potion : tu es mort.');
+    case 'cooldown': return tr`Ta potion n’est pas prête : encore ${Math.ceil(g.player.potionCd / 1000)} s.`;
+    case 'stunned': return tr('Tu ne peux pas boire de potion : tu es étourdi.');
+    case 'full': return kind === 'mana' ? tr('Ton mana est déjà plein.') : tr('Tu es déjà en pleine forme.');
   }
 }
 

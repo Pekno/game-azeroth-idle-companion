@@ -38,7 +38,7 @@ test('gathers on the road: a Copper Vein mined, the Métiers tab', async ({ page
   }), { timeout: 60_000, intervals: [20] }).toBe(true);
   const lootw = page.locator('#lootw');
   await expect(lootw).toBeVisible();
-  await expect(lootw.locator('.lsub')).toContainText('Copper Vein');
+  await expect(lootw.locator('.lsub')).toContainText('Filon de cuivre');
   await expect(chat).toContainText('Ta compétence en Minage augmente');
   await setSpeed(page, 1);
   await page.waitForTimeout(300);
@@ -82,7 +82,7 @@ for (const w of [1152, 1512]) {
       const tip = document.getElementById('tip')!;
       for (let y = 0; y < r.height; y += 2) for (let x = 0; x < r.width; x += 2) {
         el.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + x, clientY: r.top + y, bubbles: true }));
-        if (!tip.hidden && /Vein/.test(tip.textContent!)) return [r.left + x, r.top + y];
+        if (!tip.hidden && /Filon/.test(tip.textContent!)) return [r.left + x, r.top + y];
       }
       return null;
     });
@@ -91,7 +91,7 @@ for (const w of [1152, 1512]) {
     await page.mouse.move(spot![0], spot![1]);
     const tip = page.locator('#tip');
     const named = (await tip.isVisible()) ? await tip.innerText() : '';
-    expect(named).toContain('Copper Vein');
+    expect(named).toContain('Filon de cuivre');
     expect(named).toContain('de toi');
     await page.screenshot({ path: `${SHOTS}/01-minimap-tip-${w}.png` });
     // Off the map the tip goes, and a click still opens the world map (no mark takes an order there).

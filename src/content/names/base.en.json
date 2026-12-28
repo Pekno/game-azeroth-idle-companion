@@ -1,0 +1,673 @@
+{
+ "races": [
+  {
+   "name": "Human",
+   "nameF": "Human",
+   "mounts": [
+    "Brown Horse",
+    "Swift Brown Steed"
+   ],
+   "desc": "The people of Stormwind: stubborn, adaptable, and always ready to forge one more alliance.",
+   "racials": [
+    {
+     "short": "Rep. +10%",
+     "text": "Your reputation gains with factions are increased by 10%."
+    },
+    {
+     "short": "Spirit +5%",
+     "text": "Your Spirit is increased by 5%."
+    },
+    {
+     "short": "Swords +5",
+     "text": "Skill with Swords and Two-Handed Swords +5."
+    },
+    {
+     "short": "Maces +5",
+     "text": "Skill with Maces and Two-Handed Maces +5."
+    }
+   ]
+  },
+  {
+   "name": "Dwarf",
+   "nameF": "Dwarf",
+   "mounts": [
+    "Gray Ram",
+    "Swift Gray Ram"
+   ],
+   "desc": "Smiths and explorers of Ironforge, as solid as the mountain they carved.",
+   "racials": [
+    {
+     "short": "Stoneform",
+     "text": "Active: immunity to poison, disease and bleeding and armor +10%, used as soon as they affect you."
+    },
+    {
+     "short": "Guns +5",
+     "text": "Skill with Guns +5."
+    },
+    {
+     "short": "Frost +10",
+     "text": "Frost Resistance +10."
+    }
+   ]
+  },
+  {
+   "name": "Night Elf",
+   "nameF": "Night Elf",
+   "mounts": [
+    "Striped Nightsaber",
+    "Swift Frostsaber"
+   ],
+   "desc": "Guardians of Kalimdor’s forests, silent under the moon and patient for millennia.",
+   "racials": [
+    {
+     "short": "Dodge +1%",
+     "text": "Your chance to dodge is increased by 1%."
+    },
+    {
+     "text": "Nature Resistance +10."
+    },
+    {
+     "short": "Wisp Spirit",
+     "text": "As a ghost, you run 75% faster."
+    }
+   ]
+  },
+  {
+   "mounts": [
+    "Red Mechanostrider",
+    "Swift Green Mechanostrider"
+   ],
+   "desc": "Little engineering geniuses, driven out of Gnomeregan but never short of ideas.",
+   "racials": [
+    {
+     "short": "Escape Artist",
+     "text": "Active: frees you from roots and snares, used as soon as you are hindered."
+    },
+    {
+     "short": "Intellect +5%",
+     "text": "Your Intellect is increased by 5%."
+    },
+    {
+     "short": "Arcane +10",
+     "text": "Arcane Resistance +10."
+    }
+   ]
+  },
+  {
+   "nameF": "Orc",
+   "mounts": [
+    "Timber Wolf",
+    "Swift Timber Wolf"
+   ],
+   "desc": "Proud warriors of Orgrimmar, forged by exile, who never back away from a fight.",
+   "racials": [
+    {
+     "short": "Blood Fury",
+     "text": "Active: attack power increased for 15 s and healing received −50%, used against bosses."
+    },
+    {
+     "short": "Stuns −25%",
+     "text": "Duration of stuns on you −25%."
+    },
+    {
+     "short": "Pet +5%",
+     "text": "Your pet’s damage is increased by 5%."
+    },
+    {
+     "short": "Axes +5",
+     "text": "Skill with Axes and Two-Handed Axes +5."
+    }
+   ]
+  },
+  {
+   "name": "Undead",
+   "nameF": "Undead",
+   "mounts": [
+    "Red Skeletal Horse",
+    "Green Skeletal Warhorse"
+   ],
+   "desc": "The Forsaken, back from death with a will of their own, who let nothing go to waste.",
+   "racials": [
+    {
+     "short": "Will",
+     "text": "Active: frees you from fear, charm and sleep, used as soon as they affect you."
+    },
+    {
+     "short": "Cannibalize",
+     "text": "After a fight, restores 7% of your health every 2 s for 10 s (once every 2 min)."
+    },
+    {
+     "short": "Shadow +10",
+     "text": "Shadow Resistance +10."
+    }
+   ]
+  },
+  {
+   "nameF": "Tauren",
+   "mounts": [
+    "Brown Kodo",
+    "Great Brown Kodo"
+   ],
+   "desc": "Peaceful hunters of the plains of Mulgore, towering and quietly strong.",
+   "racials": [
+    {
+     "short": "War Stomp",
+     "text": "Active: stuns nearby enemies for 2 s, used to interrupt a spell."
+    },
+    {
+     "short": "Health +5%",
+     "text": "Your maximum health is increased by 5%."
+    },
+    {
+     "short": "Herbalism +15",
+     "text": "Herbalism +15."
+    },
+    {
+     "text": "Nature Resistance +10."
+    }
+   ]
+  },
+  {
+   "nameF": "Troll",
+   "mounts": [
+    "Emerald Raptor",
+    "Swift Blue Raptor"
+   ],
+   "desc": "Hunters and mystics of the Darkspear tribe, who can get back up from almost anything.",
+   "racials": [
+    {
+     "short": "Berserking",
+     "text": "Active: 10 to 30% haste depending on health lost, used against bosses."
+    },
+    {
+     "short": "Regen +10%",
+     "text": "Your health regenerates 10% faster while you rest."
+    },
+    {
+     "short": "Beasts +5%",
+     "text": "Your damage against beasts is increased by 5%."
+    },
+    {
+     "short": "Thrown +5",
+     "text": "Skill with Thrown Weapons +5."
+    },
+    {
+     "short": "Bows +5",
+     "text": "Skill with Bows +5."
+    }
+   ]
+  }
+ ],
+ "npcRaces": [
+  {
+   "name": "Goblin"
+  }
+ ],
+ "guildDefaultName": "The Strays",
+ "classes": {
+  "Guerrier": {
+   "hero": {
+    "nameF": "Warrior",
+    "desc": "An armored fighter, as at home on the front line as hitting hard.",
+    "specs": {
+     "dps": {
+      "name": "Fury"
+     }
+    },
+    "posture": {
+     "label": "Stance"
+    }
+   }
+  },
+  "Paladin": {
+   "hero": {
+    "desc": "A knight of the Light: protects allies, heals them or smites the enemy.",
+    "specs": {
+     "heal": {
+      "name": "Holy"
+     },
+     "dps": {
+      "name": "Retribution"
+     }
+    }
+   }
+  },
+  "Chasseur": {
+   "hero": {
+    "nameF": "Hunter",
+    "desc": "A marksman of the wilds, who hunts with an animal companion.",
+    "specs": {
+     "dps": {
+      "name": "Marksmanship"
+     }
+    }
+   }
+  },
+  "Voleur": {
+   "hero": {
+    "nameF": "Rogue",
+    "desc": "Quick and sly, strikes where it hurts and vanishes into the shadows.",
+    "posture": {
+     "label": "Stealth"
+    }
+   }
+  },
+  "Prêtre": {
+   "hero": {
+    "nameF": "Priest",
+    "desc": "A devoted healer who can also turn to Shadow: without one, the party won’t last long.",
+    "specs": {
+     "heal": {
+      "name": "Holy"
+     },
+     "dps": {
+      "name": "Shadow"
+     }
+    }
+   }
+  },
+  "Chaman": {
+   "hero": {
+    "nameF": "Shaman",
+    "desc": "A mystic who speaks to the elements: heals the party or strikes the enemy with an imbued weapon, surrounded by totems.",
+    "specs": {
+     "heal": {
+      "name": "Restoration"
+     },
+     "dps": {
+      "name": "Enhancement"
+     }
+    },
+    "posture": {
+     "label": "Weapon"
+    }
+   }
+  },
+  "Mage": {
+   "hero": {
+    "desc": "Fire, ice and the arcane at your fingertips. Fragile, but formidable.",
+    "specs": {
+     "dps": {
+      "name": "Frost"
+     }
+    },
+    "posture": {
+     "label": "Armor"
+    }
+   }
+  },
+  "Démoniste": {
+   "hero": {
+    "desc": "Bargains with dark forces and slowly gnaws away at enemies.",
+    "posture": {
+     "label": "Demon"
+    }
+   }
+  },
+  "Druide": {
+   "hero": {
+    "nameF": "Druid",
+    "desc": "A guardian of nature who shifts shape: protects, heals or strikes.",
+    "specs": {
+     "tank": {
+      "name": "Feral Combat"
+     },
+     "heal": {
+      "name": "Restoration"
+     },
+     "dps": {
+      "name": "Feral Combat"
+     }
+    },
+    "posture": {
+     "label": "Form"
+    }
+   }
+  }
+ },
+ "traits": {
+  "leeroy": "rusher",
+  "afk": "often AFK",
+  "quitter": "leaves unannounced",
+  "gear": "undergeared",
+  "generous": "generous",
+  "steady": "reliable",
+  "tryhard": "tryhard",
+  "slacker": "slacker",
+  "careful": "careful",
+  "boosted": "boosted",
+  "caller": "shot caller",
+  "mentor": "mentor",
+  "toxic": "toxic",
+  "loyal": "loyal",
+  "hopper": "mercenary",
+  "casual": "casual",
+  "laggy": "laggy",
+  "greedy": "greedy"
+ },
+ "tagLines": {
+  "leeroy": "charges the next pack",
+  "afk": "is sometimes away a whole fight",
+  "gear": "undergeared tank: less armor and health",
+  "quitter": "may leave after a wipe",
+  "ninja": "Needs everything, even useless stuff",
+  "pro": "plays well (+20 PvE Mastery)",
+  "generous": "passes you what you need",
+  "steady": "never disconnects",
+  "carry": "five levels higher, for one quest",
+  "noob": "plays worse (−20 PvE Mastery)",
+  "tryhard": "learns fast, but may leave on a wipe",
+  "slacker": "learns and trains slowly",
+  "ragequit": "may leave after a lost roll",
+  "toxic": "each wipe costs patience and loyalty",
+  "tunnel": "+8 play, dodges spells half as often",
+  "careful": "dodges more often (+15), −6 play",
+  "boosted": "gear beats skill (−15 PvE Mastery)",
+  "reroll": "plays well (+15 PvE Mastery), less geared, finds fast",
+  "caller": "the party dodges spells better (+8)",
+  "mentor": "the party learns bosses faster (×1.5)",
+  "loyal": "steady loyalty, never leaves",
+  "hopper": "says yes easily, leaves below 25 loyalty",
+  "casual": "online half as much, never leaves on a wipe",
+  "nolife": "always online, finds and learns faster",
+  "laggy": "disconnects first, eats instant spells",
+  "greedy": "Needs everything they can wear"
+ },
+ "itemBases": [
+  {
+   "name": "Blade"
+  },
+  {
+   "name": "Hatchet"
+  },
+  {
+   "name": "Dagger"
+  },
+  {
+   "name": "Mace"
+  },
+  {
+   "name": "Staff"
+  },
+  {
+   "name": "Shield"
+  },
+  {
+   "name": "Orb"
+  },
+  {
+   "name": "Bow"
+  },
+  {
+   "name": "Wand"
+  },
+  {
+   "name": "Helm"
+  },
+  {
+   "name": "Headband"
+  },
+  {
+   "name": "Hood"
+  },
+  {
+   "name": "Pendant"
+  },
+  {
+   "name": "Pauldrons"
+  },
+  {
+   "name": "Epaulets"
+  },
+  {
+   "name": "Mantle"
+  },
+  {
+   "name": "Cloak"
+  },
+  {
+   "name": "Hauberk"
+  },
+  {
+   "name": "Tunic"
+  },
+  null,
+  {
+   "name": "Vambraces"
+  },
+  null,
+  {
+   "name": "Cuffs"
+  },
+  {
+   "name": "Gauntlets"
+  },
+  {
+   "name": "Gloves"
+  },
+  {
+   "name": "Mitts"
+  },
+  {
+   "name": "Girdle"
+  },
+  {
+   "name": "Belt"
+  },
+  {
+   "name": "Cord"
+  },
+  {
+   "name": "Legplates"
+  },
+  {
+   "name": "Leggings"
+  },
+  {
+   "name": "Pants"
+  },
+  {
+   "name": "Sabatons"
+  },
+  {
+   "name": "Boots"
+  },
+  {
+   "name": "Sandals"
+  },
+  {
+   "name": "Ring"
+  },
+  null
+ ],
+ "equipEffects": [
+  "Equip: Increases healing done by up to 22.",
+  "Equip: Improves your chance to get a critical strike by 1%.",
+  "Equip: Restores 3 mana per 5 s.",
+  "Equip: +24 Attack Power."
+ ],
+ "restAbility": {
+  "name": "Eat and Drink",
+  "desc": "Restores health and mana out of combat."
+ },
+ "professionNames": {
+  "mining": {
+   "name": "Mining",
+   "cast": "Mining"
+  },
+  "herbalism": {
+   "name": "Herbalism",
+   "cast": "Herb Gathering"
+  },
+  "skinning": {
+   "name": "Skinning",
+   "cast": "Skinning"
+  }
+ },
+ "professionRanks": [
+  "Apprentice",
+  "Journeyman",
+  null,
+  null
+ ],
+ "minionNames": {
+  "npc:416": "Imp",
+  "npc:1860": "Voidwalker",
+  "npc:1863": "Succubus",
+  "npc:417": "Felhunter"
+ },
+ "flyerNames": {
+  "npc:3837": {
+   "name": "hippogryph",
+   "masters": "hippogryphs"
+  },
+  "npc:2224": {
+   "name": "wind rider",
+   "masters": "wind riders"
+  },
+  "npc:3574": {
+   "name": "bat",
+   "masters": "bats"
+  }
+ },
+ "barks": {
+  "guildChat": [
+   "anyone up for a dungeon?",
+   "gz on the blue!",
+   "farming wc tonight",
+   "who's got cloth to sell?",
+   null,
+   "gn guild",
+   "just dinged!",
+   "need a tank for bfd"
+  ],
+  "loyaltyWarn": [
+   "your rep's got the guild talking…",
+   "ppl are talking about you in chat, and not in a good way",
+   "ppl are starting to ask why i play with you…",
+   "watch it, your name's going around, and not for good reasons"
+  ],
+  "tagFound": {
+   "tryhard": "{who} plays against the clock: tryhard.",
+   "ragequit": "{who} leaves and slams the door: ragequitter.",
+   "toxic": "{who} wants someone to blame: toxic.",
+   "laggy": "{who} froze again: laggy.",
+   "greedy": "{who} rolls Need on everything they can wear: greedy.",
+   "noob": "{who} is still figuring out their spells: noob.",
+   "tunnel": "{who} only watches the damage meter: tunnel vision.",
+   "careful": "{who} takes no risks: careful.",
+   "boosted": "{who} wears better than they play: boosted.",
+   "reroll": "{who} knows the fight by heart, the gear not so much: reroll.",
+   "caller": "{who} calls out every boss spell: shot caller.",
+   "mentor": "{who} explains the fight to the others: mentor.",
+   "loyal": "{who} stays no matter what: loyal.",
+   "hopper": "{who} goes where the loot drops: mercenary.",
+   "casual": "{who} plays one hour a week: casual.",
+   "nolife": "{who} is always online: no-life.",
+   "slacker": "{who} drags their feet at training: slacker."
+  },
+  "tryhardLeaves": [
+   "no time for this, bye",
+   "too many wipes, i'm queuing elsewhere",
+   "gl guys, got better things to do"
+  ],
+  "ragequitLeaves": [
+   "srsly?? that was MY loot",
+   "ok cya",
+   "been farming this dungeon for a week for that…"
+  ],
+  "toxicWipe": [
+   "who pulled that???",
+   "l2p",
+   "heals?????",
+   "is the tank asleep or what"
+  ],
+  "wipe": [
+   "not my fault, i was oom",
+   "well… at least i have chicken",
+   "wtf who pulled??",
+   "can we kick the tank?"
+  ],
+  "thanks": [
+   "ty, nice of you!",
+   "ty for sharing",
+   null
+  ],
+  "needUnusable": [
+   "{who}: you're a {cls}, what do you want with {item}??",
+   "{who}: srsly, Need on {item}?",
+   "{who}: ninja alert…"
+  ],
+  "needNotUpgrade": [
+   "{who}: you already have better than that, no?",
+   "{who}: Need on an item worse than yours?"
+  ],
+  "needTooMany": "{who}: you've already had {n} items, leave some for others",
+  "ninjaReactions": [
+   "srsly, a {cls} rolling Need on {item}?",
+   null,
+   null
+  ],
+  "ninjaBrag": "need to vendor it lol",
+  "zoneNinjaComplaint": "this one rolls Need on everything…",
+  "leeroyZone": "i got this one too!",
+  "leeroyPull": "LETS DO THIIIIS!",
+  "leeroyWin": "see, we're fine!",
+  "gearShame": "{who} is still wearing level 12 gear…",
+  "partnerLeaves": "has to go. “Thanks for the help!”",
+  "quitterLeaves": "left the group. “Right, I’m done here.”",
+  "kickGood": "nicely done, good riddance",
+  "guildNeeded": "nice… i needed that too.",
+  "recruitDecline": "“Maybe another time.”",
+  "gsRefusal": [
+   "gs?",
+   "link ur gear pls",
+   "we don't take greens sry",
+   "what gear u got?",
+   "ur gear isn't there yet, we'll wait for someone else"
+  ],
+  "offSpec": [
+   "you're {spec} and you queued as {role}??",
+   "i inspected: {spec} gear, not {role} gear…",
+   "{spec} spec {role}, this is gonna take a while"
+  ],
+  "offSpecWipe": [
+   "no wonder we wipe, you're not even {role} spec",
+   "a {role} in {spec} spec… GG",
+   "next time, bring your real spec"
+  ]
+ },
+ "claims": [
+  [
+   "Still learning my class, go easy on me.",
+   "I learn fast, promise.",
+   "New to the role, but keen."
+  ],
+  [
+   "I get by, nothing more.",
+   "I’ve done a few dungeons, I’m OK.",
+   "Usually goes fine, just don’t expect too much."
+  ],
+  [
+   "I know my role.",
+   "I play clean, no worries.",
+   "I’m reliable, you can count on me."
+  ],
+  [
+   "I hold my role just fine, even when it gets rough.",
+   "People often ask me along to dungeons.",
+   "I know my rotations inside out."
+  ],
+  [
+   "I’m among the best on my realm.",
+   "You won’t find better.",
+   "Bosses die faster when I’m around."
+  ]
+ ],
+ "dummy": {
+  "name": "Combat Dummy"
+ },
+ "glue": {
+  "account": "adventurer"
+ }
+}

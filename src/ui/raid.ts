@@ -1,3 +1,4 @@
+import { percent, tr } from '../i18n/index.ts';
 import { foughtBosses } from '../sim/draws.ts';
 import { classColor, zoneById } from '../content/index.ts';
 import type { RaidDef } from '../content/types.ts';
@@ -31,9 +32,9 @@ export const thisWeek = (): string => isoWeek(Date.now());
 export function lockLine(g: Game, raid: RaidDef, wk: string): string {
   const l = lockFor(g, raid, wk);
   const n = foughtBosses(raid);
-  if (lockedOut(g, raid, wk)) return `<span class="rlk off">Verrou : jusqu’à la semaine prochaine (${l?.down.length ?? n}/${n} boss vaincus)</span>`;
-  if (l?.down.length) return `<span class="rlk mid">Verrou : ${l.down.length}/${n} boss vaincus cette semaine, reprise possible</span>`;
-  return '<span class="rlk on">Libre cette semaine</span>';
+  if (lockedOut(g, raid, wk)) return `<span class="rlk off">${tr`Verrou : jusqu’à la semaine prochaine (${l?.down.length ?? n}/${n} boss vaincus)`}</span>`;
+  if (l?.down.length) return `<span class="rlk mid">${tr`Verrou : ${l.down.length}/${n} boss vaincus cette semaine, reprise possible`}</span>`;
+  return '<span class="rlk on">' + tr('Libre cette semaine') + '</span>';
 }
 
 /** The quest door's lines (Molten Core, Blackwing Lair, Onyxia): the quest and its count, then every boss to kill on its own line. Nothing for a raid without one. */
@@ -43,7 +44,7 @@ export function doorLines(g: Game, raid: RaidDef): string {
   const n = q.steps.filter((x) => x.done).length;
   const col = n === q.steps.length ? '#4cc75a' : '#ff9a7a';
   return (
-    `<div class="rline rdoor">Harmonisation : <b>${esc(q.quest)}</b><b class="rcount" style="color:${col}">${n}/${q.steps.length}</b></div>` +
+    `<div class="rline rdoor">${tr`Harmonisation :`} <b>${esc(q.quest)}</b><b class="rcount" style="color:${col}">${n}/${q.steps.length}</b></div>` +
     q.steps.map((x) => `<div class="rline rstep${x.done ? ' done' : ''}">${x.done ? '✓' : '·'} ${esc(x.name)} (${esc(x.dungeon)})</div>`).join('')
   );
 }
@@ -52,18 +53,18 @@ export function doorLines(g: Game, raid: RaidDef): string {
 export function readinessLines(g: Game, raid: RaidDef): string {
   const rd = raidReadiness(g, raid);
   const okCol = rd.guild >= rd.min ? '#4cc75a' : '#ff9a7a';
-  const tip = `Les membres de ta guilde en ligne, de niveau ${raid.minLevel}, rangés par rôle, les mieux équipés d’abord ; une classe au-delà de sa part cède sa place à un autre membre de la guilde, jamais à un inconnu. Un tank ou un soigneur en trop prend une place de DPS. Les inconnus viennent dans les classes qui manquent au raid. La préparation : la part des places tenues par ta guilde à l’équipement conseillé (un tank compte triple, un soigneur double).`;
+  const tip = tr`Les membres de ta guilde en ligne, de niveau ${raid.minLevel}, rangés par rôle, les mieux équipés d’abord ; une classe au-delà de sa part cède sa place à un autre membre de la guilde, jamais à un inconnu. Un tank ou un soigneur en trop prend une place de DPS. Les inconnus viennent dans les classes qui manquent au raid. La préparation : la part des places tenues par ta guilde à l’équipement conseillé (un tank compte triple, un soigneur double).`;
   // startRaid seats a Shadow priest in the last damage stranger's place when no guild priest brings Shadow Weaving: the card says it too.
   const dpsFill = [...rd.fill.dps];
   if (dpsFill.length && shadowSeatWanted(g, raid, rd)) dpsFill[dpsFill.length - 1] = CONFIG.raid.shadowPriest.cls;
   const fill = [...rd.fill.tank, ...rd.fill.heal, ...dpsFill];
   return (
     `<div class="rline" title="${esc(tip)}">${seatsText(rd)}</div>` +
-    `<div class="rline rcomp">Classes : ${compLine(g.content, rd.seats.map((s) => s.cls))}</div>` +
-    (rd.strangers > 0 && fill.length ? `<div class="rline rcomp">Inconnus : ${compLine(g.content, fill)}</div>` : '') +
-    `<div class="rline">Équipement moyen : <b style="color:${gsColor(rd.gs, rd.rec)}">${gsText(rd)}</b> conseillé</div>` +
-    `<div class="rline">De ta guilde : <b style="color:${okCol}">${rd.guild}/${rd.size}</b> (au moins ${rd.min}) · inconnus : ${rd.strangers}</div>` +
-    `<div class="rline">Préparation : <b>${Math.round(rd.score * 100)} %</b></div>`
+    `<div class="rline rcomp">${tr`Classes : ${compLine(g.content, rd.seats.map((s) => s.cls))}`}</div>` +
+    (rd.strangers > 0 && fill.length ? `<div class="rline rcomp">${tr`Inconnus : ${compLine(g.content, fill)}`}</div>` : '') +
+    `<div class="rline">${tr`Équipement moyen :`} <b style="color:${gsColor(rd.gs, rd.rec)}">${gsText(rd)}</b> ${tr`conseillé`}</div>` +
+    `<div class="rline">${tr`De ta guilde :`} <b style="color:${okCol}">${rd.guild}/${rd.size}</b> ${tr`(au moins ${rd.min}) · inconnus : ${rd.strangers}`}</div>` +
+    `<div class="rline">${tr`Préparation :`} <b>${Math.round(rd.score * 100)}${percent()}</b></div>`
   );
 }
 
@@ -77,8 +78,8 @@ export function compLine(content: Game['content'], classes: ClassId[]): string {
 /** What each loot rule means: the guild window's selector, the raid's tracker. */
 export const lootRuleTip = (rule: RaidRun['rule']): string =>
   rule === 'dkp'
-    ? `DKP : chaque boss vaincu rapporte ${CONFIG.raid.dkp.perBoss} points aux membres présents. Un objet va à qui en a le plus, et il en paie ${Math.round(CONFIG.raid.dkp.share * 100)} % (au moins ${CONFIG.raid.dkp.min}).`
-    : `Maître du butin : tu décides qui reçoit chaque objet. Garder ce dont un membre avait besoin coûte sa loyauté et ${-CONFIG.raid.master.keepPatience} de patience au raid ; le lui donner fait monter sa loyauté.`;
+    ? tr`DKP : chaque boss vaincu rapporte ${CONFIG.raid.dkp.perBoss} points aux membres présents. Un objet va à qui en a le plus, et il en paie ${Math.round(CONFIG.raid.dkp.share * 100)} % (au moins ${CONFIG.raid.dkp.min}).`
+    : tr`Maître du butin : tu décides qui reçoit chaque objet. Garder ce dont un membre avait besoin coûte sa loyauté et ${-CONFIG.raid.master.keepPatience} de patience au raid ; le lui donner fait monter sa loyauté.`;
 
 /** A raid of the finder's raid tab: its name and band, its lock, its readiness, and « Lancer le raid » (greyed with the reason). */
 export function raidCard(app: App, raid: RaidDef, wk: string): string {
@@ -87,10 +88,10 @@ export function raidCard(app: App, raid: RaidDef, wk: string): string {
   const band = `${raid.minLevel}${raid.maxLevel !== raid.minLevel ? ` - ${raid.maxLevel}` : ''}`;
   const why = raidBlock(g, raid, wk);
   return (
-    `<div class="rcard" data-rcard="${esc(raid.id)}"><div class="rhead"><b>${esc(raid.name)}</b><span>(${band}) · ${raid.size} joueurs · ${foughtBosses(raid)} boss</span></div>` +
-    (zn ? `<div class="dzn">Entrée : ${esc(zn)}</div>` : '') +
+    `<div class="rcard" data-rcard="${esc(raid.id)}"><div class="rhead"><b>${esc(raid.name)}</b><span>${tr`(${band}) · ${raid.size} joueurs · ${foughtBosses(raid)} boss`}</span></div>` +
+    (zn ? `<div class="dzn">${tr`Entrée : ${esc(zn)}`}</div>` : '') +
     `<div class="rline">${lockLine(g, raid, wk)}</div>${doorLines(g, raid)}${readinessLines(g, raid)}` +
-    `<div class="rgo"><button class="btn red" data-raidgo="${esc(raid.id)}"${why ? ` disabled title="${esc(why)}"` : ''}>Lancer le raid</button>${why ? `<span class="rwhy">${esc(why)}</span>` : ''}</div></div>`
+    `<div class="rgo"><button class="btn red" data-raidgo="${esc(raid.id)}"${why ? ` disabled title="${esc(why)}"` : ''}>${tr`Lancer le raid`}</button>${why ? `<span class="rwhy">${esc(why)}</span>` : ''}</div></div>`
   );
 }
 
@@ -98,7 +99,7 @@ export function raidCard(app: App, raid: RaidDef, wk: string): string {
 export function raidList(app: App): string {
   const g = app.game;
   const wk = thisWeek();
-  const intro = `Avec ta guilde, au niveau 60, une tentative par semaine : chaque boss vaincu le reste jusqu’à la semaine prochaine, ${CONFIG.raid.tries} wipes sur un boss arrêtent le raid. Les inconnus prennent les places vides.`;
+  const intro = tr`Avec ta guilde, au niveau 60, une tentative par semaine : chaque boss vaincu le reste jusqu’à la semaine prochaine, ${CONFIG.raid.tries} wipes sur un boss arrêtent le raid. Les inconnus prennent les places vides.`;
   return `<p class="rintro">${intro}</p>${g.content.raids.map((r) => raidCard(app, r, wk)).join('')}`;
 }
 
@@ -106,18 +107,18 @@ export function raidList(app: App): string {
 export function lootRuleSelect(app: App): string {
   const rule = app.game.player.guild.lootRule;
   const ruleTip = `${lootRuleTip('dkp')} ${lootRuleTip('master')}`;
-  return `<label class="rrule" title="${esc(ruleTip)}">Butin de raid : ${dropdown({ id: 'glootrule', options: [{ value: 'dkp', label: 'DKP' }, { value: 'master', label: 'Maître du butin' }], value: rule, ariaLabel: 'Butin de raid' })}</label>`;
+  return `<label class="rrule" title="${esc(ruleTip)}">${tr`Butin de raid : ${dropdown({ id: 'glootrule', options: [{ value: 'dkp', label: 'DKP' }, { value: 'master', label: tr('Maître du butin') }], value: rule, ariaLabel: tr('Butin de raid') })}`}</label>`;
 }
 
 /** The guild window's « Raid » pane: the DKP standings of the whole roster (the hero's line first, in gold, then the most points), or under the master looter rule what the rule means. */
 export function dkpPane(app: App): string {
   const g = app.game;
   const p = g.player;
-  if (!p.guild.founded) return '<div class="pgrey">Fonde ta guilde pour lancer des raids.</div>';
-  if (p.guild.lootRule !== 'dkp') return `<div class="pblock"><div class="ph">Maître du butin</div><div class="pdim">${esc(lootRuleTip('master'))}</div></div>`;
+  if (!p.guild.founded) return '<div class="pgrey">' + tr('Fonde ta guilde pour lancer des raids.') + '</div>';
+  if (p.guild.lootRule !== 'dkp') return `<div class="pblock"><div class="ph">${tr`Maître du butin`}</div><div class="pdim">${esc(lootRuleTip('master'))}</div></div>`;
   const rows = [...g.members].sort((a, b) => b.dkp - a.dkp || (a.name < b.name ? -1 : 1));
   return (
-    `<div class="pblock"><div class="ph">Points DKP</div><div class="pdim">${esc(lootRuleTip('dkp'))}</div></div><div class="prule"></div>` +
+    `<div class="pblock"><div class="ph">${tr`Points DKP`}</div><div class="pdim">${esc(lootRuleTip('dkp'))}</div></div><div class="prule"></div>` +
     `<div class="pdkp me"><b>${esc(p.name)}</b><i>${thousands(p.dkp)}</i></div>` +
     rows.map((m) => `<div class="pdkp"><b style="color:${classColor(g.content, m.cls)}" title="${esc(className(g.content, m.cls, m.gender))}">${esc(m.name)}</b><i>${thousands(m.dkp)}</i></div>`).join('')
   );

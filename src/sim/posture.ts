@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { lineOf } from '../content/index.ts';
 import type { Content, PostureDef, ShapeshiftForm, SpellDef } from '../content/types.ts';
 import { holderOf, talentSetOf } from './combat/mods.ts';
@@ -86,12 +87,12 @@ export interface PostureOption {
 export function postureOptions(g: Game): PostureOption[] {
   const def = postureDef(g.content, g.player.cls);
   if (!def) return [];
-  const out: PostureOption[] = [{ value: null, kind: 'auto', label: 'Par défaut' }];
+  const out: PostureOption[] = [{ value: null, kind: 'auto', label: tr('Par défaut') }];
   for (const line of def.lines) {
     const spell = knownSpell(g, line);
     if (spell) out.push({ value: line, kind: 'line', label: lineOf(g.content, g.player.cls, line).fr, spell });
   }
-  if (!def.required) out.push({ value: NO_POSTURE, kind: 'none', label: 'Aucune' });
+  if (!def.required) out.push({ value: NO_POSTURE, kind: 'none', label: tr('Aucune') });
   return out;
 }
 
@@ -152,11 +153,11 @@ export function approachK(g: Game): number {
 
 /** When a cast queued now will start, for the chat's line (null: at once, the group is walking). */
 export function whenText(g: Game): string | null {
-  if (g.mode === 'dungeon') return 'après le donjon';
+  if (g.mode === 'dungeon') return tr('après le donjon');
   switch (g.zone.phase) {
     case 'wait': case 'cast': return null;
-    case 'rest': case 'inn': case 'travel': return 'en repartant';
-    default: return 'après ce combat';
+    case 'rest': case 'inn': case 'travel': return tr('en repartant');
+    default: return tr('après ce combat');
   }
 }
 
@@ -179,7 +180,7 @@ export function queuePostureCast(g: Game, line: string, why: 'pick' | 'resummon'
   const ms = holdMsOf(castMsOf(holderOf(talentSetOf(g.content, g.player.cls, g.player.talents)), spell), spell);
   g.zone.cast = { line, spell: spell.id, ms, why, from: 0 };
   const when = whenText(g);
-  if (why === 'pick' && when && !quiet) g.say(`${lineOf(g.content, g.player.cls, line).fr} : ${when}.`, 'faint');
+  if (why === 'pick' && when && !quiet) g.say(tr`${lineOf(g.content, g.player.cls, line).fr} : ${when}.`, 'faint');
   g.touch('hud', 'party');
   return true;
 }
@@ -226,11 +227,11 @@ export function setPosture(g: Game, line: string | null): boolean {
   if (!def) return false;
   if (line === NO_POSTURE) {
     if (def.required) {
-      g.say('Cette classe doit avoir une posture.', 'red');
+      g.say(tr('Cette classe doit avoir une posture.'), 'red');
       return false;
     }
   } else if (line !== null && (!def.lines.includes(line) || !knownSpell(g, line))) {
-    g.say('Tu ne connais pas cette posture.', 'red');
+    g.say(tr('Tu ne connais pas cette posture.'), 'red');
     return false;
   }
   if (p.posture === line) return false;

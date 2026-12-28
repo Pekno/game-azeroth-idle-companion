@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { frameMates } from '../sim/auras.ts';
 import { classColor } from '../content/index.ts';
 import type { Game } from '../sim/game.ts';
@@ -47,13 +48,13 @@ export interface MenuEntry {
 
 /** The lines of a person's menu (after the header): from a guild row only « Inspecter » and « Annuler » (its pane is already the profile). */
 export function menuEntries(g: Game, name: string, fromGuild: boolean): MenuEntry[] {
-  const out: MenuEntry[] = [{ act: 'inspect', label: 'Inspecter' }];
+  const out: MenuEntry[] = [{ act: 'inspect', label: tr('Inspecter') }];
   if (!fromGuild) {
-    out.push({ act: 'profile', label: 'Profil' });
+    out.push({ act: 'profile', label: tr('Profil') });
     const why = kickBlock(g, name);
-    out.push({ act: 'kick', label: g.mode === 'dungeon' && g.run?.raid ? 'Retirer du raid' : 'Exclure du groupe', ...(why ? { why } : {}) });
+    out.push({ act: 'kick', label: g.mode === 'dungeon' && g.run?.raid ? tr('Retirer du raid') : tr('Exclure du groupe'), ...(why ? { why } : {}) });
   }
-  out.push({ act: 'cancel', label: 'Annuler' });
+  out.push({ act: 'cancel', label: tr('Annuler') });
   return out;
 }
 

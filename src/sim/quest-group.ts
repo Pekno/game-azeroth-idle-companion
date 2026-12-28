@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { QuestDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
@@ -56,18 +57,18 @@ export function seekCandidates(g: Game, entry: number): { members: GuildMember[]
  * QuestDef.group and questDone first).
  */
 export function seekBlock(g: Game, entry: number): string | null {
-  if (g.mode !== 'zone') return 'Tu es en donjon.';
+  if (g.mode !== 'zone') return tr('Tu es en donjon.');
   const z = g.zone;
-  if (z.phase === 'inn' || z.phase === 'travel') return 'Pas de groupe à chercher pendant la nuit en ville ni en vol.';
+  if (z.phase === 'inn' || z.phase === 'travel') return tr('Pas de groupe à chercher pendant la nuit en ville ni en vol.');
   const def = groupQuestDef(g, entry);
-  if (!def?.group) return 'Ce n’est pas une quête de groupe.';
-  if (questDone(g, def)) return 'Tu as déjà fait cette quête.';
-  if (groupedFor(g, entry)) return 'Ton groupe est là pour cette quête.';
+  if (!def?.group) return tr('Ce n’est pas une quête de groupe.');
+  if (questDone(g, def)) return tr('Tu as déjà fait cette quête.');
+  if (groupedFor(g, entry)) return tr('Ton groupe est là pour cette quête.');
   const other = questGroupOf(g);
-  if (other != null) return `Ton groupe fait déjà « ${groupQuestDef(g, other)?.name ?? 'une autre quête'} ».`;
-  if (g.group.length >= MAX) return 'Ton groupe est complet.';
+  if (other != null) return tr`Ton groupe fait déjà « ${groupQuestDef(g, other)?.name ?? tr('une autre quête')} ».`;
+  if (g.group.length >= MAX) return tr('Ton groupe est complet.');
   const { members, contacts } = seekCandidates(g, entry);
-  if (!members.length && !contacts.length) return 'Personne de ta guilde en ligne ni parmi tes contacts à ton niveau.';
+  if (!members.length && !contacts.length) return tr('Personne de ta guilde en ligne ni parmi tes contacts à ton niveau.');
   return null;
 }
 
@@ -102,17 +103,17 @@ export function seekGroup(g: Game, entry: number): boolean {
       const byQuest = refused.get(g) ?? new Map<number, Set<string>>();
       refused.set(g, byQuest);
       byQuest.set(entry, (byQuest.get(entry) ?? new Set()).add(c.name));
-      g.say(`${c.name} ne peut pas t’aider pour « ${def.name} ».`, 'faint');
+      g.say(tr`${c.name} ne peut pas t’aider pour « ${def.name} ».`, 'faint');
     }
   }
   if (!joined.length) {
-    g.say(`Personne n’a répondu pour « ${def.name} ».`, 'orange');
+    g.say(tr`Personne n’a répondu pour « ${def.name} ».`, 'orange');
     return false;
   }
   stat(g, 'groups');
   // Each takes their posture, a real cast, when the group next walks (pet.ts queueMateCast).
   for (const name of joined) g.unposed.add(name);
-  g.say(`${joined.join(' et ')} ${joined.length > 1 ? 'te rejoignent' : 'te rejoint'} pour « ${def.name} ».`, 'gold');
+  g.say(tr`${joined.join(tr(' et '))} ${joined.length > 1 ? tr('te rejoignent') : tr('te rejoint')} pour « ${def.name} ».`, 'gold');
   g.touch('party', 'pops', 'tracker', 'guild');
   const z = g.zone;
   // A giver's frame on it: taken at once. Else a giver ahead offers it (every giver offers all the quests open), or one is placed.
@@ -145,7 +146,7 @@ export function questGroupEnd(g: Game, entry: number): void {
   if (!going.length) return;
   g.group = g.group.filter((m) => m.forQuest !== entry);
   const name = groupQuestDef(g, entry)?.name;
-  g.say(`Le groupe${name ? ` pour « ${name} »` : ''} se sépare : ${going.map((m) => m.name).join(' et ')} ${going.length > 1 ? 'repartent' : 'repart'}.`, 'dim');
+  g.say(tr`Le groupe${name ? tr` pour « ${name} »` : ''} se sépare : ${going.map((m) => m.name).join(tr(' et '))} ${going.length > 1 ? tr('repartent') : tr('repart')}.`, 'dim');
   g.touch('party', 'pops', 'tracker');
 }
 

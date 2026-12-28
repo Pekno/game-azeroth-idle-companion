@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { zoneById } from '../content/index.ts';
 import type { Game } from '../sim/game.ts';
 import { questNextWhere } from '../sim/zone/next-zone.ts';
@@ -39,8 +40,8 @@ export function whereOf(g: Game, t: ZoneTask): Where {
 
 /** « À rendre à Westfall », « Objectifs à Westfall », and « lieu inconnu » for a step the dump gives no place. */
 export function whereText(w: Where): string {
-  if (w.unknown) return `${w.name} · lieu inconnu`;
-  return w.ender ? `À rendre : ${w.name}` : `Objectifs : ${w.name}`;
+  if (w.unknown) return tr`${w.name} · lieu inconnu`;
+  return w.ender ? tr`À rendre : ${w.name}` : tr`Objectifs : ${w.name}`;
 }
 
 /** The log in the order the tracker and the quest log list it: the worked quest first, those worked where the hero stands, then each other zone by name (the log's order within a zone). */

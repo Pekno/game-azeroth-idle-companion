@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { CONFIG } from '../config.ts';
 import { nodeById, sideNodes } from '../flights.ts';
 import type { Game } from '../game.ts';
@@ -10,7 +11,7 @@ import { sideOf, type Pt } from './walk.ts';
  */
 
 /** « Nouveau trajet aérien découvert ! », the client's own line (ERR_NEWTAXIPATH, « New flight path discovered! »; the French client's strings are not in the export). */
-const NEW = 'Nouveau trajet aérien découvert !';
+const NEW = tr('Nouveau trajet aérien découvert !');
 
 /** The hero learns a flight master: said in the chat once, as the client does. False when he knew it, or it is not his side's. */
 export function learnNode(g: Game, id: string): boolean {
@@ -64,6 +65,6 @@ export function payFare(g: Game, fare: number): void {
   const paid = Math.min(fare, p.gold);
   p.gold -= paid;
   g.emit({ type: 'fare', copper: paid });
-  g.say(`Le maître de vol est payé : ${money(paid)}.`, 'dim');
+  g.say(tr`Le maître de vol est payé : ${money(paid)}.`, 'dim');
   g.touch('inventory', 'hud');
 }

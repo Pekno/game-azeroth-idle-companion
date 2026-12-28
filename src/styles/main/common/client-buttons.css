@@ -3,6 +3,9 @@
 /* the panel button's face sits a half texture row above its picture's middle (two clear rows under it, one over): the label is
    centred on the face, not on the box, at 13 px (the face is 15 px tall: at 15 px the capitals filled it) */
 .gbtn{height:var(--gpb-h);box-sizing:border-box;padding-bottom:3px;font-size:13px}
+/* the other language, in the glue screens' corner (ui/language.ts) */
+.glang{top:10px;right:24px;z-index:5}
+#charselect .glang,#create .glang{top:14px;right:318px}
 .gbtn::after,.gbig::after{content:'';position:absolute;top:0;bottom:0;left:calc(var(--gpb-cap) * -1);right:calc(var(--gpb-cap) * -1);border:solid transparent;border-width:0 var(--gpb-cap);border-image:var(--gpbh) 0 var(--gpb-sl) fill / 0 var(--gpb-cap) stretch;mix-blend-mode:screen;opacity:0;pointer-events:none}
 .gbtn:not(:disabled):hover::after{opacity:1}
 .gbtn:not(:disabled):active,.gbtn.down{border-image-source:var(--gpbd);padding-top:3px}

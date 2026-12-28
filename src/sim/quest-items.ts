@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import type { QuestDef, QuestGoal, ZoneDef } from '../content/types.ts';
 import type { Game } from './game.ts';
 import { instantiate } from './loot-table.ts';
@@ -78,8 +79,8 @@ export function rewardBlock(g: Game, def: QuestDef): string | null {
 /** Why the hero can't take a quest now (the frame says it; « Accepter » is refused), or null. */
 export function takeBlock(g: Game, def: QuestDef, zd: ZoneDef = g.zoneDef()): string | null {
   const { cells, gold } = questNeeds(g, def);
-  if (cells > freeCells(g)) return `Ton sac est plein : il faut ${cells} place${cells > 1 ? 's' : ''} pour cette quête.`;
-  if (g.player.gold < gold) return `Il te faut ${money(gold)} pour cette quête.`;
+  if (cells > freeCells(g)) return tr`Ton sac est plein : il faut ${cells} place${pl(cells)} pour cette quête.`;
+  if (g.player.gold < gold) return tr`Il te faut ${money(gold)} pour cette quête.`;
   // Every monster it hunts is beyond what the hero can fight: put off like a quest without room (zone.ts skullBlock).
   return rewardBlock(g, def) ?? skullBlock(g, def, zd);
 }
@@ -93,14 +94,14 @@ export function takeItems(g: Game, def: QuestDef): void {
     bagPut(g, it, n, true);
     g.say(msg`${why}${it}${n > 1 ? ` ×${n}` : ''}.`, 'dim', 'loot');
   };
-  if (def.give) add(def.give.item, def.give.count - itemCount(p, def.give.item), 'Tu reçois ');
+  if (def.give) add(def.give.item, def.give.count - itemCount(p, def.give.item), tr('Tu reçois '));
   for (const goal of def.goals ?? []) {
     if (goal.kind !== 'bring' || goal.via !== 'vendor') continue;
     const need = Math.max(0, goal.count - itemCount(p, goal.item));
     if (!need) continue;
     const price = need * (goal.price ?? 0);
     p.gold -= price;
-    add(goal.item, need, `Tu achètes (${money(price)}) `);
+    add(goal.item, need, tr`Tu achètes (${money(price)}) `);
   }
   g.touch('inventory', 'hud', 'save');
 }

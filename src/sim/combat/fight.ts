@@ -1,3 +1,4 @@
+import { enOf } from '../../content/names.ts';
 import { creatureOf } from '../../content/index.ts';
 import { CRIT_FORM, SCHOOLS, type Content, type ProcEvent, type School, type SpellArea, type SpellDef, type SpellEffectDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
@@ -2921,7 +2922,7 @@ class FightImpl implements Fight {
     if (!holder.alive || !attacker.alive || this.over) return;
     const T = K.meleeTakenTriggers;
     for (const a of holder.auras) {
-      if (a.kind !== 'procTrigger' || !(T.lines.includes(a.spell.line ?? '') || T.lines.includes(a.spell.name))) continue;
+      if (a.kind !== 'procTrigger' || !(T.lines.includes(a.spell.line ?? '') || T.lines.includes(enOf(a.spell)))) continue;
       const e = a.spell.effects[a.effect] as { spell?: number; chance?: number; procFlags?: number };
       if (!e.spell || ((e.procFlags ?? 0) & T.procMask) === 0) continue;
       const trig = this.content.spells[e.spell];
@@ -2975,7 +2976,7 @@ class FightImpl implements Fight {
   /** The spell the spirit's buff shows: the talent's rank spell is a passive the world's spells lack, so a copy of the world's first spell stands for it (name, icon and length are the talent's). */
   private get spiritSpell(): SpellDef {
     if (this._spiritSpell) return this._spiritSpell;
-    const talent = Object.values(this.content.talents).find((t) => t.name === 'Spirit of Redemption');
+    const talent = Object.values(this.content.talents).find((t) => enOf(t) === 'Spirit of Redemption');
     const base = Object.values(this.content.spells)[0];
     if (!talent || !base) throw new Error('Spirit of Redemption: the world has no such talent');
     this._spiritSpell = { ...base, id: talent.ranks[0], name: talent.name, line: talent.name, rank: 0, icon: talent.icon, school: 'holy', effects: [], durationMs: K.spiritOfRedemptionMs, cooldownMs: 0, castMs: 0, gcdMs: 0, cost: 0, costPct: 0, triggers: undefined } as SpellDef;

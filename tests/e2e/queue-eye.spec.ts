@@ -46,7 +46,7 @@ test('The queue eye: tooltip, right-click menu to leave, left click to the finde
 
   // Hover: both queues' blocks.
   await eye.hover();
-  await expect(page.locator('#tip')).toContainText('Blackrock');
+  await expect(page.locator('#tip')).toContainText('Rochenoire');
   await expect(page.locator('#tip')).toContainText('Clic droit : quitter la file');
   const bgTitle = await page.evaluate(() => (window as any).__ga.game.content.pvp.battlegrounds.find((b: any) => b.id === 'bg:3').name as string);
   await expect(page.locator('#tip')).toContainText(bgTitle);

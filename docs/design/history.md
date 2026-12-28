@@ -172,7 +172,7 @@ Open decisions have a GitHub issue on `Pekno/game-azeroth-idle-companion` (label
 - **A quest can be refused or abandoned only by the rules, never by hand**: the giver says « Pas d'abandon de quête dans ce jeu » (`ui/giver.ts`); « Abandonner » and « Partager » stay greyed.
 - **The player away pays the timers**: a quest frame costs ≈ 10 % of the XP/min in zones 1–30 and the loot pause ≈ 8 % of the simulated climb; issue #28 (the shop's 8 s timer).
 - **Quests left at import**: the capitals', battlegrounds' and instances' quests, and 383 quests that cannot be finished in their zone; issues #39 and #40.
-- **Names are hard-coded text**: items keep their name, with the id stored but no id → name indirection (`CLAUDE.md` still lists it as the next step); the dump has no French locale, so quests, items and food stay English (issue #17).
+- **Names are hard-coded text** (until 28 Dec 2026, issue #23: `docs/content/languages.md`): items keep their name, with the id stored but no id → name indirection (`CLAUDE.md` still lists it as the next step); the dump has no French locale, so quests, items and food stay English (issue #17).
 - **The classic-db `Updates/` are not applied** (the dump is a Full_DB snapshot).
 - **The druid resurrects out of combat like other healers**, while Classic's druid has only Rebirth (issue #20). Pets and demons are revived free after a fight (#618).
 - **The balance climb's heroes know their spells for free** (`tools/balance/lib.ts`: `spells: null`), so the 11–30 spending on spells is invisible to the `climb` block (see balance.md).

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { pageOpen, servedHere } from './emissary.ts';
@@ -62,7 +63,7 @@ export function attuneTerms(raidId: string): string {
   const d = doorOf(raidId);
   if (!d) return '';
   const name = (id: FactionRankId) => R.ranks[rankIndex(id)].name;
-  const p = (n: number) => (n > 0 ? money(n) : 'gratuit');
+  const p = (n: number) => (n > 0 ? money(n) : tr('gratuit'));
   return `${p(d.price.honore)} à ${name('honore')}, ${p(d.price.revere)} à ${name('revere')}, ${p(d.price.exalte)} à ${name('exalte')}`;
 }
 
@@ -76,35 +77,35 @@ export function doorBlock(g: Game, raidId: string): string | null {
     const left = q.steps.filter((x) => !x.done);
     if (!left.length) return null;
     const raid = g.content.raids.find((r) => r.id === raidId);
-    return `${raid?.name ?? 'Ce raid'} : ${q.quest}, tue encore ${left.map((x) => `${x.name} (${x.dungeon})`).join(', ')}.`;
+    return tr`${raid?.name ?? tr('Ce raid')} : ${q.quest}, tue encore ${left.map((x) => `${x.name} (${x.dungeon})`).join(', ')}.`;
   }
   const d = doorOf(raidId);
   if (!d) return null;
   const f = factionById(g, d.faction);
-  const name = f ? ofName(f.name) : 'la faction';
+  const name = f ? ofName(f.name) : tr('la faction');
   const raid = g.content.raids.find((r) => r.id === raidId);
   const rank = R.ranks[rankIndex(d.rank)].name;
-  if (!reached(g, d.faction, d.rank)) return `${raid?.name ?? 'Ce raid'} : il faut être ${rank} auprès ${name}, puis acheter l’harmonisation à son émissaire.`;
-  if (!g.player.attuned.includes(raidId)) return `${raid?.name ?? 'Ce raid'} : achète l’harmonisation à l’émissaire ${name} (${attuneTerms(raidId)}).`;
+  if (!reached(g, d.faction, d.rank)) return tr`${raid?.name ?? tr('Ce raid')} : il faut être ${rank} auprès ${name}, puis acheter l’harmonisation à son émissaire.`;
+  if (!g.player.attuned.includes(raidId)) return tr`${raid?.name ?? tr('Ce raid')} : achète l’harmonisation à l’émissaire ${name} (${attuneTerms(raidId)}).`;
   return null;
 }
 
 /** Why the attunement can't be bought now (null: it can): what it asks, then the Town. */
 export function attuneBlock(g: Game, raidId: string): string | null {
-  return attuneNeed(g, raidId) ?? (pageOpen(g) ? null : 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.');
+  return attuneNeed(g, raidId) ?? (pageOpen(g) ? null : tr('L’émissaire de la faction est en ville : passe la nuit à l’auberge.'));
 }
 
 /** What the attunement still asks, the Town aside (null: nothing): the emissary of the door's faction, the rank, bought already, the gold. */
 export function attuneNeed(g: Game, raidId: string): string | null {
   const d = doorOf(raidId);
-  if (!d) return 'Ce raid n’a pas d’harmonisation.';
+  if (!d) return tr('Ce raid n’a pas d’harmonisation.');
   const f = factionById(g, d.faction);
-  if (!f) return 'Cette faction n’existe pas ici.';
-  if (!servedHere(g, d.faction)) return `Seul l’émissaire ${ofName(f.name)} la donne.`;
-  if (g.player.attuned.includes(raidId)) return 'Tu es déjà harmonisé.';
-  if (!reached(g, d.faction, d.rank)) return `Il faut être ${R.ranks[rankIndex(d.rank)].name} auprès ${ofName(f.name)}.`;
+  if (!f) return tr('Cette faction n’existe pas ici.');
+  if (!servedHere(g, d.faction)) return tr`Seul l’émissaire ${ofName(f.name)} la donne.`;
+  if (g.player.attuned.includes(raidId)) return tr('Tu es déjà harmonisé.');
+  if (!reached(g, d.faction, d.rank)) return tr`Il faut être ${R.ranks[rankIndex(d.rank)].name} auprès ${ofName(f.name)}.`;
   const price = attunePrice(g, raidId) ?? 0;
-  if (g.player.gold < price) return `Il te faut ${money(price)}.`;
+  if (g.player.gold < price) return tr`Il te faut ${money(price)}.`;
   return null;
 }
 
@@ -120,7 +121,7 @@ export function buyAttunement(g: Game, raidId: string): boolean {
   p.gold -= price;
   p.attuned.push(raidId);
   const raid = g.content.raids.find((r) => r.id === raidId);
-  g.say(`Tu es harmonisé à ${raid?.name ?? 'ce raid'}${price > 0 ? ` (${money(price)})` : ' (gratuit : tu es Exalté)'}.`, 'gold');
+  g.say(tr`Tu es harmonisé à ${raid?.name ?? tr('ce raid')}${price > 0 ? ` (${money(price)})` : tr(' (gratuit : tu es Exalté)')}.`, 'gold');
   g.touch('inventory', 'hud', 'save', 'shop');
   return true;
 }
@@ -136,8 +137,8 @@ export function doorProgress(g: Game, inst: string, boss: number): void {
     const q = questDoorOf(g, raid.id);
     if (!q || !R.questDoors[raid.id][g.hero.race.faction].steps.some((s) => s.inst === inst && s.boss === id)) continue;
     const done = q.steps.filter((x) => x.done).length;
-    if (done >= q.steps.length) g.say(`Tu es harmonisé à ${raid.name}.`, 'gold');
-    else g.say(`Harmonisation de ${raid.name} : ${done}/${q.steps.length}.`, 'gold');
+    if (done >= q.steps.length) g.say(tr`Tu es harmonisé à ${raid.name}.`, 'gold');
+    else g.say(tr`Harmonisation de ${raid.name} : ${done}/${q.steps.length}.`, 'gold');
     g.touch('guild', 'save');
   }
 }

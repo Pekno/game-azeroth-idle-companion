@@ -1,3 +1,4 @@
+import { lang, tr } from '../i18n/index.ts';
 import { sceneOf, shade } from '../assets/index.ts';
 import { townSheet } from '../assets/sheets.ts';
 import type { ZoneScene } from '../assets/types.ts';
@@ -69,16 +70,16 @@ const NPC: Readonly<Record<Exclude<TownSpot, 'dummy'>, string>> = {
 };
 /** Their titles over their heads, for a man and for a woman (the flight master's by the zone's flyer: townTitle). */
 const TITLE: Readonly<Record<Exclude<TownSpot, 'flight' | 'dummy'>, readonly [string, string]>> = {
-  inn: ['Aubergiste', 'Aubergiste'],
-  forge: ['Forgeron', 'Forgeronne'],
+  inn: [tr('Aubergiste'), tr('Aubergiste')],
+  forge: [tr('Forgeron'), tr('Forgeronne')],
   // The French client's subname for the general goods vendors, whoever they are.
-  merchant: ['Fournitures générales', 'Fournitures générales'],
-  guild: ['Greffier', 'Greffière'],
-  emissary: ['Émissaire', 'Émissaire'],
-  quartermaster: ['Intendant', 'Intendante'],
-  stables: ['Maître d’écurie', 'Maîtresse d’écurie'],
-  trainer: ['Maître', 'Maîtresse'],
-  professions: ['Maître des métiers', 'Maîtresse des métiers'],
+  merchant: [tr('Fournitures générales'), tr('Fournitures générales')],
+  guild: [tr('Greffier'), tr('Greffière')],
+  emissary: [tr('Émissaire'), tr('Émissaire')],
+  quartermaster: [tr('Intendant'), tr('Intendante')],
+  stables: [tr('Maître d’écurie'), tr('Maîtresse d’écurie')],
+  trainer: [tr('Maître'), tr('Maîtresse')],
+  professions: [tr('Maître des métiers'), tr('Maîtresse des métiers')],
 };
 
 /**
@@ -88,11 +89,13 @@ const TITLE: Readonly<Record<Exclude<TownSpot, 'flight' | 'dummy'>, readonly [st
 export function townTitle(spot: TownSpot, gender: Gender, masters: string, classes = ''): string {
   const f = gender === 'f' ? 1 : 0;
   // The class trainer: « Maître des guerriers » (the dump has no French subname for them: locales_creature is empty).
-  if (spot === 'trainer') return `${TITLE.trainer[f]} des ${classes}`;
+  if (spot === 'trainer') return tr`${TITLE.trainer[f]} des ${one(classes)}`;
   if (spot === 'dummy') return '';
   if (spot !== 'flight') return TITLE[spot][f];
-  return `${f ? 'Maîtresse' : 'Maître'} des ${masters}`;
+  return f ? tr`Maîtresse des ${one(masters)}` : tr`Maître des ${one(masters)}`;
 }
+/** English names one of them: « Warrior Trainer », « Gryphon Master ». */
+const one = (many: string): string => (lang() === 'fr' ? many : many.replace(/s$/, '').replace(/(^| )\w/g, (c) => c.toUpperCase()));
 const PICKED = '#ffd36b';
 const OTHER = '#8a93a3';
 

@@ -1,3 +1,5 @@
+import type { Content } from '../content/index.ts';
+import { enOf } from '../content/names.ts';
 import { transportDisplay, transportInfo, transportSheet } from '../assets/sheets.ts';
 import type { Sprite } from './actor.ts';
 import type { LiftStop, LiftView } from './lift-ride.ts';
@@ -385,7 +387,13 @@ export const deckWidth = (kind: 'ship' | 'zeppelin', scale: number): number => {
   return (d1 - d0) * scale;
 };
 
-/** The zeppelin tower a dock wears (`tower:<dock>` in transports.json). Throws for a dock with none (every zeppelin dock of the world has one: sheets.test.ts). */
+/** A dock's name in Classic's English, from the name the game shows. */
+export function dockEn(content: Content, name: string): string {
+  for (const t of content.transports ?? []) for (const d of t.docks) if (d.name === name) return enOf(d);
+  return name;
+}
+
+/** The zeppelin tower a dock wears (`tower:<dock>` in transports.json, by its English name). Throws for a dock with none (every zeppelin dock of the world has one: sheets.test.ts). */
 export const towerOf = (dock: string): number => transportDisplay(`tower:${dock}`);
 
 /** How far the tower's platform (its `deck` mark) stands over the ground (px: drawn at its baked size, the Town's scale, as the zeppelin it docks). */

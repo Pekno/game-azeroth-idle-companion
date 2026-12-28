@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { matchView } from '../sim/bg/engine.ts';
 import { bgScoreHeads, bgScoreRows, bgScoreTexts, type BgScoreTab } from './bg-model.ts';
 import { bindBars, frameArt, frameTitle, frameX, scrollPart, scrollWidth, syncBars } from './frame.ts';
@@ -12,9 +13,9 @@ import type { MatchView } from '../sim/bg/types.ts';
  */
 
 const cols = (view: MatchView): ReadonlyArray<[string, string]> => {
-  return [['Nom', 'name'], ['Coups fatals', 'kills'], ['Morts', 'deaths'], ...bgScoreHeads(view).map((h, i): [string, string] => [h, `feat${i}`])];
+  return [[tr('Nom'), 'name'], [tr('Coups fatals'), 'kills'], [tr('Morts'), 'deaths'], ...bgScoreHeads(view).map((h, i): [string, string] => [h, `feat${i}`])];
 };
-const TABS: ReadonlyArray<[BgScoreTab, string]> = [['all', 'Tous'], ['alliance', 'Alliance'], ['horde', 'Horde']];
+const TABS: ReadonlyArray<[BgScoreTab, string]> = [['all', tr('Tous')], ['alliance', tr('Alliance')], ['horde', tr('Horde')]];
 
 let shown: { name: string; final: boolean; view: MatchView | null } | null = null;
 let tab: BgScoreTab = 'all';
@@ -42,7 +43,7 @@ function draw(app: App): void {
       `<div class="bsrow${six}${r.me ? ' me' : ''}"><span class="name ${r.team}" title="${esc(r.full)}">${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span>${r.feats.map((f) => `<span>${f}</span>`).join('')}</div>`,
     ).join('') +
     `<div class="bsfoot">${esc(t.foot)}</div>` +
-    `<div class="bsbtn"><button class="btn red" id="bgsclose">${shown.final ? 'Quitter le champ de bataille' : 'Fermer'}</button></div>`;
+    `<div class="bsbtn"><button class="btn red" id="bgsclose">${shown.final ? tr('Quitter le champ de bataille') : tr('Fermer')}</button></div>`;
   const sf = frameArt('scoreFrame');
   const A = sf.areas;
   const w = scrollWidth();
@@ -51,7 +52,7 @@ function draw(app: App): void {
   v.innerHTML =
     `<div class="prop fwin sframed bgsb" style="width:${sf.width * FRAME_K}px;height:${sf.height * FRAME_K}px"><div class="sback" style="${at(A.head)}"></div>${frameImg(sf)}` +
     frameTitle(A.title, esc(t.title)) +
-    frameX('id="bgsx" aria-label="Fermer"', A.close) +
+    frameX(`id="bgsx" aria-label="${tr('Fermer')}"`, A.close) +
     `<div class="shead" style="${at(A.head)}">${esc(t.head)}</div>` +
     scrollPart('sbody', [bx, by, bw - w - 1, bh], [bx + bw - w - 1, by, w, bh], body) +
     `</div>`;

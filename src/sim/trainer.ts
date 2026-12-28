@@ -1,3 +1,4 @@
+import { low, tr } from '../i18n/index.ts';
 import { spellById } from '../content/index.ts';
 import type { ClassSpellLine, ClassSpellRank, SpellDef } from '../content/types.ts';
 import { ROTATION_SLOTS, isHeal, isStrike } from './bar.ts';
@@ -22,34 +23,34 @@ const RESPEC = CONFIG.respec;
 export const respecPrice = (g: Game): number => RESPEC.costs[Math.min(g.player.respecs, RESPEC.costs.length - 1)];
 
 /** The class trainer is at the Town: his service only happens while the Town window is open, like the innkeeper's. */
-const TOWN = 'L’entraîneur de ta classe est en ville : passe la nuit à l’auberge.';
+const TOWN = tr('L’entraîneur de ta classe est en ville : passe la nuit à l’auberge.');
 
 /** The spec's name for a role of the hero's class (« Ombre »; the role's label when the base has none). */
 export const specName = (g: Game, role: Role): string => g.hero.def.specs[role]?.name ?? ROLE_LABEL[role];
 
 /** The hero can't change their role or forget their talents in a group, nor away from the Town (the class trainer's service happens while the Town window is open). */
 function trainerBlock(g: Game, what: string): string | null {
-  if (g.mode !== 'zone' || g.queue) return `Tu ne peux pas ${what} en groupe.`;
+  if (g.mode !== 'zone' || g.queue) return tr`Tu ne peux pas ${what} en groupe.`;
   if (!g.zone.shop) return TOWN;
   return null;
 }
 
 /** Why the hero can't take that role now (null: they can, free): in a group, the Town, a role the class lacks, the same role. */
 export function roleBlock(g: Game, role: Role): string | null {
-  const away = trainerBlock(g, 'changer de spécialisation');
+  const away = trainerBlock(g, tr('changer de spécialisation'));
   if (away) return away;
-  if (!g.hero.roles.includes(role)) return `${g.hero.gender === 'f' ? 'Une' : 'Un'} ${g.hero.clsName.toLowerCase()} ne peut pas tenir ce rôle.`;
-  if (role === g.player.role) return 'C’est déjà ta spécialisation.';
+  if (!g.hero.roles.includes(role)) return tr`${g.hero.gender === 'f' ? tr('Une') : tr('Un')} ${low(g.hero.clsName)} ne peut pas tenir ce rôle.`;
+  if (role === g.player.role) return tr('C’est déjà ta spécialisation.');
   return null;
 }
 
 /** Why the hero can't forget their talents now (null: they can): in a group, the Town, no talent to forget, the gold. */
 export function resetBlock(g: Game): string | null {
-  const away = trainerBlock(g, 'oublier tes talents');
+  const away = trainerBlock(g, tr('oublier tes talents'));
   if (away) return away;
-  if (!Object.keys(g.player.talents).length) return 'Tu n’as aucun talent à oublier.';
+  if (!Object.keys(g.player.talents).length) return tr('Tu n’as aucun talent à oublier.');
   const price = respecPrice(g);
-  if (g.player.gold < price) return `Il te faut ${money(price)} pour oublier tes talents.`;
+  if (g.player.gold < price) return tr`Il te faut ${money(price)} pour oublier tes talents.`;
   return null;
 }
 
@@ -57,10 +58,10 @@ export function resetBlock(g: Game): string | null {
 
 /** The class's trainer, as the chat names him (« le maître des mages »). */
 const TRAINER: Record<string, string> = {
-  Guerrier: 'guerriers', Paladin: 'paladins', Chasseur: 'chasseurs', Voleur: 'voleurs', 'Prêtre': 'prêtres', Chaman: 'chamans',
-  Mage: 'mages', 'Démoniste': 'démonistes', Druide: 'druides',
+  Guerrier: tr('guerriers'), Paladin: tr('paladins'), Chasseur: tr('chasseurs'), Voleur: tr('voleurs'), 'Prêtre': tr('prêtres'), Chaman: tr('chamans'),
+  Mage: tr('mages'), 'Démoniste': tr('démonistes'), Druide: tr('druides'),
 };
-export const trainerName = (cls: ClassId): string => `maître des ${TRAINER[cls] ?? cls.toLowerCase()}`;
+export const trainerName = (cls: ClassId): string => tr`maître des ${TRAINER[cls] ?? low(cls)}`;
 
 /** The class's lines (the world's `classSpells`). */
 const linesOf = (g: Game): ClassSpellLine[] => (g.content.classSpells[g.player.cls]?.lines ?? []).filter((l) => !l.races || l.races.includes(g.player.race));
@@ -272,14 +273,14 @@ export function ranksAt(g: Game, level: number): Learnable[] {
 }
 
 /** A rank as the chat writes it: « Boule de feu (rang 4) » (no rank for a line of one). */
-export const rankText = (l: Learnable): string => `${l.line.fr}${l.line.ranks.length > 1 ? ` (rang ${l.rank.rank})` : ''}`;
+export const rankText = (l: Learnable): string => `${l.line.fr}${l.line.ranks.length > 1 ? tr` (rang ${l.rank.rank})` : ''}`;
 
 /** Why the hero can't learn that spell now (null: they can): the Town, the rank, the gold. */
 export function trainBlock(g: Game, id: number): string | null {
   if (g.mode !== 'zone' || !g.zone.shop) return TOWN;
   const l = learnable(g).find((x) => x.rank.id === id);
-  if (!l) return 'Tu ne peux pas encore apprendre ce sort.';
-  if (g.player.gold < l.price) return `Il te faut ${money(l.price)} pour apprendre ${rankText(l)}.`;
+  if (!l) return tr('Tu ne peux pas encore apprendre ce sort.');
+  if (g.player.gold < l.price) return tr`Il te faut ${money(l.price)} pour apprendre ${rankText(l)}.`;
   return null;
 }
 
@@ -301,7 +302,7 @@ export function trainSpell(g: Game, id: number): boolean {
   }
   const l = learnable(g).find((x) => x.rank.id === id)!;
   learn(g, l);
-  g.say(`Tu apprends ${rankText(l)} pour ${money(l.price)}.`, 'gold', 'loot');
+  g.say(tr`Tu apprends ${rankText(l)} pour ${money(l.price)}.`, 'gold', 'loot');
   g.touch('save', 'hud', 'shop');
   return true;
 }
@@ -353,12 +354,12 @@ export function autoTrain(g: Game): TrainResult {
     learned.push(rankText(next));
   }
   if (learned.length) {
-    g.say(`Le ${trainerName(g.player.cls)} t’enseigne : ${learned.join(', ')} (${money(res.spent)}).`, 'gold', 'loot');
+    g.say(tr`Le ${trainerName(g.player.cls)} t’enseigne : ${learned.join(', ')} (${money(res.spent)}).`, 'gold', 'loot');
     g.touch('save', 'hud');
   }
   if (shortOf) {
     res.short = true;
-    g.say(`Pas assez d’or pour apprendre ${rankText(shortOf)} : ${money(shortOf.price)}.`, 'orange');
+    g.say(tr`Pas assez d’or pour apprendre ${rankText(shortOf)} : ${money(shortOf.price)}.`, 'orange');
   }
   return res;
 }
@@ -367,14 +368,14 @@ export function autoTrain(g: Game): TrainResult {
 export function trainerNews(g: Game): void {
   const open = learnable(g);
   if (!open.length) return;
-  const at = `Nouveaux sorts chez le ${trainerName(g.player.cls)}`;
+  const at = tr`Nouveaux sorts chez le ${trainerName(g.player.cls)}`;
   // What happens next: the night's training (zone/inn.ts) when the setting is on and the purse pays; an order to a town (zone/step.ts) learns from a master within reach there.
   const then = !g.settings.autoTrain
-    ? 'à apprendre en ville, à l’onglet « Entraîneur » (ou coche « Apprendre les sorts automatiquement » dans Aventure).'
+    ? tr('à apprendre en ville, à l’onglet « Entraîneur » (ou coche « Apprendre les sorts automatiquement » dans Aventure).')
     : trainWaits(g)
-      ? 'ton héros les apprend à son prochain passage en ville (pour l’y envoyer : un clic sur une auberge de la carte).'
-      : `il te faut ${money(Math.min(...open.map((l) => l.price)))} ; ton héros les apprend en ville dès que l’or suffit.`;
-  g.say(`${at} : ${then}`, 'gold');
+      ? tr('ton héros les apprend à son prochain passage en ville (pour l’y envoyer : un clic sur une auberge de la carte).')
+      : tr`il te faut ${money(Math.min(...open.map((l) => l.price)))} ; ton héros les apprend en ville dès que l’or suffit.`;
+  g.say(tr`${at} : ${then}`, 'gold');
 }
 
 export function setAutoTrain(g: Game, on: boolean): void {

@@ -21,7 +21,7 @@ Stop reading once you can write the spec: you have a small budget of turns.
 - **Same rules for everyone:** the hero, the party's partners and enemy players share one behaviour unless there is a reason.
 - **Windows copy the client's:** a window the client has keeps its layout and gestures. Room over density: a list and a detail pane, a button for every action, no fact that lives only in a tooltip.
 - **Rejected ideas stay rejected.** If the idea, or part of it, is listed as rejected in the decisions pages, say so at the top with the page and the reason. Do not design around it silently.
-- In-game text is French, Classic's own names stay English, the spec itself is English.
+- In-game text is French, with its English in the game's second language; Classic's own names are English in the spec, which is itself in English.
 
 ## The spec
 

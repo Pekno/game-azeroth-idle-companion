@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { zoneById } from '../content/index.ts';
 import type { AchCat, AchCrit, AchSub, AchievementDef, Content, MobDef } from '../content/types.ts';
 import type { Game } from './game.ts';
@@ -157,7 +158,7 @@ export function earn(g: Game, a: AchievementDef, silent = false): void {
   if (isEarned(g, a)) return;
   p.achievements[a.id] = g.clock;
   if (!silent) {
-    g.say(`${p.name} a accompli le haut fait [${a.title}] !`, 'gold', undefined, 'ach', a.id);
+    g.say(tr`${p.name} a accompli le haut fait [${a.title}] !`, 'gold', undefined, 'ach', a.id);
     g.emit({ type: 'achievement', id: a.id });
   }
   g.touch('achievements', 'save');

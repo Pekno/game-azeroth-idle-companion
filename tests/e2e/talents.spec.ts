@@ -101,8 +101,8 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   await expect(win).toBeVisible();
   await expect(win.locator('.ftitle')).toHaveText('Talents');
   await expect(win).toHaveClass(/\bfwin\b/);
-  await expect(win.locator('.ftab')).toHaveText(['Arms 0', 'Fury 0', 'Protection 0']);
-  await expect(win.locator('.ftab.on')).toHaveText('Arms 0');
+  await expect(win.locator('.ftab')).toHaveText(['Armes 0', 'Fureur 0', 'Protection 0']);
+  await expect(win.locator('.ftab.on')).toHaveText('Armes 0');
   await expect(points(page)).toContainText('Points à dépenser : 21');
   await expect(win.locator('[data-tact="learn"]')).toHaveCount(0);
   await expect(win.locator('.qpb.off')).toHaveCount(2);
@@ -123,10 +123,10 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   await shot(page, '60-talents-open');
 
   // Hovering a talent: its name, rank, this rank's effect, the hint.
-  await node(page, 'Improved Heroic Strike').hover();
+  await node(page, 'Frappe héroïque améliorée').hover();
   const tip = page.locator('#tip');
   await expect(tip).toBeVisible();
-  await expect(tip).toContainText('Improved Heroic Strike');
+  await expect(tip).toContainText('Frappe héroïque améliorée');
   await expect(tip).toContainText('Rang 0/3');
   // (A talent with no point yet reads its first rank, labelled.)
   await expect(tip).toContainText('Rang 1 :');
@@ -135,64 +135,64 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   await expect(tip).not.toContainText('Rang suivant');
   await page.screenshot({ path: `${SHOTS}/61-talents-tooltip.png` });
   // A talent of the second tier is locked: the tooltip says why, in red, and a click does nothing.
-  await node(page, 'Improved Charge').hover();
-  await expect(tip).toContainText('Il faut 5 points en Arms.');
+  await node(page, 'Charge améliorée').hover();
+  await expect(tip).toContainText('Il faut 5 points en Armes.');
   await expect(tip).not.toContainText('Clic pour apprendre');
-  await node(page, 'Improved Charge').click();
+  await node(page, 'Charge améliorée').click();
   await expect(points(page)).not.toContainText('en attente');
-  await expect(count(page, 'Improved Charge')).toHaveCount(0);
+  await expect(count(page, 'Charge améliorée')).toHaveCount(0);
 
   // Five points in the first tier: the counts, the line under the buttons, and the second tier opens.
-  await buy(page, 'Improved Heroic Strike', 3);
-  await buy(page, 'Deflection', 2);
-  await expect(count(page, 'Improved Heroic Strike')).toHaveText('3/3');
-  await expect(node(page, 'Improved Heroic Strike')).toHaveClass(/\bmax\b/);
-  await expect(count(page, 'Deflection')).toHaveText('2/5');
-  await expect(node(page, 'Deflection')).toHaveClass(/\bgo\b/);
+  await buy(page, 'Frappe héroïque améliorée', 3);
+  await buy(page, 'Déviation', 2);
+  await expect(count(page, 'Frappe héroïque améliorée')).toHaveText('3/3');
+  await expect(node(page, 'Frappe héroïque améliorée')).toHaveClass(/\bmax\b/);
+  await expect(count(page, 'Déviation')).toHaveText('2/5');
+  await expect(node(page, 'Déviation')).toHaveClass(/\bgo\b/);
   await expect(points(page)).toContainText('Points à dépenser : 16 (5 en attente)');
-  await expect(win.locator('.ftab').first()).toHaveText('Arms 5');
-  await expect(node(page, 'Improved Charge')).toHaveClass(/\bgo\b/);
+  await expect(win.locator('.ftab').first()).toHaveText('Armes 5');
+  await expect(node(page, 'Charge améliorée')).toHaveClass(/\bgo\b/);
   await expect(win.locator('[data-tact="learn"]')).toHaveCount(1);
-  await buy(page, 'Improved Charge', 1);
-  await expect(count(page, 'Improved Charge')).toHaveText('1/2');
+  await buy(page, 'Charge améliorée', 1);
+  await expect(count(page, 'Charge améliorée')).toHaveText('1/2');
   // The hover tooltip reads the rank held and, with room, the next one.
-  await node(page, 'Improved Charge').hover();
+  await node(page, 'Charge améliorée').hover();
   await expect(tip).toContainText('Rang 1/2');
   await expect(tip).toContainText('Rang suivant');
   await expect(tip).toContainText('Clic droit pour retirer');
   await page.screenshot({ path: `${SHOTS}/62-talents-pending.png` });
 
   // A right click on a point that the second tier's point needs is refused (the tooltip says so); the second tier's own comes back.
-  await node(page, 'Deflection').click({ button: 'right' });
-  await expect(count(page, 'Deflection')).toHaveText('2/5');
-  await node(page, 'Deflection').hover();
+  await node(page, 'Déviation').click({ button: 'right' });
+  await expect(count(page, 'Déviation')).toHaveText('2/5');
+  await node(page, 'Déviation').hover();
   await expect(tip).toContainText('D’autres points en attente en dépendent.');
   await page.screenshot({ path: `${SHOTS}/63-talents-refused.png` });
-  await node(page, 'Improved Charge').click({ button: 'right' });
-  await expect(count(page, 'Improved Charge')).toHaveText('0/2');
-  await node(page, 'Deflection').click({ button: 'right' });
-  await expect(count(page, 'Deflection')).toHaveText('1/5');
+  await node(page, 'Charge améliorée').click({ button: 'right' });
+  await expect(count(page, 'Charge améliorée')).toHaveText('0/2');
+  await node(page, 'Déviation').click({ button: 'right' });
+  await expect(count(page, 'Déviation')).toHaveText('1/5');
   await expect(points(page)).toContainText('Points à dépenser : 17 (4 en attente)');
 
   // « Annuler » drops them all; the sim saw none.
   await win.locator('[data-tact="cancel"]').click();
   await expect(points(page)).not.toContainText('en attente');
   await expect(points(page)).toContainText('Points à dépenser : 21');
-  await expect(node(page, 'Improved Heroic Strike')).toHaveClass(/\bgo\b/);
-  await expect(count(page, 'Improved Heroic Strike')).toHaveText('0/3');
+  await expect(node(page, 'Frappe héroïque améliorée')).toHaveClass(/\bgo\b/);
+  await expect(count(page, 'Frappe héroïque améliorée')).toHaveText('0/3');
   expect(await spentOf(page)).toBe(0);
 
   // « Apprendre » spends them for real, in one command: the save holds them, the button's count drops, the tab counts them.
-  await buy(page, 'Improved Heroic Strike', 3);
-  await buy(page, 'Deflection', 2);
-  await buy(page, 'Improved Charge', 1);
+  await buy(page, 'Frappe héroïque améliorée', 3);
+  await buy(page, 'Déviation', 2);
+  await buy(page, 'Charge améliorée', 1);
   await win.locator('[data-tact="learn"]').click();
   await expect(points(page)).toContainText('Points à dépenser : 15');
   await expect(points(page)).not.toContainText('en attente');
-  await expect(win.locator('.ftab').first()).toHaveText('Arms 6');
+  await expect(win.locator('.ftab').first()).toHaveText('Armes 6');
   expect(await spentOf(page)).toBe(6);
   await expect(button.locator('.mbadge')).toHaveText('15');
-  await expect(count(page, 'Improved Heroic Strike')).toHaveText('3/3');
+  await expect(count(page, 'Frappe héroïque améliorée')).toHaveText('3/3');
   await expect(win.locator('.qpb.off')).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(win).toBeHidden();
@@ -202,21 +202,21 @@ test('the window: open on N and by the button, hover, click, right click, cancel
 
   // The tabs: another tree, its own background, its own counts; the choice is kept while the window is closed and opened again.
   const bgArms = await win.locator('.tbg').getAttribute('src');
-  await win.locator('.ftab', { hasText: 'Fury' }).click();
-  await expect(win.locator('.ftab.on')).toHaveText('Fury 0');
+  await win.locator('.ftab', { hasText: 'Fureur' }).click();
+  await expect(win.locator('.ftab.on')).toHaveText('Fureur 0');
   expect(await win.locator('.tbg').getAttribute('src')).not.toBe(bgArms);
-  await expect(node(page, 'Cruelty')).toBeVisible();
-  await expect(node(page, 'Improved Heroic Strike')).toHaveCount(0);
+  await expect(node(page, 'Cruauté')).toBeVisible();
+  await expect(node(page, 'Frappe héroïque améliorée')).toHaveCount(0);
   await shot(page, '66-talents-fury');
 
   // A talent the game does not play says so, in grey, under what it would do (Improved Intercept, the warrior's last one since Tactical Mastery plays, issue #28).
-  await node(page, 'Improved Intercept').hover();
+  await node(page, 'Interception améliorée').hover();
   await expect(tip).toContainText('Sans effet dans ce jeu');
   await page.screenshot({ path: `${SHOTS}/65-talents-no-mechanic.png` });
   await page.keyboard.press('n');
   await expect(win).toBeHidden();
   await page.keyboard.press('n');
-  await expect(win.locator('.ftab.on')).toHaveText('Fury 0');
+  await expect(win.locator('.ftab.on')).toHaveText('Fureur 0');
   expect(errors).toEqual([]);
 });
 
@@ -227,7 +227,7 @@ test('closing the window drops the points waiting; an active talent comes to the
   await enter(page);
   await page.keyboard.press('n');
   const win = page.locator('#wTalent');
-  await buy(page, 'Improved Heroic Strike', 2);
+  await buy(page, 'Frappe héroïque améliorée', 2);
   await expect(points(page)).toContainText('(2 en attente)');
   await page.keyboard.press('n');
   await page.keyboard.press('n');
@@ -236,15 +236,15 @@ test('closing the window drops the points waiting; an active talent comes to the
   expect(await spentOf(page)).toBe(0);
 
   // Fury: ten points in the first tier, ten in the second, and Death Wish (tier 4: twenty in the tree) is the twenty-first.
-  await win.locator('.ftab', { hasText: 'Fury' }).click();
-  await buy(page, 'Booming Voice', 5);
-  await buy(page, 'Cruelty', 5);
-  await buy(page, 'Unbridled Wrath', 5);
-  await buy(page, 'Improved Demoralizing Shout', 5);
-  await expect(node(page, 'Death Wish')).toHaveClass(/\bgo\b/);
-  await buy(page, 'Death Wish', 1);
-  await expect(count(page, 'Death Wish')).toHaveText('1/1');
-  await node(page, 'Death Wish').hover();
+  await win.locator('.ftab', { hasText: 'Fureur' }).click();
+  await buy(page, 'Voix tonitruante', 5);
+  await buy(page, 'Cruauté', 5);
+  await buy(page, 'Colère déchaînée', 5);
+  await buy(page, 'Cri démoralisant amélioré', 5);
+  await expect(node(page, 'Souhait mortel')).toHaveClass(/\bgo\b/);
+  await buy(page, 'Souhait mortel', 1);
+  await expect(count(page, 'Souhait mortel')).toHaveText('1/1');
+  await node(page, 'Souhait mortel').hover();
   await expect(page.locator('#tip')).toContainText('Enseigne');
   await page.screenshot({ path: `${SHOTS}/67-talents-active.png` });
   await win.locator('[data-tact="learn"]').click();
@@ -318,8 +318,8 @@ test('the class trainer: « Oublier tes talents » gives the points back for its
   page.on('pageerror', (e) => errors.push(e.message));
   await enter(page);
   await page.keyboard.press('n');
-  await buy(page, 'Improved Heroic Strike', 3);
-  await buy(page, 'Deflection', 2);
+  await buy(page, 'Frappe héroïque améliorée', 3);
+  await buy(page, 'Déviation', 2);
   await page.locator('#wTalent [data-tact="learn"]').click();
   await expect(points(page)).toContainText('Points à dépenser : 16');
   await page.keyboard.press('n');
@@ -387,7 +387,7 @@ for (const [w, tag] of [[1280, '16-9'], [1680, '21-9']] as const) {
     await expect(page.locator('#wTalent')).toBeVisible();
     const tip = page.locator('#tip');
     // The bottom row (Mortal Strike, an active talent: cost, cooldown and effects), the right column (Impale), a long modifier (Impale lists spells) and a proc.
-    for (const name of ['Mortal Strike', 'Impale', 'Sweeping Strikes', 'Sword Specialization', 'Deep Wounds']) {
+    for (const name of ['Frappe mortelle', 'Empaler', 'Attaques circulaires', 'Spécialisation Epée', 'Blessures profondes']) {
       await node(page, name).hover();
       await expect(tip).toBeVisible();
       const fit = await page.evaluate(() => {
@@ -398,14 +398,14 @@ for (const [w, tag] of [[1280, '16-9'], [1680, '21-9']] as const) {
       });
       expect(fit, `${name} at ${w}`).toEqual({ in: true, wraps: true });
     }
-    await node(page, 'Mortal Strike').hover();
+    await node(page, 'Frappe mortelle').hover();
     await expect(tip).toContainText('Enseigne Frappe mortelle');
     await expect(tip).toContainText('30 rage');
     await expect(tip).toContainText('Recharge : 6 s');
     await expect(tip).not.toContainText(/Amélioration|Affaiblissement|vous|votre/);
     await page.mouse.move(5, 5);
     await page.screenshot({ path: `${SHOTS}/72-talents-tooltip-${tag}.png` });
-    await node(page, 'Impale').hover();
+    await node(page, 'Empaler').hover();
     await page.screenshot({ path: `${SHOTS}/73-talents-tooltip-long-${tag}.png` });
     expect(errors).toEqual([]);
   });
@@ -419,7 +419,7 @@ test('the totems tab: Mana Tide Totem is a reserve under the water element, plan
   // (The shaman holds the talent: a point laid on the hero is all the tab reads.)
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
-    const t = Object.values(g.content.talents).find((x: any) => x.name === 'Mana Tide Totem') as any;
+    const t = Object.values(g.content.talents).find((x: any) => x.en === 'Mana Tide Totem') as any;
     g.player.talents = { ...g.player.talents, [t.id]: 1 };
   });
   await page.keyboard.press('k');
@@ -427,8 +427,8 @@ test('the totems tab: Mana Tide Totem is a reserve under the water element, plan
   await expect(book).toBeVisible();
   await book.locator('.ftab', { hasText: 'Totems' }).click();
   // One page per element: find the water one.
-  for (let i = 0; i < 4 && !(await book.innerText()).includes('Totem de Marée de mana'); i++) await book.locator('[data-book="next"]').click();
-  const row = book.locator('.bcell.reserve', { hasText: 'Totem de Marée de mana' });
+  for (let i = 0; i < 4 && !(await book.innerText()).includes('Totem de Vague de mana'); i++) await book.locator('[data-book="next"]').click();
+  const row = book.locator('.bcell.reserve', { hasText: 'Totem de Vague de mana' });
   await expect(row).toBeVisible();
   await expect(row.locator('.bsub')).toContainText('Posé tout seul sous 20 % de mana');
   await expect(row.locator('[data-book="totem"]')).toHaveCount(0);

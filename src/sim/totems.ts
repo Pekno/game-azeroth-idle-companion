@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { lineOf } from '../content/index.ts';
 import { TOTEM_ELEMENTS } from '../content/types.ts';
 import type { Content, SpellDef, TotemElement, TotemsDef } from '../content/types.ts';
@@ -18,7 +19,7 @@ import type { ClassId, Player, Role } from './types.ts';
 export const NO_TOTEM = 'none';
 
 /** The French names of the elements, for the chat and the spellbook. */
-export const ELEMENT_FR: Record<TotemElement, string> = { earth: 'Terre', fire: 'Feu', water: 'Eau', air: 'Air' };
+export const ELEMENT_FR: Record<TotemElement, string> = { earth: tr('Terre'), fire: tr('Feu'), water: tr('Eau'), air: tr('Air') };
 
 /** The class's totems declaration (base.json `hero.totems`), or null for a class without one. */
 export const totemsDef = (content: Content, cls: ClassId): TotemsDef | null => content.classes[cls]?.hero?.totems ?? null;
@@ -161,12 +162,12 @@ export function totemOptions(g: Game, element: TotemElement): TotemOption[] {
   const def = totemsDef(g.content, g.player.cls);
   const lines = linesOf(def, element);
   if (!lines.length) return [];
-  const out: TotemOption[] = [{ value: null, kind: 'auto', label: 'Par défaut' }];
+  const out: TotemOption[] = [{ value: null, kind: 'auto', label: tr('Par défaut') }];
   for (const line of lines) {
     const spell = knownSpell(g, line) ?? undefined;
     out.push({ value: line, kind: 'line', label: lineOf(g.content, g.player.cls, line).fr, spell });
   }
-  out.push({ value: NO_TOTEM, kind: 'none', label: 'Aucun' });
+  out.push({ value: NO_TOTEM, kind: 'none', label: tr('Aucun') });
   return out;
 }
 
@@ -179,14 +180,14 @@ export function setTotem(g: Game, element: TotemElement, line: string | null): b
   const def = totemsDef(g.content, p.cls);
   if (!def || !linesOf(def, element).length) return false;
   if (line !== null && line !== NO_TOTEM && (!linesOf(def, element).includes(line) || !knownSpell(g, line))) {
-    g.say('Tu ne connais pas ce totem.', 'red');
+    g.say(tr('Tu ne connais pas ce totem.'), 'red');
     return false;
   }
   if ((p.totems[element] ?? null) === line) return false;
   if (line === null) delete p.totems[element];
   else p.totems[element] = line;
   g.touch('save', 'hud');
-  const name = line === null ? 'Par défaut' : line === NO_TOTEM ? 'Aucun' : lineOf(g.content, p.cls, line).fr;
-  g.say(`${ELEMENT_FR[element]} : ${name}, au prochain combat.`, 'faint');
+  const name = line === null ? tr('Par défaut') : line === NO_TOTEM ? tr('Aucun') : lineOf(g.content, p.cls, line).fr;
+  g.say(tr`${ELEMENT_FR[element]} : ${name}, au prochain combat.`, 'faint');
   return true;
 }

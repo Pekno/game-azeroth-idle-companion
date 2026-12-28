@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { racialRows } from './racial-rows.ts';
 import { art, classIcon, crest, factionIcon, raceFace, im, spellIcon, uiIcon } from '../assets/index.ts';
 import { glueSceneOf } from '../assets/sheets.ts';
@@ -17,6 +18,7 @@ import {
 import type { ClassId, Gender, Role } from '../sim/types.ts';
 import { GENDERS, ROLES } from '../sim/types.ts';
 import { bindBars, frameArt, scrollPart, setFramed, syncBars } from './frame.ts';
+import { glueLanguage } from './language.ts';
 import { $, esc, frameImg, link, RL } from './kit.ts';
 
 /*
@@ -27,13 +29,13 @@ import { $, esc, frameImg, link, RL } from './kit.ts';
  * character select's « Créer un personnage », with a « Retour » (and Escape) back there. The hero is made once it resolves.
  */
 
-const GENDER_LABEL: Record<Gender, string> = { m: 'Homme', f: 'Femme' };
+const GENDER_LABEL: Record<Gender, string> = { m: tr('Homme'), f: tr('Femme') };
 const GENDER_ICON: Record<Gender, string> = { m: 'male', f: 'female' };
 
 const SOLO_TEXT: Record<Role, string> = {
-  heal: 'se soigne entre deux coups',
-  tank: 'encaisse les coups sans broncher',
-  dps: 'abat les monstres plus vite',
+  heal: tr('se soigne entre deux coups'),
+  tank: tr('encaisse les coups sans broncher'),
+  dps: tr('abat les monstres plus vite'),
 };
 
 const reduced = (): boolean => {
@@ -71,7 +73,7 @@ function raceList(content: Content): string {
     const head = `<div class="cfh" title="${esc(f.name)}"><img src="${factionIcon(f.id)}" alt=""><span>${esc(f.name)}</span></div>`;
     return `<div class="cfac" data-faction="${esc(f.id)}">${head}${raceColumn(content.races.filter((r) => r.faction === f.id), `banner:${f.id}`)}</div>`;
   });
-  return `<div class="cfacs" id="craces" role="radiogroup" aria-label="Race">${columns.join('')}</div>`;
+  return `<div class="cfacs" id="craces" role="radiogroup" aria-label="${tr`Race`}">${columns.join('')}</div>`;
 }
 
 /** A medallion: the client's picture filling it. */
@@ -97,19 +99,20 @@ export function showCreation(content: Content, roster: RosterV5): Promise<HeroCh
   root.className = 'glue create';
   root.id = 'create';
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', 'Création du personnage');
+  root.setAttribute('aria-label', tr('Création du personnage'));
   root.innerHTML = `<canvas id="cc" class="world" width="${W}" height="${H}"></canvas>
-<div class="ctitle">Création du personnage</div>
-<div class="cleft">${raceList(content)}<div class="mdiv"></div><div class="cgenders" role="radiogroup" aria-label="Sexe">${GENDERS.map(
+<div class="ctitle">${tr`Création du personnage`}</div>
+<div class="cleft">${raceList(content)}<div class="mdiv"></div><div class="cgenders" role="radiogroup" aria-label="${tr`Sexe`}">${GENDERS.map(
     (g) => `<button class="ccls cgen" data-gender="${g}" role="radio" aria-label="${GENDER_LABEL[g]}"><span class="cmed">${genderMedallion(g)}</span><span class="cn">${GENDER_LABEL[g]}</span></button>`,
-  ).join('')}</div><div class="mdiv"></div><div class="cclasses" id="cclasses" role="radiogroup" aria-label="Classe">${classes
-    .map((c) => `<button class="ccls" data-cls="${esc(c)}" role="radio"><span class="cmed">${medallion(c)}</span><span class="cn">${esc(c)}</span></button>`)
+  ).join('')}</div><div class="mdiv"></div><div class="cclasses" id="cclasses" role="radiogroup" aria-label="${tr`Classe`}">${classes
+    .map((c) => `<button class="ccls" data-cls="${esc(c)}" role="radio"><span class="cmed">${medallion(c)}</span><span class="cn">${esc(tr(c))}</span></button>`)
     .join('')}</div></div>
 <div class="cspanel" id="ccPanel"></div>
-<div class="cnamef"><div class="cnamer"><label class="llabel" for="cname">Nom</label><input class="geb" id="cname" maxlength="${CONFIG.heroName.max}" autocomplete="off" spellcheck="false" placeholder="${CONFIG.heroName.min} à ${CONFIG.heroName.max} lettres"><button class="cdice" id="cdice" title="Un nom au hasard" aria-label="Un nom au hasard">${im('need', 32)}</button></div><div class="cerr" id="cerr"></div></div>
-${roster.chars.length ? '<button class="gbtn" id="cback">Retour</button>' : ''}<button class="gbig" id="cgo">Entrer dans le monde</button>
-<button class="csrot l" id="ccRotL" aria-label="Tourner le personnage vers la gauche"></button>
-<button class="csrot" id="ccRotR" aria-label="Tourner le personnage vers la droite"></button>`;
+<div class="cnamef"><div class="cnamer"><label class="llabel" for="cname">${tr`Nom`}</label><input class="geb" id="cname" maxlength="${CONFIG.heroName.max}" autocomplete="off" spellcheck="false" placeholder="${tr`${CONFIG.heroName.min} à ${CONFIG.heroName.max} lettres`}"><button class="cdice" id="cdice" title="${tr`Un nom au hasard`}" aria-label="${tr`Un nom au hasard`}">${im('need', 32)}</button></div><div class="cerr" id="cerr"></div></div>
+${roster.chars.length ? '<button class="gbtn" id="cback">' + tr('Retour') + '</button>' : ''}<button class="gbig" id="cgo">${tr`Entrer dans le monde`}</button>
+<button class="csrot l" id="ccRotL" aria-label="${tr`Tourner le personnage vers la gauche`}"></button>
+<button class="csrot" id="ccRotR" aria-label="${tr`Tourner le personnage vers la droite`}"></button>`;
+  glueLanguage(root);
   $('screen').appendChild(root);
 
   const sheet = frameArt('infoPanel');
@@ -133,7 +136,7 @@ ${roster.chars.length ? '<button class="gbtn" id="cback">Retour</button>' : ''}<
     const medal = (r: Role) =>
       roles.includes(r)
         ? `<button class="crole${r === state.role ? ' on' : ''}" data-role="${r}" role="radio" aria-checked="${r === state.role}" aria-label="${esc(specOf(r))}" title="${esc(specOf(r))}">${im(r === state.role ? RL[r].ic : RL[r].off, 32)}</button>`
-        : `<span class="crole off" title="${RL[r].n} : impossible pour cette classe">${im(RL[r].off, 32)}</span>`;
+        : `<span class="crole off" title="${tr`${RL[r].n} : impossible pour cette classe`}">${im(RL[r].off, 32)}</span>`;
     const fac = factionOf(content, race);
     const facIc = fac && crest(fac.id);
     const facLine = fac ? `<div class="cfacline">${facIc ? `<img src="${facIc}" alt="">` : ''}${esc(fac.name)}</div>` : '';
@@ -145,12 +148,12 @@ ${roster.chars.length ? '<button class="gbtn" id="cback">Retour</button>' : ''}<
 
 <div class="mdiv"></div>
 <div class="cin" style="color:${col}">${esc(className(content, state.cls, state.gender))}</div><div class="cdesc">${esc(def.desc)}</div>
-<div class="crow"><span class="ck">Rôle</span><span class="croles" role="radiogroup" aria-label="Rôle">${ROLES.map(medal).join('')}</span></div>
-<div class="crow"><span class="ck">Spé</span>${esc(specOf(state.role))}</div>
-<div class="crow"><span class="ck">Armure</span>${esc(def.armor)}</div>
-<div class="crow"><span class="ck">En solo</span>${SOLO_TEXT[state.role]}</div>
-<div class="crow" style="align-items:flex-start"><span class="ck">Départ</span><span>${startOutfit(content, state.cls, state.race).map(link).join('<br>')}</span></div>
-<div class="crow"><span class="ck">Sorts</span>${barSlots(content, state.cls, state.role, 1).slice(0, 6).map((b) => `<span class="cab" title="${esc(b.line.fr)}"><img class="px" src="${spellIcon(b.spell)}" width="24" height="24" alt=""></span>`).join('')}</div>`;
+<div class="crow"><span class="ck">${tr`Rôle`}</span><span class="croles" role="radiogroup" aria-label="${tr`Rôle`}">${ROLES.map(medal).join('')}</span></div>
+<div class="crow"><span class="ck">${tr`Spé`}</span>${esc(specOf(state.role))}</div>
+<div class="crow"><span class="ck">${tr`Armure`}</span>${esc(tr(def.armor))}</div>
+<div class="crow"><span class="ck">${tr`En solo`}</span>${SOLO_TEXT[state.role]}</div>
+<div class="crow" style="align-items:flex-start"><span class="ck">${tr`Départ`}</span><span>${startOutfit(content, state.cls, state.race).map(link).join('<br>')}</span></div>
+<div class="crow"><span class="ck">${tr`Sorts`}</span>${barSlots(content, state.cls, state.role, 1).slice(0, 6).map((b) => `<span class="cab" title="${esc(b.line.fr)}"><img class="px" src="${spellIcon(b.spell)}" width="24" height="24" alt=""></span>`).join('')}</div>`;
   }
 
   function render(): void {
@@ -171,7 +174,7 @@ ${roster.chars.length ? '<button class="gbtn" id="cback">Retour</button>' : ''}<
       b.classList.toggle('no', !ok);
       b.setAttribute('aria-disabled', String(!ok));
       if (ok) b.removeAttribute('title');
-      else b.title = `${className(content, c, state.gender)} : ${racesFor(content, c).map((r) => raceName(r, state.gender)).join(', ')} seulement`;
+      else b.title = tr`${className(content, c, state.gender)} : ${racesFor(content, c).map((r) => raceName(r, state.gender)).join(', ')} seulement`;
       b.style.setProperty('--cc', classColor(content, c));
       b.querySelector('.cn')!.textContent = className(content, c, state.gender);
     });
@@ -230,13 +233,13 @@ ${roster.chars.length ? '<button class="gbtn" id="cback">Retour</button>' : ''}<
       const name = validName(input.value);
       if (!name) {
         $('cerr').textContent = input.value.trim()
-          ? `Le nom doit faire ${CONFIG.heroName.min} à ${CONFIG.heroName.max} lettres, sans espace ni chiffre.`
-          : 'Donne un nom à ton personnage.';
+          ? tr`Le nom doit faire ${CONFIG.heroName.min} à ${CONFIG.heroName.max} lettres, sans espace ni chiffre.`
+          : tr('Donne un nom à ton personnage.');
         input.focus();
         return;
       }
       if (nameTaken(roster, name)) {
-        $('cerr').textContent = 'Un de tes personnages porte déjà ce nom.';
+        $('cerr').textContent = tr('Un de tes personnages porte déjà ce nom.');
         input.focus();
         return;
       }

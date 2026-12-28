@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixture.ts';
-import { CONTENT } from '../unit/helpers/content.ts';
+import { CONTENT } from './content.ts';
 import { isRareRank } from '../../src/sim/rares.ts';
 import { chestPoints } from '../../src/sim/zone/spawns.ts';
 
@@ -181,12 +181,12 @@ for (const w of [1152, 1512]) {
     // A planted giver moment (the sim raises it from a real giver or stranger; here only the frame is looked at).
     await page.evaluate(() => {
       const g = (window as any).__ga.game, z = g.zone;
-      z.moment = { id: ++z.roads.seq, kind: 'giver', step: z.outing, name: 'Marshal McBride', t: g.time, dur: 600_000, defaultPick: 'on', options: [{ pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' }, { pick: 'take', label: 'Prendre la quête', addMs: 9000, risk: 0, xp: 250, reward: '250 XP, « Kobold Camp Cleanup »' }] };
+      z.moment = { id: ++z.roads.seq, kind: 'giver', step: z.outing, name: 'Maréchal McBride', t: g.time, dur: 600_000, defaultPick: 'on', options: [{ pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' }, { pick: 'take', label: 'Prendre la quête', addMs: 9000, risk: 0, xp: 250, reward: '250 XP, « Le nettoyage du camp des kobolds »' }] };
       g.touch('tracker');
     });
     const f = page.locator('#roadMoment');
     await expect(f).toBeVisible();
-    await expect(f).toContainText('Marshal McBride');
+    await expect(f).toContainText('Maréchal McBride');
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${SHOTS}/road-moments-giver-${w}.png` });
     expect(errors).toEqual([]);
@@ -200,12 +200,12 @@ for (const w of [1152, 1512]) {
     // A planted help moment (the sim raises it from a real giver or stranger; here only the frame is looked at).
     await page.evaluate(() => {
       const g = (window as any).__ga.game, z = g.zone;
-      z.moment = { id: ++z.roads.seq, kind: 'help', step: z.outing, name: 'Defias Thug', t: g.time, dur: 600_000, defaultPick: 'on', options: [{ pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' }, { pick: 'help', label: 'Aider', addMs: 20000, risk: 1, xp: 90, reward: 'monstre, 90 XP' }] };
+      z.moment = { id: ++z.roads.seq, kind: 'help', step: z.outing, name: 'Nervi défias', t: g.time, dur: 600_000, defaultPick: 'on', options: [{ pick: 'on', label: 'Continuer', addMs: 0, risk: 0, xp: 0, reward: '' }, { pick: 'help', label: 'Aider', addMs: 20000, risk: 1, xp: 90, reward: 'monstre, 90 XP' }] };
       g.touch('tracker');
     });
     const f = page.locator('#roadMoment');
     await expect(f).toBeVisible();
-    await expect(f).toContainText('Defias Thug');
+    await expect(f).toContainText('Nervi défias');
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${SHOTS}/road-moments-help-${w}.png` });
     expect(errors).toEqual([]);

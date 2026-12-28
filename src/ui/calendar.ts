@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { art } from '../assets/index.ts';
 import { foughtBosses } from '../sim/draws.ts';
 import { bracketFor } from '../sim/bg/roster.ts';
@@ -10,7 +11,7 @@ import type { BattlegroundDef } from '../content/types.ts';
 import type { CalendarEvent } from '../sim/types.ts';
 import { cbx, esc } from './kit.ts';
 import { dropdown, type DdOption } from './dropdown.ts';
-import { cameRows, cellMark, cellOf, countdown, dateLine, dayKey, dayState, dayTitle, defaultDay, formAt, hours, initials, missReason, monthGrid, monthTitle, nightReportLines, raidMissReason, raidReportLines, thousands, type DayState } from './calendar-model.ts';
+import { cameRows, cellMark, cellOf, countdown, timeLeft, dateLine, dayKey, dayState, dayTitle, defaultDay, formAt, hours, initials, missReason, monthGrid, monthTitle, nightReportLines, raidMissReason, raidReportLines, thousands, type DayState } from './calendar-model.ts';
 import { doorLines, dkpPane, lockLine, lootRuleSelect, readinessLines, thisWeek } from './raid.ts';
 import type { App } from './types.ts';
 
@@ -19,8 +20,8 @@ import type { App } from './types.ts';
  * real time (the sim's `clock`, which the UI's `clock` command keeps), said so wherever an hour appears.
  */
 
-const WEEKDAYS = ['Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa', 'Di'];
-const REAL = '(heure réelle)';
+const WEEKDAYS = [tr('Lu'), tr('Ma'), tr('Me'), tr('Je'), tr('Ve'), tr('Sa'), tr('Di')];
+const REAL = tr('(heure réelle)');
 
 /** The machine's zone at an instant, minutes east of UTC (the one place the UI reads it; the sim gets it in the command). */
 export const tzAt = (ms: number): number => -new Date(ms).getTimezoneOffset();
@@ -45,8 +46,8 @@ const playable = (g: App['game']): BattlegroundDef[] => (g.content.pvp?.battlegr
 /** The grid's header (today, real time), the month's line with its arrows, the weekday row and the 42 days. */
 export function calendarList(app: App): string {
   const g = app.game;
-  if (!g.player.guild.founded) return '<div class="gnone">Fonde ta guilde pour planifier des raids : ses membres en ligne y prennent les places.</div>';
-  if (g.clock === 0) return '<div class="gnone">L’heure réelle n’est pas connue.</div>';
+  if (!g.player.guild.founded) return '<div class="gnone">' + tr('Fonde ta guilde pour planifier des raids : ses membres en ligne y prennent les places.') + '</div>';
+  if (g.clock === 0) return '<div class="gnone">' + tr('L’heure réelle n’est pas connue.') + '</div>';
   const { now, tz, day, month } = view(app);
   const events = g.player.calendar.events;
   const today = dayKey(now, tz);
@@ -63,7 +64,7 @@ export function calendarList(app: App): string {
       const cls = ['calc', `t${i % 4}`, st, c.inMonth ? '' : 'out', c.key === today ? 'today' : '', c.key === day ? 'sel' : '', name ? 'ev' : ''].filter(Boolean).join(' ');
       const picId = raid ? `cal:raid:${raid.id.split(':')[1]}` : bg ? `zoneMap:${bg.area}` : '';
       const pic = picId ? ` style="--calraid:url(&quot;${art(picId).url}&quot;)"` : '';
-      const label = `${dayTitle(c.key)} ${c.y}${name ? ` : ${name}` : ''}`;
+      const label = `${dayTitle(c.key)} ${c.y}${name ? tr` : ${name}` : ''}`;
       return (
         `<button class="${cls}" data-calday="${c.key}" title="${esc(label)}"${pic}${c.key === today ? ' aria-current="date"' : ''}>` +
         `<i class="cd">${c.d}</i>${name ? `<b class="ci">${esc(initials(name))}</b>` : ''}${mark ? `<s class="cm">${mark}</s>` : ''}</button>`
@@ -71,14 +72,14 @@ export function calendarList(app: App): string {
     })
     .join('');
   return (
-    `<div class="rline caltoday">Aujourd’hui : ${esc(dayTitle(today))} · ${hourText(now, tz)} ${REAL}</div>` +
-    `<div class="calmonth"><button class="btn" data-calmonth="-1" aria-label="Mois précédent">‹</button><b>${monthTitle(month.y, month.m)}</b><button class="btn" data-calmonth="1" aria-label="Mois suivant">›</button></div>` +
+    `<div class="rline caltoday">${tr`Aujourd’hui : ${esc(dayTitle(today))} · ${hourText(now, tz)} ${REAL}`}</div>` +
+    `<div class="calmonth"><button class="btn" data-calmonth="-1" aria-label="${tr`Mois précédent`}">‹</button><b>${monthTitle(month.y, month.m)}</b><button class="btn" data-calmonth="1" aria-label="${tr`Mois suivant`}">›</button></div>` +
     `<div class="calweek">${WEEKDAYS.map((d) => `<span>${d}</span>`).join('')}</div><div class="calgrid">${cells}</div>`
   );
 }
 
 /** The loot rule and the standings' button, the last line of every state. */
-const foot = (app: App): string => `<div class="calfoot">${lootRuleSelect(app)}<button class="btn" data-caldkp>Points DKP</button></div>`;
+const foot = (app: App): string => `<div class="calfoot">${lootRuleSelect(app)}<button class="btn" data-caldkp>${tr`Points DKP`}</button></div>`;
 
 /** The action rows and the foot, pinned to the pane's bottom edge (sticky in its scroll part): only the lines above them scroll. */
 const pin = (html: string): string => `<div class="calpin">${html}</div>`;
@@ -90,16 +91,16 @@ function bgPane(app: App, ev: CalendarEvent, st: DayState): string {
   const now = g.clock;
   const end = ev.at + CONFIG.calendar.windowMs;
   const name = eventName(g, ev);
-  const head = `<div class="rhead"><b>Soirée JcJ · ${esc(name)}</b></div><div class="rline">${esc(hourText(ev.at, ev.tz))} – ${esc(hourText(end, ev.tz))} ${REAL}</div>`;
+  const head = `<div class="rhead"><b>${tr`Soirée JcJ · ${esc(name)}`}</b></div><div class="rline">${esc(hourText(ev.at, ev.tz))} – ${esc(hourText(end, ev.tz))} ${REAL}</div>`;
   if (st === 'past-done') {
     const r = ev.result;
-    if (!r) return `${head}<div class="rline calok">Soirée jouée.</div>${pin(foot(app))}`;
-    const lines = nightReportLines(r, { heroName: g.player.name, bg: ev.bg }).map((l) => `<div class="rline${l === 'Jouée en ton absence' ? ' calok' : ''}">${esc(l)}</div>`).join('');
+    if (!r) return `${head}<div class="rline calok">${tr`Soirée jouée.`}</div>${pin(foot(app))}`;
+    const lines = nightReportLines(r, { heroName: g.player.name, bg: ev.bg }).map((l) => `<div class="rline${l === tr('Jouée en ton absence') ? ' calok' : ''}">${esc(l)}</div>`).join('');
     const rows = cameRows(r, ev.bg);
-    const came = `<div class="rline"><b>Présents (${rows.length})</b></div><div class="calcame">${rows.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
+    const came = `<div class="rline"><b>${tr`Présents (${rows.length})`}</b></div><div class="calcame">${rows.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
     return `${head}${lines}${came}${pin(foot(app))}`;
   }
-  if (st === 'past-missed') return `${head}<div class="rline calko">Manquée : ${esc(missReason(ev.result, def?.minLevel ?? 0))}.</div>${pin(foot(app))}`;
+  if (st === 'past-missed') return `${head}<div class="rline calko">${tr`Manquée : ${esc(missReason(ev.result, def?.minLevel ?? 0))}.`}</div>${pin(foot(app))}`;
   const night = st === 'night';
   const n = signCount(g, ev);
   const max = def?.maxPlayers ?? 0;
@@ -107,18 +108,18 @@ function bgPane(app: App, ev: CalendarEvent, st: DayState): string {
     const r = ev.result;
     const online = g.night?.id === ev.id ? g.night.names.size : Math.max(0, n - 1);
     const lines = r?.stopped
-      ? '<div class="rline">Soirée arrêtée.</div>'
-      : `<div class="rline">${online} inscrit${online > 1 ? 's' : ''} en ligne · fin ${esc(hourText(end, ev.tz))}</div>`;
-    const score = r ? `<div class="rline">Matchs : ${r.matches} · Victoires : ${r.wins}</div><div class="rline">Honneur : ${thousands(r.honor)}</div>` : '';
-    const stop = r?.stopped ? '' : `<div class="rgo"><button class="btn red" data-nightstop>Arrêter la soirée</button></div>`;
+      ? '<div class="rline">' + tr('Soirée arrêtée.') + '</div>'
+      : `<div class="rline">${tr`${online} inscrit${pl(online)} en ligne · fin ${esc(hourText(end, ev.tz))}`}</div>`;
+    const score = r ? `<div class="rline">${tr`Matchs : ${r.matches} · Victoires : ${r.wins}`}</div><div class="rline">${tr`Honneur : ${thousands(r.honor)}`}</div>` : '';
+    const stop = r?.stopped ? '' : `<div class="rgo"><button class="btn red" data-nightstop>${tr`Arrêter la soirée`}</button></div>`;
     return `${head}${lines}${score}${pin(`${stop}${foot(app)}`)}`;
   }
-  const cancel = `<div class="rgo"><button class="btn" data-calcancel="${ev.id}">Annuler</button></div>`;
+  const cancel = `<div class="rgo"><button class="btn" data-calcancel="${ev.id}">${tr`Annuler`}</button></div>`;
   return (
-    `${head}<div class="rline">${night ? `Commence dans ${countdown(ev.at, now).slice(5)}` : countdown(ev.at, now)}</div>` +
-    `<div class="rline">Inscrits : <b>${night ? '' : '≈ '}${n}/${max}</b></div>` +
-    '<div class="rline">Les matchs s’enchaînent tout seuls, même en ton absence.</div>' +
-    `<div class="rline">Chaque semaine : ${ev.repeat ? 'oui' : 'non'}</div>${pin(`${cancel}${foot(app)}`)}`
+    `${head}<div class="rline">${night ? tr`Commence dans ${timeLeft(ev.at, now)}` : countdown(ev.at, now)}</div>` +
+    `<div class="rline">${tr`Inscrits :`} <b>${night ? '' : '≈ '}${n}/${max}</b></div>` +
+    '<div class="rline">' + tr('Les matchs s’enchaînent tout seuls, même en ton absence.') + '</div>' +
+    `<div class="rline">${tr`Chaque semaine : ${ev.repeat ? tr('oui') : tr('non')}`}</div>${pin(`${cancel}${foot(app)}`)}`
   );
 }
 
@@ -130,30 +131,30 @@ function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
   if (!raid) return `<div class="rline">${esc(ev.raidId)}</div>`;
   const now = g.clock;
   const end = ev.at + CONFIG.calendar.windowMs;
-  const head = `<div class="rhead"><b>${esc(dateLine(ev.at, ev.tz))} ${REAL}</b></div><div class="rline"><b>${esc(raid.name)}</b> · ${raid.size} joueurs · ${foughtBosses(raid)} boss</div>`;
+  const head = `<div class="rhead"><b>${esc(dateLine(ev.at, ev.tz))} ${REAL}</b></div><div class="rline"><b>${esc(raid.name)}</b> ${tr`· ${raid.size} joueurs · ${foughtBosses(raid)} boss`}</div>`;
   if (st === 'past-done') {
     const r = ev.result;
-    if (!r?.raid) return `${head}<div class="rline calok">Fait : raid lancé pendant l’événement.</div>${pin(foot(app))}`;
-    const lines = raidReportLines(r, { repair: money(r.raid.repair) }).map((l) => `<div class="rline${l === 'Jouée en ton absence' ? ' calok' : ''}">${esc(l)}</div>`).join('');
-    const came = `<div class="rline"><b>Présents (${r.raid.came.length})</b></div><div class="calcame">${r.raid.came.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
-    const strangers = `<div class="rline">Inconnus : ${r.raid.strangers}</div>`;
+    if (!r?.raid) return `${head}<div class="rline calok">${tr`Fait : raid lancé pendant l’événement.`}</div>${pin(foot(app))}`;
+    const lines = raidReportLines(r, { repair: money(r.raid.repair) }).map((l) => `<div class="rline${l === tr('Jouée en ton absence') ? ' calok' : ''}">${esc(l)}</div>`).join('');
+    const came = `<div class="rline"><b>${tr`Présents (${r.raid.came.length})`}</b></div><div class="calcame">${r.raid.came.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
+    const strangers = `<div class="rline">${tr`Inconnus : ${r.raid.strangers}`}</div>`;
     return `${head}${lines}${came}${strangers}${pin(foot(app))}`;
   }
-  if (st === 'past-missed') return `${head}<div class="rline calko">Manquée : ${esc(raidMissReason(ev.result?.block))}.</div>${pin(foot(app))}`;
+  if (st === 'past-missed') return `${head}<div class="rline calko">${tr`Manquée : ${esc(raidMissReason(ev.result?.block))}.`}</div>${pin(foot(app))}`;
   const night = st === 'night';
   const n = signCount(g, ev);
-  const state = night ? (now < ev.at ? `Commence dans ${countdown(ev.at, now).slice(5)}` : `En cours jusqu’à ${hourText(end, ev.tz)}`) : countdown(ev.at, now);
-  const signs = `<div class="rline">Inscrits : <b>${night ? '' : '≈ '}${n}/${raid.size}</b></div>`;
+  const state = night ? (now < ev.at ? tr`Commence dans ${timeLeft(ev.at, now)}` : tr`En cours jusqu’à ${hourText(end, ev.tz)}`) : countdown(ev.at, now);
+  const signs = `<div class="rline">${tr`Inscrits :`} <b>${night ? '' : '≈ '}${n}/${raid.size}</b></div>`;
   const why = night ? raidBlock(g, raid, thisWeek()) : null;
   const go = night
-    ? `<div class="rgo"><button class="btn red" data-raidgo="${esc(raid.id)}"${why ? ` disabled title="${esc(why)}"` : ''}>Lancer le raid</button>${why ? `<span class="rwhy">${esc(why)}</span>` : ''}</div>`
+    ? `<div class="rgo"><button class="btn red" data-raidgo="${esc(raid.id)}"${why ? ` disabled title="${esc(why)}"` : ''}>${tr`Lancer le raid`}</button>${why ? `<span class="rwhy">${esc(why)}</span>` : ''}</div>`
     : '';
-  const cancel = `<div class="rgo"><button class="btn" data-calcancel="${ev.id}">Annuler</button></div>`;
+  const cancel = `<div class="rgo"><button class="btn" data-calcancel="${ev.id}">${tr`Annuler`}</button></div>`;
   return (
     `${head}<div class="rline">${state}</div>${signs}` +
-    (night ? readinessLines(g, raid) : '<div class="rline">En ton absence, le raid se joue tout seul : verrou, usure et butin comme en direct.</div>') +
+    (night ? readinessLines(g, raid) : '<div class="rline">' + tr('En ton absence, le raid se joue tout seul : verrou, usure et butin comme en direct.') + '</div>') +
     `<div class="rline">${lockLine(g, raid, ev.weekId)}</div>${doorLines(g, raid)}` +
-    `<div class="rline">Chaque semaine : ${ev.repeat ? 'oui' : 'non'}</div>${pin(`${go}${cancel}${foot(app)}`)}`
+    `<div class="rline">${tr`Chaque semaine : ${ev.repeat ? tr('oui') : tr('non')}`}</div>${pin(`${go}${cancel}${foot(app)}`)}`
   );
 }
 
@@ -190,24 +191,24 @@ function formPane(app: App, day: string): string {
   const raids: DdOption[] = g.content.raids.map((r) => ({ value: r.id, label: r.name }));
   const bgs: DdOption[] = playable(g).map((b) => ({ value: b.id, label: b.name }));
   const hs: DdOption[] = hours().map((h) => ({ value: h, label: h }));
-  const kinds: DdOption[] = [{ value: 'raid', label: 'Raid' }, ...(playable(g).length ? [{ value: 'bg', label: 'Soirée JcJ' }] : [])];
+  const kinds: DdOption[] = [{ value: 'raid', label: tr('Raid') }, ...(playable(g).length ? [{ value: 'bg', label: tr('Soirée JcJ') }] : [])];
   const size = raid?.size ?? def?.maxPlayers;
   const { lo, hi } = bracketFor(def, g.player.level);
   return (
-    `<div class="rhead"><b>${esc(dayTitle(day))} · nouvel événement ${REAL}</b></div>` +
-    (size ? `<div class="rline">Inscrits attendus : <b>≈ ${expectedSignups(g, draft)}/${size}</b></div>` : '') +
-    '<div class="rline">Budget commun : chaque membre partage ses soirées de la semaine entre raids et JcJ.</div>' +
-    `<div class="rline"><label>Type : ${dropdown({ id: 'calkind', options: kinds, value: f.kind, ariaLabel: 'Type' })}</label></div>` +
+    `<div class="rhead"><b>${tr`${esc(dayTitle(day))} · nouvel événement ${REAL}`}</b></div>` +
+    (size ? `<div class="rline">${tr`Inscrits attendus :`} <b>≈ ${expectedSignups(g, draft)}/${size}</b></div>` : '') +
+    '<div class="rline">' + tr('Budget commun : chaque membre partage ses soirées de la semaine entre raids et JcJ.') + '</div>' +
+    `<div class="rline"><label>${tr`Type : ${dropdown({ id: 'calkind', options: kinds, value: f.kind, ariaLabel: tr('Type') })}`}</label></div>` +
     (f.kind === 'bg'
-      ? `<div class="rline"><label>Lieu : ${dropdown({ id: 'calbg', options: bgs, value: f.bg, ariaLabel: 'Lieu' })}</label></div>`
-      : `<div class="rline"><label>Raid : ${dropdown({ id: 'calraid', options: raids, value: f.raid, ariaLabel: 'Raid' })}</label></div>`) +
-    `<div class="rline"><label>Heure : ${dropdown({ id: 'calhour', options: hs, value: f.hour, ariaLabel: 'Heure' })}</label></div>` +
-    `<div class="rline dr" id="calrep" data-calrep role="checkbox" aria-checked="${f.repeat}">${cbx(f.repeat)}<span>Répéter chaque semaine</span></div>` +
+      ? `<div class="rline"><label>${tr`Lieu : ${dropdown({ id: 'calbg', options: bgs, value: f.bg, ariaLabel: tr('Lieu') })}`}</label></div>`
+      : `<div class="rline"><label>${tr`Raid : ${dropdown({ id: 'calraid', options: raids, value: f.raid, ariaLabel: tr('Raid') })}`}</label></div>`) +
+    `<div class="rline"><label>${tr`Heure : ${dropdown({ id: 'calhour', options: hs, value: f.hour, ariaLabel: tr('Heure') })}`}</label></div>` +
+    `<div class="rline dr" id="calrep" data-calrep role="checkbox" aria-checked="${f.repeat}">${cbx(f.repeat)}<span>${tr`Répéter chaque semaine`}</span></div>` +
     (raid ? `<div class="rline">${lockLine(g, raid, draft.weekId)}</div>` : '') +
-    (def ? `<div class="rline">Ta tranche : niveaux ${lo}-${hi}</div>` : '') +
+    (def ? `<div class="rline">${tr`Ta tranche : niveaux ${lo}-${hi}`}</div>` : '') +
     (why ? `<div class="rwhy" role="alert">${esc(why)}</div>` : '') +
     pin(
-      `<div class="rgo"><button class="btn red" data-calgo${why ? ' disabled' : ''}>Planifier</button><button class="btn" data-calback>Retour</button></div>` +
+      `<div class="rgo"><button class="btn red" data-calgo${why ? ' disabled' : ''}>${tr`Planifier`}</button><button class="btn" data-calback>${tr`Retour`}</button></div>` +
         foot(app),
     )
   );
@@ -216,10 +217,10 @@ function formPane(app: App, day: string): string {
 /** The picked day's pane. */
 export function calendarPane(app: App): string {
   const g = app.game;
-  if (!g.player.guild.founded) return '<div class="pgrey">Fonde ta guilde pour lancer des raids.</div>';
+  if (!g.player.guild.founded) return '<div class="pgrey">' + tr('Fonde ta guilde pour lancer des raids.') + '</div>';
   if (g.clock === 0) return '';
   const { now, tz, day } = view(app);
-  if (app.ui.calView === 'dkp') return `<div class="rpanel calpane">${pin('<div class="rgo"><button class="btn" data-calback>Retour</button></div>')}${dkpPane(app)}</div>`;
+  if (app.ui.calView === 'dkp') return `<div class="rpanel calpane">${pin('<div class="rgo"><button class="btn" data-calback>' + tr('Retour') + '</button></div>')}${dkpPane(app)}</div>`;
   if (app.ui.calView === 'form' && dayState(g.player.calendar.events, day, now, tz) === 'free') return `<div class="rpanel calpane">${formPane(app, day)}</div>`;
   const events = g.player.calendar.events;
   const st = dayState(events, day, now, tz);
@@ -227,10 +228,10 @@ export function calendarPane(app: App): string {
   let body: string;
   if (ev && st !== 'free') body = eventPane(app, ev, st);
   else {
-    const note = st === 'beyond' ? `On planifie jusqu’à ${CONFIG.calendar.aheadDays / 7} semaines à l’avance.` : st === 'past' ? 'Ce jour est passé.' : '';
+    const note = st === 'beyond' ? tr`On planifie jusqu’à ${CONFIG.calendar.aheadDays / 7} semaines à l’avance.` : st === 'past' ? tr('Ce jour est passé.') : '';
     body =
-      `<div class="rhead"><b>${esc(dayTitle(day))}</b></div><div class="rline">Aucun événement ce jour.</div>` +
-      pin((note ? `<div class="rline">${note}</div>` : `<div class="rgo"><button class="btn" data-calplan="${day}">Planifier un événement</button></div>`) + foot(app));
+      `<div class="rhead"><b>${esc(dayTitle(day))}</b></div><div class="rline">${tr`Aucun événement ce jour.`}</div>` +
+      pin((note ? `<div class="rline">${note}</div>` : `<div class="rgo"><button class="btn" data-calplan="${day}">${tr`Planifier un événement`}</button></div>`) + foot(app));
   }
   return `<div class="rpanel calpane">${body}</div>`;
 }

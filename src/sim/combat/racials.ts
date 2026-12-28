@@ -1,3 +1,4 @@
+import { enOf } from '../../content/names.ts';
 import { lineOf, racialsOf } from '../../content/index.ts';
 import type { ClassSpellLine, Content } from '../../content/types.ts';
 import type { ClassId } from '../types.ts';
@@ -65,9 +66,9 @@ export function racialRotation(content: Content, race: string, cls: ClassId, lev
   const lines = content.racialLines?.[cls];
   if (!lines) return out;
   for (const r of racialsOf(content, race)) {
-    if (r.kind !== 'active' || !lines[r.name]) continue;
-    const spell = highestRankOf(content, lineOf(content, cls, r.name), null, level);
-    if (spell) out.push({ line: r.name, spell, cond: conditionOf(spell) });
+    if (r.kind !== 'active' || !lines[enOf(r)]) continue;
+    const spell = highestRankOf(content, lineOf(content, cls, enOf(r)), null, level);
+    if (spell) out.push({ line: enOf(r), spell, cond: conditionOf(spell) });
   }
   return out;
 }
@@ -76,12 +77,12 @@ export function racialRotation(content: Content, race: string, cls: ClassId, lev
 export function racialSpellIds(content: Content, race: string, cls: ClassId): number[] {
   const lines = content.racialLines?.[cls];
   if (!lines) return [];
-  return racialsOf(content, race).flatMap((r) => (r.kind === 'active' && lines[r.name] ? lines[r.name].ranks.map((k) => k.id) : []));
+  return racialsOf(content, race).flatMap((r) => (r.kind === 'active' && lines[enOf(r)] ? lines[enOf(r)].ranks.map((k) => k.id) : []));
 }
 
 /** The race's active racials as lines of the class (the spellbook's cells and the bar's: one rank each, known from the start). */
 export function racialLinesOf(content: Content, race: string, cls: ClassId): ClassSpellLine[] {
   const lines = content.racialLines?.[cls];
   if (!lines) return [];
-  return racialsOf(content, race).flatMap((r) => (r.kind === 'active' && lines[r.name] ? [lines[r.name]] : []));
+  return racialsOf(content, race).flatMap((r) => (r.kind === 'active' && lines[enOf(r)] ? [lines[enOf(r)]] : []));
 }

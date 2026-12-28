@@ -1,3 +1,4 @@
+import { enOf } from '../content/names.ts';
 import { plainEnchant } from '../content/enchants.ts';
 import type { Content, EnchantDef, FactionGood, RecipeDef } from '../content/types.ts';
 import type { Game } from './game.ts';
@@ -48,8 +49,8 @@ export interface EnchantAim {
 const AIMS: Readonly<Record<string, SlotKey>> = { Bracer: 'wrist', Cloak: 'back', Chest: 'chest', Boots: 'feet', Gloves: 'hands', Shield: 'offhand', Shoulder: 'shoulders' };
 
 /** The aim of an Enchanting recipe (null: its name says none). */
-export function recipeAim(r: Pick<RecipeDef, 'name'>): EnchantAim | null {
-  const m = /^Enchant\s+(.+?)\s+-\s/.exec(r.name);
+export function recipeAim(r: Pick<RecipeDef, 'name' | 'en'>): EnchantAim | null {
+  const m = /^Enchant\s+(.+?)\s+-\s/.exec(enOf(r));
   if (!m) return null;
   if (m[1] === 'Weapon') return { slot: 'weapon', weapon: 'any' };
   if (m[1] === '2H Weapon') return { slot: 'weapon', weapon: 'two' };

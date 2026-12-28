@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art, type Art } from '../assets/index.ts';
 import { giverSpec } from '../render/events.ts';
 import { npcPortrait } from '../render/monsters.ts';
@@ -45,8 +46,8 @@ function shownQuest(g: Game, kind: GiverKind): { plan: QuestPlan; at: number } |
 }
 
 /** « Refuser »'s tooltip: what it does (the quest is not offered again by itself), or why it is greyed (a quest the world does not give). */
-const REFUSE = 'Tu refuses la quête : elle ne te sera plus proposée, jusqu’à ce que tu la reprennes (journal de quêtes, « Passées »).';
-const NO_REFUSE = 'Cette quête n’est pas celle d’un donneur du monde : elle ne se refuse pas.';
+const REFUSE = tr('Tu refuses la quête : elle ne te sera plus proposée, jusqu’à ce que tu la reprennes (journal de quêtes, « Passées »).');
+const NO_REFUSE = tr('Cette quête n’est pas celle d’un donneur du monde : elle ne se refuse pas.');
 
 /** The parchment: the quest's title, its words, what it asks and its rewards (the offer); its thanks and rewards (the turn-in). */
 function body(g: Game, kind: GiverKind, plan: QuestPlan, at: number): string {
@@ -56,25 +57,25 @@ function body(g: Game, kind: GiverKind, plan: QuestPlan, at: number): string {
   const seek = kind === 'offer' ? seekOf(g, plan, block) : null;
   const def = questDef(g.zoneDef(), plan) ?? plan.def;
   const chain = chainOf(g, def);
-  const head = `<div class="qt">${esc(plan.name)}${def.group ? ' (Groupe)' : ''}</div>`;
+  const head = `<div class="qt">${esc(plan.name)}${def.group ? tr(' (Groupe)') : ''}</div>`;
   if (kind === 'turnin') {
     // Who it is handed in to, and the item the giver gave for it (Classic's SrcItemId).
     const gave = def.give ? g.content.items[def.give.item]?.name : undefined;
-    const to = `<p class="gvto">Rendre à : ${esc(plan.ender)}${gave ? ` (donné par ${esc(gave)})` : ''}</p>`;
-    return head + to + (textHTML(g, text?.reward) || '<p>Merci ! Voici ta récompense.</p>') + rule + rewardsHTML(g, plan, at);
+    const to = `<p class="gvto">${tr`Rendre à : ${esc(plan.ender)}${gave ? tr` (donné par ${esc(gave)})` : ''}`}</p>`;
+    return head + to + (textHTML(g, text?.reward) || '<p>' + tr('Merci ! Voici ta récompense.') + '</p>') + rule + rewardsHTML(g, plan, at);
   }
   return (
     head +
     textHTML(g, text?.details) +
-    `<div class="qhd">Objectifs de la quête</div>` +
+    `<div class="qhd">${tr`Objectifs de la quête`}</div>` +
     textHTML(g, text?.objectives) +
     `<p class="gvgoal">${esc(cap(objectiveText(plan)))}.</p>` +
     linesHTML(planLines(g, plan)) +
-    (chain ? `<p class="gvchain">Chaîne : ${chainWords(chain)}</p>` : '') +
+    (chain ? `<p class="gvchain">${tr`Chaîne : ${chainWords(chain)}`}</p>` : '') +
     // No room in the bag or no gold for it: « Accepter » is greyed (framed), and the quest waits for another time if the frame runs out.
-    (block ? `<p class="qwarn">⚠ ${esc(block)} Sinon, elle attendra une autre fois.</p>` : '') +
+    (block ? `<p class="qwarn">${tr`⚠ ${esc(block)} Sinon, elle attendra une autre fois.`}</p>` : '') +
     // Too strong alone, a group quest: « Chercher un groupe » in the first well, or why it can't call anyone now.
-    (seek ? `<p class="qseek">${esc(seek.off ? `Chercher un groupe : ${seek.off}` : 'Chercher un groupe : des membres de ta guilde en ligne, puis tes contacts, font la quête avec toi.')}</p>` : '') +
+    (seek ? `<p class="qseek">${esc(seek.off ? tr`Chercher un groupe : ${seek.off}` : tr('Chercher un groupe : des membres de ta guilde en ligne, puis tes contacts, font la quête avec toi.'))}</p>` : '') +
     rule +
     rewardsHTML(g, plan, at)
   );
@@ -85,10 +86,10 @@ const timer = (style: string): string => `<div class="bar gvbar" style="${style}
 
 /** The third well: « Refuser » (`skipQuest`: the quest is not offered again by itself), and with the bag in the way « Sac » beside it, which opens the bag to destroy something. */
 function refuseWells([x, y, w, h]: Rect, bag: boolean, entry: number): string {
-  const refuse = (r: Rect): string => (entry < 1 ? wellButton(r, 'Refuser', '', NO_REFUSE) : wellButton(r, 'Refuser', `data-grefuse="${entry}"`, '', REFUSE));
+  const refuse = (r: Rect): string => (entry < 1 ? wellButton(r, tr('Refuser'), '', NO_REFUSE) : wellButton(r, tr('Refuser'), `data-grefuse="${entry}"`, '', REFUSE));
   if (!bag) return refuse([x, y, w, h]);
   const half = (w - 2) / 2;
-  return wellButton([x, y, half, h], 'Sac', 'data-gbag="1"', '', 'Ouvre ton sac : dépose un objet hors du sac pour le détruire et faire de la place.') + refuse([x + half + 2, y, half, h]);
+  return wellButton([x, y, half, h], tr('Sac'), 'data-gbag="1"', '', tr('Ouvre ton sac : dépose un objet hors du sac pour le détruire et faire de la place.')) + refuse([x + half + 2, y, half, h]);
 }
 
 /**
@@ -103,18 +104,18 @@ function seekOf(g: Game, plan: QuestPlan, block: string | null): { entry: number
 /** The client's quest details frame: the face in the ring, the parchment, the wells (the bar in the middle one). */
 function framed(f: Art, kind: GiverKind, title: string, html: string, face: string, entry: number, block: string | null = null, seek: { entry: number; off: string } | null = null): string {
   const A = f.areas;
-  const tip = kind === 'offer' ? 'Fermer : tu acceptes la quête' : 'Fermer : tu termines la quête';
+  const tip = kind === 'offer' ? tr('Fermer : tu acceptes la quête') : tr('Fermer : tu termines la quête');
   return (
     ringImg(face, A.portrait) +
     frameImg(f) +
     frameTitle(A.title, esc(title)) +
-    frameX(`data-gq="${kind}" aria-label="Fermer" title="${tip}"`, A.close) +
+    frameX(`data-gq="${kind}" aria-label="${tr('Fermer')}" title="${tip}"`, A.close) +
     scrollPart('gvtext', A.detail, A.detailBar, html) +
     (kind === 'offer'
       ? (seek
-          ? wellButton(A.button1, 'Chercher un groupe', `data-gseek="${seek.entry}"`, seek.off, 'Appelle des membres de ta guilde en ligne, puis tes contacts : la quête est prise avec eux.')
-          : wellButton(A.button1, 'Accepter', 'data-gq="offer"', block ?? '')) + refuseWells(A.button3, !!block && !seek, entry)
-      : wellButton(A.button1, 'Terminer la quête', 'data-gq="turnin"')) +
+          ? wellButton(A.button1, tr('Chercher un groupe'), `data-gseek="${seek.entry}"`, seek.off, tr('Appelle des membres de ta guilde en ligne, puis tes contacts : la quête est prise avec eux.'))
+          : wellButton(A.button1, tr('Accepter'), 'data-gq="offer"', block ?? '')) + refuseWells(A.button3, !!block && !seek, entry)
+      : wellButton(A.button1, tr('Terminer la quête'), 'data-gq="turnin"')) +
     // On the well itself: the bar's border is the well's height (5 pixels), as the loot window's is its `nav`.
     timer(at(A.button2))
   );
@@ -138,7 +139,7 @@ export function renderGiver(app: App): void {
   }
   const def = questDef(g.zoneDef(), q.plan) ?? q.plan.def;
   // The turn-in is the ender's (the dump's, else the giver's own).
-  const title = (kind === 'turnin' ? (def.ender ?? def.giver) : def.giver) ?? 'Donneur de quête';
+  const title = (kind === 'turnin' ? (def.ender ?? def.giver) : def.giver) ?? tr('Donneur de quête');
   const html = body(g, kind, q.plan, q.at);
   const f = frameArt('questFrame');
   const block = kind === 'offer' ? takeBlock(g, q.plan.def) : null;

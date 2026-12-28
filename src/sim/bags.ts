@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { instantiate } from './loot-table.ts';
@@ -58,7 +59,7 @@ export function wearBag(g: Game, it: Item, quiet = false): Item | null {
   delete it.cell;
   p.bags[at] = it;
   if (old) bagPut(g, old);
-  if (!quiet) g.say(msg`Tu équipes ${it} : +${gain} emplacement${gain > 1 ? 's' : ''} (${CONFIG.player.bagSize + bagCells(g)} en tout).`, 'dim', 'loot');
+  if (!quiet) g.say(msg`Tu équipes ${it} : +${gain} emplacement${pl(gain)} (${CONFIG.player.bagSize + bagCells(g)} en tout).`, 'dim', 'loot');
   g.emit({ type: 'bagWorn', item: it });
   g.touch('inventory', 'save', 'hud');
   return old;
@@ -80,14 +81,14 @@ export const merchantBags = (g: Game): MerchantBag[] => g.content.merchant.bags.
 export const bagPrice = (g: Game, id: string): number => merchantBags(g).find((b) => b.id === id)?.price ?? 0;
 
 /** The vendor is at the Town: his sales only happen while the Town window is open, like the innkeeper's. */
-const TOWN = 'Le marchand est en ville : passe la nuit à l’auberge.';
+const TOWN = tr('Le marchand est en ville : passe la nuit à l’auberge.');
 
 /** Why a bag can't be bought now (null: it can), the Town apart: not sold here, no bigger than the worn ones, the gold. */
 function bagWhy(g: Game, id: string): string | null {
   const b = merchantBags(g).find((x) => x.id === id);
-  if (!b) return 'Le marchand ne vend pas cet objet.';
-  if (!bagUp(g, b.item)) return 'Tes sacs sont déjà aussi grands.';
-  if (g.player.gold < b.price) return `Il te faut ${money(b.price)}.`;
+  if (!b) return tr('Le marchand ne vend pas cet objet.');
+  if (!bagUp(g, b.item)) return tr('Tes sacs sont déjà aussi grands.');
+  if (g.player.gold < b.price) return tr`Il te faut ${money(b.price)}.`;
   return null;
 }
 
@@ -120,9 +121,9 @@ function purchase(g: Game, id: string, night = false): void {
   }
   if (night) {
     const back = old ? msg`, il te reprend ${old} (${money(worth(old))})` : [];
-    g.say([...msg`Le marchand te vend ${it} (${money(price)}) : +${gain} emplacement${gain > 1 ? 's' : ''} (${CONFIG.player.bagSize + bagCells(g)} en tout)`, ...back, '.'], 'gold', 'loot');
+    g.say([...msg`Le marchand te vend ${it} (${money(price)}) : +${gain} emplacement${pl(gain)} (${CONFIG.player.bagSize + bagCells(g)} en tout)`, ...back, '.'], 'gold', 'loot');
   }
-  addLoot(g, it, ME, 'Marchand');
+  addLoot(g, it, ME, tr('Marchand'));
   g.touch('inventory', 'hud', 'save', 'shop');
 }
 

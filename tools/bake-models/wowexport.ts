@@ -305,6 +305,14 @@ export interface RetailMaps {
 /** Retail's UiMap rows for these instance map ids, from Blizzard's CDN: the wow.export instance is spent after it (`stop()`). */
 export const retailMaps = (maps: number[]): Promise<RetailMaps> => callLong('/retail-maps', { maps });
 
+/** A product's tables in several languages: the build, then per locale and table each row's `_lang` columns. */
+export interface LocaleTables {
+  build: string;
+  tables: Record<string, Record<string, Array<{ ID: number } & Record<string, string>>>>;
+}
+/** Those tables from Blizzard's CDN (`wow_classic_era`, `frFR`): the wow.export instance is spent after it (`stop()`). */
+export const localeTables = (product: string, locales: string[], tables: string[]): Promise<LocaleTables> => callLong('/locale-tables', { product, locales, tables });
+
 /** What a WMO export wrote: its doodad count and the names of its doodad sets. */
 export interface ExportedWmo extends Exported {
   doodads: number;

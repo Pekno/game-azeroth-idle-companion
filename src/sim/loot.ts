@@ -1,3 +1,4 @@
+import { low, tr } from '../i18n/index.ts';
 import { fill } from '../content/index.ts';
 import { CONFIG } from './config.ts';
 import { stat } from './stats.ts';
@@ -112,14 +113,14 @@ export function spawnRoll(g: Game, item: Item): void {
 }
 
 const choiceLine = (name: string, c: RollChoice, it: Item): Seg[] =>
-  c === 'pass' ? msg`${name} a passé pour : ${it}` : msg`${name} a choisi ${c === 'need' ? 'Besoin' : 'Cupidité'} pour : ${it}`;
+  c === 'pass' ? msg`${name} a passé pour : ${it}` : msg`${name} a choisi ${c === 'need' ? tr('Besoin') : tr('Cupidité')} pour : ${it}`;
 
-export function changePatience(g: Game, delta: number, text: string | readonly Seg[] | null, reason = 'abus de Besoin'): void {
+export function changePatience(g: Game, delta: number, text: string | readonly Seg[] | null, reason = tr('abus de Besoin')): void {
   const r = g.run;
   if (!r) return;
   r.patience = clamp(r.patience + delta, 0, 100);
   g.touch('tracker');
-  if (text) g.after(L.reactMs.patience, () => g.run === r && g.say(['[Groupe] ', ...(typeof text === 'string' ? [text] : text)], 'party'));
+  if (text) g.after(L.reactMs.patience, () => g.run === r && g.say([tr('[Groupe] '), ...(typeof text === 'string' ? [text] : text)], 'party'));
   if (r.patience < PAT.voteBelow && !r.voting) startVote(g, reason);
 }
 
@@ -177,17 +178,17 @@ export function choose(g: Game, rollId: number, c: RollChoice, auto: 'auto' | 't
       ? msg`Temps écoulé : tu as passé pour : ${it}`
       : c === 'pass'
         ? msg`Tu as passé pour : ${it}`
-        : msg`Tu as choisi ${c === 'need' ? 'Besoin' : 'Cupidité'} pour : ${it}${auto ? ' (automatique)' : ''}`,
+        : msg`Tu as choisi ${c === 'need' ? tr('Besoin') : tr('Cupidité')} pour : ${it}${auto ? tr(' (automatique)') : ''}`,
     'dim',
     'loot',
   );
   if (c !== 'need') return;
   let text: string | Seg[] | null = null;
-  let reason = 'abus de Besoin';
-  const who = R.rng.pickOr(active(R).filter((m) => !m.me), null)?.name ?? 'Quelqu’un';
+  let reason = tr('abus de Besoin');
+  const who = R.rng.pickOr(active(R).filter((m) => !m.me), null)?.name ?? tr('Quelqu’un');
   if (!usable(g, it) && !wanted(g, it)) {
     reason = 'ninja';
-    text = itemInLine(fill(R.rng.pick(b.needUnusable), { who, cls: g.hero.clsName.toLowerCase() }), it);
+    text = itemInLine(fill(R.rng.pick(b.needUnusable), { who, cls: low(g.hero.clsName) }), it);
   } else if (!wanted(g, it)) {
     text = fill(R.rng.pick(b.needNotUpgrade), { who });
   }
@@ -215,7 +216,7 @@ function resolve(g: Game, roll: Roll): void {
   const need = entries.filter((x) => x[1] === 'need');
   const greed = entries.filter((x) => x[1] === 'greed');
   const pool = need.length ? need : greed;
-  const type = need.length ? 'Besoin' : 'Cupidité';
+  const type = need.length ? tr('Besoin') : tr('Cupidité');
   if (!pool.length) {
     g.say(msg`Tout le monde a passé pour : ${it}`, 'faint', 'loot');
     return;
@@ -225,7 +226,7 @@ function resolve(g: Game, roll: Roll): void {
   const against = pool.some(([n]) => n !== ME && !seatOf(R, n)?.guild);
   const bonus = rank.roll && against && pool.some(([n]) => n === ME) ? rank.roll : 0;
   const results = pool.map(([n]) => ({ n, v: 1 + rng.int(100) + (n === ME ? bonus : 0) }));
-  results.forEach((x) => g.say(msg`Jet de ${type} : ${x.v} pour ${it} par ${x.n === ME ? 'toi' : x.n}${x.n === ME && bonus ? ` (+${bonus} ${rank.name})` : ''}`, 'roll', 'loot'));
+  results.forEach((x) => g.say(msg`Jet de ${type} : ${x.v} pour ${it} par ${x.n === ME ? tr('toi') : x.n}${x.n === ME && bonus ? ` (+${bonus} ${rank.name})` : ''}`, 'roll', 'loot'));
   const w = results.reduce((a, c) => (c.v > a.v ? c : a));
   roll.winner = w.n;
   addLoot(g, it, w.n, `${type} ${w.v}`);
@@ -242,7 +243,7 @@ function resolve(g: Game, roll: Roll): void {
       const gm = m?.guild && mateNeeds(g, m, it) ? g.member(n) : undefined;
       if (gm) {
         gm.loyalty = clamp(gm.loyalty + L.loyalty.tookNeeded, 0, 100);
-        g.say(`[Guilde] ${n} : ${b.guildNeeded}`, 'guild', 'guild');
+        g.say(tr`[Guilde] ${n} : ${b.guildNeeded}`, 'guild', 'guild');
         g.touch('guild');
       }
     }
@@ -258,10 +259,10 @@ function resolve(g: Game, roll: Roll): void {
       g.after(L.reactMs.ninja, () => {
         if (g.run !== R) return;
         if (others.length) {
-          const line = itemInLine(fill(rng.pick(b.ninjaReactions), { cls: wm.cls.toLowerCase(), ninja: wm.name }), it);
-          g.say([`[Groupe] ${rng.pick(others).name} : `, ...line], 'party');
+          const line = itemInLine(fill(rng.pick(b.ninjaReactions), { cls: low(tr(wm.cls)), ninja: wm.name }), it);
+          g.say([tr`[Groupe] ${rng.pick(others).name} : `, ...line], 'party');
         }
-        g.say(`[Groupe] ${wm.name} : ${b.ninjaBrag}`, 'party');
+        g.say(tr`[Groupe] ${wm.name} : ${b.ninjaBrag}`, 'party');
         offerKick(g, wm, it);
       });
     }
@@ -279,7 +280,7 @@ function resolve(g: Game, roll: Roll): void {
       if (gm) gm.loyalty = clamp(gm.loyalty + L.loyalty.leftNeeded, 0, 100);
     }
     const thanker = rng.chance(0.6) ? rng.pickOr(active(R).filter((m) => !m.me), null) : null;
-    const thanks = thanker ? `${thanker.name} : ${rng.pick(b.thanks)}` : null;
+    const thanks = thanker ? tr`${thanker.name} : ${rng.pick(b.thanks)}` : null;
     changePatience(g, mine === 'pass' ? PAT.leaveToPass : PAT.leaveToGreed, thanks);
   }
   // The winner has it now (after the checks above, which ask whether they wanted it): they won't Need another.
@@ -359,7 +360,7 @@ function startVote(g: Game, reason: string): void {
       R.voting = false;
       return;
     }
-    g.say(`${who.name} a lancé un vote pour t’exclure. Raison : ${reason}.`, 'red');
+    g.say(tr`${who.name} a lancé un vote pour t’exclure. Raison : ${reason}.`, 'red');
     g.after(L.vote.resolveMs, () => {
       R.voting = false;
       if (g.run !== R || R.mode === 'over' || who.gone) return;
@@ -367,7 +368,7 @@ function startVote(g: Game, reason: string): void {
       const t = castVotes(g, R, who, R.mates.find((m) => m.me)!, reason === 'ninja');
       if (t.passed) kicked(g, t);
       else {
-        g.say(`Le vote a échoué ${tallyText(t)}. Dernier avertissement.`, 'orange');
+        g.say(tr`Le vote a échoué ${tallyText(t)}. Dernier avertissement.`, 'orange');
         R.patience = clamp(R.patience + PAT.voteFailBonus, 0, 100);
         g.touch('tracker');
       }
@@ -387,7 +388,7 @@ function kicked(g: Game, t: Tally): void {
   p.deserterMs = CONFIG.queue.deserterMs;
   g.rolls = [];
   R.kickOffer = null;
-  g.say(`Tu as été exclu${g.hero.gender === 'f' ? 'e' : ''} du groupe ${tallyText(t)}.`, 'red');
+  g.say(tr`Tu as été exclu${g.hero.gender === 'f' ? 'e' : ''} du groupe ${tallyText(t)}.`, 'red');
   const saw = raidMates(R).flatMap((m) => {
     const gm = m.guild ? g.member(m.name) : undefined;
     return gm ? [gm] : [];
@@ -395,7 +396,7 @@ function kicked(g: Game, t: Tally): void {
   for (const gm of saw) gm.loyalty = clamp(gm.loyalty + L.loyalty.kicked, 0, 100);
   if (saw.length) {
     const e = g.hero.gender === 'f' ? 'e' : '';
-    g.say(`[Guilde] ${saw.map((m) => m.name).join(', ')} : −${Math.abs(L.loyalty.kicked)} de loyauté (exclu${e} sous ${saw.length > 1 ? 'leurs' : 'ses'} yeux).`, 'guild', 'guild');
+    g.say(tr`[Guilde] ${saw.map((m) => m.name).join(', ')} : −${Math.abs(L.loyalty.kicked)} de loyauté (exclu${e} sous ${saw.length > 1 ? tr('leurs') : tr('ses')} yeux).`, 'guild', 'guild');
     g.touch('guild');
   }
   R.summary = 'kick';

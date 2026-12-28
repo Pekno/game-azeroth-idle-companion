@@ -59,7 +59,7 @@ export async function loginAndCreation(ctx: Ctx): Promise<void> {
   await expect(page.locator('[data-cls="Guerrier"]')).toHaveAttribute('aria-checked', 'true');
   await page.locator('[data-cls="Chaman"]').click();
   await expect(page.locator('[data-cls="Chaman"]')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('#cinfo')).toContainText('Worn Mace');
+  await expect(page.locator('#cinfo')).toContainText('Masse détériorée');
   // The hero on the race's glue scene, past the white flash of a change (140 ms).
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/00-create-horde.png` });
@@ -106,7 +106,7 @@ export async function loginAndCreation(ctx: Ctx): Promise<void> {
   await expect(page.locator('#cinfo')).toContainText('Trollesse');
   await expect(page.locator('[data-cls="Guerrier"]')).toContainText('Guerrière');
   await expect(page.locator('[data-race="nain"]')).toContainText('Naine');
-  await expect(page.locator('#cinfo')).toContainText('Bent Staff');
+  await expect(page.locator('#cinfo')).toContainText('Bâton tordu');
   await page.locator('#cname').fill('zéphyrin');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/00-create-mage.png` });

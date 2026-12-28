@@ -12,8 +12,11 @@ Part of the design docs (docs/design.md).
   Replaces the invented races of the same day.
 - Sex is chosen at creation (Homme / Femme); class and race names agree in French as in WoW (Guerrière, Chasseresse, Voleuse, Prêtresse, Druidesse).
   21 Oct 2026 (v9).
-- Names stay in English: classic-db has no French locale.
-  21 Oct 2026.
+- The game is in French and in English, the player's choice, and Classic's names follow the language.
+  28 Dec 2026 (issue #23).
+  The three questions, answered by the owner: the creatures' and quests' French comes from both databases (« Use both databases »: AzerothCore first, then MangosZero, what neither has stays English and is listed); the places take today's names (« Hurlevent, Forgefer »: retail's frFR tables, over Classic's own « Stormwind »); and it lands whole (« One landing »).
+  Replaces « Names stay in English: classic-db has no French locale » (21 Oct 2026).
+  How it works: `docs/content/languages.md`.
 - Files: `world.json` (importer output) and `client.json` (pixelizer output) are committed; `local/client`, `local/cmangos` and `local/import` are gitignored.
   Regenerate them only when their inputs change (each regeneration adds about 14 MB of history).
   25 Oct 2026.

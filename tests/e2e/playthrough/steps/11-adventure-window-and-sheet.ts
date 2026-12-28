@@ -89,9 +89,9 @@ export async function adventureWindowAndSheet(ctx: Ctx): Promise<void> {
   await expect(sheet.locator('.clevel')).toHaveText(/^Mage\strollesse de niveau \d$/);
   await expect(sheet.locator('.cmodel .crest')).toContainText('Horde');
   // The paper doll shows icons: the item's name is on the image and in its tooltip; the shirt well holds the start outfit's shirt and the tabard well is empty.
-  await expect(sheet.locator('[data-slot="chest"] img[data-tip]')).toHaveAttribute('alt', "Apprentice's Robe");
+  await expect(sheet.locator('[data-slot="chest"] img[data-tip]')).toHaveAttribute('alt', "Robe d’apprenti");
   await expect(sheet.locator('[data-slot].empty')).toHaveCount(14);
-  await expect(sheet.locator('[data-slot="shirt"] img[data-tip]')).toHaveAttribute('alt', "Apprentice's Shirt");
+  await expect(sheet.locator('[data-slot="shirt"] img[data-tip]')).toHaveAttribute('alt', "Chemise d’apprenti");
   await expect(sheet.locator('[data-slot="tabard"].empty')).toHaveCount(1);
   await expect(sheet.locator('.dslot')).toHaveCount(19);
   // No Dungeon Set before 60; the third tab holds the reputations and the rares' collection, none killed yet.
@@ -102,7 +102,7 @@ export async function adventureWindowAndSheet(ctx: Ctx): Promise<void> {
   await expect(sheet.locator('.crepp .ccol1')).toHaveAttribute('title', /Aucun rare abattu encore/);
   await sheet.locator('[data-ctab="doll"]').click();
   await sheet.locator('[data-slot="weapon"] img[data-tip]').hover();
-  await expect(page.locator('#tip')).toContainText('Bent Staff');
+  await expect(page.locator('#tip')).toContainText('Bâton tordu');
   await expect(page.locator('#tip')).toContainText('dégâts par seconde');
   await expect(page.locator('#tip')).toContainText(/Durabilité \d+ \/ \d+/);
   // The broken robe: red on the doll, and the tooltip says what it no longer does.
@@ -143,7 +143,7 @@ export async function adventureWindowAndSheet(ctx: Ctx): Promise<void> {
   await expect(map.locator('.mz')).toHaveCount(39);
   await expect(map.locator('.wmd')).toContainText('Tu es ici');
   await map.locator('[data-zone="zone:17"]').click();
-  await expect(map.locator('.wmd')).toContainText('The Barrens');
+  await expect(map.locator('.wmd')).toContainText('Les Tarides');
   await expect(map.locator('.wmd')).toContainText('Faction : Orgrimmar');
   ctx.map = map;
 }

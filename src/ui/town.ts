@@ -1,3 +1,4 @@
+import { nth, percent, pl, tr } from '../i18n/index.ts';
 import { art, im, itemIcon, itemIconSide, professionIcon, spellIcon, uiIcon, uiIconSide, type Art } from '../assets/index.ts';
 import { thisWeek } from './raid.ts';
 import { heroFace } from '../render/monsters.ts';
@@ -84,12 +85,12 @@ const Z = CONFIG.zone;
 const S = CONFIG.supplies;
 
 /** A kind's name as the innkeeper's tab heads it. */
-export const KIND_NAME: Record<SupplyKind, string> = { food: 'Nourriture', drink: 'Boisson', potion: 'Potions de soins', mana: 'Potions de mana' };
+export const KIND_NAME: Record<SupplyKind, string> = { food: tr('Nourriture'), drink: tr('Boisson'), potion: tr('Potions de soins'), mana: tr('Potions de mana') };
 
-const POINTS: Record<MealKind, string> = { food: 'points de vie', drink: 'points de mana' };
+const POINTS: Record<MealKind, string> = { food: tr('points de vie'), drink: tr('points de mana') };
 
 /** A cooldown in words: « 2 min » (« 90 s » when it is not a whole number of minutes). */
-const coolText = (ms: number): string => (ms % 60000 === 0 ? `${ms / 60000} min` : `${Math.round(ms / 1000)} s`);
+const coolText = (ms: number): string => (ms % 60000 === 0 ? tr`${ms / 60000} min` : `${Math.round(ms / 1000)} s`);
 
 /**
  * What a tier restores, as its tooltip says it: « rend 552 points de vie en 24 s »; a healing potion's is instant, and rolls
@@ -97,8 +98,8 @@ const coolText = (ms: number): string => (ms % 60000 === 0 ? `${ms / 60000} min`
  */
 export const healText = (kind: SupplyKind, t: SupplyTier): string =>
   kind === 'potion' || kind === 'mana'
-    ? `rend ${thousands(tierHeal(kind, t))} à ${thousands(t.healMax ?? tierHeal(kind, t))} points de ${kind === 'potion' ? 'vie' : 'mana'}`
-    : `rend ${thousands(tierHeal(kind, t))} ${POINTS[kind]} en ${Math.round(tierSeconds(t))} s`;
+    ? tr`rend ${thousands(tierHeal(kind, t))} à ${thousands(t.healMax ?? tierHeal(kind, t))} points de ${kind === 'potion' ? tr('vie') : tr('mana')}`
+    : tr`rend ${thousands(tierHeal(kind, t))} ${POINTS[kind]} en ${Math.round(tierSeconds(t))} s`;
 
 /**
  * A potion's whole line, for its tooltip and its bag box (the numbers are the world's and CONFIG.potion's): the healing one's
@@ -108,12 +109,12 @@ export const healText = (kind: SupplyKind, t: SupplyTier): string =>
  */
 export const potionText = (t: SupplyTier, kind: PotionKind = 'potion'): string =>
   kind === 'mana'
-    ? `${cap(healText('mana', t))}. Bue d’elle-même sous ${CONFIG.potion.below} % de mana quand elle manquerait avant la fin du combat, ou à la main d’un clic droit (une toutes les ${coolText(t.cooldownMs ?? 0)}, partagée avec les potions de soins).`
-    : `${cap(healText('potion', t))}. Bue d’elle-même sous ${CONFIG.potion.below} % de vie, quand le combat tourne mal, ou à la main d’un clic droit (une toutes les ${coolText(t.cooldownMs ?? 0)}).`;
+    ? tr`${cap(healText('mana', t))}. Bue d’elle-même sous ${CONFIG.potion.below} % de mana quand elle manquerait avant la fin du combat, ou à la main d’un clic droit (une toutes les ${coolText(t.cooldownMs ?? 0)}, partagée avec les potions de soins).`
+    : tr`${cap(healText('potion', t))}. Bue d’elle-même sous ${CONFIG.potion.below} % de vie, quand le combat tourne mal, ou à la main d’un clic droit (une toutes les ${coolText(t.cooldownMs ?? 0)}).`;
 
 /** A meal's length with a tier, for the hero, from the meal's threshold to full (road.ts mealSeconds): « ta pause ≈ 4 s ». A potion has none. */
 export const pauseText = (g: Game, kind: SupplyKind, t: SupplyTier): string =>
-  kind === 'potion' || kind === 'mana' ? '' : `ta pause ≈ ${Math.max(1, Math.round(mealSeconds(g, kind, t)))} s`;
+  kind === 'potion' || kind === 'mana' ? '' : tr`ta pause ≈ ${Math.max(1, Math.round(mealSeconds(g, kind, t)))} s`;
 
 /**
  * A supply's picture: its tier's own world-item icon, the bread's, the water's, the potion's (client.json has one per item
@@ -135,7 +136,7 @@ export function distanceText(g: Game): string {
   const z = g.zone;
   const k = Math.min(z.outing, z.track.length);
   if (!k || z.phase === 'inn') return '';
-  return `étape ${k}`;
+  return tr`étape ${k}`;
 }
 
 /** The last « équipement < » value the hero had on (25 % by default), put back when its box is checked again (the Aventure window). */
@@ -145,14 +146,14 @@ export const wornMemory: { v: number } = { v: CONFIG.zone.route.wornBelow };
 
 /** A − or + button (the game's), greyed at the end of its range. */
 const pm = (sign: '-' | '+', attrs: string, off: boolean): string =>
-  `<button class="stp" ${attrs} aria-label="${sign === '-' ? 'Moins' : 'Plus'}"${off ? ' disabled' : ''}>${artImg(art(sign === '-' ? 'minusButton' : 'plusButton'), 'qpmi')}</button>`;
+  `<button class="stp" ${attrs} aria-label="${sign === '-' ? tr('Moins') : tr('Plus')}"${off ? ' disabled' : ''}>${artImg(art(sign === '-' ? 'minusButton' : 'plusButton'), 'qpmi')}</button>`;
 
 /** [−] value [+], for a data-act and a step. */
 export const stepper = (act: string, value: number, min: number, max: number, by: number, extra = ''): string =>
   `<span class="stpr">${pm('-', `data-act="${act}" data-d="${-by}"${extra}`, value <= min)}<b>${value}</b>${pm('+', `data-act="${act}" data-d="${by}"${extra}`, value >= max)}</span>`;
 
 /** A road cell's name, as its slot and tooltip say it: the stone, or the tier of food or drink carried. */
-const cellName = (g: Game, c: RoadCell): string => (c === 'hearth' ? 'Pierre de foyer' : carriedTier(g, c).name);
+const cellName = (g: Game, c: RoadCell): string => (c === 'hearth' ? tr('Pierre de foyer') : carriedTier(g, c).name);
 
 /**
  * A backpack slot holding the stone (lit while it is pending, greyed when it can't be used) or a supply and its count,
@@ -175,7 +176,7 @@ export function roadSlot(app: App, c: RoadCell, r: Rect, glows: string, k = FRAM
 
 /** « Ouvrir la boutique chaque nuit »: off (the default), the innkeeper's window opens only when the restock fell short. */
 export const innShopBox = (g: Game): string =>
-  `<div class="dr" data-act="innShop" title="Sinon, sa fenêtre ne s’ouvre que s’il manque des provisions après le réassort (pas assez d’argent, ou plus rien à emporter)">${cbx(g.settings.innShop)}<span>Ouvrir la boutique chaque nuit</span></div>`;
+  `<div class="dr" data-act="innShop" title="${tr`Sinon, sa fenêtre ne s’ouvre que s’il manque des provisions après le réassort (pas assez d’argent, ou plus rien à emporter)`}">${cbx(g.settings.innShop)}<span>${tr`Ouvrir la boutique chaque nuit`}</span></div>`;
 
 /* ---------- tooltips, and the box of a picked cell ---------- */
 
@@ -190,46 +191,46 @@ function hearthTip(g: Game): string {
   const no = hearthBlocked(g);
   const far = distanceText(g);
   return (
-    `${tipName('Pierre de foyer')}<div>Unique</div>` +
-    `<div style="color:#2fe04a">Utiliser : te ramène à ${esc(inn)} après le combat en cours. La sortie s’arrête là, et l’éloignement retombe à zéro.</div>` +
-    (far ? `<div>Éloignement : ${esc(far)}</div>` : '') +
-    (z.hearth ? `<div style="color:${TONE.gold}">En route dès la fin du combat.</div>` : no ? `<div style="color:${TONE.red}">${esc(no)}</div>` : '')
+    `${tipName(tr('Pierre de foyer'))}<div>${tr`Unique`}</div>` +
+    `<div style="color:#2fe04a">${tr`Utiliser : te ramène à ${esc(inn)} après le combat en cours. La sortie s’arrête là, et l’éloignement retombe à zéro.`}</div>` +
+    (far ? `<div>${tr`Éloignement : ${esc(far)}`}</div>` : '') +
+    (z.hearth ? `<div style="color:${TONE.gold}">${tr`En route dès la fin du combat.`}</div>` : no ? `<div style="color:${TONE.red}">${esc(no)}</div>` : '')
   );
 }
 
 /** The night's pick, in words: its name, and « (la meilleure de ton niveau) » for « Toujours la meilleure ». */
-export const pickText = (g: Game, k: SupplyKind): string => `${tierLink(g, pickedTier(g, k))}${g.player.supplyPick[k] ? '' : ' (la meilleure de ton niveau)'}`;
+export const pickText = (g: Game, k: SupplyKind): string => `${tierLink(g, pickedTier(g, k))}${g.player.supplyPick[k] ? '' : tr(' (la meilleure de ton niveau)')}`;
 
 /** The food or drink carried: what one restores and how fast, the count, the night's restock and its pick, the price. */
 function supplyTip(g: Game, k: SupplyKind): string {
   const p = g.player;
   const R = Z.rest;
   const t = carriedTier(g, k);
-  const what = k === 'food' ? 'ta vie' : 'ta mana';
+  const what = k === 'food' ? tr('ta vie') : tr('ta mana');
   return (
     tipName(t.name) +
     (isPotionKind(k)
-      ? `<div style="color:#2fe04a">Utiliser : ${esc(potionText(t, k))}</div>`
-      : `<div style="color:#2fe04a">Utiliser : ${healText(k, t)} pendant une pause, quand ${what} est sous ${R.eatBelow} % (${pauseText(g, k, t)} ; ${R.natural} % par seconde sans rien).</div>`) +
+      ? `<div style="color:#2fe04a">${tr`Utiliser : ${esc(potionText(t, k))}`}</div>`
+      : `<div style="color:#2fe04a">${tr`Utiliser : ${healText(k, t)} pendant une pause, quand ${what} est sous ${R.eatBelow} % (${pauseText(g, k, t)} ; ${R.natural} % par seconde sans rien).`}</div>`) +
     // The potions come from the Town's merchant, the meals from the innkeeper.
     (isPotionKind(k)
-      ? `<div>${p.supplies[k]} dans ton sac · le marchand t’en garde ${p.restock[k]} chaque nuit</div>`
-      : `<div>${p.supplies[k]} dans ton sac · l’aubergiste t’en garde ${p.restock[k]} chaque nuit : ${pickText(g, k)}</div>`) +
-    `<div style="color:${TONE.gold}">Prix : ${coins(supplyCost(g, k, t))}</div>`
+      ? `<div>${tr`${p.supplies[k]} dans ton sac · le marchand t’en garde ${p.restock[k]} chaque nuit`}</div>`
+      : `<div>${tr`${p.supplies[k]} dans ton sac · l’aubergiste t’en garde ${p.restock[k]} chaque nuit : ${pickText(g, k)}`}</div>`) +
+    `<div style="color:${TONE.gold}">${tr`Prix : ${coins(supplyCost(g, k, t))}`}</div>`
   );
 }
 
 /** « Toujours la meilleure »: the night's restock takes the best tier of the hero's level, and the next one at a new tier. */
 const pickBestBox = (g: Game, k: SupplyKind, label: string): string =>
-  `<div class="dr tbest" data-act="pickBest" data-kind="${k}" title="${esc('Chaque nuit, l’aubergiste te vend la meilleure de ton niveau, et la suivante dès que tu y arrives. Décoché : celle que tu as choisie.')}">${cbx(!g.player.supplyPick[k])}<span>${label}</span></div>`;
+  `<div class="dr tbest" data-act="pickBest" data-kind="${k}" title="${esc(tr('Chaque nuit, l’aubergiste te vend la meilleure de ton niveau, et la suivante dès que tu y arrives. Décoché : celle que tu as choisie.'))}">${cbx(!g.player.supplyPick[k])}<span>${label}</span></div>`;
 
 /** The stone's, the supplies' and the potion's click hint: a right click uses it (a left click picks it, its box says the rest). */
 const CLICK_HINT: Partial<Record<RoadCell, string>> = {
-  hearth: 'Clic droit : l’utiliser.',
-  food: 'Clic droit : t’asseoir et manger maintenant, en chemin.',
-  drink: 'Clic droit : t’asseoir et boire maintenant, en chemin.',
-  potion: 'Clic droit : la boire.',
-  mana: 'Clic droit : la boire.',
+  hearth: tr('Clic droit : l’utiliser.'),
+  food: tr('Clic droit : t’asseoir et manger maintenant, en chemin.'),
+  drink: tr('Clic droit : t’asseoir et boire maintenant, en chemin.'),
+  potion: tr('Clic droit : la boire.'),
+  mana: tr('Clic droit : la boire.'),
 };
 
 /** Hover tooltips on the road's cells under `root`: what the cell does, and the stone's right click (in the bag). */
@@ -244,7 +245,7 @@ export function bindRoadTips(app: App, root: Element): void {
 }
 
 /** Where the outing's rules are set, from the bag's boxes: « Aventure » opens the window (ui/adventure.ts). */
-const ADV_LINK = '<div class="snote radv">Les règles de la sortie : fenêtre <button class="alink" data-act="openAdv">Aventure</button> (A)</div>';
+const ADV_LINK = '<div class="snote radv">' + tr('Les règles de la sortie : fenêtre') + ' <button class="alink" data-act="openAdv">' + tr('Aventure') + '</button> (A)</div>';
 
 /**
  * The bag's box for a picked cell, in place of an item's, short (the tooltip has the rest): the stone's use and
@@ -257,37 +258,37 @@ export function roadDetail(app: App, c: RoadCell): string {
   if (c !== 'hearth') {
     const t = carriedTier(g, c);
     return (
-      `<div class="rdet">${tipName(t.name, linkAttr(tierItem(g.content, t)))}<div>${p.supplies[c]} dans ton sac · ${coins(supplyCost(g, c, t))} pièce</div>` +
+      `<div class="rdet">${tipName(t.name, linkAttr(tierItem(g.content, t)))}<div>${tr`${p.supplies[c]} dans ton sac · ${coins(supplyCost(g, c, t))} pièce`}</div>` +
       `<div class="snote theal">${esc(isPotionKind(c) ? potionText(t, c) : `${cap(healText(c, t))} · ${pauseText(g, c, t)}`)}</div>` +
-      (isPotionKind(c) ? `<div>Réassort : ${p.restock[c]} chaque nuit chez le marchand</div>` : `<div>Réassort : ${pickText(g, c)} · ${p.restock[c]} chaque nuit</div>`) +
+      (isPotionKind(c) ? `<div>${tr`Réassort : ${p.restock[c]} chaque nuit chez le marchand`}</div>` : `<div>${tr`Réassort : ${pickText(g, c)} · ${p.restock[c]} chaque nuit`}</div>`) +
       `${ADV_LINK}</div>`
     );
   }
   const no = g.zone.hearth ? null : hearthBlocked(g);
   const far = distanceText(g);
-  const state = g.zone.hearth ? `<div style="color:${TONE.gold}">En route dès la fin du combat.</div>` : no ? `<div style="color:${TONE.red}">${esc(no)}</div>` : far ? `<div>Éloignement : ${esc(far)}</div>` : '';
+  const state = g.zone.hearth ? `<div style="color:${TONE.gold}">${tr`En route dès la fin du combat.`}</div>` : no ? `<div style="color:${TONE.red}">${esc(no)}</div>` : far ? `<div>${tr`Éloignement : ${esc(far)}`}</div>` : '';
   return (
-    `<div class="rdet">${tipName('Pierre de foyer')}<div style="color:#2fe04a">Te ramène à ${esc(homeNameOf(g))} après le combat en cours.</div>${state}` +
-    `<div class="row"><button class="btn" data-act="hearth"${no ? ` disabled title="${esc(no)}"` : ''}>${g.zone.hearth ? 'Ranger' : 'Utiliser'}</button></div>${ADV_LINK}</div>`
+    `<div class="rdet">${tipName(tr('Pierre de foyer'))}<div style="color:#2fe04a">${tr`Te ramène à ${esc(homeNameOf(g))} après le combat en cours.`}</div>${state}` +
+    `<div class="row"><button class="btn" data-act="hearth"${no ? ` disabled title="${esc(no)}"` : ''}>${g.zone.hearth ? tr('Ranger') : tr('Utiliser')}</button></div>${ADV_LINK}</div>`
   );
 }
 
 /** « Réparer automatiquement chaque nuit », in the Forge's tab and the Aventure window. */
 export const autoRepairBox = (g: Game): string =>
-  `<div class="dr" data-act="autoRepair" title="${esc('Chaque nuit en ville, le forgeron répare ton équipement avec ce qui reste après les provisions, les objets les moins chers d’abord. Un objet presque cassé te fait aussi rentrer par la pierre de foyer, dès que tu as de quoi payer.')}">${cbx(g.player.autoRepair)}<span>Réparer automatiquement chaque nuit</span></div>`;
+  `<div class="dr" data-act="autoRepair" title="${esc(tr('Chaque nuit en ville, le forgeron répare ton équipement avec ce qui reste après les provisions, les objets les moins chers d’abord. Un objet presque cassé te fait aussi rentrer par la pierre de foyer, dès que tu as de quoi payer.'))}">${cbx(g.player.autoRepair)}<span>${tr`Réparer automatiquement chaque nuit`}</span></div>`;
 
 /** « Acheter chaque nuit un plus grand sac », in the goods vendor's tab and the Aventure window (bags.ts autoBag). */
 export const autoBagBox = (g: Game): string =>
-  `<div class="dr" data-act="autoBag" title="${esc('Chaque nuit en ville, le marchand te vend le plus grand sac que ta bourse paie et qui ajoute des emplacements, après les provisions et les réparations.')}">${cbx(g.player.autoBag)}<span>Acheter chaque nuit un plus grand sac</span></div>`;
+  `<div class="dr" data-act="autoBag" title="${esc(tr('Chaque nuit en ville, le marchand te vend le plus grand sac que ta bourse paie et qui ajoute des emplacements, après les provisions et les réparations.'))}">${cbx(g.player.autoBag)}<span>${tr`Acheter chaque nuit un plus grand sac`}</span></div>`;
 
 /**
  * « Apprendre les sorts automatiquement », in the trainer's tab (with its explanation as a line under it) and in the Aventure
  * window (its columns have no room for the line: the explanation is the box's tooltip, as the repairs' is).
  */
 export const autoTrainBox = (g: Game, note = true): string => {
-  const why = `Chaque nuit en ville, le ${trainerName(g.player.cls)} t’enseigne les rangs de ton niveau, tant que l’or suffit.`;
+  const why = tr`Chaque nuit en ville, le ${trainerName(g.player.cls)} t’enseigne les rangs de ton niveau, tant que l’or suffit.`;
   return (
-    `<div class="dr" data-act="autoTrain" title="${esc(why)}">${cbx(g.settings.autoTrain)}<span>Apprendre les sorts automatiquement</span></div>` +
+    `<div class="dr" data-act="autoTrain" title="${esc(why)}">${cbx(g.settings.autoTrain)}<span>${tr`Apprendre les sorts automatiquement`}</span></div>` +
     (note ? `<div class="snote" style="margin:0 0 4px 22px">${esc(why)}</div>` : '')
   );
 };
@@ -296,16 +297,16 @@ export const autoTrainBox = (g: Game, note = true): string => {
 
 /** The Town's tabs and their names. */
 const TOWN_TABS: ReadonlyArray<readonly [TownTab, string]> = [
-  ['inn', 'Aubergiste'],
-  ['forge', 'Forgeron'],
-  ['merchant', 'Fournitures'],
-  ['guild', 'Registre'],
-  ['emissary', 'Émissaire'],
-  ['quartermaster', 'Intendant'],
-  ['stables', 'Écuries'],
-  ['trainer', 'Entraîneur'],
-  ['professions', 'Métiers'],
-  ['dummy', 'Mannequin'],
+  ['inn', tr('Aubergiste')],
+  ['forge', tr('Forgeron')],
+  ['merchant', tr('Fournitures')],
+  ['guild', tr('Registre')],
+  ['emissary', tr('Émissaire')],
+  ['quartermaster', tr('Intendant')],
+  ['stables', tr('Écuries')],
+  ['trainer', tr('Entraîneur')],
+  ['professions', tr('Métiers')],
+  ['dummy', tr('Mannequin')],
 ];
 
 /** The tabs the night's town opens, in the window's fixed order (every tab in a content with no towns). */
@@ -371,55 +372,55 @@ export function doorStatus(g: Game, tab: TownTab): DoorStatus {
     case 'inn': {
       const stock = mealKinds(g).map((k) => `${KIND_NAME[k]} ${p.supplies[k]}/${p.restock[k]}`).join(' · ');
       const fresh = s?.supplies?.filter((k) => !isPotionKind(k)) ?? [];
-      if (s?.short) return { lines: [stock, 'Provisions manquantes'], tone: 'red' };
-      if (fresh.length) return { lines: [stock, `Nouveau : ${fresh.map((k) => bestTier(g.content, k, p.level).name).join(', ')}`], tone: 'gold' };
+      if (s?.short) return { lines: [stock, tr('Provisions manquantes')], tone: 'red' };
+      if (fresh.length) return { lines: [stock, tr`Nouveau : ${fresh.map((k) => bestTier(g.content, k, p.level).name).join(', ')}`], tone: 'gold' };
       // What the loot fetched, short (the receipt says it whole).
-      return { lines: s?.sold?.n ? [stock, `Butin +${money(s.sold.copper)}`] : [stock], tone: '' };
+      return { lines: s?.sold?.n ? [stock, tr`Butin +${money(s.sold.copper)}`] : [stock], tone: '' };
     }
     case 'forge': {
       const worn = damagedItems(g);
-      if (!worn.length) return { lines: [s?.repaired ? `Réparé : ${money(s.repaired)}` : 'Rien à réparer'], tone: '' };
+      if (!worn.length) return { lines: [s?.repaired ? tr`Réparé : ${money(s.repaired)}` : tr('Rien à réparer')], tone: '' };
       const bill = money(repairBill(g));
-      if (s?.repairShort) return { lines: ['Réparations impayées', bill], tone: 'red' };
-      if (worn.some(([, it]) => durOf(it) <= 0)) return { lines: ['Objet cassé !', bill], tone: 'red' };
+      if (s?.repairShort) return { lines: [tr('Réparations impayées'), bill], tone: 'red' };
+      if (worn.some(([, it]) => durOf(it) <= 0)) return { lines: [tr('Objet cassé !'), bill], tone: 'red' };
       const n = worn.length;
       const low = worn.some(([, it]) => durOf(it) < CONFIG.repair.warnBelow);
-      return { lines: [`${n} objet${n > 1 ? 's' : ''} usé${n > 1 ? 's' : ''}`, bill], tone: low ? 'red' : '' };
+      return { lines: [tr`${n} objet${pl(n)} usé${pl(n)}`, bill], tone: low ? 'red' : '' };
     }
     case 'guild': {
       if (!p.guild.founded) {
         const n = CONFIG.guild.charter.signatures;
-        return { lines: [`Charte : ${Math.min(g.members.length, n)}/${n} signatures`], tone: charterBlock(g) ? '' : 'gold' };
+        return { lines: [tr`Charte : ${Math.min(g.members.length, n)}/${n} signatures`], tone: charterBlock(g) ? '' : 'gold' };
       }
-      return { lines: [`${g.members.length}/${rosterSize(g)} membres`, `${p.guild.places}/${MAX_PLACES} places`], tone: tierBlock(g) && placeBlock(g) ? '' : 'gold' };
+      return { lines: [tr`${g.members.length}/${rosterSize(g)} membres`, tr`${p.guild.places}/${MAX_PLACES} places`], tone: tierBlock(g) && placeBlock(g) ? '' : 'gold' };
     }
     case 'emissary': {
       const here = factionsHere(g);
       const bgf = bgFactionHere(g);
       if (!here.length && bgf) return { lines: [bareName(bgf.name), reputationRank(factionPoints(g, bgf.id)).name], tone: bgGoods(g, bgf).some((x) => !bgGoodBlock(g, x.good.item)) ? 'gold' : '' };
-      if (!here.length) return { lines: ['Pas d’émissaire ici'], tone: 'dim' };
+      if (!here.length) return { lines: [tr('Pas d’émissaire ici')], tone: 'dim' };
       const buy = here.some((f) => !goodBlock(g, 'tabard', f.id) || takingHere(g).some((x) => x.id === f.id && turnInsOf(g, f.id).some((t) => turnInOffered(g, t) && turnInHeld(g, t) > 0 && !turnInBlock(g, t.id))) || (sellingHere(g).some((x) => x.id === f.id) && emissaryRecipes(g, f.id).some((x) => !emissaryRecipeBlock(g, x.good.item))));
       const f = here[0]!;
-      return { lines: [here.length > 1 ? here.map((x) => bareName(x.name)).join(' · ') : bareName(f.name), here.length > 1 ? `${here.length} factions` : reputationRank(factionPoints(g, f.id)).name], tone: buy ? 'gold' : '' };
+      return { lines: [here.length > 1 ? here.map((x) => bareName(x.name)).join(' · ') : bareName(f.name), here.length > 1 ? tr`${here.length} factions` : reputationRank(factionPoints(g, f.id)).name], tone: buy ? 'gold' : '' };
     }
     case 'quartermaster': {
       const rank = heroRank(p);
       const marks = marksHeld(g);
-      return { lines: [rank ? `${rankTitle(heroSide(g), rank)} (${rank})` : 'Aucun grade', `${marks} marque${marks > 1 ? 's' : ''}`], tone: quartermasterNews(g) ? 'gold' : '' };
+      return { lines: [rank ? `${rankTitle(heroSide(g), rank)} (${rank})` : tr('Aucun grade'), tr`${marks} marque${pl(marks)}`], tone: quartermasterNews(g) ? 'gold' : '' };
     }
     case 'trainer': {
       const lessons = learnable(g);
       const total = lessons.reduce((n, l) => n + l.price, 0);
       const affordable = lessons.some((l) => l.price <= p.gold);
-      const spec = `${specLabel(g)} · Oublier : ${money(respecPrice(g))}`;
-      if (lessons.length) return { lines: [`${lessons.length} sort${lessons.length > 1 ? 's' : ''} à apprendre · ${money(total)}`, spec], tone: affordable ? 'gold' : '' };
-      return { lines: [specLabel(g), `Oublier : ${money(respecPrice(g))}`], tone: '' };
+      const spec = tr`${specLabel(g)} · Oublier : ${money(respecPrice(g))}`;
+      if (lessons.length) return { lines: [tr`${lessons.length} sort${pl(lessons.length)} à apprendre · ${money(total)}`, spec], tone: affordable ? 'gold' : '' };
+      return { lines: [specLabel(g), tr`Oublier : ${money(respecPrice(g))}`], tone: '' };
     }
     case 'professions': {
       const known = PROFESSIONS.filter((id) => p.professions[id]);
       const mine = craftsOf(g).filter((c) => c !== 'smelting');
       const buy = PROFESSIONS.some((id) => !learnBlock(g, id)) || learnableCrafts(g).some((id) => !craftLearnBlock(g, id));
-      if (!known.length && !mine.length) return { lines: ['Aucun métier'], tone: buy ? 'gold' : 'dim' };
+      if (!known.length && !mine.length) return { lines: [tr('Aucun métier')], tone: buy ? 'gold' : 'dim' };
       const names = [...known.map((id) => `${profName(g.content, id)} ${p.professions[id]!.skill}`), ...mine.map((c) => `${CRAFT_NAME[c]} ${craftState(g, c)!.skill}`)];
       return { lines: [names.join(' · ')], tone: buy ? 'gold' : '' };
     }
@@ -428,15 +429,15 @@ export function doorStatus(g: Game, tab: TownTab): DoorStatus {
       const worn = wornBags(g).length;
       const cells = CONFIG.player.bagSize + bagCells(g);
       const news = bagsNews(g);
-      const lines = [worn ? `${worn} sac${worn > 1 ? 's' : ''} · ${cells} emplacements` : 'Aucun sac'];
-      if (news) lines.push(`Nouveau : ${g.content.items[news.slice(4)].name}`);
+      const lines = [worn ? tr`${worn} sac${pl(worn)} · ${cells} emplacements` : tr('Aucun sac')];
+      if (news) lines.push(tr`Nouveau : ${g.content.items[news.slice(4)].name}`);
       return { lines, tone: news ? 'gold' : '' };
     }
     case 'stables': {
       const buy = !mountBlock(g, 1) || !mountBlock(g, 2);
       if (p.mount) return { lines: [mountName(g, p.mount === 2 ? 2 : 1)], tone: buy ? 'gold' : '' };
-      const then = p.level < MT.level[0] ? `dès le niveau ${MT.level[0]}` : buy ? 'monture en vente' : `monture à ${money(mountPrice(g, 1))}`;
-      return { lines: ['À pied', then], tone: buy ? 'gold' : '' };
+      const then = p.level < MT.level[0] ? tr`dès le niveau ${MT.level[0]}` : buy ? tr('monture en vente') : tr`monture à ${money(mountPrice(g, 1))}`;
+      return { lines: [tr('À pied'), then], tone: buy ? 'gold' : '' };
     }
   }
 }
@@ -447,45 +448,45 @@ export function doorStatus(g: Game, tab: TownTab): DoorStatus {
  */
 export function receipt(g: Game): string {
   // A quartermaster's page in a run (#516): no night, no receipt.
-  if (g.mode === 'dungeon') return 'Sa page reste ouverte jusqu’à la fin de la sortie.';
+  if (g.mode === 'dungeon') return tr('Sa page reste ouverte jusqu’à la fin de la sortie.');
   // Nor at an outpost (Gorn One Eye's): no inn, no smith.
-  if (nightTown(g)?.kind === 'quartermaster') return 'Un simple poste : ni auberge, ni forge.';
+  if (nightTown(g)?.kind === 'quartermaster') return tr('Un simple poste : ni auberge, ni forge.');
   const s = g.zone.shop;
   // Each part ends on its amount, kept on one line with it (and the sentence's last period): `end` is '.' on the last.
   const nb = (html: string) => `<span class="tnb">${html}</span>`;
   const parts: Array<(end: string) => string> = [];
   const sold = s?.sold;
-  if (sold?.n) parts.push((end) => nb(`butin repris ${sold.n} objet${sold.n > 1 ? 's' : ''} (${coins(sold.copper)})${end}`));
+  if (sold?.n) parts.push((end) => nb(tr`butin repris ${sold.n} objet${pl(sold.n)} (${coins(sold.copper)})${end}`));
   const bought = SUPPLY_KINDS.flatMap((k) => {
     const b = s?.bought?.[k];
     if (!b) return [];
     // The receipt keeps the name alone: its tier, for the link.
     const t = tiersOf(g.content, k).find((x) => x.name === b.name);
     const name = t ? tierLink(g, t) : esc(b.name);
-    return [b.conjured ? `${name} (invoquée)` : `${b.n} × ${name}`];
+    return [b.conjured ? tr`${name} (invoquée)` : `${b.n} × ${name}`];
   });
-  if (bought.length) parts.push((end) => `réassort ${bought.join(', ')} ${nb(`(${coins(s?.spent ?? 0)})${end}`)}`);
+  if (bought.length) parts.push((end) => tr`réassort ${bought.join(', ')} ${nb(`(${coins(s?.spent ?? 0)})${end}`)}`);
   const repaired = s?.repaired ?? 0;
-  if (repaired) parts.push((end) => nb(`forge ${coins(repaired)}${end}`));
-  if (s?.trained) parts.push((end) => nb(`sorts ${coins(s.trainSpent ?? 0)}${end}`));
-  if (g.player.craftQueue.length) parts.push((end) => nb(`fabrication : ${queueTotals(g).copies} à faire${end}`));
-  const short = [s?.short ? 'Il te manque des provisions.' : '', s?.repairShort ? 'Réparations impayées.' : '', s?.trainShort ? 'Sorts non appris.' : ''].filter(Boolean).map((t) => `<span class="tred">${t}</span>`);
-  if (!parts.length && !short.length) return 'Cette nuit : rien à régler.';
+  if (repaired) parts.push((end) => nb(tr`forge ${coins(repaired)}${end}`));
+  if (s?.trained) parts.push((end) => nb(tr`sorts ${coins(s.trainSpent ?? 0)}${end}`));
+  if (g.player.craftQueue.length) parts.push((end) => nb(tr`fabrication : ${queueTotals(g).copies} à faire${end}`));
+  const short = [s?.short ? tr('Il te manque des provisions.') : '', s?.repairShort ? tr('Réparations impayées.') : '', s?.trainShort ? tr('Sorts non appris.') : ''].filter(Boolean).map((t) => `<span class="tred">${t}</span>`);
+  if (!parts.length && !short.length) return tr('Cette nuit : rien à régler.');
   const spent = parts.map((p, i) => p(i === parts.length - 1 ? '.' : '')).join(' · ');
-  return `Cette nuit : ${[spent, ...short].filter(Boolean).join(' ')}`;
+  return tr`Cette nuit : ${[spent, ...short].filter(Boolean).join(' ')}`;
 }
 
 /** The countdown's words, in game seconds: « Tu repars dans 6 s ». */
 const countText = (g: Game, t: number): string => {
-  if (g.mode === 'dungeon') return 'Jusqu’à la fin de la sortie';
-  if (g.craftCast) return 'Fabrication en cours…';
+  if (g.mode === 'dungeon') return tr('Jusqu’à la fin de la sortie');
+  if (g.craftCast) return tr('Fabrication en cours…');
   // The sim holds the countdown while the training dummy's fight runs.
-  if (dummyRunning(g)) return 'Entraînement en cours';
+  if (dummyRunning(g)) return tr('Entraînement en cours');
   const n = Math.ceil((Z.inn.shopMs - t) / 1000);
-  return n > 0 ? `Tu repars dans ${n} s` : 'Tu repars…';
+  return n > 0 ? tr`Tu repars dans ${n} s` : tr('Tu repars…');
 };
 
-const COUNT_TIP = 'Chaque action relance le compte à rebours ; quand il tombe à zéro, la nuit continue.';
+const COUNT_TIP = tr('Chaque action relance le compte à rebours ; quand il tombe à zéro, la nuit continue.');
 
 /* ---------- the innkeeper's goods: every tier, the one carried, the night's pick ---------- */
 
@@ -539,17 +540,17 @@ export function innGoods(g: Game, kind: SupplyKind): GoodView[] {
 /** A tier's tooltip: the level it wants, what it restores and the hero's pause, the bag, the night's restock, a buy-back, the price. */
 export function goodTip(g: Game, v: GoodView): string {
   const p = g.player;
-  const what = v.kind === 'food' ? 'ta vie' : 'ta mana';
+  const what = v.kind === 'food' ? tr('ta vie') : tr('ta mana');
   return (
     tipName(v.tier.name) +
-    `<div${v.reached ? '' : ` style="color:${TONE.red}"`}>Niveau ${v.tier.level} requis</div>` +
+    `<div${v.reached ? '' : ` style="color:${TONE.red}"`}>${tr`Niveau ${v.tier.level} requis`}</div>` +
     (isPotionKind(v.kind)
-      ? `<div style="color:#2fe04a">Utiliser : ${esc(potionText(v.tier, v.kind))}</div>`
-      : `<div style="color:#2fe04a">Utiliser : ${esc(healText(v.kind, v.tier))} pendant une pause, quand ${what} est sous ${Z.rest.eatBelow} % (${esc(v.pause)}).</div>`) +
-    (v.isCarried ? `<div>Dans ton sac : ${v.carried}</div>` : '') +
-    (v.picked ? `<div>Réassort : ${p.restock[v.kind]} chaque nuit${p.supplyPick[v.kind] ? '' : ' (la meilleure de ton niveau)'}</div>` : '') +
-    (v.buyBack && v.reached ? `<div style="color:${TONE.orange}">En l’achetant, l’aubergiste te reprend d’abord tes ${esc(v.buyBack)}.</div>` : '') +
-    `<div style="color:${TONE.gold}">Prix : ${coins(v.price)}</div>`
+      ? `<div style="color:#2fe04a">${tr`Utiliser : ${esc(potionText(v.tier, v.kind))}`}</div>`
+      : `<div style="color:#2fe04a">${tr`Utiliser : ${esc(healText(v.kind, v.tier))} pendant une pause, quand ${what} est sous ${Z.rest.eatBelow} % (${esc(v.pause)}).`}</div>`) +
+    (v.isCarried ? `<div>${tr`Dans ton sac : ${v.carried}`}</div>` : '') +
+    (v.picked ? `<div>${tr`Réassort : ${p.restock[v.kind]} chaque nuit${p.supplyPick[v.kind] ? '' : tr(' (la meilleure de ton niveau)')}`}</div>` : '') +
+    (v.buyBack && v.reached ? `<div style="color:${TONE.orange}">${tr`En l’achetant, l’aubergiste te reprend d’abord tes ${esc(v.buyBack)}.`}</div>` : '') +
+    `<div style="color:${TONE.gold}">${tr`Prix : ${coins(v.price)}`}</div>`
   );
 }
 
@@ -574,20 +575,20 @@ export function innGreeting(g: Game): string {
   const inn = townNameOf(g);
   // A new tier at the hero's level (the news that opened the window).
   const news = s?.supplies?.filter((k) => !isPotionKind(k)) ?? [];
-  const fresh = news.length ? ` J’ai du nouveau pour toi : ${news.map((k) => esc(bestTier(g.content, k, g.player.level).name)).join(', ')}.` : '';
+  const fresh = news.length ? tr` J’ai du nouveau pour toi : ${news.map((k) => esc(bestTier(g.content, k, g.player.level).name)).join(', ')}.` : '';
   // Opened by itself: the restock fell short.
-  const short = s?.short ? ' Il te manque des provisions pour la route.' : '';
-  return `« Bienvenue à ${esc(inn)} !${fresh}${short} Du pain et de quoi boire pour la route ? »`;
+  const short = s?.short ? tr(' Il te manque des provisions pour la route.') : '';
+  return tr`« Bienvenue à ${esc(inn)} !${fresh}${short} Du pain et de quoi boire pour la route ? »`;
 }
 
 /** The restock's tooltip: what the innkeeper sells back each night, at what price. */
 export const keepTip = (g: Game, k: SupplyKind): string =>
-  `${isPotionKind(k) ? 'Le marchand te revend' : 'L’aubergiste te revend'} chaque nuit ce qui manque, à ${money(supplyCost(g, k))} pièce`;
+  tr`${isPotionKind(k) ? tr('Le marchand te revend') : tr('L’aubergiste te revend')} chaque nuit ce qui manque, à ${money(supplyCost(g, k))} pièce`;
 
 /** The night's pick of a tier, in words: why it can't be picked, or what picking it does. */
 function pickWhyText(v: GoodView): string {
-  if (!v.reached) return `Il faut être niveau ${v.tier.level}.`;
-  return v.picked ? 'L’aubergiste te garde celle-ci chaque nuit' : 'La garder chaque nuit à l’auberge';
+  if (!v.reached) return tr`Il faut être niveau ${v.tier.level}.`;
+  return v.picked ? tr('L’aubergiste te garde celle-ci chaque nuit') : tr('La garder chaque nuit à l’auberge');
 }
 
 /** A worn item at the Forge: its icon (its tooltip), its name, its durability and what its repair costs the hero. */
@@ -609,24 +610,24 @@ function forgeBody(app: App): string {
   const s = g.zone.shop;
   const worn = damagedItems(g);
   const bill = repairBill(g);
-  const done = s?.repaired ? ` Cette nuit, j’ai réparé pour ${coins(s.repaired)}.` : '';
-  const say = worn.length ? (s?.repairShort ? ' Il te manque de quoi tout payer.' : ' Voilà ce qui reste à faire.') : ' Ton équipement est en bon état.';
+  const done = s?.repaired ? tr` Cette nuit, j’ai réparé pour ${coins(s.repaired)}.` : '';
+  const say = worn.length ? (s?.repairShort ? tr(' Il te manque de quoi tout payer.') : tr(' Voilà ce qui reste à faire.')) : tr(' Ton équipement est en bon état.');
   const all = repairWhy(g);
   const part = worn.length && p.gold > 0 && p.gold < bill;
   return (
-    `<div class="shopq">« Bienvenue à la forge !${done}${say} »</div>` +
-    (worn.length ? `<div class="flist">${worn.map(([k, it]) => forgeRow(g, k, it)).join('')}</div>` : `<div class="snote">Les bijoux, la cape et ce qui se tient en main gauche ne s’usent pas.</div>`) +
-    `<div class="sep"></div><div class="row ftotal"><span>Total : ${coins(bill)}</span>` +
-    `<button class="btn" data-act="repair"${all ? ` disabled title="${esc(all)}"` : ''}>${im('forge', 14)} Réparer tout</button></div>` +
+    `<div class="shopq">${tr`« Bienvenue à la forge !${done}${say} »`}</div>` +
+    (worn.length ? `<div class="flist">${worn.map(([k, it]) => forgeRow(g, k, it)).join('')}</div>` : `<div class="snote">${tr`Les bijoux, la cape et ce qui se tient en main gauche ne s’usent pas.`}</div>`) +
+    `<div class="sep"></div><div class="row ftotal"><span>${tr`Total : ${coins(bill)}`}</span>` +
+    `<button class="btn" data-act="repair"${all ? ` disabled title="${esc(all)}"` : ''}>${tr`${im('forge', 14)} Réparer tout`}</button></div>` +
     (part ? `<div class="snote">${PART_REPAIR}</div>` : '') +
     autoRepairBox(g)
   );
 }
 
 /** Why « Réparer tout » can't be used now (nothing worn, no money), or ''. */
-const repairWhy = (g: Game): string => (repairBill(g) <= 0 ? 'Rien à réparer' : g.player.gold <= 0 ? 'Pas assez d’argent' : '');
+const repairWhy = (g: Game): string => (repairBill(g) <= 0 ? tr('Rien à réparer') : g.player.gold <= 0 ? tr('Pas assez d’argent') : '');
 
-const PART_REPAIR = 'Pas assez pour tout : le forgeron répare chaque objet en entier dans l’ordre de l’équipement, et laisse ceux que ta bourse ne couvre pas.';
+const PART_REPAIR = tr('Pas assez pour tout : le forgeron répare chaque objet en entier dans l’ordre de l’équipement, et laisse ceux que ta bourse ne couvre pas.');
 
 /* ---------- the guild registrar (Phase E): the charter, the roster's tiers, the places in a group ---------- */
 
@@ -660,7 +661,7 @@ interface TownRowOpts {
 function townRow(o: TownRowOpts): string {
   const off = o.block ? ` disabled title="${esc(o.block)}"` : '';
   const pill = o.pill ? ` <span class="tpill${o.pillOk ? ' ok' : ''}">${esc(o.pill)}</span>` : '';
-  const buy = o.price !== null && o.act ? `<div class="sprice">${o.price === 0 ? 'Gratuit' : coins(o.price)}</div><button class="btn" data-act="${o.act}"${o.attrs ?? ''}${off}>${o.label ?? 'Acheter'}</button>` : '';
+  const buy = o.price !== null && o.act ? `<div class="sprice">${o.price === 0 ? tr('Gratuit') : coins(o.price)}</div><button class="btn" data-act="${o.act}"${o.attrs ?? ''}${off}>${o.label ?? tr('Acheter')}</button>` : '';
   const say = o.block && o.price !== null && (o.sayBlock ?? true) ? `<div class="snote rwhy">${esc(o.block)}</div>` : '';
   return (
     `<div class="rrow"><div class="srow"><span class="ric">${o.icon}</span><div class="sname">${o.title}${pill}</div>${buy}</div>` +
@@ -680,15 +681,15 @@ function registrarBody(app: App): string {
   if (!p.guild.founded) {
     const n = g.members.length;
     const names = g.members.slice(0, S).map((m) => esc(m.name)).join(', ');
-    const signed = n ? `Signatures : ${Math.min(n, S)}/${S} (${names}${n > S ? '…' : ''}).` : `Il faut ${S} signatures : celles de tes recrues.`;
+    const signed = n ? tr`Signatures : ${Math.min(n, S)}/${S} (${names}${n > S ? '…' : ''}).` : tr`Il faut ${S} signatures : celles de tes recrues.`;
     return (
-      `<div class="shopq">« Une guilde ? Il te faut une charte, et ${S} recrues pour la signer. Ensuite, on parle de sa taille et des places en donjon. »</div>` +
+      `<div class="shopq">${tr`« Une guilde ? Il te faut une charte, et ${S} recrues pour la signer. Ensuite, on parle de sa taille et des places en donjon. »`}</div>` +
       townRow({
         icon: im('townRegistrar', 18),
-        title: 'Charte de guilde',
-        pill: `${S} signatures`,
+        title: tr('Charte de guilde'),
+        pill: tr`${S} signatures`,
         pillOk: n >= S,
-        what: `${signed} Tes recrues fondent « ${esc(p.guild.name)} », et ses membres prennent tes places de groupe en donjon.`,
+        what: tr`${signed} Tes recrues fondent « ${esc(p.guild.name)} », et ses membres prennent tes places de groupe en donjon.`,
         price: charterPrice(g),
         act: 'charter',
         block: charterBlock(g),
@@ -698,27 +699,27 @@ function registrarBody(app: App): string {
   const t = nextTier(g);
   const place = placePrice(g);
   return (
-    `<div class="shopq">« Ta guilde grandit ? Plus de membres, plus de places à tes côtés en donjon : tout se paie. »</div>` +
+    `<div class="shopq">${tr`« Ta guilde grandit ? Plus de membres, plus de places à tes côtés en donjon : tout se paie. »`}</div>` +
     townRow({
       icon: im('townRegistrar', 18),
-      title: `Membres : ${g.members.length}/${rosterSize(g)}`,
-      what: t ? `Agrandir la guilde à ${t.size} membres : une recrue de plus ne trouve plus de place une fois la guilde pleine.` : 'Ta guilde a sa plus grande taille : celle d’un raid.',
+      title: tr`Membres : ${g.members.length}/${rosterSize(g)}`,
+      what: t ? tr`Agrandir la guilde à ${t.size} membres : une recrue de plus ne trouve plus de place une fois la guilde pleine.` : tr('Ta guilde a sa plus grande taille : celle d’un raid.'),
       price: t?.price ?? null,
       act: 'buyTier',
       block: tierBlock(g),
-      label: `Agrandir à ${t?.size ?? ''}`,
+      label: tr`Agrandir à ${t?.size ?? ''}`,
     }) +
     townRow({
       icon: im('townRegistrar', 18),
-      title: `Places de groupe : ${p.guild.places}/${MAX_PLACES}`,
+      title: tr`Places de groupe : ${p.guild.places}/${MAX_PLACES}`,
       what:
         place !== null
-          ? 'Les membres en ligne qui viennent avec toi en donjon (le compagnon d’abord), à la place des inconnus : une de plus.'
-          : 'Toutes achetées : un groupe de guilde complet, sans inconnus.',
+          ? tr('Les membres en ligne qui viennent avec toi en donjon (le compagnon d’abord), à la place des inconnus : une de plus.')
+          : tr('Toutes achetées : un groupe de guilde complet, sans inconnus.'),
       price: place,
       act: 'buyPlace',
       block: placeBlock(g),
-      label: `${p.guild.places + 1}e place`,
+      label: tr`${nth(p.guild.places + 1)} place`,
     })
   );
 }
@@ -731,14 +732,14 @@ const MT = CONFIG.mount;
 /** A turn-in's standing gate as a pill (« Dès Amical », « Avant Honoré »), null when it asks nothing worth saying (a point or two). */
 function turnInGate(t: { minRep?: { value: number }; maxRep?: { value: number } }): string | null {
   const ranks = RP.ranks;
-  if (t.minRep && t.minRep.value >= ranks[1].min) return `Dès ${[...ranks].reverse().find((r) => r.min <= t.minRep!.value)!.name}`;
-  if (t.maxRep) return `Avant ${(ranks.find((r) => r.min >= t.maxRep!.value) ?? ranks[ranks.length - 1]).name}`;
+  if (t.minRep && t.minRep.value >= ranks[1].min) return tr`Dès ${[...ranks].reverse().find((r) => r.min <= t.minRep!.value)!.name}`;
+  if (t.maxRep) return tr`Avant ${(ranks.find((r) => r.min >= t.maxRep!.value) ?? ranks[ranks.length - 1]).name}`;
   return null;
 }
 
 /** What a recipe makes, as a row says it: « Fabrique Lava Belt », or « Enchante : +22 Intelligence » for an enchantment. */
 const makes = (g: Game, r: RecipeDef): string =>
-  r.enchant ? `Enchante : ${esc(g.content.crafting.enchants[r.enchant] ? enchantText(g.content.crafting.enchants[r.enchant]).join(', ') : r.name)}` : `Fabrique ${esc(g.content.items[r.product!.item]?.name ?? '')}`;
+  r.enchant ? tr`Enchante : ${esc(g.content.crafting.enchants[r.enchant] ? enchantText(g.content.crafting.enchants[r.enchant]).join(', ') : r.name)}` : tr`Fabrique ${esc(g.content.items[r.product!.item]?.name ?? '')}`;
 
 /**
  * The emissary's « Recettes » (sim/goods.ts): a row for each recipe item the faction sells, at its rank and its price at the hero's rate, the enabled crafts' alone:
@@ -755,11 +756,11 @@ function recipeRows(g: Game, factionId: string): string {
     const block = emissaryRecipeBlock(g, x.good.item);
     const spec = x.recipe.spec ? ` · ${esc(craftSpecName(g.content, x.recipe.craft, x.recipe.spec))}` : '';
     const learners = mineCraft ? [] : learnersOf(g, x.recipe, x.good.item);
-    const forMember = learners.length ? `Pour ${esc(learners[0].name)} (${esc(craftName(x.recipe.craft))} ${x.recipe.skill}) : à lui confier dans Fabrication, onglet Guilde.` : '';
+    const forMember = learners.length ? tr`Pour ${esc(learners[0].name)} (${esc(craftName(x.recipe.craft))} ${x.recipe.skill}) : à lui confier dans Fabrication, onglet Guilde.` : '';
     const row = townRow({
       icon: `<img class="px" data-mtip="${x.good.item}" style="width:32px;height:32px" src="${itemIcon(x.item)}" alt="">`,
-      title: `${esc(x.item.name)} <span class="tpill${ok ? ' ok' : ''}">Dès ${esc(rank.name)}</span> <span class="tpill${mineCraft && craftState(g, x.recipe.craft)!.skill >= x.recipe.skill ? ' ok' : ''}">${esc(craftName(x.recipe.craft))} ${x.recipe.skill}</span>`,
-      what: `${makes(g, x.recipe)}${spec}.${mineCraft ? '' : forMember ? ` ${forMember}` : ` Il te faut ${esc(craftName(x.recipe.craft))}.`}`,
+      title: `${esc(x.item.name)} <span class="tpill${ok ? ' ok' : ''}">${tr`Dès ${esc(rank.name)}`}</span> <span class="tpill${mineCraft && craftState(g, x.recipe.craft)!.skill >= x.recipe.skill ? ' ok' : ''}">${esc(craftName(x.recipe.craft))} ${x.recipe.skill}</span>`,
+      what: `${makes(g, x.recipe)}${spec}.${mineCraft ? '' : forMember ? ` ${forMember}` : tr` Il te faut ${esc(craftName(x.recipe.craft))}.`}`,
       price: x.price,
       act: 'buyRecipe',
       attrs: ` data-item="${x.good.item}"`,
@@ -768,7 +769,7 @@ function recipeRows(g: Game, factionId: string): string {
     });
     return mineCraft || learners.length ? row : row.replace('class="rrow"', 'class="rrow off"');
   });
-  return `<div class="tsec">Recettes</div>${rows.join('')}`;
+  return `<div class="tsec">${tr`Recettes`}</div>${rows.join('')}`;
 }
 
 /**
@@ -782,17 +783,17 @@ function foodRows(g: Game, factionId: string): string {
       const ok = reached(g, factionId, x.rank);
       const def = buffOf(g.content, x.good.item);
       const back = def ? restoration(g, def) : { food: 0, drink: 0 };
-      const gives = [back.food ? `${thousands(back.food)} points de vie` : '', back.drink ? `${thousands(back.drink)} mana` : ''].filter(Boolean).join(' et ');
+      const gives = [back.food ? tr`${thousands(back.food)} points de vie` : '', back.drink ? tr`${thousands(back.drink)} mana` : ''].filter(Boolean).join(tr(' et '));
       const has = itemCount(g.player, x.good.item);
       const effect = def && !isFoodOnly(def) ? `${esc(buffText(g.content, def))}` : '';
       return townRow({
         icon: `<img class="px" data-mtip="${x.good.item}" style="width:32px;height:32px" src="${itemIcon(x.item)}" alt="">`,
-        title: `${esc(x.item.name)} <span class="tpill${ok ? ' ok' : ''}">Dès ${esc(rank.name)}</span> <span class="tpill">${x.lot} par lot</span> <span class="snote">(${has} en sac)</span>`,
-        what: `${[effect ? effect.charAt(0).toUpperCase() + effect.slice(1) : '', gives ? `Rend ${gives} à la pause du camp (« Utiliser » dans le sac)` : ''].filter(Boolean).join(' · ')}.`,
+        title: `${esc(x.item.name)} <span class="tpill${ok ? ' ok' : ''}">${tr`Dès ${esc(rank.name)}`}</span> <span class="tpill">${tr`${x.lot} par lot`}</span> <span class="snote">${tr`(${has} en sac)`}</span>`,
+        what: `${[effect ? effect.charAt(0).toUpperCase() + effect.slice(1) : '', gives ? tr`Rend ${gives} à la pause du camp (« Utiliser » dans le sac)` : ''].filter(Boolean).join(' · ')}.`,
         price: x.price,
         act: 'buyFood',
         attrs: ` data-item="${x.good.item}" data-n="1"`,
-        label: `Acheter (${x.lot})`,
+        label: tr`Acheter (${x.lot})`,
         block: emissaryFoodBlock(g, x.good.item),
         sayBlock: ok,
       });
@@ -811,8 +812,8 @@ function mantleRows(g: Game, factionId: string): string {
       const ok = reached(g, factionId, x.rank);
       return townRow({
         icon: `<img class="px" data-mtip="${x.good.item}" style="width:32px;height:32px" src="${itemIcon(x.item)}" alt="">`,
-        title: `${esc(x.item.name)} <span class="tpill${ok ? ' ok' : ''}">Dès ${esc(rank.name)}</span> <span class="snote">(${itemCount(g.player, x.good.item)} en sac)</span>`,
-        what: `Enchante tes épaulières : ${esc(enchantText(x.enchant).join(', '))}. Pour toutes les classes, sans métier (« Utiliser » dans le sac).`,
+        title: `${esc(x.item.name)} <span class="tpill${ok ? ' ok' : ''}">${tr`Dès ${esc(rank.name)}`}</span> <span class="snote">${tr`(${itemCount(g.player, x.good.item)} en sac)`}</span>`,
+        what: tr`Enchante tes épaulières : ${esc(enchantText(x.enchant).join(', '))}. Pour toutes les classes, sans métier (« Utiliser » dans le sac).`,
         price: x.price,
         act: 'buyMantle',
         attrs: ` data-item="${x.good.item}"`,
@@ -838,27 +839,27 @@ function turnInRows(g: Game, factionId: string): string {
     const off = block ? ` disabled title="${esc(block)}"` : '';
     const first = g.content.items[t.items[0].item];
     const pays = turnInPays(g, t)
-      .map((p) => (turnInPays(g, t).length > 1 ? `+${thousands(p.points)} ${esc(factionById(g, p.faction)?.name ?? '')}` : `+${thousands(p.points)} rép.`))
+      .map((p) => (turnInPays(g, t).length > 1 ? `+${thousands(p.points)} ${esc(factionById(g, p.faction)?.name ?? '')}` : tr`+${thousands(p.points)} rép.`))
       .join(' · ');
     const gate = turnInGate(t);
     const pill = gate ? ` <span class="tpill${offered ? ' ok' : ''}">${esc(gate)}</span>` : '';
     const inBag = (id: string) => thousands(itemCount(g.player, id));
-    const have = t.items.length > 1 ? `en sac : ${t.items.map((i) => `${inBag(i.item)}/${i.count} ${g.content.items[i.item]?.name ?? ''}`).join(' · ')}` : `${inBag(t.items[0].item)} en sac`;
+    const have = t.items.length > 1 ? tr`en sac : ${t.items.map((i) => `${inBag(i.item)}/${i.count} ${g.content.items[i.item]?.name ?? ''}`).join(' · ')}` : tr`${inBag(t.items[0].item)} en sac`;
     const say = !offered && block ? `<div class="snote rwhy">${esc(block)}</div>` : '';
     return (
       `<div class="rrow"><div class="srow"><span class="ric"><img class="px" data-mtip="${t.items[0].item}" style="width:32px;height:32px" src="${itemIcon(first)}" alt=""></span>` +
       `<div class="sname">${esc(turnInAsk(g, t))}${pill}</div>` +
-      `<button class="btn" data-act="turnIn" data-id="${t.id}" data-n="1"${off}>Remettre</button>` +
-      `<button class="btn" data-act="turnIn" data-id="${t.id}" data-n="all"${off}>Tout${held > 1 ? ` (${held})` : ''}</button></div>` +
-      `<div class="snote"><span style="color:${held > 0 ? '#4cc75a' : 'inherit'}">${pays}</span> (${esc(have)}) · ${esc(t.name)}${held > 1 ? ` · ${held} remises possibles` : ''}</div>${say}</div>`
+      `<button class="btn" data-act="turnIn" data-id="${t.id}" data-n="1"${off}>${tr`Remettre`}</button>` +
+      `<button class="btn" data-act="turnIn" data-id="${t.id}" data-n="all"${off}>${tr`Tout${held > 1 ? ` (${held})` : ''}`}</button></div>` +
+      `<div class="snote"><span style="color:${held > 0 ? '#4cc75a' : 'inherit'}">${pays}</span> (${esc(have)}) · ${esc(t.name)}${held > 1 ? tr` · ${held} remises possibles` : ''}</div>${say}</div>`
     );
   });
   const keep = g.player.keepFor.includes(factionId);
   const head =
-    `<div class="tsec">Remises de matériaux</div>` +
-    `<div class="rrow"><div class="srow"><div class="sname">Mettre de côté : ${keep ? 'oui' : 'non'}</div>` +
-    `<button class="btn" data-act="keepFor" data-id="${factionId}" data-on="${keep ? 0 : 1}">${keep ? 'Ne plus garder' : `Garder pour ${esc(factionById(g, factionId)?.name ?? '')}`}</button></div>` +
-    `<div class="snote">Au niveau ${CONFIG.levels.max}, garde les matériaux de ces remises au lieu de les vendre à l’aubergiste.</div></div>`;
+    `<div class="tsec">${tr`Remises de matériaux`}</div>` +
+    `<div class="rrow"><div class="srow"><div class="sname">${tr`Mettre de côté : ${keep ? tr('oui') : tr('non')}`}</div>` +
+    `<button class="btn" data-act="keepFor" data-id="${factionId}" data-on="${keep ? 0 : 1}">${keep ? tr('Ne plus garder') : tr`Garder pour ${esc(factionById(g, factionId)?.name ?? '')}`}</button></div>` +
+    `<div class="snote">${tr`Au niveau ${CONFIG.levels.max}, garde les matériaux de ces remises au lieu de les vendre à l’aubergiste.`}</div></div>`;
   return `${head}${rows.join('')}`;
 }
 
@@ -876,22 +877,22 @@ function exchangeRows(g: Game, factionId: string): string {
     const gate = turnInGate({ minRep: { value: x.minRep } });
     const inBag = (id: string) => thousands(itemCount(g.player, id));
     const have = x.items.map((i) => `${inBag(i.item)}/${i.count} ${g.content.items[i.item]?.name ?? ''}`).join(' · ');
-    const bought = x.bought?.length ? ` · payé en or, faute d’en trouver : ${x.bought.map((i) => `${i.count} × ${g.content.items[i.item]?.name ?? ''}`).join(', ')}` : '';
+    const bought = x.bought?.length ? tr` · payé en or, faute d’en trouver : ${x.bought.map((i) => `${i.count} × ${g.content.items[i.item]?.name ?? ''}`).join(', ')}` : '';
     return townRow({
       icon: `<img class="px" data-mtip="${x.reward}" style="width:32px;height:32px" src="${itemIcon(piece)}" alt="">`,
       title: esc(piece.name),
       pill: gate ?? undefined,
       pillOk: ok,
-      what: `Contre ${esc(exchangeAsk(g, x))} (en sac : ${esc(have)})${esc(bought)}.`,
+      what: tr`Contre ${esc(exchangeAsk(g, x))} (en sac : ${esc(have)})${esc(bought)}.`,
       price: x.cost ?? 0,
       act: 'exchange',
       attrs: ` data-id="${x.id}"`,
-      label: 'Échanger',
+      label: tr('Échanger'),
       block: exchangeBlock(g, x.id),
       sayBlock: ok,
     });
   });
-  return `<div class="tsec">Armures</div>${rows.join('')}`;
+  return `<div class="tsec">${tr`Armures`}</div>${rows.join('')}`;
 }
 
 /**
@@ -910,19 +911,19 @@ function doorRows(g: Game, factionId: string): string {
       const price = attunePrice(g, raidId);
       return townRow({
         icon: im('townEmissary', 18),
-        title: `Harmonisation : ${esc(raid.name)}`,
-        pill: done ? 'Harmonisé' : `Dès ${rank.name}`,
+        title: tr`Harmonisation : ${esc(raid.name)}`,
+        pill: done ? tr('Harmonisé') : tr`Dès ${rank.name}`,
         pillOk: ok,
-        what: `${done ? 'Tu peux entrer. ' : ''}La porte du raid : ${attuneTerms(raidId)}. Les objets de la quête de Classic ne sont pas demandés.`,
+        what: tr`${done ? tr('Tu peux entrer. ') : ''}La porte du raid : ${attuneTerms(raidId)}. Les objets de la quête de Classic ne sont pas demandés.`,
         price: done ? null : (price ?? d.price.honore),
         act: 'buyAttunement',
         attrs: ` data-raid="${raidId}"`,
-        label: price === 0 ? 'Obtenir' : 'Acheter',
+        label: price === 0 ? tr('Obtenir') : tr('Acheter'),
         block: attuneBlock(g, raidId),
         sayBlock: ok,
       });
     });
-  return rows.join('') ? `<div class="tsec">Portes des raids</div>${rows.join('')}` : '';
+  return rows.join('') ? `<div class="tsec">${tr`Portes des raids`}</div>${rows.join('')}` : '';
 }
 
 /**
@@ -935,8 +936,8 @@ function emissaryBody(app: App): string {
   const p = g.player;
   const here = factionsHere(g);
   const bgf = bgFactionHere(g);
-  if (!here.length && bgf) return `<div class="shopq">« L’émissaire ${esc(ofName(bgf.name))} te salue : ses champs de bataille font ta réputation. »</div>${bgSectionHtml(g, bgf)}`;
-  if (!here.length) return `<div class="shopq">« Aucun émissaire de faction ne se tient ici. »</div>`;
+  if (!here.length && bgf) return `<div class="shopq">${tr`« L’émissaire ${esc(ofName(bgf.name))} te salue : ses champs de bataille font ta réputation. »`}</div>${bgSectionHtml(g, bgf)}`;
+  if (!here.length) return `<div class="shopq">${tr`« Aucun émissaire de faction ne se tient ici. »`}</div>`;
   const sells = new Set(sellingHere(g).map((x) => x.id));
   const takes = new Set(takingHere(g).map((x) => x.id));
   const own = factionOfZone(g)?.id;
@@ -951,10 +952,10 @@ function emissaryBody(app: App): string {
     const tabard = townRow({
       icon: factionCrest(f.id, 18),
       title: esc(tabardName(f)),
-      what: p.tabards.includes(f.id) ? `Le tien${p.tabard === f.id ? ', porté' : ''} : ses couleurs sur l’emplacement Tabard de ta fiche (C).` : 'Ses couleurs, à porter sur l’emplacement Tabard de ta fiche (C).',
+      what: p.tabards.includes(f.id) ? tr`Le tien${p.tabard === f.id ? tr(', porté') : ''} : ses couleurs sur l’emplacement Tabard de ta fiche (C).` : tr('Ses couleurs, à porter sur l’emplacement Tabard de ta fiche (C).'),
       act: 'buyTabard',
       attrs: ` data-faction="${f.id}"`,
-      pill: `Dès ${rank.name}`,
+      pill: tr`Dès ${rank.name}`,
       pillOk: ok,
       price: goodPrice(g, 'tabard'),
       block: goodBlock(g, 'tabard', f.id),
@@ -967,24 +968,24 @@ function emissaryBody(app: App): string {
       (takes.has(f.id) ? turnInRows(g, f.id) : '') +
       exchangeRows(g, f.id) +
       doorRows(g, f.id) +
-      `<div class="tsec">Biens</div>` +
+      `<div class="tsec">${tr`Biens`}</div>` +
       tabard +
       (sells.has(f.id) ? foodRows(g, f.id) + mantleRows(g, f.id) : '') +
       // The epic mount's discount is the stables' of the zone's faction (sim/mount.ts): said where that faction is served.
       (f.id === own
         ? townRow({
             icon: im('mount', 18),
-            title: `Monture épique : −${off} %`,
-            pill: `Dès ${disc.name}`,
+            title: tr`Monture épique : −${off} %`,
+            pill: tr`Dès ${disc.name}`,
             pillOk: reached(g, f.id, disc.id),
-            what: reached(g, f.id, disc.id) ? 'Aux écuries de cette ville.' : 'Aux écuries de ses villes.',
+            what: reached(g, f.id, disc.id) ? tr('Aux écuries de cette ville.') : tr('Aux écuries de ses villes.'),
             price: null,
             block: null,
           })
         : '')
     );
   };
-  return `<div class="shopq">« ${esc(quartermasterNames(g))} ${quartermastersHere(g).length > 1 ? 'te saluent' : 'te salue'}. »</div>` + here.map(part).join('') + (bgf ? bgSectionHtml(g, bgf) : '');
+  return tr`<div class="shopq">« ${esc(quartermasterNames(g))} ${quartermastersHere(g).length > 1 ? tr('te saluent') : tr('te salue')}. »</div>` + here.map(part).join('') + (bgf ? bgSectionHtml(g, bgf) : '');
 }
 
 /* ---------- the goods vendor: the bags ---------- */
@@ -1004,14 +1005,14 @@ function potionRow(g: Game, v: GoodView): string {
   const icon =
     `<span class="pslot" data-mtip="${v.tier.item}" style="width:${slot.width * K}px;height:${slot.height * K}px">${artImg(slot, 'mwell')}<img class="mic" src="${pic.src}" alt="" style="width:${side}px;height:${side}px">${slotGlows()}` +
     `${v.isCarried ? `<b class="cnt${v.carried ? '' : ' none'}">${v.carried}</b>` : ''}</span>`;
-  const keep = `<div class="rline pkeep" title="${esc(`${KIND_NAME[v.kind]} : ${keepTip(g, v.kind)}`)}">garder ${stepper('restock', p.restock[v.kind], 0, S.max, 1, ` data-kind="${v.kind}"`)} chaque nuit</div>`;
+  const keep = `<div class="rline pkeep" title="${esc(tr`${KIND_NAME[v.kind]} : ${keepTip(g, v.kind)}`)}">${tr`garder ${stepper('restock', p.restock[v.kind], 0, S.max, 1, ` data-kind="${v.kind}"`)} chaque nuit`}</div>`;
   return townRow({
     icon,
     title: `<span${linkAttr(tierItem(g.content, v.tier))}>${esc(v.tier.name)}</span>`,
-    pill: `Niveau ${v.tier.level}`,
+    pill: tr`Niveau ${v.tier.level}`,
     pillOk: v.reached,
     // What it restores; the potions he takes back first when another tier is carried (as the innkeeper does for a meal); the restock.
-    what: `${esc(v.heal)}${v.buyBack && v.reached ? `<div style="color:${TONE.orange}">En l’achetant, le marchand te reprend d’abord tes ${esc(v.buyBack)}.</div>` : ''}${keep}`,
+    what: `${esc(v.heal)}${v.buyBack && v.reached ? `<div style="color:${TONE.orange}">${tr`En l’achetant, le marchand te reprend d’abord tes ${esc(v.buyBack)}.`}</div>` : ''}${keep}`,
     price: v.price,
     act: 'buy',
     attrs: ` data-kind="${v.kind}" data-level="${v.tier.level}" data-n="1"`,
@@ -1029,7 +1030,7 @@ export const potionViews = (g: Game): GoodView[] =>
 /** The goods vendor's potions, a row per sold tier (potionViews), under a « Potions » heading; '' when he sells none. */
 function potionRows(g: Game): string {
   const rows = potionViews(g).map((v) => potionRow(g, v));
-  return rows.length ? `<div class="tsec">Potions</div>${rows.join('')}` : '';
+  return rows.length ? `<div class="tsec">${tr`Potions`}</div>${rows.join('')}` : '';
 }
 
 /**
@@ -1049,15 +1050,15 @@ function merchantBody(app: App): string {
     const up = bagUp(g, b.item);
     const mine = p.bags.some((w) => w?.id === b.id);
     const what = !up
-      ? 'Tes sacs sont déjà aussi grands.'
+      ? tr('Tes sacs sont déjà aussi grands.')
       : smallest
-        ? `Remplace ton plus petit sac (<span${linkAttr(smallest)}>${esc(smallest.name)}</span>, ${smallest.slots}) ; le marchand te le reprend ${esc(money(worth(smallest)))}.`
-        : 'Va dans un emplacement libre.';
+        ? `${tr`Remplace ton plus petit sac (`}<span${linkAttr(smallest)}>${esc(smallest.name)}</span>${tr`, ${smallest.slots}) ; le marchand te le reprend ${esc(money(worth(smallest)))}.`}`
+        : tr('Va dans un emplacement libre.');
     return townRow({
       icon: `<img class="px" data-mtip="${b.id}" style="width:32px;height:32px" src="${itemIcon(b.item)}" alt="">`,
       title: `<span${linkAttr(b.item)}>${esc(b.item.name)}</span>`,
       // What it adds, green; the pill already says when it adds nothing.
-      pill: up ? `${cells} emplacements · +${bagGain(g, b.item)}` : mine ? 'Le tien' : `${cells} emplacements`,
+      pill: up ? tr`${cells} emplacements · +${bagGain(g, b.item)}` : mine ? tr('Le tien') : tr`${cells} emplacements`,
       pillOk: up || mine,
       what,
       price: b.price,
@@ -1067,7 +1068,7 @@ function merchantBody(app: App): string {
       sayBlock: up,
     });
   });
-  return `<div class="shopq">« Des potions et des sacs pour la route ? »</div>` + potionRows(g) + `<div class="tsec">Sacs</div>` + autoBagBox(g) + rows.join('') + craftGoods(g);
+  return `<div class="shopq">${tr`« Des potions et des sacs pour la route ? »`}</div>` + potionRows(g) + `<div class="tsec">${tr`Sacs`}</div>` + autoBagBox(g) + rows.join('') + craftGoods(g);
 }
 
 /**
@@ -1076,9 +1077,9 @@ function merchantBody(app: App): string {
  */
 function craftGoods(g: Game): string {
   const crafts = craftsOf(g);
-  if (!crafts.length) return `<div class="tsec">Matériaux de métier</div><div class="shopq">Un métier de fabrication (onglet Métiers) ouvre ici le fil, les teintures, les fondants et les outils qu’il demande.</div>`;
+  if (!crafts.length) return `<div class="tsec">${tr`Matériaux de métier`}</div><div class="shopq">${tr`Un métier de fabrication (onglet Métiers) ouvre ici le fil, les teintures, les fondants et les outils qu’il demande.`}</div>`;
   const goods = crafterGoods(g);
-  let out = `<div class="tsec">Matériaux de métier</div>`;
+  let out = `<div class="tsec">${tr`Matériaux de métier`}</div>`;
   for (const x of goods) {
     const tmpl = g.content.items[x.item];
     const have = g.player.bag.filter((i) => i.id === x.item).reduce((n, i) => n + (i.count ?? 1), 0);
@@ -1086,13 +1087,13 @@ function craftGoods(g: Game): string {
     const off = block ? ` disabled title="${esc(block)}"` : '';
     out +=
       `<div class="rrow"><div class="srow"><span class="ric"><img class="px" data-mtip="${x.item}" style="width:32px;height:32px" src="${itemIcon(tmpl)}" alt=""></span>` +
-      `<div class="sname">${esc(tmpl.name)}${x.lot > 1 ? ` <span class="snote">(par ${x.lot})</span>` : ''}</div><div class="sprice">${coins(x.price)}</div>` +
-      `<button class="btn" data-act="buyGood" data-item="${x.item}" data-n="1"${off}>Acheter</button>` +
+      `<div class="sname">${esc(tmpl.name)}${x.lot > 1 ? ` <span class="snote">${tr`(par ${x.lot})`}</span>` : ''}</div><div class="sprice">${coins(x.price)}</div>` +
+      `<button class="btn" data-act="buyGood" data-item="${x.item}" data-n="1"${off}>${tr`Acheter`}</button>` +
       (x.tool ? '' : `<button class="btn" data-act="buyGood" data-item="${x.item}" data-n="5"${off}>×5</button>`) +
-      `</div><div class="snote">Sert en : ${x.crafts.map((c) => esc(craftName(c))).join(', ')} · en sac : ${have}${block && block !== 'Le marchand est en ville : passe la nuit à l’auberge.' ? ` · ${esc(block)}` : ''}</div></div>`;
+      `</div><div class="snote">${tr`Sert en : ${x.crafts.map((c) => esc(craftName(c))).join(', ')} · en sac : ${have}${block && block !== tr('Le marchand est en ville : passe la nuit à l’auberge.') ? ` · ${esc(block)}` : ''}`}</div></div>`;
   }
   const recipes = merchantRecipes(g).filter((m) => crafts.includes(m.recipe.craft) && !knows(g, m.recipe) && m.recipe.skill <= craftState(g, m.recipe.craft)!.skill + CRAFT_AHEAD);
-  if (recipes.length) out += `<div class="tsec">Plans, patrons et recettes</div>`;
+  if (recipes.length) out += `<div class="tsec">${tr`Plans, patrons et recettes`}</div>`;
   for (const m of recipes) {
     const st = craftState(g, m.recipe.craft)!;
     const block = merchantGoodBlock(g, m.item.id!);
@@ -1101,7 +1102,7 @@ function craftGoods(g: Game): string {
       title: esc(m.item.name),
       pill: `${craftName(m.recipe.craft)} ${m.recipe.skill}`,
       pillOk: st.skill >= m.recipe.skill,
-      what: `${makes(g, m.recipe)}${m.limited ? ' · stock limité' : ''}. Une fois dans le sac, « Apprendre ».`,
+      what: tr`${makes(g, m.recipe)}${m.limited ? tr(' · stock limité') : ''}. Une fois dans le sac, « Apprendre ».`,
       price: m.price,
       act: 'buyGood',
       attrs: ` data-item="${m.item.id}" data-n="1"`,
@@ -1118,14 +1119,14 @@ function stablesBody(app: App): string {
   const row = (tier: 1 | 2) => {
     const speed = Math.round((MT.speed[tier - 1] - 1) * 100);
     const level = MT.level[tier - 1];
-    const disc = tier === 2 && mountDiscount(g) ? ` (−${Math.round(MT.discount * 100)} % : Exalté auprès ${esc(ofName(factionOfZone(g)!.name))})` : '';
+    const disc = tier === 2 && mountDiscount(g) ? tr` (−${Math.round(MT.discount * 100)} % : Exalté auprès ${esc(ofName(factionOfZone(g)!.name))})` : '';
     return townRow({
       icon: im('mount', 18),
       title: esc(mountName(g, tier)),
       // The level it wants (green once reached), or « La tienne ».
-      pill: p.mount === tier ? 'La tienne' : `Niveau ${level}`,
+      pill: p.mount === tier ? tr('La tienne') : tr`Niveau ${level}`,
       pillOk: p.mount === tier || p.level >= level,
-      what: `+${speed} % de vitesse sur la route : entre deux étapes, en voyage, au retour de l’auberge et en fantôme.${disc}`,
+      what: tr`+${speed} % de vitesse sur la route : entre deux étapes, en voyage, au retour de l’auberge et en fantôme.${disc}`,
       price: mountPrice(g, tier),
       act: 'buyMount',
       attrs: ` data-tier="${tier}"`,
@@ -1133,9 +1134,9 @@ function stablesBody(app: App): string {
       sayBlock: p.level >= level,
     });
   };
-  const now = p.mount ? `Ta monture : ${esc(mountName(g, p.mount))}.` : 'Tu vas encore à pied.';
-  const mounts = `<div class="shopq">« Une monture ? Plus vite sur la route, et plus vite revenu de l’auberge. ${now} »</div>` + row(1) + row(2);
-  return p.cls === 'Chasseur' && heroBeast(g) ? `<div class="tsec">Montures</div>${mounts}<div class="tsec">Familiers</div>${petStable(g)}` : mounts;
+  const now = p.mount ? tr`Ta monture : ${esc(mountName(g, p.mount))}.` : tr('Tu vas encore à pied.');
+  const mounts = `<div class="shopq">${tr`« Une monture ? Plus vite sur la route, et plus vite revenu de l’auberge. ${now} »`}</div>` + row(1) + row(2);
+  return p.cls === 'Chasseur' && heroBeast(g) ? `<div class="tsec">${tr`Montures`}</div>${mounts}<div class="tsec">${tr`Familiers`}</div>${petStable(g)}` : mounts;
 }
 
 /**
@@ -1146,7 +1147,7 @@ function petStable(g: Game): string {
   const st = g.player.stable;
   const hb = heroBeast(g)!;
   const note = (s: string) => `<div class="snote rwhy">${esc(s)}</div>`;
-  let h = `<div class="rrow tpets">${petPaneHTML(g, { creature: hb.creature, level: hb.level, tag: 'Actif' })}</div>`;
+  let h = `<div class="rrow tpets">${petPaneHTML(g, { creature: hb.creature, level: hb.level, tag: tr('Actif') })}</div>`;
   for (let i = 0; i < CONFIG.pet.stable.slots; i++) {
     const price = CONFIG.pet.stable.prices[i];
     if (i < st.slots) {
@@ -1154,14 +1155,14 @@ function petStable(g: Game): string {
       const why = stableBlock(g, i);
       const off = why ? ` disabled title="${esc(why)}"` : '';
       h +=
-        `<div class="rrow tpets"><div class="ppg">Emplacement ${i + 1}</div>` +
-        (held ? petPaneHTML(g, { creature: held.creature, level: held.level }) : '<div class="ppnone">Emplacement libre.</div>') +
-        `<div class="srow"><div class="sname"></div><button class="btn" data-act="stablePet" data-slot="${i}"${off}>${held ? 'Échanger' : 'Mettre ton familier ici'}</button></div>${why ? note(why) : ''}</div>`;
+        `<div class="rrow tpets"><div class="ppg">${tr`Emplacement ${i + 1}`}</div>` +
+        (held ? petPaneHTML(g, { creature: held.creature, level: held.level }) : '<div class="ppnone">' + tr('Emplacement libre.') + '</div>') +
+        `<div class="srow"><div class="sname"></div><button class="btn" data-act="stablePet" data-slot="${i}"${off}>${held ? tr('Échanger') : tr('Mettre ton familier ici')}</button></div>${why ? note(why) : ''}</div>`;
     } else {
-      const label = `Acheter un emplacement (${money(price)})`;
+      const label = tr`Acheter un emplacement (${money(price)})`;
       // Only the next slot can be bought: a later one waits for the one before it.
-      const why = i === st.slots ? buyStableSlotBlock(g) : 'Achète d’abord l’emplacement précédent.';
-      h += townRow({ icon: im('mount', 18), title: `Emplacement ${i + 1}`, what: 'Garde un autre familier apprivoisé, à échanger ici avec le tien.', price, act: 'buyStableSlot', label, block: why });
+      const why = i === st.slots ? buyStableSlotBlock(g) : tr('Achète d’abord l’emplacement précédent.');
+      h += townRow({ icon: im('mount', 18), title: tr`Emplacement ${i + 1}`, what: tr('Garde un autre familier apprivoisé, à échanger ici avec le tien.'), price, act: 'buyStableSlot', label, block: why });
     }
   }
   return h;
@@ -1176,19 +1177,19 @@ function petStable(g: Game): string {
 function lessonsBody(app: App): string {
   const g = app.game;
   const lessons = learnable(g);
-  const head = `<div class="tsec">Sorts à apprendre</div>`;
+  const head = `<div class="tsec">${tr`Sorts à apprendre`}</div>`;
   const row = (l: Learnable, block: string | null): string =>
     townRow({
       icon: `<img class="px sic" src="${spellIcon(l.spell)}" alt="">`,
-      title: `${esc(l.line.fr)}${l.line.ranks.length > 1 ? ` <span class="snote">(Rang ${l.rank.rank})</span>` : ''}`,
-      what: esc(effectSummary(l.spell, g.player.level) || 'Un nouveau sort pour ta barre.'),
+      title: `${esc(l.line.fr)}${l.line.ranks.length > 1 ? ` <span class="snote">${tr`(Rang ${l.rank.rank})`}</span>` : ''}`,
+      what: esc(effectSummary(l.spell, g.player.level) || tr('Un nouveau sort pour ta barre.')),
       price: l.price,
       act: 'train',
       attrs: ` data-spell="${l.rank.id}"`,
-      label: 'Apprendre',
+      label: tr('Apprendre'),
       block,
     });
-  const now = lessons.length ? lessons.map((l) => row(l, trainBlock(g, l.rank.id))).join('') : `<div class="shopq">Rien à apprendre pour l’instant : le ${esc(trainerName(g.player.cls))} t’attend à ton prochain niveau.</div>`;
+  const now = lessons.length ? lessons.map((l) => row(l, trainBlock(g, l.rank.id))).join('') : `<div class="shopq">${tr`Rien à apprendre pour l’instant : le ${esc(trainerName(g.player.cls))} t’attend à ton prochain niveau.`}</div>`;
   const later = upcoming(g);
   if (!later.length) return head + now;
   const SHOWN = 8;
@@ -1196,9 +1197,9 @@ function lessonsBody(app: App): string {
   return (
     head +
     now +
-    `<div class="tsec">Plus tard</div>` +
-    later.slice(0, SHOWN).map((l) => row(l, `Niveau ${l.rank.level} requis.`)).join('') +
-    (rest > 0 ? `<div class="shopq">… et ${rest} autre${rest > 1 ? 's' : ''}</div>` : '')
+    `<div class="tsec">${tr`Plus tard`}</div>` +
+    later.slice(0, SHOWN).map((l) => row(l, tr`Niveau ${l.rank.level} requis.`)).join('') +
+    (rest > 0 ? `<div class="shopq">${tr`… et ${rest} autre${pl(rest)}`}</div>` : '')
   );
 }
 
@@ -1223,11 +1224,11 @@ function craftStatus(g: Game): string {
   if (!q.length) return '';
   const t = queueTotals(g);
   const now = craftProgress(g);
-  const cast = now ? `En cours : ${esc(now.recipe.name)} <span class="bar tcastw"><i class="tcastbar" style="width:${Math.round(now.frac * 100)}%"></i></span>` : 'La file va se jouer.';
+  const cast = now ? `${tr`En cours : ${esc(now.recipe.name)}`} <span class="bar tcastw"><i class="tcastbar" style="width:${Math.round(now.frac * 100)}%"></i></span>` : tr('La file va se jouer.');
   return (
-    `<div class="tsec">Fabrication</div><div class="rrow"><div class="srow"><div class="sname">${t.copies} à fabriquer</div>` +
-    `<button class="btn" data-act="openTrade">Fenêtre de fabrication (T)</button><button class="btn" data-act="craftCancelAll">Tout annuler</button></div>` +
-    `<div class="snote">${cast} La fenêtre de la ville reste ouverte tant qu’un objet se fabrique.</div></div>`
+    `<div class="tsec">${tr`Fabrication`}</div><div class="rrow"><div class="srow"><div class="sname">${tr`${t.copies} à fabriquer`}</div>` +
+    `<button class="btn" data-act="openTrade">${tr`Fenêtre de fabrication (T)`}</button><button class="btn" data-act="craftCancelAll">${tr`Tout annuler`}</button></div>` +
+    `<div class="snote">${tr`${cast} La fenêtre de la ville reste ouverte tant qu’un objet se fabrique.`}</div></div>`
   );
 }
 
@@ -1239,22 +1240,22 @@ function craftStatus(g: Game): string {
  */
 function craftRows(g: Game): string {
   const p = g.player;
-  let out = `<div class="tsec">Métiers de fabrication</div>`;
+  let out = `<div class="tsec">${tr`Métiers de fabrication`}</div>`;
   for (const id of learnableCrafts(g)) {
     const def = craftDef(g.content, id);
     const mine = p.crafts[id];
     const k = craftNextRank(g, id);
-    const forget = mine ? ` <button class="btn" data-act="unlearnCraft" data-craft="${id}" title="${esc(`Oublier ${craftName(id)} : la compétence et les recettes sont perdues.`)}">Oublier</button>` : '';
+    const forget = mine ? ` <button class="btn" data-act="unlearnCraft" data-craft="${id}" title="${esc(tr`Oublier ${craftName(id)} : la compétence et les recettes sont perdues.`)}">${tr`Oublier`}</button>` : '';
     out += townRow({
       icon: `<img class="px" style="width:18px;height:18px" src="${professionIcon(id)}" alt="">`,
-      title: `${esc(craftName(id))} <span class="snote">(${esc(def.name)})</span>`,
-      pill: mine ? `${rankName(g.content, rankIndex(mine.max))} ${mine.skill}/${mine.max}` : 'Non appris',
+      title: esc(craftName(id)),
+      pill: mine ? `${rankName(g.content, rankIndex(mine.max))} ${mine.skill}/${mine.max}` : tr('Non appris'),
       pillOk: !!mine,
       what: esc(CRAFT_WHAT[id]) + forget,
       price: k === null ? null : def.ranks[k].cost,
       act: 'learnCraft',
       attrs: ` data-craft="${id}"`,
-      label: mine ? 'Rang suivant' : 'Apprendre',
+      label: mine ? tr('Rang suivant') : tr('Apprendre'),
       block: craftLearnBlock(g, id),
     });
   }
@@ -1263,9 +1264,9 @@ function craftRows(g: Game): string {
     out += townRow({
       icon: `<img class="px" style="width:18px;height:18px" src="${professionIcon('smelting')}" alt="">`,
       title: esc(craftName('smelting')),
-      pill: m ? `Minage ${m.skill}/${m.max}` : 'Avec le Minage',
+      pill: m ? tr`Minage ${m.skill}/${m.max}` : tr('Avec le Minage'),
       pillOk: !!m,
-      what: `${esc(CRAFT_WHAT.smelting)} Elle ne prend pas de place de métier : sa compétence est celle du Minage.`,
+      what: tr`${esc(CRAFT_WHAT.smelting)} Elle ne prend pas de place de métier : sa compétence est celle du Minage.`,
       price: null,
       block: null,
     });
@@ -1274,7 +1275,7 @@ function craftRows(g: Game): string {
     const st = craftState(g, craft)!;
     const def = craftDef(g.content, craft);
     if (craft !== 'smelting' && def.specs.length) {
-      out += `<div class="tsec">${esc(craftName(craft))} : spécialisation</div>`;
+      out += `<div class="tsec">${tr`${esc(craftName(craft))} : spécialisation`}</div>`;
       for (const sp of def.specs) {
         const rule = CONFIG.crafting.specs[sp.spell];
         if (!rule) continue;
@@ -1282,13 +1283,13 @@ function craftRows(g: Game): string {
         out += townRow({
           icon: `<img class="px" style="width:18px;height:18px" src="${professionIcon(craft)}" alt="">`,
           title: esc(sp.name),
-          pill: mine ? 'Ton choix' : `${rule.skill} en ${craftName(craft)} · niveau ${rule.level}`,
+          pill: mine ? tr('Ton choix') : tr`${rule.skill} en ${craftName(craft)} · niveau ${rule.level}`,
           pillOk: mine || (st.skill >= rule.skill && p.level >= rule.level),
-          what: rule.needs ? `Un seul choix par métier. Se prend après ${esc(craftSpecName(g.content, craft, rule.needs))} ; ses recettes comprennent les siennes.` : 'Un seul choix par métier : ses recettes ne s’apprennent qu’avec lui.',
+          what: rule.needs ? tr`Un seul choix par métier. Se prend après ${esc(craftSpecName(g.content, craft, rule.needs))} ; ses recettes comprennent les siennes.` : tr('Un seul choix par métier : ses recettes ne s’apprennent qu’avec lui.'),
           price: mine ? null : rule.cost,
           act: 'craftSpec',
           attrs: ` data-craft="${craft}" data-spell="${sp.spell}"`,
-          label: 'Choisir',
+          label: tr('Choisir'),
           block: mine ? null : specBlock(g, craft as CraftSkillId, sp.spell),
           sayBlock: st.skill >= rule.skill,
         });
@@ -1296,25 +1297,25 @@ function craftRows(g: Game): string {
     }
     const lessons = trainable(g, craft);
     const near = lessons.filter((r) => (trainTerms(r)?.skill ?? 0) <= st.skill + CRAFT_AHEAD);
-    out += `<div class="tsec">${esc(craftName(craft))} : recettes du maître</div>`;
-    if (!near.length) out += `<div class="shopq">Rien à apprendre pour l’instant${lessons.length ? ` : les ${lessons.length} recettes suivantes demandent ${Math.min(...lessons.map((r) => trainTerms(r)!.skill))} en ${esc(craftName(craft))} et plus` : ''}.</div>`;
+    out += `<div class="tsec">${tr`${esc(craftName(craft))} : recettes du maître`}</div>`;
+    if (!near.length) out += `<div class="shopq">${tr`Rien à apprendre pour l’instant${lessons.length ? tr` : les ${lessons.length} recettes suivantes demandent ${Math.min(...lessons.map((r) => trainTerms(r)!.skill))} en ${esc(craftName(craft))} et plus` : ''}.`}</div>`;
     for (const r of near) {
       const t = trainTerms(r)!;
       out += townRow({
         icon: productIcon(g, r),
         title: recipeTitle(g, r),
-        pill: `${t.skill} en ${craftName(craft)}${t.level ? ` · niveau ${t.level}` : ''}`,
+        pill: tr`${t.skill} en ${craftName(craft)}${t.level ? tr` · niveau ${t.level}` : ''}`,
         pillOk: st.skill >= t.skill && p.level >= t.level,
-        what: `${r.source.kind === 'master' ? 'Un maître l’enseigne (Classic le cache derrière une quête : ici, l’entraîneur le remplace). ' : ''}Demande : ${asks(g, r)}.`,
+        what: tr`${r.source.kind === 'master' ? tr('Un maître l’enseigne (Classic le cache derrière une quête : ici, l’entraîneur le remplace). ') : ''}Demande : ${asks(g, r)}.`,
         price: t.cost,
         act: 'trainRecipe',
         attrs: ` data-recipe="${r.id}"`,
-        label: 'Apprendre',
+        label: tr('Apprendre'),
         block: trainRecipeBlock(g, r.id),
         sayBlock: st.skill >= t.skill,
       });
     }
-    if (lessons.length > near.length) out += `<div class="snote" style="margin:2px 0 6px">+ ${lessons.length - near.length} recettes plus loin (dès ${Math.min(...lessons.filter((r) => !near.includes(r)).map((r) => trainTerms(r)!.skill))} en ${esc(craftName(craft))}).</div>`;
+    if (lessons.length > near.length) out += `<div class="snote" style="margin:2px 0 6px">${tr`+ ${lessons.length - near.length} recettes plus loin (dès ${Math.min(...lessons.filter((r) => !near.includes(r)).map((r) => trainTerms(r)!.skill))} en ${esc(craftName(craft))}).`}</div>`;
   }
   return out;
 }
@@ -1323,9 +1324,9 @@ function craftRows(g: Game): string {
 const CRAFT_AHEAD = 50;
 
 const PROF_WHAT: Readonly<Record<ProfessionId, string>> = {
-  mining: 'Les filons du chemin : minerai, pierre, gemmes.',
-  herbalism: 'Les herbes du chemin.',
-  skinning: 'Les bêtes abattues : cuir et peaux, après le butin.',
+  mining: tr('Les filons du chemin : minerai, pierre, gemmes.'),
+  herbalism: tr('Les herbes du chemin.'),
+  skinning: tr('Les bêtes abattues : cuir et peaux, après le butin.'),
 };
 
 /**
@@ -1338,24 +1339,24 @@ function professionsBody(app: App): string {
     const def = professionOf(g.content, id);
     const mine = g.player.professions[id];
     const k = nextRank(g, id);
-    const pill = mine ? `${rankName(g.content, rankIndex(mine.max))} ${mine.skill}/${mine.max}` : 'Non appris';
+    const pill = mine ? `${rankName(g.content, rankIndex(mine.max))} ${mine.skill}/${mine.max}` : tr('Non appris');
     const forget = mine
-      ? ` <button class="btn" data-act="unlearnProfession" data-prof="${id}" title="${esc(`Oublier ${profName(g.content, id)} : la compétence est perdue.`)}">Oublier</button>`
+      ? ` <button class="btn" data-act="unlearnProfession" data-prof="${id}" title="${esc(tr`Oublier ${profName(g.content, id)} : la compétence est perdue.`)}">${tr`Oublier`}</button>`
       : '';
     return townRow({
       icon: `<img class="px" style="width:18px;height:18px" src="${professionIcon(id)}" alt="">`,
-      title: `${esc(profName(g.content, id))} <span class="snote">(${esc(def.name)})</span>`,
+      title: esc(profName(g.content, id)),
       pill,
       pillOk: !!mine,
       what: esc(PROF_WHAT[id]) + forget,
       price: k === null ? null : def.ranks[k].cost,
       act: 'learnProfession',
       attrs: ` data-prof="${id}"`,
-      label: mine ? 'Rang suivant' : 'Apprendre',
+      label: mine ? tr('Rang suivant') : tr('Apprendre'),
       block: learnBlock(g, id),
     });
   });
-  return `<div class="shopq">« Deux métiers principaux, pas plus : la route en nourrit la compétence, la forge et l’aiguille aussi. »</div>` + craftStatus(g) + `<div class="tsec">Métiers de récolte</div>` + rows.join('') + craftRows(g);
+  return `<div class="shopq">${tr`« Deux métiers principaux, pas plus : la route en nourrit la compétence, la forge et l’aiguille aussi. »`}</div>` + craftStatus(g) + `<div class="tsec">${tr`Métiers de récolte`}</div>` + rows.join('') + craftRows(g);
 }
 
 function trainerBody(app: App): string {
@@ -1374,13 +1375,13 @@ function trainerBody(app: App): string {
     return townRow({
       icon: im(RL[r].ic, 18),
       title: `${esc(specName(g, r))} <span class="snote">(${RL[r].n})</span>`,
-      pill: mine ? 'Ta spécialisation' : undefined,
+      pill: mine ? tr('Ta spécialisation') : undefined,
       pillOk: mine,
-      what: `${stats.length ? `Favorise ${esc(stats.join(', '))}. ` : ''}Ton équipement vaut ce qu’il vaut pour cette spécialisation.${setsDiffer && sets.get(r) ? ` Tenue de donjon : ${esc(sets.get(r)!.name)}.` : ''}`,
+      what: tr`${stats.length ? tr`Favorise ${esc(stats.join(', '))}. ` : ''}Ton équipement vaut ce qu’il vaut pour cette spécialisation.${setsDiffer && sets.get(r) ? tr` Tenue de donjon : ${esc(sets.get(r)!.name)}.` : ''}`,
       price: mine ? null : 0,
       act: 'setRole',
       attrs: ` data-role="${r}"`,
-      label: 'Changer',
+      label: tr('Changer'),
       block: roleBlock(g, r),
     });
   });
@@ -1388,23 +1389,23 @@ function trainerBody(app: App): string {
   const back = spent(g.player.talents);
   const forget = townRow({
     icon: im(RL[g.hero.role].ic, 18),
-    title: 'Oublier tes talents',
-    pill: back ? `${back} point${back > 1 ? 's' : ''}` : undefined,
+    title: tr('Oublier tes talents'),
+    pill: back ? tr`${back} point${pl(back)}` : undefined,
     pillOk: back > 0,
-    what: `Tu retrouves tes points de talent, à dépenser de nouveau (fenêtre Talents, N), et tu oublies les sorts que tes talents t’avaient donnés.${back ? '' : ' Tu n’as dépensé aucun point.'}`,
+    what: tr`Tu retrouves tes points de talent, à dépenser de nouveau (fenêtre Talents, N), et tu oublies les sorts que tes talents t’avaient donnés.${back ? '' : tr(' Tu n’as dépensé aucun point.')}`,
     price: respecPrice(g),
     act: 'resetTalents',
-    label: 'Oublier',
+    label: tr('Oublier'),
     block: resetBlock(g),
   });
   return (
     lessonsBody(app) +
     autoTrainBox(g) +
-    `<div class="tsec">Talents</div>` +
-    `<div class="shopq">« Oublier tes talents coûte de plus en plus cher : ${esc(money(costs[0]))}, puis ${esc(money(costs[1]))}, puis ${esc(money(costs[2] - costs[1]))} de plus à chaque fois, jusqu’à ${esc(money(costs[costs.length - 1]))}. »</div>` +
+    `<div class="tsec">${tr`Talents`}</div>` +
+    `<div class="shopq">${tr`« Oublier tes talents coûte de plus en plus cher : ${esc(money(costs[0]))}, puis ${esc(money(costs[1]))}, puis ${esc(money(costs[2] - costs[1]))} de plus à chaque fois, jusqu’à ${esc(money(costs[costs.length - 1]))}. »`}</div>` +
     forget +
-    `<div class="tsec">Rôle</div>` +
-    `<div class="shopq">« Changer de rôle ne coûte rien. »</div>` +
+    `<div class="tsec">${tr`Rôle`}</div>` +
+    `<div class="shopq">${tr`« Changer de rôle ne coûte rien. »`}</div>` +
     rows.join('')
   );
 }
@@ -1416,8 +1417,8 @@ function rankPrice(g: Game): { say: string; tag: string; color: string } | null 
   const off = r.price < 1;
   const pc = Math.round(Math.abs(1 - r.price) * 100);
   return {
-    say: off ? `Ta réputation (${r.name}) : −${pc} % sur nos prix.` : `Ta réputation (${r.name}) : on te compte ${pc} % de plus.`,
-    tag: `${r.name} : ${off ? '−' : '+'}${pc} %`,
+    say: off ? tr`Ta réputation (${r.name}) : −${pc} % sur nos prix.` : tr`Ta réputation (${r.name}) : on te compte ${pc} % de plus.`,
+    tag: tr`${r.name} : ${off ? '−' : '+'}${pc}${percent()}`,
     color: off ? RANK_COLOR[r.id] : TONE.red,
   };
 }
@@ -1434,8 +1435,8 @@ function rankRows(g: Game): string {
       const mine = worn.has(r.good.item);
       return townRow({
         icon: `<img class="px" data-mtip="${r.good.item}" style="width:32px;height:32px" src="${itemIcon(r.item)}" alt="">`,
-        title: `${esc(r.item.name)} <span class="tpill${ok ? ' ok' : ''}">Grade ${r.rank}</span>${mine ? ' <span class="tpill ok">Porté</span>' : ''}`,
-        what: `${esc(slotLine(r.item))}${r.item.level ? ` · niveau d’objet ${r.item.level}` : ''}${itemCount(g.player, r.good.item) > (mine ? 1 : 0) ? ` · ${itemCount(g.player, r.good.item)} en sac` : ''}.`,
+        title: `${esc(r.item.name)} <span class="tpill${ok ? ' ok' : ''}">${tr`Grade ${r.rank}`}</span>${mine ? ' <span class="tpill ok">' + tr('Porté') + '</span>' : ''}`,
+        what: `${esc(slotLine(r.item))}${r.item.level ? tr` · niveau d’objet ${r.item.level}` : ''}${itemCount(g.player, r.good.item) > (mine ? 1 : 0) ? tr` · ${itemCount(g.player, r.good.item)} en sac` : ''}.`,
         price: mine ? null : r.price,
         act: 'buyRank',
         attrs: ` data-item="${r.good.item}"`,
@@ -1457,13 +1458,13 @@ function markRows(g: Game): string {
         ...markPays(g, t).map((p) => `+${thousands(p.points)} ${esc(factionById(g, p.faction)?.name ?? '')}`),
         ...(t.money ? [money(t.money)] : []),
       ].join(' · ');
-      const have = t.items.map((i) => `${thousands(itemCount(g.player, i.item))} en sac`).join(' · ');
+      const have = t.items.map((i) => tr`${thousands(itemCount(g.player, i.item))} en sac`).join(' · ');
       return (
         `<div class="rrow"><div class="srow"><span class="ric"><img class="px" data-mtip="${t.items[0].item}" style="width:32px;height:32px" src="${itemIcon(first)}" alt=""></span>` +
         `<div class="sname">${esc(t.name)}</div>` +
-        `<button class="btn" data-act="markTurnIn" data-id="${t.id}" data-n="1"${off}>Remettre</button>` +
-        `<button class="btn" data-act="markTurnIn" data-id="${t.id}" data-n="all"${off}>Tout${held > 1 ? ` (${held})` : ''}</button></div>` +
-        `<div class="snote">${esc(markAsk(g, t))} (${esc(have)}) · <span style="color:${held > 0 ? '#4cc75a' : 'inherit'}">${pays || 'Rien'}</span>${held > 1 ? ` · ${held} remises possibles` : ''}${t.repeatable ? '' : ' · une seule fois'}</div>` +
+        `<button class="btn" data-act="markTurnIn" data-id="${t.id}" data-n="1"${off}>${tr`Remettre`}</button>` +
+        `<button class="btn" data-act="markTurnIn" data-id="${t.id}" data-n="all"${off}>${tr`Tout${held > 1 ? ` (${held})` : ''}`}</button></div>` +
+        `<div class="snote">${esc(markAsk(g, t))} (${esc(have)}) · <span style="color:${held > 0 ? '#4cc75a' : 'inherit'}">${pays || tr('Rien')}</span>${held > 1 ? tr` · ${held} remises possibles` : ''}${t.repeatable ? '' : tr(' · une seule fois')}</div>` +
         `${block ? `<div class="snote rwhy">${esc(block)}</div>` : ''}</div>`
       );
     })
@@ -1475,18 +1476,18 @@ export function quartermasterHtml(g: Game): string {
   const rank = heroRank(g.player);
   const side = heroSide(g);
   const bg = Object.values(g.content.pvp?.factions ?? {}).find((f) => f.side === side && f.goods.length > 0 && CONFIG.bg.officers[f.id] && factionPoints(g, f.id) > 0);
-  const zoneName = bg ? (g.content.zones.find((z) => z.id === CONFIG.bg.officers[bg.id])?.name ?? 'de sa zone') : '';
-  const hint = bg ? `<div class="snote">Biens de ${esc(bg.name)} : chez l’émissaire (${esc(zoneName)}).</div>` : '';
+  const zoneName = bg ? (g.content.zones.find((z) => z.id === CONFIG.bg.officers[bg.id])?.name ?? tr('de sa zone')) : '';
+  const hint = bg ? `<div class="snote">${tr`Biens de ${esc(bg.name)} : chez l’émissaire (${esc(zoneName)}).`}</div>` : '';
   const ranks = rankRows(g);
   const marks = markRows(g);
   return (
-    `<div class="shopq">« Du grade, des marques, de l’or : l’intendant tient les comptes de la guerre. »</div>` +
-    `<div class="srow erow"><div class="sname"><div>${rank ? `Ton grade : ${esc(rankTitle(side, rank))} (${rank})` : 'Aucun grade'}</div>` +
+    `<div class="shopq">${tr`« Du grade, des marques, de l’or : l’intendant tient les comptes de la guerre. »`}</div>` +
+    `<div class="srow erow"><div class="sname"><div>${rank ? tr`Ton grade : ${esc(rankTitle(side, rank))} (${rank})` : tr('Aucun grade')}</div>` +
     `<div class="sprice">${coins(g.player.gold)}</div></div></div>${hint}` +
-    `<div class="tsec">Équipement de grade</div>` +
-    (ranks || `<div class="snote">L’intendant n’a rien pour ta classe.</div>`) +
-    `<div class="tsec">Marques d’honneur</div>` +
-    (marks || `<div class="snote">Aucune quête de marques pour ton niveau.</div>`)
+    `<div class="tsec">${tr`Équipement de grade`}</div>` +
+    (ranks || `<div class="snote">${tr`L’intendant n’a rien pour ta classe.`}</div>`) +
+    `<div class="tsec">${tr`Marques d’honneur`}</div>` +
+    (marks || `<div class="snote">${tr`Aucune quête de marques pour ton niveau.`}</div>`)
   );
 }
 
@@ -1505,21 +1506,21 @@ export function bgSectionHtml(g: Game, f: PvpFactionDef): string {
       const rank = RP.ranks.find((r) => r.id === x.rank)!;
       const ok = reached(g, f.id, x.rank);
       const def = buffOf(g.content, x.good.item);
-      const what = x.item.slot ? `${esc(slotLine(x.item))}${x.item.level ? ` · niveau d’objet ${x.item.level}` : ''}.` : def ? `${esc(cap(buffText(g.content, def)))}.` : '';
+      const what = x.item.slot ? `${esc(slotLine(x.item))}${x.item.level ? tr` · niveau d’objet ${x.item.level}` : ''}.` : def ? `${esc(cap(buffText(g.content, def)))}.` : '';
       return townRow({
         icon: `<img class="px" data-mtip="${x.good.item}" style="width:32px;height:32px" src="${itemIcon(x.item)}" alt="">`,
-        title: `${esc(x.item.name)} <span class="tpill${ok ? ' ok' : ''}">Dès ${esc(rank.name)}</span>${x.lot > 1 ? ` <span class="tpill">${x.lot} par lot</span>` : ''}`,
-        what: `${what}${itemCount(g.player, x.good.item) ? ` ${itemCount(g.player, x.good.item)} en sac.` : ''}`,
+        title: `${esc(x.item.name)} <span class="tpill${ok ? ' ok' : ''}">${tr`Dès ${esc(rank.name)}`}</span>${x.lot > 1 ? ` <span class="tpill">${tr`${x.lot} par lot`}</span>` : ''}`,
+        what: `${what}${itemCount(g.player, x.good.item) ? tr` ${itemCount(g.player, x.good.item)} en sac.` : ''}`,
         price: x.price,
         act: 'buyBgGood',
         attrs: ` data-item="${x.good.item}" data-n="1"`,
-        label: x.lot > 1 ? `Acheter (${x.lot})` : 'Acheter',
+        label: x.lot > 1 ? tr`Acheter (${x.lot})` : tr('Acheter'),
         block: bgGoodBlock(g, x.good.item),
       });
     })
     .join('');
   return (
-    `<div class="tsec">Champs de bataille</div>` +
+    `<div class="tsec">${tr`Champs de bataille`}</div>` +
     `<div class="srow erow"><span class="ric">${factionCrest(f.id, 24)}</span><div class="sname"><div>${esc(cap(f.name))}</div>` +
     `<div class="sprice" style="color:${FACTION_COLOR[reputationRank(pts).id]}">${esc(standingText(pts))}</div>${repBar(pts)}</div></div>${rows}`
   );
@@ -1572,13 +1573,13 @@ function merchantGood(g: Game, v: GoodView, x: number, y: number, slot: Art, lab
   const text = { x: slot.width * K + K, w: pick.x - slot.width * K - 2 * K };
   return (
     `<div class="mgood${v.isCarried ? ' carry' : ''}${v.reached ? '' : ' off'}${v.block1 ? ' no' : ''}" data-stip="${k}:${lv}" style="left:${x}px;top:${y}px;width:${plate.x + plate.w}px;height:${slot.height * K}px">` +
-    `<button class="mbuy" ${buy} aria-label="${esc(`Acheter : ${v.tier.name}`)}">` +
+    `<button class="mbuy" ${buy} aria-label="${esc(tr`Acheter : ${v.tier.name}`)}">` +
     `<span class="mplate" style="left:${plate.x}px;top:${plate.y}px;width:${plate.w}px;height:${plate.h}px"></span>` +
     `<span class="mslot" style="width:${slot.width * K}px;height:${slot.height * K}px">${artImg(slot, 'mwell')}<img class="mic" src="${pic.src}" alt="" style="width:${side}px;height:${side}px">${slotGlows()}` +
     `${v.isCarried ? `<b class="cnt${v.carried ? '' : ' none'}">${v.carried}</b>` : ''}</span>` +
     `<span class="mtext" style="left:${text.x}px;top:${plate.y}px;width:${text.w}px;height:${plate.h}px"><span class="mname">${esc(v.tier.name)}</span><span class="mprice${poor ? ' poor' : ''}">${coins(v.price)}</span></span>` +
     `</button>` +
-    `<button class="tpick mpick" data-act="pick" data-kind="${k}" data-level="${lv}" aria-label="${esc(`Réassort : ${pickWhyText(v)}`)}" aria-pressed="${v.picked}"${v.reached ? '' : ' disabled'} style="left:${pick.x}px;top:${pick.y}px">${cbx(v.picked)}</button>` +
+    `<button class="tpick mpick" data-act="pick" data-kind="${k}" data-level="${lv}" aria-label="${esc(tr`Réassort : ${pickWhyText(v)}`)}" aria-pressed="${v.picked}"${v.reached ? '' : ' disabled'} style="left:${pick.x}px;top:${pick.y}px">${cbx(v.picked)}</button>` +
     `</div>`
   );
 }
@@ -1586,7 +1587,7 @@ function merchantGood(g: Game, v: GoodView, x: number, y: number, slot: Art, lab
 /** What a good's row on the merchant frame adds to its tooltip: why one can't be bought, and what the clicks do. */
 function goodHint(v: GoodView): string {
   const why = v.block1 && v.reached ? `<div style="color:${TONE.red}">${esc(v.block1)}</div>` : '';
-  const how = [v.block1 ? '' : 'Clic : en acheter 1 · clic droit : 5', v.reached && !v.picked ? 'La case : l’aubergiste te la garde chaque nuit' : ''].filter(Boolean);
+  const how = [v.block1 ? '' : tr('Clic : en acheter 1 · clic droit : 5'), v.reached && !v.picked ? tr('La case : l’aubergiste te la garde chaque nuit') : ''].filter(Boolean);
   return why + (how.length ? `<div style="color:var(--muted)">${how.join('. ')}.</div>` : '');
 }
 
@@ -1629,7 +1630,7 @@ function merchantBand(app: App, r: Rect): string {
     return `<div class="mband" style="${at(r)}">${first}${note}</div>`;
   }
   const tag = price ? `<span class="mtag" style="color:${price.color}" title="${esc(price.say)}">${esc(price.tag)}</span>` : '';
-  return `<div class="mband" style="${at(r)}">${first}<div class="mline">${innShopBox(g)}${tag}<button class="mgoal" data-act="openGoal" title="Objectif de la sortie : Quêtes, Chasser, Récolter ou Traquer.">Objectif : ${GOAL_NAMES[g.player.outingGoal.kind]} ▾</button></div></div>`;
+  return `<div class="mband" style="${at(r)}">${first}<div class="mline">${innShopBox(g)}${tag}<button class="mgoal" data-act="openGoal" title="${tr`Objectif de la sortie : Quêtes, Chasser, Récolter ou Traquer.`}">${tr`Objectif : ${GOAL_NAMES[g.player.outingGoal.kind]} ▾`}</button></div></div>`;
 }
 
 /**
@@ -1639,8 +1640,8 @@ function merchantBand(app: App, r: Rect): string {
 function merchantKeep(g: Game, r: Rect): string {
   const rows = mealKinds(g).map(
     (k) =>
-      `<div class="mkrow">${supplyImg(g, k, supplyPic(g, k).side)}${pickBestBox(g, k, 'Toujours la meilleure')}` +
-      `<span class="tkeep" title="${esc(keepTip(g, k))}">garder ${stepper('restock', g.player.restock[k], 0, S.max, 1, ` data-kind="${k}"`)}</span></div>`,
+      `<div class="mkrow">${supplyImg(g, k, supplyPic(g, k).side)}${pickBestBox(g, k, tr('Toujours la meilleure'))}` +
+      `<span class="tkeep" title="${esc(keepTip(g, k))}">${tr`garder ${stepper('restock', g.player.restock[k], 0, S.max, 1, ` data-kind="${k}"`)}`}</span></div>`,
   );
   return `<div class="mkeep" style="${at(r)}">${rows.join('')}</div>`;
 }
@@ -1686,7 +1687,7 @@ function townFramed(app: App, f: Art): string {
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
     frameTitle(A.title, townTitle(g)) +
-    frameX('data-act="closeShop" aria-label="Repartir"', A.close) +
+    frameX(`data-act="closeShop" aria-label="${tr('Repartir')}"`, A.close) +
     merchantBand(app, A.head) +
     body +
     `<div class="mbarp" style="${at(A.plate)}" title="${esc(COUNT_TIP)}"><i id="shopbar"></i><span class="scount">${countText(g, g.zone.shop?.t ?? 0)}</span></div>` +

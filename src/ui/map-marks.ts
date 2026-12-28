@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { art } from '../assets/index.ts';
 import { zoneById } from '../content/index.ts';
 import type { ZoneDef } from '../content/types.ts';
@@ -62,7 +63,7 @@ export function zoneFlights(app: App, zd: ZoneDef): (MapMark & { known: boolean;
         ic: known ? TAXI_KNOWN : TAXI_UNKNOWN,
         at: [n.at[0], n.at[1]] as [number, number],
         title: n.name,
-        lines: [known ? 'Maître de vol connu : le groupe peut y voler.' : `Maître de vol pas encore découvert : le groupe l’apprend en passant à moins de ${metresText(CONFIG.zone.flight.discoverYd)} de lui.`],
+        lines: [known ? tr('Maître de vol connu : le groupe peut y voler.') : tr`Maître de vol pas encore découvert : le groupe l’apprend en passant à moins de ${metresText(CONFIG.zone.flight.discoverYd)} de lui.`],
         known,
         id: n.id,
       };
@@ -77,7 +78,7 @@ const DOCK_MERGE = 0.03;
 /** A ride's time: « 1 min 32 s », or « 45 s » under a minute. */
 export function rideText(ms: number): string {
   const s = Math.round(ms / 1000);
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+  return s < 60 ? `${s} s` : tr`${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
 /**
@@ -114,7 +115,7 @@ export function zoneDocks(app: App, zd: ZoneDef): (MapMark & { ic: string; dests
       ic: ship ? DOCK_IC.ship : DOCK_IC.zeppelin,
       at: grp[0].at,
       title: grp[0].name,
-      lines: sorted.map((d) => `${d.kind === 'ship' ? 'Bateau' : 'Zeppelin'} vers ${d.dest} · ${rideText(d.ms)}`),
+      lines: sorted.map((d) => tr`${d.kind === 'ship' ? tr('Bateau') : tr('Zeppelin')} vers ${d.dest} · ${rideText(d.ms)}`),
       dests: sorted.map((d) => d.dest),
       ship,
     };
@@ -126,7 +127,7 @@ function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
   const g = app.game;
   const own = zd.id === g.player.zone && g.mode === 'zone';
   // The fights met on the route (#481, step 12): the sword where each is, never every spawn of the zone.
-  const met = own ? routeMetNodes(g).map((n): MapMark => ({ kind: 'met', ic: 'objPack', at: n.at, title: MARK_NAME.met, lines: ['Un monstre te voit passer ici.'], mob: n.mob, point: n.point })) : [];
+  const met = own ? routeMetNodes(g).map((n): MapMark => ({ kind: 'met', ic: 'objPack', at: n.at, title: MARK_NAME.met, lines: [tr('Un monstre te voit passer ici.')], mob: n.mob, point: n.point })) : [];
   // The moments ahead (#482): the client's star where a rare or a node of the route could stop the walk (the tooltip adds how far it is).
   const moments = own ? momentsAhead(g).map((m): MapMark => ({ kind: 'moment', ic: 'raidStar', at: m.at, title: MARK_NAME.moment, lines: [m.name] })) : [];
   // Another zone shows its quests too (the trip, then the order); its flight masters and docks are the nodes' and the transports'.
@@ -157,7 +158,7 @@ export function markTip(app: App, m: Pick<MapMark, 'title' | 'lines' | 'at'>, li
   return (
     `<div style="color:${TONE.gold};font-weight:700;font-size:14px">${esc(m.title)}</div>` +
     lines.map((l) => `<div>${esc(l)}</div>`).join('') +
-    (d === null ? '' : `<div style="color:${TONE.dim}">À ${metresText(d)} de toi</div>`)
+    (d === null ? '' : `<div style="color:${TONE.dim}">${tr`À ${metresText(d)} de toi`}</div>`)
   );
 }
 
@@ -177,7 +178,7 @@ function markAction(app: App, zd: ZoneDef, m: LayerMark): { go: string | null; o
     return { go: a.go, order: null, lines: a.lines, ordered: false };
   }
   // A mark that takes no order (a vendor, a graveyard, a dock, a star) says so, as it doesn't look clickable either.
-  return { go: null, order: null, lines: [...m.lines, 'Pas d’ordre sur cette icône.'], ordered: false };
+  return { go: null, order: null, lines: [...m.lines, tr('Pas d’ordre sur cette icône.')], ordered: false };
 }
 
 /** The overlay's marks, as HTML (placed by fractions of the picture, centred on their point), and a signature of what they say. */
@@ -406,11 +407,11 @@ export function dockLegend(app: App, from: readonly number[]): { ic: string; tex
       best = m;
     }
   }
-  return best ? { ic: best.ic, text: `${best.ship ? 'Bateau' : 'Zeppelin'} vers ${best.dests.join(', ')} · ${metresText(bd)}` } : null;
+  return best ? { ic: best.ic, text: tr`${best.ship ? tr('Bateau') : tr('Zeppelin')} vers ${best.dests.join(', ')} · ${metresText(bd)}` } : null;
 }
 
 /** The legend's short words for the places round the hero. */
-const SHORT: Partial<Record<MarkKind, string>> = { inn: 'Auberge', flight: 'Maître de vol', vendor: 'Marchand', graveyard: 'Cimetière' };
+const SHORT: Partial<Record<MarkKind, string>> = { inn: tr('Auberge'), flight: tr('Maître de vol'), vendor: tr('Marchand'), graveyard: tr('Cimetière') };
 const KIND_IC: Partial<Record<MarkKind, string>> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal' };
 
 /**
@@ -427,22 +428,22 @@ export function legendHTML(app: App): string {
   const dest = destination(g);
   const lines: string[] = [];
   // (The walk's line without the stretch under way: it would be cut at the panel's edge; the next line says it.)
-  const first = row(dest?.ic ?? null, dest ? unbroken(walkLine({ ...dest.walk, seg: undefined })) : 'Tu ne marches pas : combat, repos ou pause.', dest ? TONE.gold : TONE.dim);
+  const first = row(dest?.ic ?? null, dest ? unbroken(walkLine({ ...dest.walk, seg: undefined })) : tr('Tu ne marches pas : combat, repos ou pause.'), dest ? TONE.gold : TONE.dim);
   // The walk's line wraps rather than ending in « … ».
   lines.push(first.replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   // What the path is made of when it is not plain land, and what the hero is on now: a swim, a lift (the line's blue dots and long dashes on the map). It may take two lines.
   // (A walk on a boat or at its dock says so in the line above already: not twice.)
-  const note = dest ? [place.seg === 'water' ? 'À la nage' : place.seg === 'ride' && !dest.walk.ride ? (place.boat ? (place.boat.boarding ? `En attente du bateau pour ${place.boat.dock}` : `En bateau vers ${place.boat.dock}`) : 'Dans l’ascenseur') : '', pathNote(place.ahead)].filter(Boolean).join(' · ') : '';
+  const note = dest ? [place.seg === 'water' ? tr('À la nage') : place.seg === 'ride' && !dest.walk.ride ? (place.boat ? (place.boat.boarding ? tr`En attente du bateau pour ${place.boat.dock}` : tr`En bateau vers ${place.boat.dock}`) : tr('Dans l’ascenseur')) : '', pathNote(place.ahead)].filter(Boolean).join(' · ') : '';
   if (note) lines.push(row(null, note, TONE.gold).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   const quests: string[] = [];
   const part = (ic: string, text: string): number => quests.push(`<span class="mzn2">${icon(ic, 12)}${esc(text)}</span>`);
-  if (count('giver')) part('questAvailable', `${count('giver')} à prendre`);
-  if (count('ender')) part('questComplete', `${count('ender')} à rendre`);
-  if (count('incomplete')) part('questIncomplete', `${count('incomplete')} en cours`);
-  if (count('objective')) part('objPack', `${count('objective')} objectif${count('objective') > 1 ? 's' : ''}`);
+  if (count('giver')) part('questAvailable', tr`${count('giver')} à prendre`);
+  if (count('ender')) part('questComplete', tr`${count('ender')} à rendre`);
+  if (count('incomplete')) part('questIncomplete', tr`${count('incomplete')} en cours`);
+  if (count('objective')) part('objPack', tr`${count('objective')} objectif${pl(count('objective'))}`);
   // The route of the outing: its line, the fights on the way, the objectives and the hand-ins it goes through.
-  if (routeLine(g).length > 1) lines.push(`<div class="mzl2 mzwrap mzroute"><span class="mzn2"><i class="mzrt"></i>itinéraire</span><span class="mzn2">${icon('objPack', 12)}combat sur le chemin</span><span class="mzn2">${icon('objPack', 12)}objectif</span><span class="mzn2">${icon('questComplete', 12)}à rendre</span>${momentsAhead(g).length ? `<span class="mzn2">${icon('raidStar', 12)}moment</span>` : ''}</div>`);
-  lines.push(`<div class="mzl2">${quests.length ? quests.join('') : esc('Aucune quête à placer ici.')}</div>`);
+  if (routeLine(g).length > 1) lines.push(`<div class="mzl2 mzwrap mzroute"><span class="mzn2"><i class="mzrt"></i>${tr`itinéraire`}</span><span class="mzn2">${tr`${icon('objPack', 12)}combat sur le chemin`}</span><span class="mzn2">${tr`${icon('objPack', 12)}objectif`}</span><span class="mzn2">${tr`${icon('questComplete', 12)}à rendre`}</span>${momentsAhead(g).length ? `<span class="mzn2">${tr`${icon('raidStar', 12)}moment`}</span>` : ''}</div>`);
+  lines.push(`<div class="mzl2">${quests.length ? quests.join('') : esc(tr('Aucune quête à placer ici.'))}</div>`);
   // The nearest of each, two to a line (the panel has room for four lines in all; the names are on the marks' tooltips).
   const near: [string | undefined, string, string][] = [];
   for (const k of ['inn', 'flight', 'vendor', 'graveyard'] as const) {
@@ -452,7 +453,7 @@ export function legendHTML(app: App): string {
     // (An inn and a flight master take an order: their words are a button.)
     if (t) near.push([f ? f.ic : KIND_IC[k], t, k === 'inn' || k === 'flight' ? k : '']);
   }
-  for (let i = 0; i < near.length; i += 2) lines.push(`<div class="mzl2 mzpair">${near.slice(i, i + 2).map(([ic, t, go]) => `<span class="mzn2"${go ? ` data-near="${go}" title="Clic : y envoyer ton héros"` : ''}>${ic ? icon(ic, ic.startsWith('taxi') ? 16 : 12) : '<span class="mzic"></span>'}${esc(t)}</span>`).join('')}</div>`);
+  for (let i = 0; i < near.length; i += 2) lines.push(`<div class="mzl2 mzpair">${near.slice(i, i + 2).map(([ic, t, go]) => `<span class="mzn2"${go ? tr` data-near="${go}" title="Clic : y envoyer ton héros"` : ''}>${ic ? icon(ic, ic.startsWith('taxi') ? 16 : 12) : '<span class="mzic"></span>'}${esc(t)}</span>`).join('')}</div>`);
   const dk = dockLegend(app, place.at);
   if (dk) lines.push(row(dk.ic, dk.text).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   return lines.join('');

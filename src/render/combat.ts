@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { School } from '../assets/types.ts';
 import type { SpellDef } from '../content/types.ts';
 import type { FightSpell } from '../sim/bar.ts';
@@ -397,7 +398,7 @@ export function pvpMode(fight: Fight, u: Unit): 'ranged' | 'melee' {
 /* ---------- the words ---------- */
 
 /** What a record that hit nothing says on screen. */
-const WORD: Partial<Record<CombatRecord['kind'], string>> = { miss: 'Raté', dodge: 'Esquive', parry: 'Parade', block: 'Bloqué', resist: 'Résiste', absorb: 'Absorbé', avoid: 'Évité' };
+const WORD: Partial<Record<CombatRecord['kind'], string>> = { miss: tr('Raté'), dodge: tr('Esquive'), parry: tr('Parade'), block: tr('Bloqué'), resist: tr('Résiste'), absorb: tr('Absorbé'), avoid: tr('Évité') };
 
 /** The kinds that put damage on their target (a block lets some through). */
 const BLOWS = new Set<CombatRecord['kind']>(['hit', 'crit', 'glance', 'crush', 'block']);

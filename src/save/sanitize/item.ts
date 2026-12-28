@@ -47,6 +47,7 @@ export function itemV3(raw: unknown): Item | null {
   const only = strList(raw.only);
   if (only.length) it.only = only;
   if (typeof raw.id === 'string' && raw.id) it.id = raw.id;
+  if (typeof raw.suffix === 'string' && /^suffix:\d+$/.test(raw.suffix)) it.suffix = raw.suffix;
   if (typeof raw.type === 'string' && raw.type) it.type = raw.type;
   if (typeof raw.set === 'string' && raw.set) it.set = raw.set;
   if (typeof raw.req === 'number' && raw.req > 0) it.req = Math.round(num(raw.req, 0, 0, 999));

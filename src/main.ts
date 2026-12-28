@@ -1,3 +1,4 @@
+import { tr } from './i18n/index.ts';
 import './styles/main.css';
 import clientUrl from './assets/client.json?url';
 import timingUrl from './assets/sheets/timing.json?url';
@@ -13,6 +14,9 @@ import { initZoneMaps } from './assets/zone-maps.ts';
 import { initZoneAreas } from './assets/zone-areas.ts';
 import { initSheets, initFloraInfo, initGlueInfo, initSheetTiming, initTownInfo, initTransportInfo, loadFloraSheets, loadGlueSheets, loadHeroSheets, loadNodeSheets, loadNpcSheets, loadObjectSheets, loadSteedSheets, loadTownSheets, loadTransportSheets } from './assets/sheets.ts';
 import worldUrl from './content/world.json?url';
+import { localizeWorld } from './content/names.ts';
+import { trLine } from './i18n/index.ts';
+import { fetchNames, localizeBase } from './i18n/files.ts';
 import walkGridsUrl from './assets/walk-grids.bin.gz?url';
 import { fetchWalkGrids } from './assets/walk-grids.ts';
 import { assertContent, BASE, buildContent } from './content/index.ts';
@@ -53,9 +57,11 @@ initZoneMaps(ZONE_MAP_URLS);
 
 // Everything starts downloading at once (Vite emits these beside the scripts: too big to bundle; the base comes with the code), but the
 // client's pictures, the glue scenes' and the fonts are awaited first: they are what the login screen and the loading bar are made of.
-const [clientP, gluesP, worldP, timingP, townP, floraP, transportsP, zoneAreasP] = bootJsonEach([clientUrl, gluesUrl, worldUrl, timingUrl, townUrl, floraUrl, transportsUrl, zoneAreasUrl], 0, 0.7, 'Téléchargement du monde…');
+const [clientP, gluesP, worldP, timingP, townP, floraP, transportsP, zoneAreasP] = bootJsonEach([clientUrl, gluesUrl, worldUrl, timingUrl, townUrl, floraUrl, transportsUrl, zoneAreasUrl], 0, 0.7, tr('Téléchargement du monde…'));
 // The zones' walk grids (about 1 MB gzipped) come beside the world: the walks follow their paths.
 const gridsP = fetchWalkGrids(walkGridsUrl);
+// Classic's names in the game's language, laid over the world (content/names.ts); the world's own are English.
+const namesP = fetchNames();
 
 try {
   initAssets(await clientP);
@@ -76,10 +82,10 @@ try {
 
 /** The rest of the boot: the world and its checks, the sheets the screens draw (the heroes, the steeds, the Town…). */
 async function loadRest(): Promise<Content> {
-  const [world, walkGrids, timing, town, flora, transportsInfo, zoneAreas] = await Promise.all([worldP, gridsP, timingP, townP, floraP, transportsP, zoneAreasP]);
-  bootStage(0.7, 'Préparation du monde…');
+  const [names, world, walkGrids, timing, town, flora, transportsInfo, zoneAreas] = await Promise.all([namesP, worldP, gridsP, timingP, townP, floraP, transportsP, zoneAreasP]);
+  bootStage(0.7, tr('Préparation du monde…'));
   await painted();
-  const content = assertContent(buildContent(BASE, world, walkGrids));
+  const content = assertContent(buildContent(localizeBase(BASE), localizeWorld(world, names, trLine), walkGrids));
   // Each row's own pace and stride (render/clock.ts reads them): the legs follow the road at the clip's.
   initSheetTiming(timing);
   initTownInfo(town);
@@ -88,7 +94,7 @@ async function loadRest(): Promise<Content> {
   // Which zone each chunk of the terrain is (issue #475): the road draws the zone under the hero.
   initZoneAreas(zoneAreas);
   // The 80 heroes (the select and the creation screen draw them), the steeds and the road chest now; a scene's creatures and riders once the game exists.
-  await bootSheets(() => Promise.all([loadHeroSheets(), loadSteedSheets(), loadObjectSheets(), loadNodeSheets(), loadNpcSheets(), loadTownSheets(), loadTransportSheets(), loadFloraSheets()]), 0.76, 0.95, 'Chargement des personnages…');
+  await bootSheets(() => Promise.all([loadHeroSheets(), loadSteedSheets(), loadObjectSheets(), loadNodeSheets(), loadNpcSheets(), loadTownSheets(), loadTransportSheets(), loadFloraSheets()]), 0.76, 0.95, tr('Chargement des personnages…'));
   return content;
 }
 
@@ -97,7 +103,7 @@ let content: Content;
 try {
   // The login covers the loading screen while the rest loads: its progress frame takes the bar's place.
   hideBoot();
-  await playLogin({ account: BASE.glue.account, ready: loading });
+  await playLogin({ account: localizeBase(BASE).glue.account, ready: loading });
   content = await loading;
 } catch (e) {
   bootFailed(e);
@@ -136,8 +142,8 @@ ${(e as Error).stack ?? e}`);
   setNotesSeen(GAME.version, content);
   setLastHero(id, content);
   writeSave(game, id);
-  showBoot(0.95, fresh ? 'Entrée dans le monde…' : 'Chargement de la zone…');
-  await bootSheets(() => loadSceneSheets(game), 0.95, 1, fresh ? 'Entrée dans le monde…' : 'Chargement de la zone…');
+  showBoot(0.95, fresh ? tr('Entrée dans le monde…') : tr('Chargement de la zone…'));
+  await bootSheets(() => loadSceneSheets(game), 0.95, 1, fresh ? tr('Entrée dans le monde…') : tr('Chargement de la zone…'));
   hideBoot();
   await new Promise<void>((done) => {
     startApp(game, { seed, saveFrom: from }, fresh, caught?.report ?? null, id, done);
@@ -156,7 +162,7 @@ for (;;) {
     }
     // « Retour »: the login plays again, with nothing left to load.
     if (pick.kind === 'back') {
-      await playLogin({ account: BASE.glue.account, ready: Promise.resolve() });
+      await playLogin({ account: localizeBase(BASE).glue.account, ready: Promise.resolve() });
       continue;
     }
   }

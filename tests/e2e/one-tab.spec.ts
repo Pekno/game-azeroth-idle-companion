@@ -6,7 +6,7 @@ test('one tab plays the save: a second tab takes it over, the first stops', asyn
   // A human warrior of level 12 in Elwynn Forest, saved just now (no catch-up), in the greens of its level (`walkerSave`).
   await boot(page, { 'groupe-aleatoire-v4': walkerSave('Doublon') });
   await inZone(page);
-  await expect(page.locator('#loc')).toHaveText('Elwynn Forest');
+  await expect(page.locator('#loc')).toHaveText('Forêt d’Elwynn');
   // The game opened again in a second tab: it claims the save (save/storage.ts), the first writes its last state and stops.
   const second = await page.context().newPage();
   const errors2 = watchErrors(second);
@@ -36,13 +36,13 @@ test('one tab plays the save: a second tab takes it over, the first stops', asyn
   await second.reload();
   await enterWorld(second);
   await inZone(second);
-  await expect(second.locator('#loc')).toHaveText('Westfall');
+  await expect(second.locator('#loc')).toHaveText('Marche de l’Ouest');
   expect(await savedHero(page).then((h) => h.zone)).toBe('zone:40');
   // « Jouer ici » takes it back: the first tab reloads on what the second left, and the second stops.
   await page.locator('#playhere').click();
   await enterWorld(page);
   await inZone(page);
-  await expect(page.locator('#loc')).toHaveText('Westfall');
+  await expect(page.locator('#loc')).toHaveText('Marche de l’Ouest');
   await expect(second.locator('#elsewhere')).toBeVisible();
   expect([...errors, ...errors2]).toEqual([]);
   await second.close();

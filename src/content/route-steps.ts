@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { DungeonLayout, FloorPoint, LayoutFloor, LayoutNode } from './types.ts';
 import { LAYOUT_H, LAYOUT_W } from './types.ts';
 
@@ -131,7 +132,7 @@ export function packLead(pts: ReadonlyArray<{ entry: number; share: number }>): 
 export function checkEntry(entry: RouteEntry, bosses: readonly number[], floors: number, guids: ReadonlySet<number>): string[] {
   const out: string[] = [];
   const r = entry.route;
-  if (!Array.isArray(r) || r.length < 3) return ['the route needs a start, its bosses and the chest'];
+  if (!Array.isArray(r) || r.length < 3) return [tr('the route needs a start, its bosses and the chest')];
   const inFrame = (p: { x: number; y: number }) => Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.x <= LAYOUT_W && p.y >= 0 && p.y <= LAYOUT_H;
   r.forEach((p, i) => {
     if (!inFrame(p)) out.push(`point ${i + 1} is off the map`);
@@ -148,12 +149,12 @@ export function checkEntry(entry: RouteEntry, bosses: readonly number[], floors:
     const next = r[i + 1];
     if (next && floorAfter(p) !== next.f && Number.isInteger(next.f)) out.push(`a floor change needs a stair: between #${i + 1} and #${i + 2}`);
   });
-  if (r[0].k !== 'start' || r.filter((p) => p.k === 'start').length !== 1) out.push('the route must start at its only start');
-  if (r[r.length - 1].k !== 'chest' || r.filter((p) => p.k === 'chest').length !== 1) out.push('the route must end at its only chest');
+  if (r[0].k !== 'start' || r.filter((p) => p.k === 'start').length !== 1) out.push(tr('the route must start at its only start'));
+  if (r[r.length - 1].k !== 'chest' || r.filter((p) => p.k === 'chest').length !== 1) out.push(tr('the route must end at its only chest'));
   const have = r.filter((p) => p.k === 'boss').map((p) => p.entry);
   const miss = bosses.filter((b) => !have.includes(b));
   const extra = have.filter((b, i) => !bosses.includes(b as number) || have.indexOf(b) !== i);
-  if (miss.length || extra.length) out.push(`the bosses must be the import's, each once (${bosses.join(', ')}): ${miss.length ? `missing ${miss.join(', ')}` : ''}${miss.length && extra.length ? '; ' : ''}${extra.length ? `unknown or twice ${extra.join(', ')}` : ''}`);
+  if (miss.length || extra.length) out.push(`the bosses must be the import's, each once (${bosses.join(', ')}): ${miss.length ? `missing ${miss.join(', ')}` : ''}${miss.length && extra.length ? '; ' : ''}${extra.length ? tr`unknown or twice ${extra.join(', ')}` : ''}`);
   if (entry.assist !== undefined && !(entry.assist >= 1 && entry.assist <= 100)) out.push(`the radius ${entry.assist} yd is not 1 to 100`);
   return out;
 }

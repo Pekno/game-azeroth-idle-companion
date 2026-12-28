@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import type { Game } from '../game.ts';
 import type { ZoneTask } from './types.ts';
 import { lineMet, zoneMob } from './quests.ts';
@@ -165,5 +166,5 @@ export function skullBlock(g: Game, def: QuestDef, zd: ZoneDef = g.zoneDef()): s
   if (groupedFor(g, questEntry(def))) return null;
   const hunt = questHunt(g, zd, def);
   if (!hunt.length || hunt.some((m) => !skullFoe(g, m))) return null;
-  return `${hunt[0].name} est trop fort pour toi : il faudrait un groupe.`;
+  return tr`${hunt[0].name} est trop fort pour toi : il faudrait un groupe.`;
 }

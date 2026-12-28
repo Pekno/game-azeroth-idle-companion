@@ -1,5 +1,7 @@
+import { tr } from '../i18n/index.ts';
 import { setLastHero, writeSave } from '../save/storage.ts';
 import { $, esc } from './kit.ts';
+import { languageButton } from './language.ts';
 import { onLifeEnd } from './life.ts';
 import { showNotes } from './notes.ts';
 import { versionLine } from './version.ts';
@@ -7,7 +9,7 @@ import type { App } from './types.ts';
 
 /*
  * The Game Menu (Escape with nothing else open, as in the client): a small dialog on the client's dialog border and plate,
- * « Nouveautés » (the release notes, ui/notes.ts), « Déconnexion » and « Retour au jeu », the game's version at its foot. The game keeps running behind it. « Déconnexion » saves the hero, makes them the one
+ * « Nouveautés » (the release notes, ui/notes.ts), the other language (ui/language.ts), « Déconnexion » and « Retour au jeu », the game's version at its foot. The game keeps running behind it. « Déconnexion » saves the hero, makes them the one
  * the character select opens on and has the app tear the game down (ui/app.ts logout, ui/life.ts: no page reload), then main.ts shows
  * the select. (« Jouer ici », on a tab another one took the save from, still reloads: it has to claim the save back.)
  */
@@ -36,7 +38,7 @@ export function initGameMenu(app: App, heroId: string, logout: () => void): void
   m.className = 'gmveil';
   m.id = 'gamemenu';
   m.hidden = true;
-  m.innerHTML = `<div class="pop gmdlg" role="dialog" aria-label="Menu du jeu"><div class="wt"><span class="wtt">Menu du jeu</span></div><button class="btn" id="gmNotes">Nouveautés</button><button class="btn" id="gmLogout">Déconnexion</button><button class="btn" id="gmResume">Retour au jeu</button><div class="gmver" id="gmVersion">${esc(versionLine())}</div></div>`;
+  m.innerHTML = `<div class="pop gmdlg" role="dialog" aria-label="${tr`Menu du jeu`}"><div class="wt"><span class="wtt">${tr`Menu du jeu`}</span></div><button class="btn" id="gmNotes">${tr`Nouveautés`}</button><button class="btn" id="gmLang"></button><button class="btn" id="gmLogout">${tr`Déconnexion`}</button><button class="btn" id="gmResume">${tr`Retour au jeu`}</button><div class="gmver" id="gmVersion">${esc(versionLine())}</div></div>`;
   $('screen').appendChild(m);
   $('gmResume').onclick = closeGameMenu;
   // The notes over the game, the menu closed behind them.
@@ -48,6 +50,7 @@ export function initGameMenu(app: App, heroId: string, logout: () => void): void
   m.addEventListener('pointerdown', (e) => {
     if (e.target === m) closeGameMenu();
   });
+  languageButton($<HTMLButtonElement>('gmLang'));
   $('gmLogout').onclick = () => {
     if (leaving) return;
     leaving = true;

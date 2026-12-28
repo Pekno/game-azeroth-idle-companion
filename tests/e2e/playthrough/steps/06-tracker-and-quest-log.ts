@@ -6,7 +6,7 @@ export async function trackerAndQuestLog(ctx: Ctx): Promise<void> {
   // The tracker: the log's two quests (the giver's hub gave them), a block each, the objective's line counted, the zone's progress for the hero's side.
   await expect(page.locator('#tracker .tkq')).toHaveCount(2);
   await expect(page.locator('#tracker')).toContainText(`${quest.item} : 0/1`);
-  await expect(page.locator('#tracker')).toContainText("A Peon");
+  await expect(page.locator('#tracker')).toContainText('Un fardeau de péon');
   await expect(page.locator('#tracker')).toContainText(/Durotar · \d+\/\d+ quêtes de la Horde/);
   await expect(trip.locator('.tk.cur')).toHaveAttribute('aria-label', /^[A-ZÉ][^:]+ : /);
   // Hovered, the pin says which step it is and what it holds (the game's tooltip, no native title).
@@ -42,7 +42,7 @@ export async function trackerAndQuestLog(ctx: Ctx): Promise<void> {
   await expect(log.locator('.qh').first()).toContainText('Durotar');
   await expect(log.locator('.qh').first().locator('.qtag')).toHaveText(/^\d+\/\d+ faites$/);
   await expect(log.locator('.qcount')).toHaveText('Quêtes : 2/20');
-  const peon = log.locator('.qr', { hasText: 'A Peon' });
+  const peon = log.locator('.qr', { hasText: 'Un fardeau de péon' });
   // (A log row's key starts with `l`: another quest of the world has the same name, Sarkoth's, and sits in « Passées ».)
   await expect(log.locator('.qr[data-qsel^="l"]')).toHaveCount(2);
   await expect(log.locator('.qr[data-qsel^="l"]', { hasText: giver })).toHaveCount(1);
@@ -65,10 +65,10 @@ export async function trackerAndQuestLog(ctx: Ctx): Promise<void> {
   await expect(log.locator('.qpb.off')).toHaveText('Partager');
   // The quest passed at the giver's frame is in « Passées », with the zone's other quests passed by hand.
   await expect(log.locator('.qpasshead')).toHaveText(/^Passées \(\d+\)$/);
-  const passed = log.locator('.qr', { hasText: 'Vile Familiars' });
+  const passed = log.locator('.qr', { hasText: 'Les vils quasits' });
   await expect(passed).toHaveCount(1);
   await peon.click();
-  await expect(log.locator('.qdet .qt')).toHaveText(/^A Peon.s Burden$/);
+  await expect(log.locator('.qdet .qt')).toHaveText('Un fardeau de péon');
   await expect(log.locator('.qdet')).toContainText('Dans ton journal');
   await page.screenshot({ path: `${SHOTS}/01-quest-log.png` });
 
@@ -76,19 +76,19 @@ export async function trackerAndQuestLog(ctx: Ctx): Promise<void> {
   const confirm = page.locator('#confirmPop');
   await log.getByRole('button', { name: 'Abandonner' }).click();
   await expect(confirm).toBeVisible();
-  await expect(confirm).toContainText('Abandonner la quête « A Peon');
+  await expect(confirm).toContainText('Abandonner la quête « Un fardeau de péon');
   await page.screenshot({ path: `${SHOTS}/01-quest-log-abandon.png` });
   await confirm.getByRole('button', { name: 'Non' }).click();
   await expect(log.locator('.qcount')).toHaveText('Quêtes : 2/20');
   await log.getByRole('button', { name: 'Abandonner' }).click();
   await confirm.getByRole('button', { name: 'Oui' }).click();
   await expect(log.locator('.qcount')).toHaveText('Quêtes : 1/20');
-  await expect(chat).toContainText('Tu abandonnes la quête « A Peon');
+  await expect(chat).toContainText('Tu abandonnes la quête « Un fardeau de péon');
   const passedBefore = await log.locator('.qpasshead').textContent();
   await expect(log.locator('.qr.on')).toContainText(giver);
   await expect(page.locator('#tracker .tkq')).toHaveCount(1);
   // It is under « Passées », with « Reprendre » in the first well; « Reprendre » asks the next giver to offer it again.
-  const gone = log.locator('.qr', { hasText: 'A Peon' });
+  const gone = log.locator('.qr', { hasText: 'Un fardeau de péon' });
   await expect(gone).toHaveCount(1);
   await gone.click();
   await expect(log.locator('.qdet .qst.passed')).toContainText('Passée : elle ne te sera plus proposée.');
@@ -96,7 +96,7 @@ export async function trackerAndQuestLog(ctx: Ctx): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/01-quest-log-passed.png` });
   await log.getByRole('button', { name: 'Reprendre' }).click();
   await expect(chat).toContainText('te sera proposée au prochain donneur de quêtes');
-  await expect(log.locator('.qr', { hasText: 'A Peon' })).toHaveCount(0);
+  await expect(log.locator('.qr', { hasText: 'Un fardeau de péon' })).toHaveCount(0);
   await expect(log.locator('.qpasshead')).not.toHaveText(passedBefore!);
   // The zone's quests of earlier outings are listed too (each is done once): the done ones in « Terminées », and one
   // given up « (Échec) »; the log's count leaves them out. Put back after.
@@ -178,7 +178,7 @@ export async function trackerAndQuestLog(ctx: Ctx): Promise<void> {
   // (With the real walks, #285, that giver stands 540 yards from the one just left, outside a hub's reach: the story walks the hero there by hand, as a second giver step would.)
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
-    const def = g.zoneDef().quests.find((q: { name: string }) => /^A Peon.s Burden$/.test(q.name));
+    const def = g.zoneDef().quests.find((q: { name: string }) => q.name === 'Un fardeau de péon');
     g.zone.at = [...def.at.giver[0].at[0].slice(0, 2)];
   });
   await gv.getByRole('button', { name: 'Terminer la quête' }).click();
@@ -186,7 +186,7 @@ export async function trackerAndQuestLog(ctx: Ctx): Promise<void> {
   await expect(chat).toContainText(`Récompense : 5 × [${BREAD}].`);
   // The hub goes on: the quest taken back is offered again, on its own frame (the title of the one handed in is gone), and taken.
   await frameOpen('offer');
-  await expect(gv.locator('.gvtext .qt')).toHaveText(/^A Peon.s Burden$/);
+  await expect(gv.locator('.gvtext .qt')).toHaveText('Un fardeau de péon');
   await expect(gv.getByRole('button', { name: 'Refuser' })).not.toHaveAttribute('aria-disabled', 'true');
   await gv.getByRole('button', { name: 'Accepter', exact: true }).click();
   await expect(gv).toBeHidden();

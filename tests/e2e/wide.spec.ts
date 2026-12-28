@@ -127,7 +127,7 @@ test('the guild window and Inspect’s Profil tab sit side by side, clear of the
     const m = g.player.guild.members.find((x: any) => x.name === 'Bouclidur');
     Object.assign(m, { runs: 148, raids: 37, bosses: 912, got: items, since: Date.now(), trial: true, insight: 37, insightPvp: 12, audit: true, traits: ['pro', 'mentor', 'loyal', 'nolife'], known: ['pro', 'mentor', 'loyal'] });
     g.player.guild.courtship = { name: 'Bouclidur', by: 'Les Chevaliers de l’Aube d’Argent', left: 540_000 };
-    g.player.guild.applicants.push({ name: 'Tourbillonne', cls: 'Guerrier', role: 'tank', level: 60, traits: ['pro', 'mentor', 'nolife'], known: ['pro', 'mentor'], times: 12, bosses: 34, met: { how: 'dungeon', where: 'Blackrock Depths', at: 0 } });
+    g.player.guild.applicants.push({ name: 'Tourbillonne', cls: 'Guerrier', role: 'tank', level: 60, traits: ['pro', 'mentor', 'nolife'], known: ['pro', 'mentor'], times: 12, bosses: 34, met: { how: 'dungeon', where: 'Profondeurs de Rochenoire', at: 0 } });
     g.touch('party', 'guild');
   });
   /** The tab's boxes that are wider than their room, and the head's lines below its band. */

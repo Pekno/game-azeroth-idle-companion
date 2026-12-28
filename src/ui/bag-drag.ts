@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { countOf } from '../sim/player.ts';
 import type { SlotKey } from '../sim/types.ts';
 import { askConfirm } from './confirm.ts';
@@ -154,7 +155,7 @@ function askDestroy(app: App, bagIndex: number): void {
   const it = app.game.player.bag[bagIndex];
   if (!it) return;
   const n = countOf(it);
-  askConfirm(`Détruire ${link(it)}${n > 1 ? ` ×${n}` : ''} ?`, () => {
+  askConfirm(tr`Détruire ${link(it)}${n > 1 ? ` ×${n}` : ''} ?`, () => {
     const at = app.game.player.bag.indexOf(it);
     if (at >= 0) app.send({ type: 'destroyItem', bagIndex: at });
   });

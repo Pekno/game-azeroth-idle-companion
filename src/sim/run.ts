@@ -1,3 +1,4 @@
+import { decimal, tr } from '../i18n/index.ts';
 import { creatureOf, fill } from '../content/index.ts';
 import type { Content } from '../content/types.ts';
 import { isEliteRank, type BossDef, type DungeonDef, type PackDef, type PatrolDef } from '../content/types.ts';
@@ -364,10 +365,10 @@ function splitNote(g: Game, mates: readonly Mate[], dungeon: DungeonDef): void {
   if (cutK >= 0.95 && !some) return;
   const over = mates.filter((m) => !m.me && (m.level ?? L) > L).sort((a, b) => (b.level ?? 0) - (a.level ?? 0));
   if (!over.length) return;
-  const gray = all ? `, puis divisée par deux : ses monstres sont gris pour ${all.name}` : some ? `, et divisée par deux sur les monstres gris pour ${some.name}` : '';
-  const cut = `l’XP du donjon est partagée par niveau${gray} (−${Math.round((1 - cutK) * 100)} %)`;
-  const who = over.length === 1 ? `${over[0].name} est niveau ${over[0].level}` : `${over.map((m) => `${m.name} (${m.level})`).join(', ')} sont au-dessus de ton niveau`;
-  g.say(`${who} : ${cut}.`, 'orange');
+  const gray = all ? tr`, puis divisée par deux : ses monstres sont gris pour ${all.name}` : some ? tr`, et divisée par deux sur les monstres gris pour ${some.name}` : '';
+  const cut = tr`l’XP du donjon est partagée par niveau${gray} (−${Math.round((1 - cutK) * 100)} %)`;
+  const who = over.length === 1 ? tr`${over[0].name} est niveau ${over[0].level}` : tr`${over.map((m) => `${m.name} (${m.level})`).join(', ')} sont au-dessus de ton niveau`;
+  g.say(tr`${who} : ${cut}.`, 'orange');
 }
 
 const isFight = (n: RouteNode | undefined): boolean => n?.t === 'pack' || n?.t === 'boss';
@@ -463,7 +464,7 @@ function arriveMember(g: Game, k: number): number {
   g.emit({ type: 'arrived', index: k });
   g.touch('party');
   g.say(
-    m.me ? 'Tu entres dans le donjon.' : `${m.name} (${m.cls}${m.guild ? ', de ta guilde' : ''}) a rejoint le groupe.`,
+    m.me ? tr('Tu entres dans le donjon.') : tr`${m.name} (${tr(m.cls)}${m.guild ? tr(', de ta guilde') : ''}) a rejoint le groupe.`,
     m.me ? 'gold' : m.guild ? 'guild' : 'dim',
     m.guild ? 'guild' : 'sys',
   );
@@ -517,12 +518,12 @@ const savedOf = (g: Game, m: Mate) => (!m.me && (m.guild || m.comp) ? g.member(m
  */
 function leaveOwn(g: Game, r: Run, m: Mate, tag: 'tryhard' | 'ragequit', barks: readonly string[]): void {
   learnTag(g, m, tag);
-  g.say(`[Groupe] ${m.name} : ${r.rng.pick(barks)}`, 'party');
+  g.say(tr`[Groupe] ${m.name} : ${r.rng.pick(barks)}`, 'party');
   if (r.raid) {
     m.gone = true;
-    g.say(`${m.name} a quitté le raid.`, 'red');
+    g.say(tr`${m.name} a quitté le raid.`, 'red');
     g.touch('party');
-  } else leaveMember(g, m, 'a quitté le groupe.', D.quitter.replaceMs, 'Recherche d’un remplaçant…');
+  } else leaveMember(g, m, tr('a quitté le groupe.'), D.quitter.replaceMs, tr('Recherche d’un remplaçant…'));
   const gm = savedOf(g, m);
   if (gm) memberLeftRun(g, gm);
 }
@@ -558,7 +559,7 @@ function moveTo(r: Run, p: Spot, v: number): boolean {
 }
 
 /** « A, B et C ». */
-const andList = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names[0]);
+const andList = (names: string[]): string => (names.length > 1 ? tr`${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names[0]);
 
 /**
  * How many of each kind a pull takes out of a pack node (more creatures than a group fights at once, CONFIG.dungeon.pull):
@@ -658,7 +659,7 @@ export function startFight(g: Game, node: RouteNode): void {
   for (const m of A.filter((x) => x.traits.includes('pro'))) {
     if (m.known.includes('pro')) continue;
     know(g, m, 'pro');
-    g.say(`${m.name} connaît ${r.dungeon.name} par cœur : un ${g.content.traits.pro}.`, 'dim');
+    g.say(tr`${m.name} connaît ${r.dungeon.name} par cœur : un ${g.content.traits.pro}.`, 'dim');
   }
   // (The inspection plays at a node's first pull, not at every pull of it.)
   if (!node.left) inspect(g, r, A);
@@ -694,8 +695,8 @@ export function startFight(g: Game, node: RouteNode): void {
   if (inc === 'leeroy') {
     who = has('leeroy')!;
     know(g, who, 'leeroy');
-    g.say(`[Groupe] ${who.name} : ${b.leeroyPull}`, 'party');
-    g.say(`${who.name} a attiré ${next.name} en plus.`, 'gold');
+    g.say(tr`[Groupe] ${who.name} : ${b.leeroyPull}`, 'party');
+    g.say(tr`${who.name} a attiré ${next.name} en plus.`, 'gold');
   } else if (inc === 'gear') {
     who = has('gear')!;
     know(g, who, 'gear');
@@ -703,7 +704,7 @@ export function startFight(g: Game, node: RouteNode): void {
   } else if (inc === 'afk') {
     who = has('afk')!;
     know(g, who, 'afk');
-    g.say(`[Groupe] ${who.name} : ${b.afk}`, 'party');
+    g.say(tr`[Groupe] ${who.name} : ${b.afk}`, 'party');
   } else if (inc === 'dc') {
     who = rng.pick(A.filter((m) => !m.me));
     // A laggy one is picked first (the draw above is made all the same, so the stream holds).
@@ -715,10 +716,10 @@ export function startFight(g: Game, node: RouteNode): void {
     if (who.traits.includes('steady')) {
       // A steady one never drops: the incident doesn't happen, and the group learns who they can count on.
       know(g, who, 'steady');
-      g.say(`La connexion de ${who.name} vacille… mais tient bon : ${g.content.traits.steady}.`, 'dim');
+      g.say(tr`La connexion de ${who.name} vacille… mais tient bon : ${g.content.traits.steady}.`, 'dim');
       inc = null;
       who = null;
-    } else g.say(`${who.name} s’est déconnecté.`, 'gold');
+    } else g.say(tr`${who.name} s’est déconnecté.`, 'gold');
   }
   // The group drinks and bandages between two pulls: life and mana come back to CONFIG.dungeon.restTo at least.
   const others = othersOf(r).filter((m) => !m.gone);
@@ -850,7 +851,7 @@ export function startFight(g: Game, node: RouteNode): void {
   for (const u of [...party, ...foes, ...f.combat.totems]) names.set(u.id, units.get(u.id)?.name ?? u.name);
   r.mode = 'fight';
   r.t = 0;
-  g.say(`Combat : ${fieldName(foes)}${r.att ? ' (nouvel essai)' : ''}`, 'faint');
+  g.say(tr`Combat : ${fieldName(foes)}${r.att ? tr(' (nouvel essai)') : ''}`, 'faint');
   g.emit({ type: 'fight' });
   g.touch('tracker', 'party');
 }
@@ -862,16 +863,16 @@ export function startFight(g: Game, node: RouteNode): void {
 function fall(g: Game, m: Mate): void {
   m.hp = 0;
   g.touch('party');
-  if (m.pet) g.say(isHeroPet(g, m) ? 'Ton familier est mort.' : `Le familier ${ofOwner(m.owner!)} est mort.`, 'red');
+  if (m.pet) g.say(isHeroPet(g, m) ? tr('Ton familier est mort.') : tr`Le familier ${ofOwner(m.owner!)} est mort.`, 'red');
   else if (m.me) {
-    g.say('Tu es mort.', 'red');
+    g.say(tr('Tu es mort.'), 'red');
     const cost = deathWear(g);
     g.run!.repairs += cost;
     const f = g.run!.fight;
     // (Twice in a fight, with a battle rez between: each death has its price.)
     if (f) f.heroDeath = (f.heroDeath ?? 0) + cost;
   }
-  else g.say(`${m.name} est ${m.gender === 'f' ? 'morte' : 'mort'}.`, 'red');
+  else g.say(tr`${m.name} est ${m.gender === 'f' ? tr('morte') : tr('mort')}.`, 'red');
 }
 
 /** The patrol joins the fight: its own creatures (each kind n times, at its level), named in the chat; it is gone for the rest of the run. */
@@ -892,7 +893,7 @@ function joinPatrol(g: Game, f: RunFight): void {
       units.push(u);
     }
   }
-  g.say(`Une patrouille rejoint le combat : ${fieldName(units)} !`, 'gold');
+  g.say(tr`Une patrouille rejoint le combat : ${fieldName(units)} !`, 'gold');
 }
 
 /** A fleer's reinforcements join the fight: n creatures of its kind, at its level, counted in the fight's foeIds like a patrol's. */
@@ -905,7 +906,7 @@ function joinReinforcements(g: Game, f: RunFight, fleer: Unit, n: number): void 
     f.foeIds.push(u.id);
     g.combat.names.set(u.id, u.name);
   }
-  g.say(`${fleer.name} revient avec du renfort (${n}).`, 'faint');
+  g.say(tr`${fleer.name} revient avec du renfort (${n}).`, 'faint');
 }
 
 /** Adds a fight's meters to the run's, by member (a pet's goes to its owner's, whose active time is the only one counted). */
@@ -1008,8 +1009,8 @@ export function inspect(g: Game, r: Run, A: readonly Mate[]): void {
   const who = S.find((m) => m.name === r.inspector) ?? r.blame.pick(S);
   r.inspected = true;
   const line = fill(r.blame.pick(g.content.barks.offSpec), offSpecVars(g, r));
-  g.say(`${who.name} t’inspecte.`, 'dim');
-  changePatience(g, CONFIG.offSpec.patience, `${who.name} : ${line}`, 'mauvais rôle');
+  g.say(tr`${who.name} t’inspecte.`, 'dim');
+  changePatience(g, CONFIG.offSpec.patience, tr`${who.name} : ${line}`, tr('mauvais rôle'));
 }
 
 /** A wipe off-spec: a stranger blames the hero for the seat they took, at CONFIG.offSpec.wipePatience. */
@@ -1018,7 +1019,7 @@ function blameWipe(g: Game, r: Run): void {
   if (!r.blame || !S.length) return;
   const who = r.blame.pick(S);
   const line = fill(r.blame.pick(g.content.barks.offSpecWipe), offSpecVars(g, r));
-  changePatience(g, CONFIG.offSpec.wipePatience, `${who.name} : ${line}`, 'mauvais rôle');
+  changePatience(g, CONFIG.offSpec.wipePatience, tr`${who.name} : ${line}`, tr('mauvais rôle'));
 }
 
 /** Where the group's bonus's procedural item comes from (primeItem): the top of the dungeon's band, named after it. */
@@ -1063,7 +1064,7 @@ export function pickUp(g: Game, it: Item, count = 1, mine?: LootDrop[], others?:
     } else {
       addBag(g, it);
       r.won.push(it);
-      addLoot(g, it, ME, 'Ramassé');
+      addLoot(g, it, ME, tr('Ramassé'));
       g.say(msg`Tu reçois ${it}`, 'dim', 'loot');
     }
   } else {
@@ -1075,7 +1076,7 @@ export function pickUp(g: Game, it: Item, count = 1, mine?: LootDrop[], others?:
       else list.push({ it, n: count });
     } else g.say(msg`${w.name} reçoit ${it}${count > 1 ? ` ×${count}` : ''}`, 'faint', 'loot');
     if (!trash) {
-      addLoot(g, it, w.name, 'Ramassé');
+      addLoot(g, it, w.name, tr('Ramassé'));
       mateGot(g, w, it);
     }
   }
@@ -1092,9 +1093,9 @@ function standUp(g: Game, f: RunFight): void {
   if (raidMates(g.run!).some((m) => raiserSpell(g, m))) return;
   const you = down.some((m) => m.me);
   const others = down.filter((m) => !m.me).map((m) => m.name);
-  if (g.run!.raid || g.run!.others.length) g.say(`${down.length} du ${g.run!.raid ? 'raid' : 'groupe'} se relèvent.`, 'faint');
-  else if (you) g.say(others.length ? `Tu reviens de l’entrée, avec ${andList(others)}.` : 'Tu reviens de l’entrée.', 'faint');
-  else g.say(`${andList(others)} revien${others.length > 1 ? 'nent' : 't'} de l’entrée.`, 'faint');
+  if (g.run!.raid || g.run!.others.length) g.say(tr`${down.length} du ${g.run!.raid ? tr('raid') : tr('groupe')} se relèvent.`, 'faint');
+  else if (you) g.say(others.length ? tr`Tu reviens de l’entrée, avec ${andList(others)}.` : tr('Tu reviens de l’entrée.'), 'faint');
+  else g.say(tr`${andList(others)} revien${others.length > 1 ? 'nent' : 't'} de l’entrée.`, 'faint');
   for (const m of down) m.hp = D.rezAt;
   g.touch('party');
 }
@@ -1156,7 +1157,7 @@ function skinCorpses(g: Game, list: readonly { skin: string; n: number }[], leve
   if (!skill || !list.length) return;
   const req = skinReq(level);
   if (skill.skill < req) {
-    g.say(`Il te faudrait ${profName(g.content, 'skinning')} (${req}) pour dépecer ces créatures.`, 'faint');
+    g.say(tr`Il te faudrait ${profName(g.content, 'skinning')} (${req}) pour dépecer ces créatures.`, 'faint');
     return;
   }
   const got = new Map<string, LootDrop>();
@@ -1176,7 +1177,7 @@ function skinCorpses(g: Game, list: readonly { skin: string; n: number }[], leve
     }
   }
   if (!corpses) return;
-  g.say(`Tu dépèces ${corpses} corps.`, 'dim');
+  g.say(tr`Tu dépèces ${corpses} corps.`, 'dim');
   mine.push(...got.values());
 }
 
@@ -1201,7 +1202,7 @@ function win(g: Game): void {
   if (f.inc === 'leeroy') {
     if (f.takenNext) takeOff(r.map.route[r.i + 1], f.takenNext);
     else r.map.route[r.i + 1].cleared = true;
-    g.say(`[Groupe] ${f.who!.name} : ${g.content.barks.leeroyWin}`, 'party');
+    g.say(tr`[Groupe] ${f.who!.name} : ${g.content.barks.leeroyWin}`, 'party');
   }
   // Each creature that fell gives its own XP, CMaNGOS's XP::Gain (its level's BaseGain × 2.5 for an elite in an instance × its
   // ExperienceMultiplier), the sum split as Classic splits a group's kill: × the group's rate (CONFIG.zone.xpGroupRate), each
@@ -1234,7 +1235,7 @@ function win(g: Game): void {
   };
   const xp = r.raid ? 0 : killXp(p.level);
   r.xp += xp;
-  gainXP(g, xp, xp ? `+${thousands(xp)} XP${top ? ` (moitié : gris pour ${top.name})` : ''}.` : undefined, 'faint');
+  gainXP(g, xp, xp ? `+${thousands(xp)} XP${top ? tr` (moitié : gris pour ${top.name})` : ''}.` : undefined, 'faint');
   petGainXP(g, xp);
   if (!r.raid) sharedXp(g, group, killXp);
   // The dump's reputation for what fell (creature_onkill_reputation), the hero's alone: the node's creatures, and a leeroy's extra pack.
@@ -1253,7 +1254,7 @@ function win(g: Game): void {
   skinCorpses(g, [...skinsOf(n, f.taken), ...(f.inc === 'leeroy' ? skinsOf(r.map.route[r.i + 1], f.takenNext) : [])], level, mine, round);
   if (patrolSkins.length) skinCorpses(g, patrolSkins, patrol.level, mine, round);
   const sayOthers = () => {
-    for (const [name, list] of others) g.say([`${name} reçoit `, ...listSegs(list), '.'], 'faint', 'loot');
+    for (const [name, list] of others) g.say([tr`${name} reçoit `, ...listSegs(list), '.'], 'faint', 'loot');
   };
   // The joined patrol's creatures: kills, then one table roll each (the pack rule: a blue or better rolled for, the rest picked up), whichever node fell.
   const patrolRolled: Item[] = [];
@@ -1287,13 +1288,13 @@ function win(g: Game): void {
     patrolRolled.forEach(share);
     sayOthers();
     // A pick-up of the hero's: the group waits for the loot window (runStep's `loot` mode; a pack's rolls go on meanwhile).
-    if (openLoot(g, n.name ?? 'Butin', 'run', 0, mine)) r.mode = 'loot';
+    if (openLoot(g, n.name ?? tr('Butin'), 'run', 0, mine)) r.mode = 'loot';
     else moveOn(g);
     return;
   }
   const enc = f.encounter;
   const bossNodes = enc?.nodes ?? [n];
-  g.say(enc && enc.nodes.length > 1 ? `${enc.def.name} : victoire !` : `${n.name} est vaincu !`, 'gold');
+  g.say(enc && enc.nodes.length > 1 ? tr`${enc.def.name} : victoire !` : tr`${n.name} est vaincu !`, 'gold');
   r.mode = 'loot';
   stat(g, 'kills', bossNodes.length);
   stat(g, 'elites', bossNodes.length);
@@ -1337,7 +1338,7 @@ function win(g: Game): void {
   items.push(...patrolRolled);
   sayOthers();
   items.forEach(share);
-  openLoot(g, n.name ?? 'Butin', 'run', 0, mine);
+  openLoot(g, n.name ?? tr('Butin'), 'run', 0, mine);
 }
 
 /** The tags of play a boss killed together shows (a `pro` is seen on the first fight, as before). */
@@ -1378,7 +1379,7 @@ export function runRelease(g: Game): boolean {
   r.y = r.map.graveyard.y;
   r.f = r.map.graveyard.f;
   r.mode = 'ghost';
-  g.say('Course de fantôme depuis le cimetière…', 'faint');
+  g.say(tr('Course de fantôme depuis le cimetière…'), 'faint');
   g.touch('hud', 'tracker', 'save');
   return true;
 }
@@ -1403,9 +1404,9 @@ function wipe(g: Game): void {
   stat(g, 'wipes');
   r.att++;
   r.wipeMarks.push({ x: r.x, y: r.y, f: r.f });
-  g.say(r.raid ? `Le raid a été anéanti${r.fight?.node.t === 'boss' ? ` (essai ${r.att}/${CONFIG.raid.tries})` : ''}.` : 'Le groupe a été anéanti.', 'red');
+  g.say(r.raid ? tr`Le raid a été anéanti${r.fight?.node.t === 'boss' ? tr` (essai ${r.att}/${CONFIG.raid.tries})` : ''}.` : tr('Le groupe a été anéanti.'), 'red');
   const others = active(r).filter((m) => !m.me);
-  if (others.length) g.say(`[Groupe] ${rng.pick(others).name} : ${rng.pick(g.content.barks.wipe)}`, 'party');
+  if (others.length) g.say(tr`[Groupe] ${rng.pick(others).name} : ${rng.pick(g.content.barks.wipe)}`, 'party');
   // The price of a wipe is the hero's death's (CONFIG.wear), paid at the Forge: charged when they fell (fall), or here when the clock
   // ran out on their feet.
   // A wipe on a boss still teaches, half as much.
@@ -1429,7 +1430,7 @@ function wipe(g: Game): void {
       if (r.att >= CONFIG.raid.optionalTries) {
         for (const nd of r.fight?.encounter?.nodes ?? [node]) nd.cleared = true;
         r.att = 0;
-        g.say(`Le raid laisse ${node.name ?? 'ce boss'} de côté et poursuit sa route.`, 'orange');
+        g.say(tr`Le raid laisse ${node.name ?? tr('ce boss')} de côté et poursuit sa route.`, 'orange');
       }
     } else if (r.att >= (node?.t === 'boss' ? CONFIG.raid.tries : D.tries)) raidStop(g);
   } else {
@@ -1439,7 +1440,7 @@ function wipe(g: Game): void {
       if (r.att >= D.optionalTries) {
         node.cleared = true;
         r.att = 0;
-        g.say(`Le groupe laisse ${node.name ?? 'ce boss'} de côté et poursuit sa route.`, 'orange');
+        g.say(tr`Le groupe laisse ${node.name ?? tr('ce boss')} de côté et poursuit sa route.`, 'orange');
       }
     } else if (r.att >= D.tries) giveUp(g);
   }
@@ -1455,8 +1456,8 @@ function toxicWipe(g: Game, r: Run): void {
   const seats = r.raid ? raidMates(r) : active(r);
   for (const t of seats.filter((m) => !m.me && m.traits.includes('toxic'))) {
     learnTag(g, t, 'toxic');
-    const line = `${t.name} : ${r.rng.pick(g.content.barks.toxicWipe)}`;
-    if (r.raid) g.say(`[Groupe] ${line}`, 'party');
+    const line = tr`${t.name} : ${r.rng.pick(g.content.barks.toxicWipe)}`;
+    if (r.raid) g.say(tr`[Groupe] ${line}`, 'party');
     else changePatience(g, T.wipePatience ?? 0, line, 'ambiance toxique');
     for (const m of seats) {
       const gm = m !== t && m.guild ? g.member(m.name) : undefined;
@@ -1485,21 +1486,21 @@ function heroSits(g: Game, between: boolean, lead: string): void {
   const thirsty = drinks && (!between || at.drink < CONFIG.zone.rest.eatBelow);
   const { meal, eaten } = eatSupplies(g, { food: hungry && p.supplies.food > 0, drink: thirsty && p.supplies.drink > 0 }, at);
   r.meal = meal;
-  g.say(eaten.length ? [`${lead} : `, ...commaSegs(eaten), '.'] : `${lead}.`, 'faint');
+  g.say(eaten.length ? [tr`${lead} : `, ...commaSegs(eaten), '.'] : `${lead}.`, 'faint');
   const noFood = hungry && meal.food.left <= 0;
   if (noFood) {
     const healer = restNamed(seats);
-    g.say(`Plus rien à manger : ${healer ? (healer.me ? 'tu te soignes' : `${healer.name} te soigne`) : 'tu récupères lentement'}.`, 'orange');
+    g.say(tr`Plus rien à manger : ${healer ? (healer.me ? tr('tu te soignes') : tr`${healer.name} te soigne`) : tr('tu récupères lentement')}.`, 'orange');
   }
   const noDrink = thirsty && meal.drink.left <= 0;
-  if (noDrink) g.say('Plus rien à boire : ta mana revient lentement.', 'orange');
+  if (noDrink) g.say(tr('Plus rien à boire : ta mana revient lentement.'), 'orange');
   // A hero who comes to a dungeon or a raid with nothing to eat or drink when the group needs a break is not prepared enough:
   // their reputation drops, once a run (the owner, issue #29).
   if (between && (noFood || noDrink) && !r.unprepared) {
     r.unprepared = true;
     const loss = D.unprepared.rep;
     p.rep = clamp(p.rep + loss, 0, 100);
-    g.say(`[Groupe] Tu n’as pas de ${noFood ? 'nourriture' : 'boisson'} : le groupe n’aime pas qu’on vienne mal préparé (réputation ${String(loss).replace('-', '−')}).`, 'red');
+    g.say(tr`[Groupe] Tu n’as pas de ${noFood ? tr('nourriture') : tr('boisson')} : le groupe n’aime pas qu’on vienne mal préparé (réputation ${String(loss).replace('-', '−')}).`, 'red');
   }
   if (eaten.length) g.touch('inventory', 'save');
 }
@@ -1533,7 +1534,7 @@ function startRest(g: Game, between = false): void {
   r.rezDrank = new Set();
   r.risen = 0;
   r.restSeq = g.combat.seq;
-  const lead = r.raid ? 'Le raid se repose' : 'Le groupe se repose';
+  const lead = r.raid ? tr('Le raid se repose') : tr('Le groupe se repose');
   const down = seats.some((m) => m.me && m.hp <= 0);
   if (down) {
     r.meal = noMeal();
@@ -1588,12 +1589,12 @@ function restStep(g: Game, dt: number): void {
     r.risen++;
     if (!m.me) mateEats(g, m, CONFIG.zone.rest.eatBelow);
     else {
-      heroSits(g, true, 'Tu t’assois');
+      heroSits(g, true, tr('Tu t’assois'));
       if (r.restBetween && !r.cast) queueUtility(g, 0);
     }
   }
   if (r.risen && !namesRezzes(g) && !downSeats(g).length) {
-    g.say(`${r.risen} du ${r.raid ? 'raid' : 'groupe'} se relèvent.`, 'faint');
+    g.say(tr`${r.risen} du ${r.raid ? tr('raid') : tr('groupe')} se relèvent.`, 'faint');
     r.risen = 0;
   }
   const casting = (m: Mate): boolean => r.mends.some((x) => x.by === m);
@@ -1632,7 +1633,7 @@ function restStep(g: Game, dt: number): void {
   // tryharder of the group, the first whose roll succeeds (leaveOnWipe). A loyal or a casual one stays.
   const tank = active(r).find((m) => m.role === 'tank' && m.traits.includes('quitter') && !stays(m, true));
   if (tank && r.rng.chance(leaveChance(g, tank, CONFIG.tags.rules.quitter.leaveOnWipe ?? 0))) {
-    leaveMember(g, tank, 'a quitté le groupe.', D.quitter.replaceMs, 'Recherche d’un tank… (les tanks sont rares)');
+    leaveMember(g, tank, tr('a quitté le groupe.'), D.quitter.replaceMs, tr('Recherche d’un tank… (les tanks sont rares)'));
     const gm = savedOf(g, tank);
     if (gm) memberLeftRun(g, gm);
     r.mode = 'wait';
@@ -1668,8 +1669,8 @@ export function giveUp(g: Game): void {
   r.gaveUp = true;
   // A hopper of the guild in a run that fails loses loyalty (guild.ts runFailed).
   runFailed(g, active(r));
-  if (r.guildStart >= CONFIG.guild.renown.dungeonSeats) changeRenown(g, CONFIG.guild.renown.gaveUp, 'donjon abandonné');
-  g.say(`Le groupe renonce : ${r.fight?.node.name ?? 'ce combat'} est trop fort pour vous.`, 'red');
+  if (r.guildStart >= CONFIG.guild.renown.dungeonSeats) changeRenown(g, CONFIG.guild.renown.gaveUp, tr('donjon abandonné'));
+  g.say(tr`Le groupe renonce : ${r.fight?.node.name ?? tr('ce combat')} est trop fort pour vous.`, 'red');
   r.mode = 'done';
   r.t = 0;
   g.touch('hud', 'tracker', 'save');
@@ -1689,7 +1690,7 @@ export function finishRun(g: Game): void {
   checkAch(g, 'gold');
   r.gold += gold;
   r.chest = gold;
-  g.say(`Coffre : ${money(gold)}`, 'gold', 'loot');
+  g.say(tr`Coffre : ${money(gold)}`, 'gold', 'loot');
   if (r.raid) {
     // The raid's last boss's chest: the week is cleared (its lock, the members' loyalty), no bonus, no prime.
     raidClear(g);
@@ -1713,7 +1714,7 @@ export function finishRun(g: Game): void {
   if (r.patience >= P.patience && !r.abuses) grantPrime(g);
   // The guild's renown: a dungeon finished with enough of its own seats.
   const seated = guildSeats(g, raidMates(r));
-  if (seated >= CONFIG.guild.renown.dungeonSeats) renownEvent(g, CONFIG.guild.renown.dungeonPer, seated, 'donjon de guilde', 'pve');
+  if (seated >= CONFIG.guild.renown.dungeonSeats) renownEvent(g, CONFIG.guild.renown.dungeonPer, seated, tr('donjon de guilde'), 'pve');
   // « Recrutement »: the run's patience is settled, the summary is to come.
   policyRecruit(g);
   // Those who stay strangers are kept as contacts (guild.ts addContact), with the bosses killed while they were there.
@@ -1769,7 +1770,7 @@ function primeItem(g: Game): Item {
 }
 
 /** « 1 », « 1,25 »: a reputation gain as the chat says it. */
-export const repText = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, '').replace('.', ','));
+export const repText = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, '').replace('.', decimal()));
 
 /** The group's bonus at the end chest (CONFIG.loot.prime): its reputation, and maybe an item for the hero alone. */
 function grantPrime(g: Game): void {
@@ -1782,9 +1783,9 @@ function grantPrime(g: Game): void {
   if (it) {
     addBag(g, it);
     r.won.push(it);
-    addLoot(g, it, ME, 'Prime du groupe');
+    addLoot(g, it, ME, tr('Prime du groupe'));
     g.say(msg`Le groupe te remercie : ${it} (+${repText(rep)} de réputation).`, 'gold', 'loot');
-  } else g.say(`Le groupe te remercie : +${repText(rep)} de réputation.`, 'gold');
+  } else g.say(tr`Le groupe te remercie : +${repText(rep)} de réputation.`, 'gold');
 }
 
 export function runStep(g: Game, dt: number): void {
@@ -1801,7 +1802,7 @@ export function runStep(g: Game, dt: number): void {
     r.replacements.splice(r.replacements.indexOf(q), 1);
     const m = (r.mates[q.k] = newMember(g, r.rng, q.role, true));
     if (!r.raid) m.level = strangerLevel(g, r.rng, r.dungeon);
-    g.say(`${m.name} (${m.cls}) a rejoint le groupe.`, 'dim');
+    g.say(tr`${m.name} (${tr(m.cls)}) a rejoint le groupe.`, 'dim');
     g.touch('party');
   }
   switch (r.mode) {
@@ -1812,7 +1813,7 @@ export function runStep(g: Game, dt: number): void {
           r.nextArrival = r.t + T.betweenArrivals + cast;
         } else if (r.t > r.nextArrival + T.afterArrivals) {
           r.mode = 'move';
-          g.say('Le groupe s’enfonce dans le donjon.', 'faint');
+          g.say(tr('Le groupe s’enfonce dans le donjon.'), 'faint');
         }
       }
       break;
@@ -1850,7 +1851,7 @@ export function runStep(g: Game, dt: number): void {
         if (G.k >= G.pts.length) {
           r.mode = 'rez';
           r.t = 0;
-          g.say('Le groupe ressuscite.', 'faint');
+          g.say(tr('Le groupe ressuscite.'), 'faint');
         }
       }
       break;
@@ -1903,7 +1904,7 @@ function invite(g: Game, r: Run, m: Mate): boolean {
   const why = renownRefusal(g, m);
   if (why) {
     r.recruits[m.name] = 'renown';
-    g.say(`${m.name} décline : ${why}.`, 'red');
+    g.say(tr`${m.name} décline : ${why}.`, 'red');
     // No `met`: the run's end counts the meeting (finishRun), a refusal only says why.
     addContact(g, m, { why: 'renown' });
     return false;
@@ -1916,7 +1917,7 @@ function invite(g: Game, r: Run, m: Mate): boolean {
     return true;
   }
   r.recruits[m.name] = 'declined';
-  g.say(`${m.name} a décliné ta demande.`, 'red');
+  g.say(tr`${m.name} a décliné ta demande.`, 'red');
   addContact(g, m, { why: 'declined' });
   return false;
 }
@@ -1964,6 +1965,6 @@ export function backToZone(g: Game): void {
   g.emit({ type: 'backToZone' });
   const c = g.companion();
   const zone = g.zoneDef().name;
-  g.say(c ? `De retour en zone (${zone}) avec ${c.name}.` : `De retour en zone (${zone}).`, 'faint');
+  g.say(c ? tr`De retour en zone (${zone}) avec ${c.name}.` : tr`De retour en zone (${zone}).`, 'faint');
   g.touch('hud', 'tracker', 'guild', 'save', 'pops', 'queue');
 }

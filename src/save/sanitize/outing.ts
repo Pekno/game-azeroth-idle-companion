@@ -135,7 +135,7 @@ export function outingV4(raw: unknown): OutingSave | null {
     // (The night's town: an id of the towns, `town:…`, at most 64 characters; the resume drops one the world no longer holds.)
     ...(typeof raw.town === 'string' && raw.town.startsWith('town:') && raw.town.length <= 64 ? { town: raw.town } : {}),
     shopDone: raw.shopDone === true,
-    travel: trip ? { to: trip.to as string, ...(trip.auto === true ? { auto: true } : {}), ...(routeV4(trip.route) ? { route: routeV4(trip.route)! } : {}) } : null,
+    travel: trip ? { to: trip.to as string, ...(trip.auto === true ? { auto: true } : {}), ...(routeV4(trip.route) ? { route: routeV4(trip.route)!, ...(typeof trip.lang === 'string' ? { lang: trip.lang.slice(0, 5) } : {}) } : {}) } : null,
     life: life.slice(0, 10).map((l) => ({ name: l.name as string, hp: num(l.hp, 100, 0, 100), mana: num(l.mana, 100, 0, 100) })),
     loot: lootV4(raw.loot),
   };

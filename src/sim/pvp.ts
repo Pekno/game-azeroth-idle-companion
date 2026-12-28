@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { ZoneDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
@@ -51,7 +52,7 @@ export function territory(g: Game, zd: ZoneDef): Territory {
 
 /** Classic's label of a zone's territory, in French: it names the zone's own side and does not depend on the hero. */
 export function territoryLabel(zd: ZoneDef): string {
-  return zd.side === 'alliance' ? '(Alliance)' : zd.side === 'horde' ? '(Horde)' : '(Contesté)';
+  return zd.side === 'alliance' ? tr('(Alliance)') : zd.side === 'horde' ? tr('(Horde)') : tr('(Contesté)');
 }
 
 /** The chance that a free fight step of this zone is a PvP step: 0 in the hero's own territory and under CONFIG.pvp.minLevel. */
@@ -68,10 +69,10 @@ export const isSkull = (hero: number, level: number): boolean => level >= hero +
 export const honorable = (hero: number, level: number): boolean => level > grayLevel(hero);
 
 /** « de la Horde » / « de l’Alliance », for a faction id. */
-export const deSide = (side: string): string => (side === 'horde' ? 'de la Horde' : 'de l’Alliance');
+export const deSide = (side: string): string => (side === 'horde' ? tr('de la Horde') : tr('de l’Alliance'));
 
 /** « la Horde » / « l’Alliance ». */
-export const sideName = (side: string): string => (side === 'horde' ? 'la Horde' : 'l’Alliance');
+export const sideName = (side: string): string => (side === 'horde' ? tr('la Horde') : tr('l’Alliance'));
 
 /** The names nobody else may take: the enemies already rolled on the current track, plus `more` (the ones rolled this call). */
 function trackNames(g: Game, more: Iterable<string>): Set<string> {

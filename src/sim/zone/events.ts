@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { instantiate, rollLoot } from '../loot-table.ts';
@@ -75,13 +76,13 @@ export function meetAdventurer(g: Game, m: Mate): void {
   // (The quest they ask for is one of the hero's own in the zone: none in a zone with no quest for them, no invitation.)
   const mine = questsFor(g, g.zoneDef());
   if (!mine.length || g.group.length >= Z.party.max || z.invite || z.offer || g.queue?.phase === 'go' || pol === 'none' || (pol === 'support' && m.role === 'dps')) {
-    g.say(`${m.name} (${m.cls}) te salue et poursuit sa route.`, 'faint');
+    g.say(tr`${m.name} (${tr(m.cls)}) te salue et poursuit sa route.`, 'faint');
     return;
   }
   z.invite = { mate: m, quest: g.rng.zone.pick(mine).name, t: 0, dur: Z.encounter.answerMs };
   g.touch('pops');
   if (pol !== 'manual') acceptInvite(g);
-  else g.say(`${m.name} t’invite dans son groupe pour « ${z.invite.quest} ».`, 'gold');
+  else g.say(tr`${m.name} t’invite dans son groupe pour « ${z.invite.quest} ».`, 'gold');
 }
 
 export function eventEnd(g: Game): void {
@@ -118,7 +119,7 @@ export function eventEnd(g: Game): void {
       const at = z.track[z.outing];
       if (!at?.chest) return stepDone(g);
       const def = at.chest;
-      g.say(`Tu ouvres : ${def.name}.`, 'gold', 'loot');
+      g.say(tr`Tu ouvres : ${def.name}.`, 'gold', 'loot');
       const pickup: Pickup = [];
       const drops: Array<{ it: Item; count: number }> = [];
       for (const d of rollLoot(g.rng.loot, g.content, def.loot, heroLooter(g))) {
@@ -185,7 +186,7 @@ export function eventEnd(g: Game): void {
       const i = ev.goal ?? -1;
       t.turns++;
       if (i >= 0) t.got[i] = 1;
-      g.say(`Découverte : ${t.plan.names[i] ?? ''}`, 'gold');
+      g.say(tr`Découverte : ${t.plan.names[i] ?? ''}`, 'gold');
       g.emit({ type: 'questItem', by: 'object' });
       return objectDone(g, t);
     }

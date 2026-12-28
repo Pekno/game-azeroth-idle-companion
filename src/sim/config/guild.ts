@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import type { Trait } from '../types.ts';
 
 /**
@@ -113,11 +114,11 @@ export const guild = {
     max: 5000, dungeonPer: 2.5, dungeonSeats: 4, raidBossPer: 0.4, raidClearPer: 2, gaveUp: -3, raidLost: -10, memberLeft: -2,
     bgWinPer: 0.20, bgSeats: 4, kind: { floor: 0.5, words: [1 / 3, 2 / 3] },
     ranks: [
-      { name: 'Inconnue', at: 0, mastery: 58 },
-      { name: 'Connue', at: 100, mastery: 66 },
-      { name: 'Respectée', at: 400, mastery: 75 },
-      { name: 'Réputée', at: 1200, mastery: 88 },
-      { name: 'Illustre', at: 3000, mastery: 100 },
+      { name: tr('Inconnue'), at: 0, mastery: 58 },
+      { name: tr('Connue'), at: 100, mastery: 66 },
+      { name: tr('Respectée'), at: 400, mastery: 75 },
+      { name: tr('Réputée'), at: 1200, mastery: 88 },
+      { name: tr('Illustre'), at: 3000, mastery: 100 },
     ],
   },
   /** The longest note the hero may leave on a member or a former member (Classic's 31). */

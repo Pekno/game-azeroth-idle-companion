@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { bgNightLine, bgScoreLines } from './bg-model.ts';
 import { matchView } from '../sim/bg/engine.ts';
 import { $, esc, pvpIcon } from './kit.ts';
@@ -18,7 +19,7 @@ export function renderBgScore(app: App): void {
     return;
   }
   let html = '';
-  if (night) html += `<div class="bgsl night"><span>${esc(night)}</span> <button class="btn" id="nightstop">Arrêter la soirée</button></div>`;
+  if (night) html += `<div class="bgsl night"><span>${esc(night)}</span> <button class="btn" id="nightstop">${tr`Arrêter la soirée`}</button></div>`;
   if (inMatch) {
     const { lines, prep, long } = bgScoreLines(matchView(g.match!));
     html +=

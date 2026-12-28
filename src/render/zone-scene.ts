@@ -26,7 +26,7 @@ import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, takesOff, glidesIn, legOf, nightTown, rezBody, routeNow, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { sceneSpans, wetAt } from './road-shore.ts';
-import { bodyRows, CAR_GROUND, carCentre, carDy, carFloor, carSqueeze, deckRise, deckWidth, doorwayDx, drawCar, drawDoorway, drawLanding, drawLiftStops, drawPier, drawRail, drawShip, drawShipRail, drawTower, liftCover, pierPosts, pierWaterY, shipHull, shipWaterY, drawTransport, hoverPx, landingRise, topDrop, transportW, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
+import { bodyRows, CAR_GROUND, carCentre, carDy, carFloor, carSqueeze, deckRise, deckWidth, dockEn, doorwayDx, drawCar, drawDoorway, drawLanding, drawLiftStops, drawPier, drawRail, drawShip, drawShipRail, drawTower, liftCover, pierPosts, pierWaterY, shipHull, shipWaterY, drawTransport, hoverPx, landingRise, topDrop, transportW, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
 import { crossingRise, DOOR_LEAD_PX, gateWalk } from './dock-tower.ts';
 import { FAR_PIER_PX, PIER_PAST_PX, PIER_PX } from './dock-pier.ts';
 import { WaterFx, type WaterSpot } from './water-fx.ts';
@@ -727,10 +727,11 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // A zeppelin's towers (render/dock-tower.ts): the camera rises with the group to the platform, keeps the zeppelin's height over the crossing and comes down along the far
   // tower. The whole scene goes down the view by `camY` px, the sky's top colour over it.
   const zep = w.dock.kind === 'zeppelin' ? w.dock.view : null;
-  const towerD = w.dock.towerAt !== null ? towerOf(w.dock.tower) : null;
+  const tower = (dock: string): number => towerOf(dockEn(game.content, dock));
+  const towerD = w.dock.towerAt !== null ? tower(w.dock.tower) : null;
   const steps = w.dock.steps;
   // The platform's (and the zeppelin's deck's) height over the road (px).
-  const alt = !zep ? 0 : zep.phase !== 'sailing' ? towerRise(towerOf(zep.from)) : steps ? towerRise(towerOf(zep.dock)) : crossingRise(towerRise(towerOf(zep.from)), towerRise(towerOf(zep.dock)), zep.p);
+  const alt = !zep ? 0 : zep.phase !== 'sailing' ? towerRise(tower(zep.from)) : steps ? towerRise(tower(zep.dock)) : crossingRise(towerRise(tower(zep.from)), towerRise(tower(zep.dock)), zep.p);
   const camY = Math.round(Math.max(0, alt - hoverPx()) * (steps ? steps.up : zep?.phase === 'sailing' ? 1 : 0));
   const top = steps ? steps.top : zep?.phase === 'sailing';
   const grounded = (f: () => void) => (camY ? () => { g.save(); g.translate(0, camY); f(); g.restore(); } : f);

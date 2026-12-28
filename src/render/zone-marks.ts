@@ -1,3 +1,4 @@
+import { lang, tr } from '../i18n/index.ts';
 import type { Landmark, QuestGoalKind, ZoneDef } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
 import { sideNodes } from '../sim/flights.ts';
@@ -25,7 +26,7 @@ const YARD_M = 0.9144;
 /** A distance in yards, as the French client writes it: « 273 m », « 1 230 m » (a no-break space between the thousands). */
 export function metresText(yd: number): string {
   const m = Math.max(0, Math.round(yd * YARD_M));
-  return `${String(m).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} m`;
+  return `${String(m).replace(/\B(?=(\d{3})+(?!\d))/g, lang() === 'fr' ? '\u00a0' : ',')} m`;
 }
 
 /** A point of the world on its zone's picture, as fractions of its width and height (0 to 1 inside the box: the extent's formula, docs/content/quest-places.md). */
@@ -168,18 +169,18 @@ export interface MapMark {
 
 /** The word for each kind, in the legend and the tooltips. */
 export const MARK_NAME: Record<MarkKind, string> = {
-  inn: 'Auberge',
-  flight: 'Maître de vol',
-  vendor: 'Marchand de vivres',
-  graveyard: 'Cimetière',
-  giver: 'Quête à prendre',
-  ender: 'Quête à rendre',
-  incomplete: 'Quête en cours',
-  objective: 'Objectif',
-  dock: 'Quai',
-  met: 'Combat sur le chemin',
-  moment: 'Moment sur la route',
-  emissary: 'Émissaire',
+  inn: tr('Auberge'),
+  flight: tr('Maître de vol'),
+  vendor: tr('Marchand de vivres'),
+  graveyard: tr('Cimetière'),
+  giver: tr('Quête à prendre'),
+  ender: tr('Quête à rendre'),
+  incomplete: tr('Quête en cours'),
+  objective: tr('Objectif'),
+  dock: tr('Quai'),
+  met: tr('Combat sur le chemin'),
+  moment: tr('Moment sur la route'),
+  emissary: tr('Émissaire'),
 };
 
 const KIND_IC: Record<MarkKind, string | null> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal', graveyard: null, giver: 'questAvailable', ender: 'questComplete', incomplete: 'questIncomplete', objective: null, dock: null, met: 'objPack', moment: 'raidStar', emissary: 'townEmissary' };
@@ -198,8 +199,8 @@ const MAX_LINES = 6;
 
 /** The Town window's tab names (ui/town.ts: render cannot import from ui), for a town mark's line. */
 const PAGE_NAME: Record<TownPage, string> = {
-  inn: 'Aubergiste', forge: 'Forgeron', merchant: 'Fournitures', guild: 'Registre', emissary: 'Émissaire',
-  quartermaster: 'Intendant', stables: 'Écuries', trainer: 'Entraîneur', professions: 'Métiers', dummy: 'Mannequin',
+  inn: tr('Aubergiste'), forge: tr('Forgeron'), merchant: tr('Fournitures'), guild: tr('Registre'), emissary: tr('Émissaire'),
+  quartermaster: tr('Intendant'), stables: tr('Écuries'), trainer: tr('Entraîneur'), professions: tr('Métiers'), dummy: tr('Mannequin'),
 };
 
 interface Raw {
@@ -228,7 +229,7 @@ function merge(raws: readonly Raw[]): MapMark[] {
     ic: raw.ic,
     at: raw.at,
     title: lines.length > 1 && raw.kind !== 'inn' && raw.kind !== 'flight' && raw.kind !== 'vendor' && raw.kind !== 'graveyard' && raw.kind !== 'emissary' ? `${MARK_NAME[raw.kind]} (${lines.length})` : raw.kind === 'inn' || raw.kind === 'flight' || raw.kind === 'emissary' ? titles.join(' · ') : raw.title,
-    lines: lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES), `… et ${lines.length - MAX_LINES} autres`] : lines,
+    lines: lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES), tr`… et ${lines.length - MAX_LINES} autres`] : lines,
     ...(quests.length ? { quests } : {}),
     ...(raw.town ? { town: raw.town } : {}),
   }));
@@ -251,14 +252,14 @@ function build(g: Game, zoneId: string = g.player.zone): MapMark[] {
     if (t.kind === 'quartermaster') {
       for (const p of quartermastersAmong(g, t.people)) {
         const names = [...new Set([...(p.sells ?? []), ...(p.takes ?? [])])].flatMap((id) => (factionById(g, id) && !factionClosed(g, id) ? [factionById(g, id)!.name] : []));
-        const does = [p.sells?.length ? 'vend ses biens' : '', p.takes?.length ? 'prend ses remises' : ''].filter(Boolean).join(', ');
-        raws.push({ kind: 'emissary', ic: KIND_IC.emissary, at: [p.at[0], p.at[1]], title: p.name, line: `Émissaire ${names.length ? names.map(ofName).join(' et ') : ''} : ${does}`.replace('  ', ' '), town: t.id });
+        const does = [p.sells?.length ? tr('vend ses biens') : '', p.takes?.length ? tr('prend ses remises') : ''].filter(Boolean).join(', ');
+        raws.push({ kind: 'emissary', ic: KIND_IC.emissary, at: [p.at[0], p.at[1]], title: p.name, line: tr`Émissaire ${names.length ? names.map(ofName).join(tr(' et ')) : ''} : ${does}`.replace('  ', ' '), town: t.id });
       }
       continue;
     }
     const pages = townPages(g, t).map((p) => PAGE_NAME[p]);
     const kind: MarkKind = t.kind === 'flight' ? 'flight' : 'inn';
-    const lines = [...(t.kind === 'city' ? ['Capitale'] : []), pages.length ? pages.join(' · ') : 'Rien ici'];
+    const lines = [...(t.kind === 'city' ? [tr('Capitale')] : []), pages.length ? pages.join(' · ') : tr('Rien ici')];
     for (const line of lines) raws.push({ kind, ic: KIND_IC[kind], at: [t.at[0], t.at[1]], title: t.name, line, town: t.id });
   }
   // A flight master's own mark stays, unless a flight town's mark already stands on it.
@@ -268,9 +269,9 @@ function build(g: Game, zoneId: string = g.player.zone): MapMark[] {
   landmark('graveyard', zd.places?.graveyards);
   for (const q of questMarks(g)) {
     if (q.kind === 'objective') {
-      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: `« ${q.name} » : ${q.text}`, quest: q.quest });
+      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: tr`« ${q.name} » : ${q.text}`, quest: q.quest });
     } else {
-      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: `« ${q.name} » : ${q.text}`, quest: q.quest });
+      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: tr`« ${q.name} » : ${q.text}`, quest: q.quest });
     }
   }
   // The grey « ? » first: drawn first, it stays under a yellow « ! » or « ? » at the same NPC (the world map layers its marks in this order).
@@ -282,9 +283,9 @@ function buildOther(g: Game, zd: ZoneDef): MapMark[] {
   const raws: Raw[] = [];
   for (const q of questMarks(g, zd.id)) {
     if (q.kind === 'objective') {
-      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: `« ${q.name} » : ${q.text}`, quest: q.quest });
+      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: tr`« ${q.name} » : ${q.text}`, quest: q.quest });
     } else {
-      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: `« ${q.name} » : ${q.text}`, quest: q.quest });
+      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: tr`« ${q.name} » : ${q.text}`, quest: q.quest });
     }
   }
   return merge(raws);
@@ -341,7 +342,7 @@ export function destination(g: Game): Destination | null {
     if (trip?.leg === 'walk' && leg?.kind === 'home' && leg.done && z.walk > 0) {
       const left = Math.max(0, homeMs(z) - z.t);
       const m = sideNodes(g.content, sideOf(g)).find((n) => Math.hypot(n.at[0] - leg.to[0], n.at[1] - leg.to[1]) <= MASTER_YD);
-      const goal: TripGoal = m ? { kind: 'master', id: m.id, known: g.player.taxi.includes(m.id), name: m.name } : { kind: 'home', name: 'maître de vol' };
+      const goal: TripGoal = m ? { kind: 'master', id: m.id, known: g.player.taxi.includes(m.id), name: m.name } : { kind: 'home', name: tr('maître de vol') };
       return { at: [leg.to[0], leg.to[1]], ic: homeIcon(g, leg.to), walk: { kind: 'home', yd: leg.yd * (left / z.walk), ms: left, goal } };
     }
     const tw = tripWalk(g);
@@ -361,19 +362,19 @@ export function destination(g: Game): Destination | null {
 /** The walk's words (French), the way the outing bar and the tracker say it. */
 export function walkWords(w: DestWalk): string {
   if (w.goal && !w.ride) {
-    if (w.goal.kind === 'master' || w.goal.kind === 'home') return 'En route vers le maître de vol';
-    return `En route vers ${w.goal.name}`;
+    if (w.goal.kind === 'master' || w.goal.kind === 'home') return tr('En route vers le maître de vol');
+    return tr`En route vers ${w.goal.name}`;
   }
   // On a boat or a zeppelin (a trip's crossing, or a same-zone ferry's, issue #24), whatever the walk is for.
   // The wait at the dock, then the crossing (#307).
-  if (w.ride) return w.ride.boarding ? `En attente du ${w.ride.kind === 'ship' ? 'bateau' : 'zeppelin'} pour ${w.ride.dock}` : `${w.ride.kind === 'ship' ? 'En bateau' : 'En zeppelin'} vers ${w.ride.dock}`;
+  if (w.ride) return w.ride.boarding ? tr`En attente du ${w.ride.kind === 'ship' ? tr('bateau') : tr('zeppelin')} pour ${w.ride.dock}` : tr`${w.ride.kind === 'ship' ? tr('En bateau') : tr('En zeppelin')} vers ${w.ride.dock}`;
   switch (w.kind) {
-    case 'giver': return 'En route vers le donneur de quête';
-    case 'objective': return 'En route vers l’objectif';
-    case 'handin': return 'En route pour rendre une quête';
-    case 'fight': return 'En route vers le prochain combat';
-    case 'home': return w.then === 'vendor' ? `Retour au marchand${w.vendor ? ` (${w.vendor})` : ''}` : 'Retour à l’auberge';
-    case 'ghost': return 'Retour au corps';
+    case 'giver': return tr('En route vers le donneur de quête');
+    case 'objective': return tr('En route vers l’objectif');
+    case 'handin': return tr('En route pour rendre une quête');
+    case 'fight': return tr('En route vers le prochain combat');
+    case 'home': return w.then === 'vendor' ? tr`Retour au marchand${w.vendor ? ` (${w.vendor})` : ''}` : tr('Retour à l’auberge');
+    case 'ghost': return tr('Retour au corps');
   }
 }
 
@@ -381,9 +382,9 @@ export function walkWords(w: DestWalk): string {
 export function walkLine(w: DestWalk, withTime = true): string {
   // On a boat or at its dock the time left is the wait's or the crossing's, and there are no yards to walk.
   const s = Math.ceil((w.ride ? w.ride.leftMs : w.ms) / 1000);
-  const t = s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`;
+  const t = s >= 60 ? tr`${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`;
   if (w.ride) return `${walkWords(w)}${withTime ? ` · ${t}` : ''}`;
-  return `${walkWords(w)} · ${metresText(w.yd)}${withTime ? ` · ${t}` : ''}${w.seg === 'water' ? ' · à la nage' : w.seg === 'ride' ? ' · dans l’ascenseur' : ''}`;
+  return `${walkWords(w)} · ${metresText(w.yd)}${withTime ? ` · ${t}` : ''}${w.seg === 'water' ? tr(' · à la nage') : w.seg === 'ride' ? tr(' · dans l’ascenseur') : ''}`;
 }
 
 /** The yards of a polyline. */
@@ -403,8 +404,8 @@ export function pathNote(ahead: WalkPath | null): string {
     }
   });
   const parts: string[] = [];
-  if (water >= 1) parts.push(`dont ${metresText(water)} à la nage`);
-  if (boats) parts.push(boats > 1 ? `${boats} traversées en bateau` : 'une traversée en bateau');
-  if (rides) parts.push(rides > 1 ? `${rides} ascenseurs` : 'un ascenseur');
+  if (water >= 1) parts.push(tr`dont ${metresText(water)} à la nage`);
+  if (boats) parts.push(boats > 1 ? tr`${boats} traversées en bateau` : tr('une traversée en bateau'));
+  if (rides) parts.push(rides > 1 ? `${rides} ascenseurs` : tr('un ascenseur'));
   return parts.join(' · ');
 }

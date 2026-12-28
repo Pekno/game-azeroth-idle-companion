@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { type Art } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import { talentTipHTML, TIP_GREEN, TIP_RED, treeHTML } from './talent-tree.ts';
@@ -47,19 +48,19 @@ export function talentsFramed(app: App, f: Art): string {
   const tree = tab ? treeHTML(g.content, p.cls, p.level, tab, have, 'learn', A.tree, app.ui.talentPending) : '';
   const first = Math.max(1, g.content.talentPoints.findIndex((n) => n > 0));
   const points = pointsAt(g.content, p.level) === 0
-    ? `Les talents s’ouvrent au niveau ${first}.`
-    : `Points à dépenser : <b>${free}</b>${pending ? ` <span class="tpend">(${pending} en attente)</span>` : ''}`;
+    ? tr`Les talents s’ouvrent au niveau ${first}.`
+    : `${tr`Points à dépenser :`} <b>${free}</b>${pending ? ` <span class="tpend">${tr`(${pending} en attente)`}</span>` : ''}`;
   const block = pending ? learnTalentsBlock(g, app.ui.talentPending) : null;
   const buttons = footButtons(A.buttons, [
-    ['Apprendre', 'data-tact="learn"', pending ? block ?? '' : 'Clique sur les talents pour y placer des points, puis valide ici.'],
-    ['Annuler', 'data-tact="cancel"', pending ? '' : 'Aucun point en attente.'],
+    [tr('Apprendre'), 'data-tact="learn"', pending ? block ?? '' : tr('Clique sur les talents pour y placer des points, puis valide ici.')],
+    [tr('Annuler'), 'data-tact="cancel"', pending ? '' : tr('Aucun point en attente.')],
   ]);
   const tabBtn = (t: TalentTab): string =>
     `<button class="cat ftab${tab?.id === t.id ? ' on' : ''}" data-ttab="${t.id}" role="tab" aria-selected="${tab?.id === t.id}">${esc(t.name)} ${spentIn(g.content, p.talents, t.id) + app.ui.talentPending.filter((id) => g.content.talents[id]?.tab === t.id).length}</button>`;
   return (
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
-    frameTitle(A.title, 'Talents') +
+    frameTitle(A.title, tr('Talents')) +
     frameClose('wTalent', A.close) +
     tree +
     `<div class="tpts" style="${at(A.points)}">${points}</div>` +
@@ -86,10 +87,10 @@ function tipHTML(app: App, id: number): string | null {
   const why = r < m ? canLearn(g.content, p.cls, p.level, have, id) : null;
   let before = '';
   if (why) before += `<div style="color:${RED}">${esc(why)}</div>`;
-  if (pend && !removePoint(g.content, p.cls, p.level, p.talents, app.ui.talentPending, id)) before += `<div style="color:${RED}">D’autres points en attente en dépendent.</div>`;
+  if (pend && !removePoint(g.content, p.cls, p.level, p.talents, app.ui.talentPending, id)) before += `<div style="color:${RED}">${tr`D’autres points en attente en dépendent.`}</div>`;
   let after = '';
-  if (r < m && !why) after += `<div style="color:${GREEN}">Clic pour apprendre</div>`;
-  if (pend) after += `<div style="color:${GREEN}">Clic droit pour retirer</div>`;
+  if (r < m && !why) after += `<div style="color:${GREEN}">${tr`Clic pour apprendre`}</div>`;
+  if (pend) after += `<div style="color:${GREEN}">${tr`Clic droit pour retirer`}</div>`;
   // An active talent says what its spell does at the hero's own stats.
   return talentTipHTML(g.content, def, r, def.line ? heroUnitOf(g) : null, before, after);
 }

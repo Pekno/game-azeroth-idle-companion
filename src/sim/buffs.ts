@@ -1,3 +1,4 @@
+import { percent, tr } from '../i18n/index.ts';
 import type { BuffDef, Content, SpellDef, SpellEffectDef, StatKey } from '../content/types.ts';
 import { refresh, removeAura } from './combat/auras.ts';
 import type { FightOptions } from './combat/types.ts';
@@ -229,23 +230,23 @@ const fighting = (g: Game): boolean => (g.mode === 'zone' ? !!g.zone.fight && (g
 /** Why the item of that bag cell can't be used now (null: it can): it lays a buff the game plays, the level it asks, no fight, not weaker than the buff in place. */
 export function useBlock(g: Game, index: number): string | null {
   const it = g.player.bag[index];
-  if (!it) return 'Il n’y a rien là.';
+  if (!it) return tr('Il n’y a rien là.');
   if (openOf(g.content, it.id)) return openBlock(g, it);
   const mantle = mantleOf(g.content, it.id);
   if (mantle) {
-    if (fighting(g)) return 'Pas en plein combat.';
+    if (fighting(g)) return tr('Pas en plein combat.');
     const worn = g.player.equipment.shoulders;
-    if (!worn) return 'Il te faut des épaulières équipées.';
-    if (enchantOf(g.content, worn)?.id === mantle.enchant.id) return 'Tes épaulières portent déjà cet enchantement.';
+    if (!worn) return tr('Il te faut des épaulières équipées.');
+    if (enchantOf(g.content, worn)?.id === mantle.enchant.id) return tr('Tes épaulières portent déjà cet enchantement.');
     return null;
   }
   const def = buffOf(g.content, it.id);
-  if (!def) return 'Cet objet ne s’utilise pas.';
-  if (!def.playable) return 'Son effet n’existe pas dans ce jeu.';
+  if (!def) return tr('Cet objet ne s’utilise pas.');
+  if (!def.playable) return tr('Son effet n’existe pas dans ce jeu.');
   const need = reqOf(g, it.id!);
-  if (g.player.level < need) return `Dès le niveau ${need}.`;
-  if (fighting(g)) return 'Pas en plein combat.';
-  if (stackPlan(g, def.aura).refused) return 'Un effet plus fort est déjà actif.';
+  if (g.player.level < need) return tr`Dès le niveau ${need}.`;
+  if (fighting(g)) return tr('Pas en plein combat.');
+  if (stackPlan(g, def.aura).refused) return tr('Un effet plus fort est déjà actif.');
   return null;
 }
 
@@ -267,9 +268,9 @@ export function opensInto(content: Content, itemId: string): string[] {
 
 /** Why the thing of that bag cell can't be opened now (null: it can): out of a fight, and room for what comes out (a lone one frees its own cell). */
 function openBlock(g: Game, it: Item): string | null {
-  if (fighting(g)) return 'Pas en plein combat.';
+  if (fighting(g)) return tr('Pas en plein combat.');
   if (countOf(it) <= 1 || g.player.bag.length < bagRoom(g)) return null;
-  return 'Ton sac est plein.';
+  return tr('Ton sac est plein.');
 }
 
 /** « Ouvrir » (the `useItem` command on a clam or a sack): one is opened, its table rolled once on `rng.craft` (no loot stream moves), the contents into the bag. */
@@ -284,10 +285,10 @@ function openItem(g: Game, it: Item): boolean {
     if (d.count > 1) piece.count = d.count;
     got.push(piece);
   }
-  g.say(msg`Tu ouvres ${g.content.items[id]}${got.length ? '.' : ' : il est vide.'}`, 'green', 'loot');
+  g.say(msg`Tu ouvres ${g.content.items[id]}${got.length ? '.' : tr(' : il est vide.')}`, 'green', 'loot');
   for (const piece of got) {
     addBag(g, piece);
-    addLoot(g, piece, ME, 'Ouvert');
+    addLoot(g, piece, ME, tr('Ouvert'));
     g.say(msg`Tu reçois ${piece}${countOf(piece) > 1 ? ` ×${countOf(piece)}` : ''}.`, 'dim', 'loot');
   }
   g.touch('inventory', 'hud', 'save');
@@ -354,7 +355,7 @@ export function useItem(g: Game, index: number, replace = false): boolean {
   if (mantle) {
     const old = enchantOf(g.content, p.equipment.shoulders);
     if (old && !replace) {
-      g.say(`Tes épaulières portent déjà ${old.name} : confirme pour le remplacer.`, 'red');
+      g.say(tr`Tes épaulières portent déjà ${old.name} : confirme pour le remplacer.`, 'red');
       return false;
     }
     removeItems(p, id, 1);
@@ -370,9 +371,9 @@ export function useItem(g: Game, index: number, replace = false): boolean {
   if (!isFoodOnly(def)) addBuff(g, def);
   const ate = (food.food > 0 || food.drink > 0) && eat(g, def);
   const left = itemCount(p, id);
-  const tail = ate ? ' Il se restaure.' : food.food > 0 || food.drink > 0 ? ' (Il ne se restaure qu’à la pause du camp.)' : '';
-  const gives = [food.food ? `rend ${food.food} points de vie` : '', food.drink ? `${food.food ? 'et ' : 'rend '}${food.drink} mana` : ''].filter(Boolean).join(' ');
-  g.say(msg`Tu utilises ${g.content.items[id]} : ${isFoodOnly(def) ? gives : buffText(g.content, def)}${left > 0 ? ` (encore ${left})` : ''}.${tail}`, 'green');
+  const tail = ate ? tr(' Il se restaure.') : food.food > 0 || food.drink > 0 ? tr(' (Il ne se restaure qu’à la pause du camp.)') : '';
+  const gives = [food.food ? tr`rend ${food.food} points de vie` : '', food.drink ? tr`${food.food ? tr('et ') : tr('rend ')}${food.drink} mana` : ''].filter(Boolean).join(' ');
+  g.say(msg`Tu utilises ${g.content.items[id]} : ${isFoodOnly(def) ? gives : buffText(g.content, def)}${left > 0 ? tr` (encore ${left})` : ''}.${tail}`, 'green');
   g.touch('inventory', 'hud', 'save');
   return true;
 }
@@ -402,7 +403,7 @@ export function drinkAtStart(g: Game, role: Role, raid: boolean): void {
     used.push(named(g, c.id, c.def));
   }
   if (!used.length) return;
-  g.say(['Tu bois ', ...commaSegs(used), raid ? ' avant le raid.' : ' avant le donjon.'], 'green');
+  g.say([tr('Tu bois '), ...commaSegs(used), raid ? tr(' avant le raid.') : tr(' avant le donjon.')], 'green');
   g.touch('inventory', 'save', 'hud');
 }
 
@@ -414,23 +415,23 @@ export function buffText(content: Content, def: BuffDef): string {
   const parts: string[] = [];
   for (const e of s ? auraEffects(s) : []) {
     const n = Math.abs(e.min);
-    const pct = e.pct ? ' %' : '';
+    const pct = e.pct ? percent() : '';
     switch (e.aura) {
-      case 'stat': parts.push(`${e.min >= 0 ? '+' : '-'}${n} ${(e.misc ?? 0) >= 0 && (e.misc ?? 0) < 5 ? STAT_NAME[STAT_BY_MISC[e.misc ?? 0]] : 'à toutes les caractéristiques'}`); break;
-      case 'hp': parts.push(`+${n} points de vie`); break;
-      case 'powMax': parts.push(`+${n} points de mana`); break;
-      case 'spellPower': parts.push(`+${n} puissance des sorts`); break;
-      case 'armor': parts.push(`+${n} armure`); break;
-      case 'crit': parts.push(`+${n}${pct} aux critiques`); break;
-      case 'resist': parts.push(`+${n} résistance`); break;
-      case 'absorb': parts.push(`absorbe ${n} dégâts`); break;
-      case 'hpRegen': parts.push(`rend ${n} points de vie toutes les ${K.foodTickMs / 1000} s`); break;
-      case 'manaRegen': parts.push(`rend ${n} mana toutes les ${K.foodTickMs / 1000} s`); break;
+      case 'stat': parts.push(`${e.min >= 0 ? '+' : '-'}${n} ${(e.misc ?? 0) >= 0 && (e.misc ?? 0) < 5 ? STAT_NAME[STAT_BY_MISC[e.misc ?? 0]] : tr('à toutes les caractéristiques')}`); break;
+      case 'hp': parts.push(tr`+${n} points de vie`); break;
+      case 'powMax': parts.push(tr`+${n} points de mana`); break;
+      case 'spellPower': parts.push(tr`+${n} puissance des sorts`); break;
+      case 'armor': parts.push(tr`+${n} armure`); break;
+      case 'crit': parts.push(tr`+${n}${pct} aux critiques`); break;
+      case 'resist': parts.push(tr`+${n} résistance`); break;
+      case 'absorb': parts.push(tr`absorbe ${n} dégâts`); break;
+      case 'hpRegen': parts.push(tr`rend ${n} points de vie toutes les ${K.foodTickMs / 1000} s`); break;
+      case 'manaRegen': parts.push(tr`rend ${n} mana toutes les ${K.foodTickMs / 1000} s`); break;
       default: break;
     }
   }
   // (Under a minute, in seconds: a Swiftness Potion lasts 15 s.)
-  return `${parts.length ? parts.join(', ') : 'effet'} pendant ${def.durationMs < 60_000 ? `${Math.round(def.durationMs / 1000)} s` : durationText(def.durationMs)}`;
+  return tr`${parts.length ? parts.join(', ') : tr('effet')} pendant ${def.durationMs < 60_000 ? `${Math.round(def.durationMs / 1000)} s` : durationText(def.durationMs)}`;
 }
 
 /** The share of the hero's gear fit a buff has (for the tests: the weight of its best effect). */

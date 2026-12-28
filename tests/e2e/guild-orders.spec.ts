@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { dropdownLabels, pickDropdown } from './dropdown.ts';
 import { watchErrors, boot, heroSave, inZone, setSpeed, SHOTS, closeOpen } from './playthrough/fixture.ts';
-import { CONTENT } from '../unit/helpers/content.ts';
+import { CONTENT } from './content.ts';
 import { personCrafts } from '../../src/sim/artisans.ts';
 import { trainTerms } from '../../src/sim/crafting.ts';
 import { levelSkill, mateProfessions } from '../../src/sim/professions.ts';

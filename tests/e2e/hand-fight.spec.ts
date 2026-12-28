@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 /*
  * The hero's hands in a fight (issue #483, sim/hand.ts, ui/hud.ts targetCastFrame, ui/menubar.ts barUrgent): in a frozen zone
- * fight a rogue whose target casts sees the cast row under the target frame (#tcast, « Clic : Kick »); a click on it cuts the
+ * fight a rogue whose target casts sees the cast row under the target frame (#tcast, « Clic : Coup de pied »); a click on it cuts the
  * cast now and the row turns grey (« Prêt dans N s »). With the hero under 50 % life its emergency cell glows (.urgent), and a
  * click casts it (cooldown set, the slot not picked up). Screenshots at 1152 and 1512 wide land in test-results/screens/.
  * Any page error fails the test.
@@ -62,7 +62,7 @@ test('a click on the foe\'s cast interrupts it, and a click on a glowing cooldow
 
   const row = page.locator('#tcast');
   await expect(row).toBeVisible();
-  await expect(page.locator('#tcastl')).toContainText('Clic : Kick');
+  await expect(page.locator('#tcastl')).toContainText('Clic : Coup de pied');
   await page.screenshot({ path: `${SHOTS}/hand-cast-row-1152.png` });
   await page.setViewportSize({ width: 1512, height: 700 });
   await page.screenshot({ path: `${SHOTS}/hand-cast-row-1512.png` });

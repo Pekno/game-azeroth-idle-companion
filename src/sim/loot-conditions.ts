@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Content, LootCond } from '../content/types.ts';
 import type { Game } from './game.ts';
 import { raceById } from './hero.ts';
@@ -46,7 +47,7 @@ export const atUniqueLimit = (g: Game, id: string, adding = 1): boolean => {
 };
 
 /** The refusal of a Unique copy more, the client's words (« You can't carry any more of those items »). */
-export const UNIQUE_WHY = 'Tu ne peux pas porter plus d’exemplaires de cet objet.';
+export const UNIQUE_WHY = tr('Tu ne peux pas porter plus d’exemplaires de cet objet.');
 
 /** The hero's side: their race's faction. */
 export const heroSide = (g: Game): 'alliance' | 'horde' => (raceById(g.content, g.player.race)?.faction === 'horde' ? 'horde' : 'alliance');

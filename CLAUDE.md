@@ -25,9 +25,10 @@ while the player is away, up to 8 h are caught up (the zone, and in random dunge
   No invented zones, items or pictures; a missing table or picture is an error, never a stand-in.
 - **Stack:** a **Vite + TypeScript** app (v5).
   The v4 prototype stays in `prototype/index.html`, untouched and playable, as a historical reference only (it has its own invented zones and pixel art): don't add features there, and don't bring anything back from it.
-- **Languages:** the game UI and all in-game text are in **French**, which includes `src/ui/changelog.ts` and the fragments' `changelog.md` (what a player reads).
+- **Languages:** the game plays in **French** (the default) and in **English** (issue #23, `docs/content/languages.md`). The code writes every text a player reads in French inside `tr` (`src/i18n/index.ts`), its English goes in `src/i18n/en.json` in the same change (`npm run i18n` lists what is missing, a unit test fails on it), and a shown text is never compared or used as an id.
+  The release notes stay in French alone: `src/ui/changelog.ts` and the fragments' `changelog.md`.
   Everything else is **English**: code, comments, docs, commit messages, PR titles and descriptions, the fragments' `notes.md`, issues (the owner, 2026-11-13).
-  Classic's own names (zones, monsters, items, quests, the innkeepers' food and drink) stay English, as the dump has no French locale.
+  Classic's own names (zones, monsters, items, quests, spells, the innkeepers' food and drink) are English in `world.json`, in the docs and in the code, and laid over in French at boot (`src/content/names/fr.json`, `npm run names`): where the code tells things apart by name it reads `enOf(d)`, never `d.name`.
   Code, comments and repo docs are in English.
 
 ## Design docs live in `docs/design/`
@@ -134,6 +135,8 @@ Feature work runs on GitHub, as a pipeline of personas (`docs/commands/pipeline.
 | `npm run dashboard` | **Local only** (its own Vite config, never built or deployed): the dashboard on `localhost:5180` runs the balance report, the unit tests, the check, the e2e and sandbox simulations, keeps every run in `local/dashboard/`, compares runs (CONFIG diff, metrics beyond the seeds' noise) and pins references to the committed `balance/refs/` |
 | `npm run import:cmangos` | `inspect` the dump in `local/cmangos/`, or `build` the world and its diagnostics in `local/import/` |
 | `npm run assets:fetch` | The client's pictures this checkout's `assets.lock.json` names, from the private store into their paths (`-- --from <folder>`, `--quiet`); `assets:push` sends the ones on disk and rewrites the lock, `assets:status` says what differs (`docs/commands/assets.md`) |
+| `npm run names` | `-- fetch`: the French names' sources (the client's frFR tables from Blizzard's CDN, AzerothCore's and MangosZero's SQL) into `local/locales/`; `-- build`: `src/content/names/fr.json`, to run after an import (`docs/content/languages.md`) |
+| `npm run i18n` | The English table `src/i18n/en.json` against the French texts the code writes: missing, stale, broken; `-- missing [files]`, `-- merge <file>` |
 | `npm run client:pixelize` | Builds `src/assets/client.json` from the wow.export in `local/client/`; writes nothing unless the result passes `clientErrors`. `-- --atlas-out` moves the UI atlas (default `src/assets/ui-atlas.png`) |
 | `npm run dungeon-maps` | `-- export [--retail] [--force] [--only 36,230]`: retail's UiMap rows (Blizzard's CDN, once), the Classic client's floor tiles and the instances' WMO groups into `local/client/dungeon-maps/` (the importer's input); `-- webp`: the floors the world uses into `src/assets/dungeon-maps/` (`docs/commands/import-and-pixelize.md`) |
 | `npm run walk-grids` | `-- export [--dry-run]`: the client's terrain tiles the zones cover into `local/client/terrain/`; `-- build [--only zone:12] [--slope 60] [--out f]`: each zone's walkable grid (slope limit, water, the dump's lifts, `tools/walk-grids/links.json`, islands joined) into `src/assets/walk-grids.bin.gz` and the report `local/import/walk-grids.json` (`docs/content/walk-grids.md`) |

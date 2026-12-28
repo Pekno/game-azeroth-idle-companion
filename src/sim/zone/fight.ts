@@ -1,3 +1,4 @@
+import { pl, tr } from '../../i18n/index.ts';
 import { fill, zoneById } from '../../content/index.ts';
 import { isEliteRank, type MobDef, type MobRank, type QuestGoal, type QuestGoalKind, type QuestSummon, type ZoneDef } from '../../content/types.ts';
 import type { ZoneFight, Pickup, PackLook, PackMember } from './types.ts';
@@ -118,7 +119,7 @@ export function packRoll(g: Game, r: Rng): PackRoll {
   const pickMob = pack ? pack[0].mob : helped ?? walked ?? pick;
   const elite = pack ? pack.some((m) => isEliteRank(m.mob.rank)) : isEliteRank(pickMob.rank);
   let mobs = pack ? pack.length : elite || helped ? 1 : obj === 'escort' || obj === 'gather' ? 1 : tankLike ? zonePull(g) : 1;
-  const label = obj === 'escort' || obj === 'gather' ? 'Embuscade' : '';
+  const label = obj === 'escort' || obj === 'gather' ? tr('Embuscade') : '';
   let inc: ZoneFight['inc'] = null;
   let who: Mate | null = null;
   const lee = g.group.find((m) => m.traits.includes('leeroy'));
@@ -178,10 +179,10 @@ export function fightStart(g: Game): void {
   for (const m of g.group.filter((m) => m.traits.includes('pro'))) know(g, m, 'pro');
   if (inc === 'leeroy') {
     know(g, who!, 'leeroy');
-    g.say(`[Groupe] ${who!.name} : ${b.leeroyZone}`, 'party');
+    g.say(tr`[Groupe] ${who!.name} : ${b.leeroyZone}`, 'party');
   } else if (inc === 'afk') {
     know(g, who!, 'afk');
-    g.say(`[Groupe] ${who!.name} : ${b.afk}`, 'party');
+    g.say(tr`[Groupe] ${who!.name} : ${b.afk}`, 'party');
   } else if (inc === 'gear') {
     // The under-geared tank (as in a dungeon, run.ts): armor and life short for this fight.
     learn(g, who!, 'gear');
@@ -230,7 +231,7 @@ export function fightStart(g: Game): void {
       }
       zf.mobs += n;
       zf.ttkMs = Math.min(CONFIG.combat.maxMs, Math.round(1000 * ttk(party, zf.combat.foes.filter((u) => u.alive))));
-      g.say(`${(mobOf(zf, fleer.id) ?? mob).name} revient avec du renfort (${n}).`, 'faint');
+      g.say(tr`${(mobOf(zf, fleer.id) ?? mob).name} revient avec du renfort (${n}).`, 'faint');
     },
     ...rezOptions(g, units),
   });
@@ -247,18 +248,19 @@ export function fightStart(g: Game): void {
   const names = g.combat.names;
   names.clear();
   for (const u of [...party, ...foes, ...combat.totems]) names.set(u.id, units.get(u.id)?.name ?? u.name);
-  const you = g.group.length > 1 ? 'vous' : 'toi';
+  const many = g.group.length > 1;
+  const you = many ? tr('vous') : tr('toi');
   const summon = task && line >= 0 ? summonOf(task.plan.goals[line], mob.id) : undefined;
   if (summon) g.say(summonLine(g, g.zoneDef(), summon, mob.name), 'dim');
   // A rare fought is a rare seen (the goal « Traquer » lists those).
   if (rareNode || isRareRank(rank)) g.player.rareSeen[mob.id] = rareNow(g.player);
   for (const m of pack ?? []) if (isRareRank(m.mob.rank ?? 'normal')) g.player.rareSeen[m.mob.id] = rareNow(g.player);
-  if (rareNode) g.say(`Un monstre rare rôde : ${mob.name}${elite ? ' (élite)' : ''} !`, 'gold');
-  else if (elite) g.say(`${mob.name} se dresse devant ${you} : un élite !`, 'gold');
-  else if (isRareRank(rank)) g.say(`Un monstre rare rôde : ${mob.name} !`, 'gold');
-  else if (pack) g.say(`${cap(packNames(pack))} ${you === 'vous' ? 'vous' : 'te'} tombent dessus ensemble (${zoneById(g.content, pack[0].zone)?.name ?? pack[0].zone}).`, 'dim');
-  else if (obj === 'escort') g.say(`Embuscade ! ${cap(task!.plan.names[line])} se met à l’abri.`, 'dim');
-  else if (obj === 'gather') g.say(`Embuscade pendant la cueillette : ${mob.name} !`, 'dim');
+  if (rareNode) g.say(tr`Un monstre rare rôde : ${mob.name}${elite ? tr(' (élite)') : ''} !`, 'gold');
+  else if (elite) g.say(tr`${mob.name} se dresse devant ${you} : un élite !`, 'gold');
+  else if (isRareRank(rank)) g.say(tr`Un monstre rare rôde : ${mob.name} !`, 'gold');
+  else if (pack) g.say(tr`${cap(packNames(pack))} ${many ? tr('vous') : tr('te')} tombent dessus ensemble (${zoneById(g.content, pack[0].zone)?.name ?? pack[0].zone}).`, 'dim');
+  else if (obj === 'escort') g.say(tr`Embuscade ! ${cap(task!.plan.names[line])} se met à l’abri.`, 'dim');
+  else if (obj === 'gather') g.say(tr`Embuscade pendant la cueillette : ${mob.name} !`, 'dim');
   g.emit({ type: 'fight' });
 }
 
@@ -279,10 +281,10 @@ function summonOf(goal: QuestGoal | undefined, mobId: string): QuestSummon | und
 /** The chat line just before a summoned creature's fight (no delay, no draw: the pull plays as any other). */
 function summonLine(g: Game, zd: ZoneDef, s: QuestSummon, name: string): Seg[] {
   if (s.by === 'quest') return [`${name} surgit.`];
-  if (s.by === 'mob') return [`${s.id ? creatureName(g, zd, s.id) : 'Un monstre'} appelle ${name}.`];
-  if (s.by === 'object') return [`${(s.id && g.content.objects[s.id]?.name) || 'Un objet'} : ${name} apparaît.`];
+  if (s.by === 'mob') return [`${s.id ? creatureName(g, zd, s.id) : tr('Un monstre')} appelle ${name}.`];
+  if (s.by === 'object') return [tr`${(s.id && g.content.objects[s.id]?.name) || tr('Un objet')} : ${name} apparaît.`];
   const it = s.id ? g.content.items[s.id] : undefined;
-  return it ? msg`Tu utilises ${it} : ${name} apparaît.` : [`Tu utilises un objet : ${name} apparaît.`];
+  return it ? msg`Tu utilises ${it} : ${name} apparaît.` : [tr`Tu utilises un objet : ${name} apparaît.`];
 }
 
 /**
@@ -363,7 +365,7 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
     onKill: (u) => {
       // (A pet is no honorable kill.)
       if (u.kind === 'pet') return;
-      if (!honorable(L, u.level)) return g.say(`${u.name} meurt (gris pour toi : aucune victoire honorable).`, 'faint');
+      if (!honorable(L, u.level)) return g.say(tr`${u.name} meurt (gris pour toi : aucune victoire honorable).`, 'faint');
       const pts = killHonor(L, u.level, personRank(u.name, u.level), g.group.filter((m) => !m.pet).length);
       if (live) {
         zf.honor = (zf.honor ?? 0) + 1;
@@ -375,7 +377,7 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
       g.player.honor.kills += 1;
       g.player.honor.points += pts;
       stat(g, 'honorKills');
-      g.say(`${u.name} meurt : victoire honorable (+${pts} honneur).`, 'gold');
+      g.say(tr`${u.name} meurt : victoire honorable (+${pts} honneur).`, 'gold');
       g.touch('save', 'honor');
       checkAch(g, 'hk');
     },
@@ -399,11 +401,12 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
   names.clear();
   for (const u of [...party, ...foes, ...combat.totems]) names.set(u.id, units.get(u.id)?.name ?? u.name);
   stat(g, 'pvpFights');
-  const you = g.group.length > 1 ? 'vous' : 'toi';
+  const many = g.group.length > 1;
+  const you = many ? tr('vous') : tr('toi');
   const [e] = ordered;
-  if (e.ganker) g.say(`${e.name} (${className(g.content, e.cls, e.gender)} ${isSkull(L, e.level) ? '??' : e.level}) fond sur ${you} : bien plus fort que ${you} !`, 'red');
-  else if (ordered.length > 1) g.say(`Des joueurs ${deSide(enemySide(g))} attaquent !`, 'red');
-  else g.say(`Un joueur ${deSide(enemySide(g))} attaque !`, 'red');
+  if (e.ganker) g.say(tr`${e.name} (${className(g.content, e.cls, e.gender)} ${isSkull(L, e.level) ? '??' : e.level}) fond sur ${you} : bien plus fort que ${you} !`, 'red');
+  else if (ordered.length > 1) g.say(tr`Des joueurs ${deSide(enemySide(g))} attaquent !`, 'red');
+  else g.say(tr`Un joueur ${deSide(enemySide(g))} attaque !`, 'red');
   g.emit({ type: 'fight' });
   live = true;
   for (const m of early) fall(g, zf, m);
@@ -425,8 +428,8 @@ export function pvpEnd(g: Game, f: ZoneFight, fled = false): void {
   stat(g, 'pvpWins');
   teachPvp(g, f);
   const n = f.honor ?? 0;
-  const kills = n ? `${n} victoire${n > 1 ? 's' : ''} honorable${n > 1 ? 's' : ''} (+${f.honorPts ?? 0} honneur)` : 'aucune victoire honorable';
-  if (!fled) g.say(`${f.pvp!.length > 1 ? `Les joueurs ${deSide(enemySide(g))} sont vaincus` : `Le joueur ${deSide(enemySide(g))} est vaincu`}. Aucune XP ni butin : ${kills}.`, 'gold');
+  const kills = n ? tr`${n} victoire${pl(n)} honorable${pl(n)} (+${f.honorPts ?? 0} honneur)` : tr('aucune victoire honorable');
+  if (!fled) g.say(tr`${f.pvp!.length > 1 ? tr`Les joueurs ${deSide(enemySide(g))} sont vaincus` : tr`Le joueur ${deSide(enemySide(g))} est vaincu`}. Aucune XP ni butin : ${kills}.`, 'gold');
   z.t = 0;
   g.touch('tracker', 'hud');
   markStep(g);
@@ -446,7 +449,7 @@ export function pvpEnd(g: Game, f: ZoneFight, fled = false): void {
 
 /** The enemy players ride off after CONFIG.pvp.fleeMs (no healer stalemate): the step counts as won, with no more honor. */
 export function pvpFlee(g: Game, f: ZoneFight): void {
-  g.say(`Les joueurs ${deSide(enemySide(g))} prennent la fuite.`, 'gold');
+  g.say(tr`Les joueurs ${deSide(enemySide(g))} prennent la fuite.`, 'gold');
   // The fight is over for the hero, though the engine did not end it (potion.ts inFight reads `over`).
   f.combat.over = 'win';
   pvpEnd(g, f, true);
@@ -464,7 +467,7 @@ export function revealPvp(g: Game): void {
     n.revealed = true;
     const k = i - z.outing;
     const who = deSide(enemySide(g));
-    g.say(k <= 0 ? `Des joueurs ${who} t’attendent sur la route.` : `Des joueurs ${who} rôdent sur la route (dans ${k} étape${k > 1 ? 's' : ''}).`, 'red');
+    g.say(k <= 0 ? tr`Des joueurs ${who} t’attendent sur la route.` : tr`Des joueurs ${who} rôdent sur la route (dans ${k} étape${pl(k)}).`, 'red');
     g.touch('tracker', 'save');
   }
 }
@@ -502,18 +505,18 @@ export function closeFight(g: Game, f: ZoneFight): void {
 export function fall(g: Game, f: ZoneFight, m: Mate): void {
   m.hp = 0;
   g.touch('party');
-  if (m.pet && m.creature) g.say(isHeroPet(g, m) ? 'Ton démon est mort.' : `${m.name} est mort.`, 'red');
-  else if (m.pet) g.say(isHeroPet(g, m) ? 'Ton familier est mort.' : `Le familier ${ofOwner(m.owner!)} est mort.`, 'red');
+  if (m.pet && m.creature) g.say(isHeroPet(g, m) ? tr('Ton démon est mort.') : tr`${m.name} est mort.`, 'red');
+  else if (m.pet) g.say(isHeroPet(g, m) ? tr('Ton familier est mort.') : tr`Le familier ${ofOwner(m.owner!)} est mort.`, 'red');
   else if (m.me) {
-    g.say('Tu es mort.', 'red');
+    g.say(tr('Tu es mort.'), 'red');
     g.emit({ type: 'death' });
     stat(g, 'deaths');
     // The price of death: the Forge's bill (CONFIG.wear.death), once per death; a player's kill wears nothing (Classic's rule).
     if (f.pvp) {
       stat(g, 'pvpDeaths');
-      g.say('Tué par un joueur : ton équipement ne s’use pas.', 'faint');
+      g.say(tr('Tué par un joueur : ton équipement ne s’use pas.'), 'faint');
     } else deathWear(g);
-  } else g.say(`${m.name} est ${m.gender === 'f' ? 'morte' : 'mort'}.`, 'red');
+  } else g.say(tr`${m.name} est ${m.gender === 'f' ? tr('morte') : tr('mort')}.`, 'red');
   f.target = frontTarget(f);
   // (A member who ran off alive makes it a retreat, not a wipe: the engine says 'fled' and retreat.ts ends the fight.)
   if (!f.combat.party.some((u) => (u.alive || u.left) && u.kind !== 'pet')) death(g);
@@ -530,7 +533,7 @@ export function goAround(g: Game, f: ZoneFight, when: string): void {
   if (!met?.met || met.kind !== 'fight') return;
   if (held(g)) (z.travel!.passed ??= new Set()).add(met.point!);
   else met.failed = true;
-  g.say(`${when} contourneras ${f.pack ? packNames(f.pack) : f.name}.`, 'faint');
+  g.say(tr`${when} contourneras ${f.pack ? packNames(f.pack) : f.name}.`, 'faint');
   g.touch('tracker');
 }
 
@@ -541,24 +544,24 @@ export function death(g: Game): void {
   if (z.fight) closeFight(g, z.fight);
   g.group.forEach((m) => (m.hp = 0));
   petsSet(g, 0);
-  if (g.group.length > 1) g.say('Le groupe a été vaincu.', 'red');
+  if (g.group.length > 1) g.say(tr('Le groupe a été vaincu.'), 'red');
   startMourn(g);
   // Killed by players: they ride off, and the step is lost (the ghost run reads the outing's step: it doesn't move).
   if (z.fight?.pvp) {
     const node = z.track[z.outing];
     if (node) node.failed = true;
-    g.say(`Les joueurs ${deSide(enemySide(g))} repartent.`, 'faint');
+    g.say(tr`Les joueurs ${deSide(enemySide(g))} repartent.`, 'faint');
     g.touch('tracker', 'save');
   }
   // Killed by what stood on the way: once back on his feet he goes around it, as a player does.
-  if (z.fight) goAround(g, z.fight, 'Une fois relevé, tu');
+  if (z.fight) goAround(g, z.fight, tr('Une fois relevé, tu'));
   // A death on a trip's walk counts for the zone the pack stood in; at the cap the trip is given up (the hearthstone home, noteOutingDeath), not resumed.
   const trip = held(g);
   const capped = noteOutingDeath(g, trip ? z.travel!.fight?.pack?.[0]?.zone : undefined);
   if (trip) g.emit({ type: 'tripFight', died: true, gaveUp: !!capped });
   if (trip && capped) {
     z.travel = null;
-    g.say('Tu abandonnes le voyage.', 'orange');
+    g.say(tr('Tu abandonnes le voyage.'), 'orange');
     g.touch('tracker', 'save');
   }
   // Dying on a quest objective: start it over after the resurrection, or give it up.
@@ -569,7 +572,7 @@ export function death(g: Game): void {
   // An escort starts over: its ambushes are fought again.
   const line = z.fight!.line;
   if (line >= 0 && t.plan.goals[line].kind === 'escort') t.got[line] = 0;
-  if (t.tries >= Z.quest.maxDeaths) giveUp(g, t, `${z.fight!.name} est trop fort pour ${g.group.length > 1 ? 'ton groupe' : 'toi'}`);
+  if (t.tries >= Z.quest.maxDeaths) giveUp(g, t, tr`${z.fight!.name} est trop fort pour ${g.group.length > 1 ? tr('ton groupe') : tr('toi')}`);
   g.touch('tracker');
 }
 
@@ -578,12 +581,12 @@ export function ghostLine(g: Game): void {
   const k = g.zone.outing;
   const yd = ghostYards(g);
   // The real walks: the ghost runs from the graveyard nearest the body (Classic's), the yards are the straight line.
-  if (yd !== null) g.say(`Ton fantôme repart du cimetière : ${metresOf(yd)} m jusqu’à ton corps…`, 'faint');
-  else g.say(`Ton fantôme repart de ${townNameOf(g)} : ${k ? `${k} étape${k > 1 ? 's' : ''} de route jusqu’à ton corps…` : 'ton corps est tout près.'}`, 'faint');
+  if (yd !== null) g.say(tr`Ton fantôme repart du cimetière : ${metresOf(yd)} m jusqu’à ton corps…`, 'faint');
+  else g.say(tr`Ton fantôme repart de ${townNameOf(g)} : ${k ? tr`${k} étape${pl(k)} de route jusqu’à ton corps…` : tr('ton corps est tout près.')}`, 'faint');
 }
 
 /** « A, B et C ». */
-const andList = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names[0]);
+const andList = (names: string[]): string => (names.length > 1 ? tr`${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names[0]);
 
 /** The fight is won with someone down: who resurrects them, or whose ghost runs back. */
 export function fallenLine(g: Game): void {
@@ -591,11 +594,11 @@ export function fallenLine(g: Game): void {
   const meDead = g.group[0].hp <= 0;
   const rez = rezzer(g);
   if (rez) {
-    if (rez.me) g.say(`Tu ressuscites ${andList(others)}.`, 'faint');
-    else if (meDead) g.say(`${rez.name} te ressuscite${others.length ? `, ainsi que ${andList(others)}` : ''}.`, 'faint');
-    else g.say(`${rez.name} ressuscite ${andList(others)}.`, 'faint');
+    if (rez.me) g.say(tr`Tu ressuscites ${andList(others)}.`, 'faint');
+    else if (meDead) g.say(tr`${rez.name} te ressuscite${others.length ? tr`, ainsi que ${andList(others)}` : ''}.`, 'faint');
+    else g.say(tr`${rez.name} ressuscite ${andList(others)}.`, 'faint');
   } else if (meDead) ghostLine(g);
-  else g.say(others.length > 1 ? `Les fantômes de ${andList(others)} repartent de l’auberge : le groupe les attend.` : `Le fantôme de ${others[0]} repart de l’auberge : le groupe l’attend.`, 'faint');
+  else g.say(others.length > 1 ? tr`Les fantômes de ${andList(others)} repartent de l’auberge : le groupe les attend.` : tr`Le fantôme de ${others[0]} repart de l’auberge : le groupe l’attend.`, 'faint');
 }
 
 /**
@@ -611,7 +614,7 @@ export function groupFell(g: Game): void {
   const b = g.content.barks;
   for (const t of g.group.filter((m) => !m.me && m.traits.includes('toxic'))) {
     learn(g, t, 'toxic', true);
-    g.say(`[Groupe] ${t.name} : ${r.pick(b.toxicWipe)}`, 'party');
+    g.say(tr`[Groupe] ${t.name} : ${r.pick(b.toxicWipe)}`, 'party');
     for (const m of g.group) {
       const gm = m !== t && !m.me && !m.traits.includes('toxic') && (m.guild || m.comp) ? g.member(m.name) : undefined;
       if (gm) gm.loyalty = clamp(gm.loyalty + (R.toxic.wipeLoyalty ?? 0), 0, 100);
@@ -627,8 +630,8 @@ export function groupFell(g: Game): void {
     if (!(m.temp || m.comp) || !m.traits.includes('tryhard') || stays(m, true)) continue;
     if (!r.chance(leaveChance(g, m, R.tryhard.leaveOnWipe ?? 0))) continue;
     learn(g, m, 'tryhard', true);
-    g.say(`[Groupe] ${m.name} : ${r.pick(b.tryhardLeaves)}`, 'party');
-    zoneLeave(g, m, 'a quitté le groupe.');
+    g.say(tr`[Groupe] ${m.name} : ${r.pick(b.tryhardLeaves)}`, 'party');
+    zoneLeave(g, m, tr('a quitté le groupe.'));
     break;
   }
 }
@@ -667,9 +670,9 @@ export function fightEnd(g: Game): void {
     kills ? Math.round(kills.reduce((s, k) => s + k.mob.gold[0] + r.int(k.mob.gold[1] - k.mob.gold[0] + 1), 0)) : Math.round((mob.gold[0] + r.int(mob.gold[1] - mob.gold[0] + 1)) * f.mobs),
   );
   const shown = f.pack ? packNames(f.pack) : f.name;
-  const what = f.pack ? `${shown} vaincus` : f.elite ? `${f.name} tombe !` : `${f.mobs > 1 ? `${f.mobs} × ${f.name} vaincus` : `${f.name} meurt`}.`;
-  const halved = top ? ` (moitié : gris pour ${top.name})` : '';
-  gainXP(g, xp, `${what} ${xp ? `+${thousands(xp)} XP${halved}` : capped && rep ? `+${thousands(rep)} réputation` : down ? 'Tu étais mort : aucune XP' : 'Aucune XP'}.`);
+  const what = f.pack ? tr`${shown} vaincus` : f.elite ? tr`${f.name} tombe !` : `${f.mobs > 1 ? tr`${f.mobs} × ${f.name} vaincus` : tr`${f.name} meurt`}.`;
+  const halved = top ? tr` (moitié : gris pour ${top.name})` : '';
+  gainXP(g, xp, `${what} ${xp ? tr`+${thousands(xp)} XP${halved}` : capped && rep ? tr`+${thousands(rep)} réputation` : down ? tr('Tu étais mort : aucune XP') : tr('Aucune XP')}.`);
   petGainXP(g, xp);
   // A member standing at the kill earns it at their level (gray to them: nothing).
   sharedXp(g, standing, killXp);
