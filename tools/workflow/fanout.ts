@@ -54,6 +54,8 @@ export interface PartResult {
   log: string;
   /** The artifact's folder, or null when the job left none. */
   dir: string | null;
+  /** The part was stopped by a time limit (its job's, or the run's), not by a failure of its own. */
+  timedOut?: boolean;
 }
 
 /** Whether a gate's parts go to GitHub's runners: in a GitHub job, unless GATE_FANOUT says otherwise (`1` forces it from a PC, `0` keeps a job's gates in the job). */
@@ -87,24 +89,41 @@ const OWN_RUNNER: readonly string[] = ['climb', 'routes'];
 export const SHARDED: Readonly<Record<string, number>> = { raid: 4 };
 
 /**
+ * From this many other blocks up (the cut's full report, 33 of them), each of their two halves is cut into `REST_SHARDS` shards:
+ * whole, a half did not fit in a job's limit (#637, v0.200.0: both halves of both sides cancelled, 33 blocks lost).
+ */
+const REST_SHARD_FROM = 12;
+export const REST_SHARDS = 5;
+
+/** A part's job limit, in minutes: `timeout-minutes` of `pipeline-gate.yml` (a test holds them together), and a run's default limit. */
+export const PART_LIMIT_MIN = 90;
+/** A cut's limit for its whole run: a part's own, plus the wait for a runner (its two sides hold more parts than GitHub runs at once). */
+export const CUT_GATE_MIN = PART_LIMIT_MIN + 60;
+
+/**
  * The balance blocks: the climb and the routes each on their own runner, a sharded block on several, the others together (in two
- * halves from four up). `cut`: whether the tree the parts run knows `--shard` (a measure's base may be a commit from before it);
+ * halves from four up, each half itself cut across runners from `REST_SHARD_FROM` blocks up). `cut`: whether the tree the parts run knows `--shard` (a measure's base may be a commit from before it);
  * without it a sharded block runs whole, on a runner of its own.
  */
 export function balanceParts(blocks: readonly string[], label: string, cut = false): Part[] {
   const whole = blocks.filter((b) => (SHARDED[b] ?? 1) > 1 && !cut);
-  return [...parts(blocks.filter((b) => !whole.includes(b)), label), ...whole.map((b): Part => ({ id: `balance-${b}`, kind: 'balance', args: [b], label }))];
+  return [...parts(blocks.filter((b) => !whole.includes(b)), label, cut), ...whole.map((b): Part => ({ id: `balance-${b}`, kind: 'balance', args: [b], label }))];
 }
 
-function parts(blocks: readonly string[], label: string): Part[] {
+function parts(blocks: readonly string[], label: string, shardable: boolean): Part[] {
   const cut = blocks.filter((b) => (SHARDED[b] ?? 1) > 1);
   const own = blocks.filter((b) => OWN_RUNNER.includes(b) && !cut.includes(b));
   const rest = blocks.filter((b) => !OWN_RUNNER.includes(b) && !cut.includes(b));
   const groups = rest.length >= 4 ? [rest.filter((_, i) => i % 2 === 0), rest.filter((_, i) => i % 2 === 1)] : rest.length ? [rest] : [];
+  const restShards = shardable && rest.length >= REST_SHARD_FROM ? REST_SHARDS : 1;
   return [
     ...own.map((b): Part => ({ id: `balance-${b}`, kind: 'balance', args: [b], label })),
     ...cut.flatMap((b) => Array.from({ length: SHARDED[b] }, (_, i): Part => ({ id: `balance-${b}-${i + 1}of${SHARDED[b]}`, kind: 'balance', shard: `${i + 1}/${SHARDED[b]}`, args: [b], label }))),
-    ...groups.map((g, i): Part => ({ id: groups.length === 1 ? 'balance' : `balance-${i + 1}of${groups.length}`, kind: 'balance', args: g, label })),
+    ...groups.flatMap((g, i): Part[] => {
+      const id = groups.length === 1 ? 'balance' : `balance-${i + 1}of${groups.length}`;
+      if (restShards === 1) return [{ id, kind: 'balance', args: g, label }];
+      return Array.from({ length: restShards }, (_, k): Part => ({ id: `${id}-${k + 1}of${restShards}`, kind: 'balance', shard: `${k + 1}/${restShards}`, args: g, label }));
+    }),
   ];
 }
 
@@ -154,13 +173,28 @@ export interface GateJob {
   status: string;
   conclusion: string | null;
   url?: string;
+  startedAt?: string;
+  completedAt?: string;
+}
+
+/**
+ * Whether a job was stopped by a time limit: GitHub calls a job past its `timeout-minutes` « cancelled », as it does one cancelled
+ * by hand, so the time it ran tells them apart. `runCut`: this process cancelled the run at its own limit.
+ */
+function outOfTime(job: GateJob, runCut: boolean): boolean {
+  if (job.conclusion === 'timed_out') return true;
+  if (job.conclusion !== 'cancelled' && job.status === 'completed') return false;
+  if (runCut) return true;
+  const ran = Date.parse(job.completedAt ?? '') - Date.parse(job.startedAt ?? '');
+  return ran >= (PART_LIMIT_MIN - 1) * 60_000;
 }
 
 /**
  * Each part's result from what came back: its artifact's `result.json` and log when the job wrote them; otherwise the job died on
- * the way (its set-up, a time limit, the runner), which is a failure that says what GitHub says of the job.
+ * the way (its set-up, a time limit, the runner), which is a failure that says what GitHub says of the job; one stopped by a time
+ * limit is marked `timedOut`.
  */
-export function readResults(parts: readonly Part[], jobs: readonly GateJob[], read: (id: string) => { dir: string; result: string | null; log: string | null } | null): PartResult[] {
+export function readResults(parts: readonly Part[], jobs: readonly GateJob[], read: (id: string) => { dir: string; result: string | null; log: string | null } | null, runCut = false): PartResult[] {
   return parts.map((part) => {
     const job = jobs.find((j) => j.name === part.id);
     const got = read(part.id);
@@ -170,11 +204,12 @@ export function readResults(parts: readonly Part[], jobs: readonly GateJob[], re
     } catch {
       result = null;
     }
+    const late = job && job.conclusion !== 'success' && outOfTime(job, runCut) ? { timedOut: true } : {};
     if (!result || typeof result.code !== 'number') {
       const said = job ? `its job ended « ${job.conclusion ?? job.status} » before the part reported${job.url ? `: ${job.url}` : ''}` : 'no job of the gate run carries its name';
-      return { part, ok: false, seconds: 0, log: `${got?.log ?? ''}\n(${part.id}: ${said})`.trim(), dir: got?.dir ?? null };
+      return { part, ok: false, seconds: 0, log: `${got?.log ?? ''}\n(${part.id}: ${said})`.trim(), dir: got?.dir ?? null, ...late };
     }
-    return { part, ok: result.code === 0 && job?.conclusion === 'success', seconds: result.seconds ?? 0, log: got?.log ?? '', dir: got?.dir ?? null };
+    return { part, ok: result.code === 0 && job?.conclusion === 'success', seconds: result.seconds ?? 0, log: got?.log ?? '', dir: got?.dir ?? null, ...late };
   });
 }
 
@@ -287,7 +322,8 @@ function dispatchParts(id: string, parts: readonly Part[], trees: readonly { bra
     say(`The gate run: ${sh('gh', ['run', 'view', String(run), '--json', 'url', '-q', '.url'], cwd).out}`);
 
     const t0 = Date.now();
-    const limit = (o.timeoutMin ?? 90) * 60_000;
+    const limit = (o.timeoutMin ?? PART_LIMIT_MIN) * 60_000;
+    let runCut = false;
     const done = new Set<string>();
     let jobs: GateJob[] = [];
     for (;;) {
@@ -304,7 +340,8 @@ function dispatchParts(id: string, parts: readonly Part[], trees: readonly { bra
         if (view.status === 'completed') break;
       }
       if (Date.now() - t0 > limit) {
-        say(`The gate run passed its ${o.timeoutMin ?? 90} minutes: cancelled.`);
+        say(`The gate run passed its ${o.timeoutMin ?? PART_LIMIT_MIN} minutes: cancelled.`);
+        runCut = true;
         sh('gh', ['run', 'cancel', String(run)], cwd);
         sleep(20_000);
         jobs = ghJson<{ jobs: GateJob[] }>(['run', 'view', String(run), '--json', 'jobs'], cwd)?.jobs ?? jobs;
@@ -321,7 +358,7 @@ function dispatchParts(id: string, parts: readonly Part[], trees: readonly { bra
     return readResults(parts, jobs, (pid) => {
       const d = join(dir, `gate-${pid}`);
       return existsSync(d) ? { dir: d, result: text(join(d, 'result.json')), log: text(join(d, 'part.log')) } : null;
-    });
+    }, runCut);
   } finally {
     drop();
   }
@@ -363,7 +400,8 @@ export function takeSnapshot(results: readonly PartResult[], order: readonly str
   for (const [blocks, shards] of shardGroups(balance)) {
     const raws = shards.map((r) => (r.dir ? join(r.dir, 'raws.bin') : ''));
     if (!tree || raws.some((f) => f === '' || !existsSync(f))) return false;
-    const merged = join(shards[0].dir!, `merged-${blocks.replace(/[^a-z0-9-]/gi, '_')}.json`);
+    // Named after a part, not the blocks: a group's ids together can pass a file name's 255 bytes.
+    const merged = join(shards[0].dir!, `merged-${shards[0].part.id}.json`);
     const r = sh(process.execPath, ['tools/balance.ts', '--fromRaws', raws.join(','), '--json', merged, ...(shards[0].part.label ? ['--label', shards[0].part.label] : [])], tree);
     if (r.code !== 0 || !existsSync(merged)) {
       console.log(`The shards of ${blocks} could not be rendered as one run: ${r.err.slice(-600)}`);

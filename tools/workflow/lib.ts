@@ -1237,10 +1237,21 @@ export function tagOfVersion(tags: readonly string[], version: string): string |
   return tags.find((t) => versionTags([t])[0] === version) ?? null;
 }
 
-/** The previous version's full balance run among the files of local/workflow/, or null (then the previous tag is measured, or the refs serve). */
-export function previousFullRun(files: readonly string[], previous: string): string | null {
+/**
+ * The previous version's full balance run among the files of local/workflow/, or null (then the previous tag is measured, or the
+ * refs serve). It counts only when it holds every block the previous tag knows (`known`, null when the tag cannot say): a run that
+ * lost blocks (#637) is no « before ». `blocksOf` reads a file's block ids, null when it cannot.
+ */
+export function previousFullRun(files: readonly string[], previous: string, known: readonly string[] | null, blocksOf: (name: string) => readonly string[] | null): string | null {
   const name = `full-v${previous}.json`;
-  return files.includes(name) ? name : null;
+  if (!files.includes(name) || !known?.length) return null;
+  const held = new Set(blocksOf(name) ?? []);
+  return known.every((b) => held.has(b)) ? name : null;
+}
+
+/** The blocks of this cut the previous tag is measured on: the ones it knows (its balance script refuses any other). */
+export function previousBlocks(blocks: readonly string[], known: readonly string[] | null): string[] {
+  return blocks.filter((b) => known?.includes(b));
 }
 
 /**
@@ -1252,13 +1263,26 @@ export function usableParts<T extends { ok: boolean; part: { shard?: string; arg
   return results.filter((r) => r.ok && !(r.part.shard && broken.has(r.part.args.join(','))));
 }
 
+/**
+ * The blocks lost to a time limit: those of a balance part that ran out of time, unless another shard of the same blocks failed
+ * on its own (that is a crash, and is called one).
+ */
+export function timedOutBlocks(results: readonly { ok: boolean; timedOut?: boolean; part: { kind: string; args: readonly string[] } }[]): string[] {
+  const failed = results.filter((r) => r.part.kind === 'balance' && !r.ok);
+  const crashed = new Set(failed.filter((r) => !r.timedOut).flatMap((r) => r.part.args));
+  return [...new Set(failed.filter((r) => r.timedOut).flatMap((r) => r.part.args))].filter((b) => !crashed.has(b));
+}
+
 /** What a cut's pull request says of its balance report (information, read next to the fragments' own measures). */
-export function cutMeasured(o: { skipped: boolean; baseline: string | null; lines: readonly string[]; crashed: readonly string[] }): string {
+export function cutMeasured(o: { skipped: boolean; baseline: string | null; lines: readonly string[]; crashed: readonly string[]; timedOut?: readonly string[] }): string {
   if (o.skipped) return '_The full balance report was skipped (`--no-balance`): this cut has no numbers of its own._';
   const parts: string[] = [];
   if (o.lines.length) parts.push(`The full balance report (every block, the heavy ones included) against ${o.baseline ?? 'the committed refs'}:\n\n${o.lines.map((l) => (l.startsWith(' ') ? l : `- ${l}`)).join('\n')}`);
   else parts.push('The full balance report ran, and could not be compared with anything.');
-  if (o.crashed.length) parts.push(`Crashed, so not in the comparison: ${o.crashed.join(', ')}.`);
+  const late = o.crashed.filter((b) => o.timedOut?.includes(b));
+  const crashed = o.crashed.filter((b) => !late.includes(b));
+  if (late.length) parts.push(`Cancelled at the time limit, so not in the comparison: ${late.join(', ')}.`);
+  if (crashed.length) parts.push(`Crashed, so not in the comparison: ${crashed.join(', ')}.`);
   return parts.join('\n\n');
 }
 

@@ -34,6 +34,7 @@ import {
   parseCarried,
   parseLanded,
   parseVersionSubject,
+  previousBlocks,
   previousFullRun,
   pruneEmptyDirs,
   readFragments,
@@ -45,6 +46,7 @@ import {
   shippedComment,
   staleCut,
   tagOfVersion,
+  timedOutBlocks,
   TITLE_MARKER,
   upperDrive,
   usableParts,
@@ -54,7 +56,7 @@ import {
   mainCheckout,
 } from './lib.ts';
 import { compareToRefs, loadRefs, readSnapshot } from './compare.ts';
-import { balanceParts, e2eParts, fanOut, type PartResult, resultLines, resultsOf, runParts, runSides, type Side, takeSnapshot, unitParts } from './fanout.ts';
+import { balanceParts, CUT_GATE_MIN, e2eParts, fanOut, type PartResult, resultLines, resultsOf, runParts, runSides, type Side, takeSnapshot, unitParts } from './fanout.ts';
 import { createLanding, fail } from './landing.ts';
 import { takeGateLock } from './lock.ts';
 import { RELEASE_REBASE_EXIT, touchesGame } from '../pipeline/lib.ts';
@@ -234,6 +236,8 @@ interface Balance {
   baseline: string | null;
   lines: string[];
   crashed: string[];
+  /** The ones among `crashed` that a time limit stopped. */
+  timedOut?: string[];
 }
 
 /** The full balance report's comparison with the previous version's full run when there is one, else the committed refs. Information only. */
@@ -305,24 +309,37 @@ async function stage2(): Promise<void> {
   if (!skipBalance && !dry && blocks.length === 0) console.log('\n(the balance script could not list its blocks: the full report is skipped)');
   const out = join(top, 'local', 'workflow', `full-v${state.version}.json`);
   const highest = nextVersion({ tags: tagsHere(), changelogTop: mainChangelogTop(), bump: 'minor' }).highest;
-  const previousFile = previousFullRun(existsSync(join(top, 'local', 'workflow')) ? readdirSync(join(top, 'local', 'workflow')) : [], highest);
+  // The previous tag, and the blocks its own balance script knows: what its full run must hold, and all it can be asked to measure.
+  const tag = tagOfVersion(tagsHere(), highest);
+  const tagSha = blocks.length && tag ? capture('git', ['rev-parse', `refs/tags/${tag}^{commit}`], { cwd: top }).out || null : null;
+  const tagBlocks = tagSha ? inTree(tagSha, knownBlocks) : null;
+  const previousFile = previousFullRun(existsSync(join(top, 'local', 'workflow')) ? readdirSync(join(top, 'local', 'workflow')) : [], highest, tagBlocks, (name) => {
+    try {
+      return readSnapshot(join(top, 'local', 'workflow', name)).blocks.map((b) => b.id);
+    } catch {
+      return null;
+    }
+  });
+  const prevBlocks = previousBlocks(blocks, tagBlocks);
+  if (blocks.length && !tagBlocks) console.log(`\n(v${highest}'s tag cannot list its blocks: no previous full run is used, the committed refs serve as the before)`);
   let results: PartResult[] = [];
   let prevSha: string | null = null;
+  /** The previous tag was measured in this run and left its snapshot. */
+  let prevMeasured = false;
 
   const gate: (readonly [string, () => number])[] = [['check (tsc)', () => node(NODE_STEPS.checkApp) || node(NODE_STEPS.checkSim)]];
   if (skipE2e) console.log('\n!!! e2e SKIPPED (--skip-e2e): only for a version that touches no code the e2e plays (docs, tooling). !!!');
   if (onRunners) {
     const label = `cut v${state.version}`;
     const sides: Side[] = [{ name: 'head', sha: treeOf(), parts: [...unitParts('all'), ...(skipE2e ? [] : e2eParts('all')), ...(blocks.length ? balanceParts(blocks, label, true) : [])] }];
-    // The first cut after a fresh runner has no previous full run: the previous tag is measured in the same run, so there is a true before.
-    const tag = tagOfVersion(tagsHere(), highest);
-    prevSha = blocks.length && !previousFile && tag ? capture('git', ['rev-parse', `refs/tags/${tag}^{commit}`], { cwd: top }).out || null : null;
-    if (prevSha) sides.push({ name: 'prev', sha: prevSha, parts: balanceParts(blocks, `${label} (v${highest})`, shardable(top, prevSha)) });
+    // With no complete previous full run (a fresh runner, or a run that lost blocks), the previous tag is measured in the same run, so there is a true before.
+    prevSha = !previousFile && prevBlocks.length ? tagSha : null;
+    if (prevSha) sides.push({ name: 'prev', sha: prevSha, parts: balanceParts(prevBlocks, `${label} (v${highest})`, shardable(top, prevSha)) });
     gate.push([
       `unit tests${skipE2e ? '' : ', the full e2e'}${blocks.length ? ' and the full balance report' : ''} on GitHub's runners (${sides.map((s) => `${s.name}: ${s.parts.length} parts`).join('; ')})`,
       () => {
         try {
-          results = runSides(sides, { cwd: top, timeoutMin: 150 });
+          results = runSides(sides, { cwd: top, timeoutMin: CUT_GATE_MIN });
         } catch (e) {
           console.error((e as Error).message);
           return 1;
@@ -365,7 +382,8 @@ async function stage2(): Promise<void> {
       if (prevSha) {
         const prevOut = join(top, 'local', 'workflow', `full-v${highest}.json`);
         const theirs = usableParts(resultsOf(results, 'prev').filter((r) => r.part.kind === 'balance'));
-        const done = theirs.length > 0 && inTree(prevSha, (tree) => takeSnapshot(theirs, blocks, prevOut, tree));
+        const done = theirs.length > 0 && inTree(prevSha, (tree) => takeSnapshot(theirs, prevBlocks, prevOut, tree));
+        prevMeasured = done === true;
         console.log(done ? `\nThe previous version's full run: ${prevOut}` : "\n(the previous tag's balance run left no snapshot: the committed refs serve as the before)");
       }
     } else {
@@ -377,10 +395,12 @@ async function stage2(): Promise<void> {
       ran = r.code === 0 && existsSync(out);
       console.log(`the full balance report: ${secs(Date.now() - t)}`);
     }
-    const prev = previousFile ?? (existsSync(join(top, 'local', 'workflow', `full-v${highest}.json`)) ? `full-v${highest}.json` : null);
+    // A file that was refused above and not replaced stays unused: the committed refs serve.
+    const prev = previousFile ?? (prevMeasured ? `full-v${highest}.json` : null);
     balance = ran
       ? compareFull(out, prev ? { file: join(top, 'local', 'workflow', prev), version: highest } : null, blocks)
       : { skipped: false, baseline: null, lines: [], crashed: blocks.length ? blocks : ['(the balance script listed no block)'] };
+    balance.timedOut = timedOutBlocks(resultsOf(results, 'head'));
     console.log(`\n${cutMeasured(balance)}`);
   }
   state.measured = cutMeasured(balance);
