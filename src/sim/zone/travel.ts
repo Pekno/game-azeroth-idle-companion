@@ -190,7 +190,7 @@ const minutes = (ms: number): string => {
 /** What the hero sets off on, in the chat: the legs in order, the time and the fare (the names of Classic's masters and docks stay English). */
 export function routeLine(g: Game, route: TravelRoute, to: ZoneDef): string {
   const say = route.legs.filter((l) => l.kind !== 'wait').map((l) => {
-    if (l.kind === 'fly') return `vol ${l.from} → ${l.to}`;
+    if (l.kind === 'fly') return tr`vol ${l.from} → ${l.to}`;
     if (l.kind === 'ride') return `${l.by === 'zeppelin' ? 'zeppelin' : 'bateau'} ${l.from} → ${l.to}`;
     return tr`à pied jusqu’à ${l.to}`;
   });

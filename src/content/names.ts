@@ -11,7 +11,7 @@ import type { Lang } from '../i18n/index.ts';
 export type NameKind = 'creature' | 'title' | 'item' | 'object' | 'area' | 'graveyard' | 'taxi' | 'route' | 'instance' | 'floor' | 'faction' | 'spell' | 'suffix' | 'set' | 'talentTab' | 'family' | 'enchant' | 'focus' | 'achTitle' | 'achDesc' | 'quest' | 'giver' | 'goal' | 'line';
 export type QuestTexts = { details?: string; objectives?: string; reward?: string };
 
-/** What src/content/names/<lang>.json holds: each kind's names by Classic's English one, the quests' texts by quest entry. */
+/** What src/content/names/<lang>.json holds: each kind's names by Classic's English one (`<name>#<id>` for a row named otherwise than its namesakes), the quests' texts by quest entry. */
 export interface NamesFile {
   lang: Lang;
   names: Partial<Record<NameKind, Record<string, string>>>;
@@ -147,7 +147,7 @@ const NAMED = /^((?:Chances quand vous touchez|Utiliser|Équipé)\s: )(.+?)(\.?)
 /** The raw world with its names in the file's language, and its tooltips' lines through `say`; a name the file lacks stays English. Changes the world it is given. */
 export function localizeWorld(world: unknown, file: NamesFile, say: (line: string) => string): unknown {
   visitNames(world, {
-    name: (kind, en) => file.names[kind]?.[en] ?? en,
+    name: (kind, en, id) => file.names[kind]?.[`${en}#${id}`] ?? file.names[kind]?.[en] ?? en,
     quest: (id, text) => Object.assign(text, file.quests[id]),
     effect: (l) => {
       const said = say(l);

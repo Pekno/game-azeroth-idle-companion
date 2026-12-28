@@ -223,7 +223,7 @@ function drift(g: Game, dt: number): void {
     if (m.warned) continue;
     m.warned = true;
     const line = g.rng.guild.pick(g.content.barks.loyaltyWarn);
-    g.say(founded(g) ? `[Guilde] ${m.name} : ${line}` : `${m.name} te chuchote : ${line}`, 'guild', 'guild');
+    g.say(founded(g) ? `[Guilde] ${m.name} : ${line}` : tr`${m.name} te chuchote : ${line}`, 'guild', 'guild');
     g.touch('guild');
   }
 }
@@ -1006,7 +1006,7 @@ export function refreshApplicants(g: Game): void {
     .slice(0, A.max)
     .sort((a, b) => Number(missing.includes(b.role)) - Number(missing.includes(a.role)));
   p.guild.applicants = kept.map(({ mastery: _m, pvp: _p, ...c }) => c);
-  if (kept.length) g.say(tr`[Guilde] ${kept.length > 1 ? `${kept.length} joueurs cherchent` : tr('Un joueur cherche')} une guilde : ${andList(kept.map((c) => c.name))}.`, 'guild', 'guild');
+  if (kept.length) g.say(tr`[Guilde] ${kept.length > 1 ? tr`${kept.length} joueurs cherchent` : tr('Un joueur cherche')} une guilde : ${andList(kept.map((c) => c.name))}.`, 'guild', 'guild');
   g.touch('guild', 'save');
 }
 

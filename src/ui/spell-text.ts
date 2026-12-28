@@ -75,7 +75,7 @@ export function effectText(s: SpellDef, e: SpellEffectDef, level?: number): stri
     case 'heal':
       return e.full ? tr('Soigne toute la vie') : tr`Soins : ${range(s, e.min, e.max, e.perLevel, level)}`;
     case 'aura': {
-      const during = s.durationMs > 0 ? ` pendant ${seconds(s.durationMs)}` : '';
+      const during = s.durationMs > 0 ? tr` pendant ${seconds(s.durationMs)}` : '';
       if (e.aura === 'manaLeech') return tr`Draine ${range(s, e.min, e.max, e.perLevel, level)} mana${e.periodMs ? tr` toutes les ${seconds(e.periodMs)}` : ''}${during}`;
       if (e.aura === 'dot' || (e.aura === 'hot' && !e.pct)) {
         const every = e.periodMs ? tr` toutes les ${seconds(e.periodMs)}` : '';
@@ -168,7 +168,7 @@ function pointsSentence(s: SpellDef, e: SpellEffectDef, p: PreviewEffect): strin
   const school = p.school && p.school !== 'physical' ? tr` de ${SCHOOL_FR[p.school]}` : '';
   if (p.periodic) {
     const every = p.periodMs ? tr` toutes les ${seconds(p.periodMs)}` : '';
-    const during = s.durationMs > 0 || s.channelMs ? ` pendant ${seconds((s.channelMs ?? s.durationMs) as number)}` : '';
+    const during = s.durationMs > 0 || s.channelMs ? tr` pendant ${seconds((s.channelMs ?? s.durationMs) as number)}` : '';
     return p.kind === 'heal' ? tr`Rend ${pts(p.min, p.max)} point${pl(p.max)} de vie${every}${during}.` : tr`${pts(p.min, p.max)} points de dégâts${school}${every}${during}.`;
   }
   if (p.kind === 'heal') return p.full ? tr('Rend toute la vie de la cible.') : tr`Rend ${pts(p.min, p.max)} points de vie.`;
@@ -215,7 +215,7 @@ export function describe(s: SpellDef, preview: SpellPreview, scope: ModScope = {
       case 'resurrect': t = tr`Ramène un allié mort à la vie en plein combat, avec ${e.hp} points de vie et ${e.mana} points de mana.`; break;
       case 'shapeshift': t = `${FORM_FR[e.form]} : ${e.form === 'stealth' || e.form === 'prowl' ? tr('te fond dans l’ombre ; le combat commence par une attaque de l’ombre.') : e.form === 'travel' ? tr('accélère la route.') : tr('tu gardes cette forme jusqu’à ce que tu en changes.')}`; break;
       case 'summon': {
-        t = e.what === 'pet' ? tr('Invoque un démon qui combat à tes côtés.') : e.what === 'totem' ? tr`Invoque un totem${s.durationMs > 0 ? ` pendant ${seconds(s.durationMs)}` : ''}.` : tr('Invoque un serviteur.');
+        t = e.what === 'pet' ? tr('Invoque un démon qui combat à tes côtés.') : e.what === 'totem' ? tr`Invoque un totem${s.durationMs > 0 ? tr` pendant ${seconds(s.durationMs)}` : ''}.` : tr('Invoque un serviteur.');
         const own = e.what === 'totem' && e.totemSpell ? scope.spell?.(e.totemSpell) : undefined;
         if (own) {
           out.push(t);
@@ -266,13 +266,13 @@ export function describe(s: SpellDef, preview: SpellPreview, scope: ModScope = {
           const lo = Math.max(0, Math.round(e.min));
           const hi = Math.max(lo, Math.round(e.max));
           const every = e.periodMs ? tr` toutes les ${seconds(e.periodMs)}` : '';
-          const during = s.channelMs ? ` pendant ${seconds(s.channelMs)}` : s.durationMs > 0 ? ` pendant ${seconds(s.durationMs)}` : '';
+          const during = s.channelMs ? tr` pendant ${seconds(s.channelMs)}` : s.durationMs > 0 ? tr` pendant ${seconds(s.durationMs)}` : '';
           const gain = e.manaGain ?? 1;
           t = tr`Draine ${pts(lo, hi)} points de mana de la cible${every}${during}${gain > 0 ? gain >= 1 ? tr(' et te les rend') : tr` et t’en rend ${Math.round(gain * 100)} %` : ''}.`;
           break;
         }
         if (e.aura === 'manaRegenPct' && e.target !== 'self') {
-          const during = s.durationMs > 0 ? ` pendant ${seconds(s.durationMs)}` : '';
+          const during = s.durationMs > 0 ? tr` pendant ${seconds(s.durationMs)}` : '';
           // (Innervate's is on an ally, and goes on while they cast: the engine's factor is the aura's percent over a hundred.)
           t = tr`La cible régénère sa mana ${Math.round(e.min / 100)} fois plus vite${during}, même en incantant.`;
           break;
@@ -283,7 +283,7 @@ export function describe(s: SpellDef, preview: SpellPreview, scope: ModScope = {
           const lo = Math.max(0, Math.round(e.min));
           const hi = Math.max(lo, Math.round(e.max));
           const every = e.periodMs ? tr` toutes les ${seconds(e.periodMs)}` : '';
-          const during = s.durationMs > 0 ? ` pendant ${seconds(s.durationMs)}` : '';
+          const during = s.durationMs > 0 ? tr` pendant ${seconds(s.durationMs)}` : '';
           t = `${e.aura === 'dot' ? tr`Inflige ${pts(lo, hi)} points de dégâts${school}` : tr`Rend ${pts(lo, hi)} points de vie`}${every}${during}.`;
           break;
         }

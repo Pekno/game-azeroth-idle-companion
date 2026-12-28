@@ -367,7 +367,7 @@ export function walkWords(w: DestWalk): string {
   }
   // On a boat or a zeppelin (a trip's crossing, or a same-zone ferry's, issue #24), whatever the walk is for.
   // The wait at the dock, then the crossing (#307).
-  if (w.ride) return w.ride.boarding ? tr`En attente du ${w.ride.kind === 'ship' ? 'bateau' : 'zeppelin'} pour ${w.ride.dock}` : `${w.ride.kind === 'ship' ? tr('En bateau') : tr('En zeppelin')} vers ${w.ride.dock}`;
+  if (w.ride) return w.ride.boarding ? tr`En attente du ${w.ride.kind === 'ship' ? 'bateau' : 'zeppelin'} pour ${w.ride.dock}` : tr`${w.ride.kind === 'ship' ? tr('En bateau') : tr('En zeppelin')} vers ${w.ride.dock}`;
   switch (w.kind) {
     case 'giver': return tr('En route vers le donneur de quête');
     case 'objective': return tr('En route vers l’objectif');

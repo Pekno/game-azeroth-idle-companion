@@ -851,7 +851,7 @@ export function startFight(g: Game, node: RouteNode): void {
   for (const u of [...party, ...foes, ...f.combat.totems]) names.set(u.id, units.get(u.id)?.name ?? u.name);
   r.mode = 'fight';
   r.t = 0;
-  g.say(tr`Combat : ${fieldName(foes)}${r.att ? ' (nouvel essai)' : ''}`, 'faint');
+  g.say(tr`Combat : ${fieldName(foes)}${r.att ? tr(' (nouvel essai)') : ''}`, 'faint');
   g.emit({ type: 'fight' });
   g.touch('tracker', 'party');
 }
@@ -1294,7 +1294,7 @@ function win(g: Game): void {
   }
   const enc = f.encounter;
   const bossNodes = enc?.nodes ?? [n];
-  g.say(enc && enc.nodes.length > 1 ? `${enc.def.name} : victoire !` : tr`${n.name} est vaincu !`, 'gold');
+  g.say(enc && enc.nodes.length > 1 ? tr`${enc.def.name} : victoire !` : tr`${n.name} est vaincu !`, 'gold');
   r.mode = 'loot';
   stat(g, 'kills', bossNodes.length);
   stat(g, 'elites', bossNodes.length);
@@ -1404,7 +1404,7 @@ function wipe(g: Game): void {
   stat(g, 'wipes');
   r.att++;
   r.wipeMarks.push({ x: r.x, y: r.y, f: r.f });
-  g.say(r.raid ? tr`Le raid a été anéanti${r.fight?.node.t === 'boss' ? ` (essai ${r.att}/${CONFIG.raid.tries})` : ''}.` : tr('Le groupe a été anéanti.'), 'red');
+  g.say(r.raid ? tr`Le raid a été anéanti${r.fight?.node.t === 'boss' ? tr` (essai ${r.att}/${CONFIG.raid.tries})` : ''}.` : tr('Le groupe a été anéanti.'), 'red');
   const others = active(r).filter((m) => !m.me);
   if (others.length) g.say(`[Groupe] ${rng.pick(others).name} : ${rng.pick(g.content.barks.wipe)}`, 'party');
   // The price of a wipe is the hero's death's (CONFIG.wear), paid at the Forge: charged when they fell (fall), or here when the clock
@@ -1490,7 +1490,7 @@ function heroSits(g: Game, between: boolean, lead: string): void {
   const noFood = hungry && meal.food.left <= 0;
   if (noFood) {
     const healer = restNamed(seats);
-    g.say(tr`Plus rien à manger : ${healer ? (healer.me ? tr('tu te soignes') : `${healer.name} te soigne`) : tr('tu récupères lentement')}.`, 'orange');
+    g.say(tr`Plus rien à manger : ${healer ? (healer.me ? tr('tu te soignes') : tr`${healer.name} te soigne`) : tr('tu récupères lentement')}.`, 'orange');
   }
   const noDrink = thirsty && meal.drink.left <= 0;
   if (noDrink) g.say(tr('Plus rien à boire : ta mana revient lentement.'), 'orange');

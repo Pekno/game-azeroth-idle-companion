@@ -239,7 +239,7 @@ export function orderStatus(g: Game, o: CraftOrder): { state: 'En cours' | 'Prê
   if (m.busy) return { state: 'En cours', note: tr`${m.name} est en donjon` };
   if (m.train) return { state: 'En cours', note: tr`${m.name} est à l’entraînement` };
   const cd = m.craftCds?.[o.recipe] ?? 0;
-  if (cd > 0) return { state: 'En cours', note: `recharge : encore ${cdText(cd)}` };
+  if (cd > 0) return { state: 'En cours', note: tr`recharge : encore ${cdText(cd)}` };
   return { state: 'En cours', note: '' };
 }
 

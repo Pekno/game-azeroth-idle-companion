@@ -115,7 +115,7 @@ export function zoneDocks(app: App, zd: ZoneDef): (MapMark & { ic: string; dests
       ic: ship ? DOCK_IC.ship : DOCK_IC.zeppelin,
       at: grp[0].at,
       title: grp[0].name,
-      lines: sorted.map((d) => `${d.kind === 'ship' ? tr('Bateau') : tr('Zeppelin')} vers ${d.dest} · ${rideText(d.ms)}`),
+      lines: sorted.map((d) => tr`${d.kind === 'ship' ? tr('Bateau') : tr('Zeppelin')} vers ${d.dest} · ${rideText(d.ms)}`),
       dests: sorted.map((d) => d.dest),
       ship,
     };
@@ -407,7 +407,7 @@ export function dockLegend(app: App, from: readonly number[]): { ic: string; tex
       best = m;
     }
   }
-  return best ? { ic: best.ic, text: `${best.ship ? tr('Bateau') : tr('Zeppelin')} vers ${best.dests.join(', ')} · ${metresText(bd)}` } : null;
+  return best ? { ic: best.ic, text: tr`${best.ship ? tr('Bateau') : tr('Zeppelin')} vers ${best.dests.join(', ')} · ${metresText(bd)}` } : null;
 }
 
 /** The legend's short words for the places round the hero. */

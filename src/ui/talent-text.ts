@@ -430,7 +430,7 @@ function outcome(content: Content, def: TalentDef, spell: SpellDef | undefined):
   for (const e of spell.effects) {
     if (e.kind === 'damage') out.push({ inf: tr`infliger des dégâts ${e.school === 'physical' ? 'physiques' : SCHOOL_OF[e.school]}`, pres: tr`Inflige des dégâts ${e.school === 'physical' ? 'physiques' : SCHOOL_OF[e.school]}` });
     if (e.kind === 'aura' && e.aura === 'dot') {
-      const d = tr`${e.school && e.school !== 'physical' ? `${SCHOOL_OF[e.school]} ` : ''}périodiques${spell.durationMs > 0 ? ` pendant ${seconds(spell.durationMs)}` : ''}`;
+      const d = tr`${e.school && e.school !== 'physical' ? `${SCHOOL_OF[e.school]} ` : ''}périodiques${spell.durationMs > 0 ? tr` pendant ${seconds(spell.durationMs)}` : ''}`;
       out.push({ inf: tr`infliger des dégâts ${d}`, pres: tr`Inflige des dégâts ${d}` });
     }
   }

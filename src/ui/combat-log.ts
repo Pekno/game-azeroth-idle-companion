@@ -90,7 +90,7 @@ const points = (n: number): string => `${n} point${pl(n)}`;
 const dmgWord = (r: CombatRecord): string => (r.school === 'physical' ? '' : ` (${SCHOOL_NAME[r.school]})`);
 
 /** The suffix a special blow adds: glancing, crushing, blocked. */
-const SPECIAL: Partial<Record<CombatRecord['kind'], string>> = { glance: ' (coup glissant)', crush: tr(' (coup écrasant)'), block: tr(' (bloqué)') };
+const SPECIAL: Partial<Record<CombatRecord['kind'], string>> = { glance: tr(' (coup glissant)'), crush: tr(' (coup écrasant)'), block: tr(' (bloqué)') };
 
 /** One record as a line, or null for what the log doesn't say (a cast starting). */
 export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | null {
@@ -123,18 +123,18 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
         if (sp) return { text: tr`${sub} inflige un coup critique ${victim} : ${amount}${school}.`, tone: dealt, gold: 'critique' };
         return { text: tr`${byYou ? tr('Tu infliges') : `${name(by)} ${toYou ? tr('t’inflige') : 'inflige'}`} un coup critique${toYou ? '' : ` à ${name(to)}`} : ${amount}${school}.`, tone: dealt, gold: 'critique' };
       }
-      if (sp) return { text: `${sub} ${toYou ? 'te touche' : `touche ${name(to)}`} : ${amount}${end}.`, tone: dealt };
+      if (sp) return { text: `${sub} ${toYou ? tr('te touche') : tr`touche ${name(to)}`} : ${amount}${end}.`, tone: dealt };
       if (byYou) return { text: tr`Tu touches ${name(to)} : ${amount}${end}.`, tone: dealt };
-      return { text: `${name(by)} ${toYou ? 'te touche' : `touche ${name(to)}`} : ${amount}${end}.`, tone: dealt };
+      return { text: `${name(by)} ${toYou ? tr('te touche') : tr`touche ${name(to)}`} : ${amount}${end}.`, tone: dealt };
     }
     case 'miss': {
-      if (sp) return { text: byYou ? `${mine(sp)} rate ${name(to)}.` : tr`${sp} de ${name(by)} ${toYou ? 'te rate' : `rate ${name(to)}`}.`, tone: dealt };
-      return { text: byYou ? tr`Tu manques ${name(to)}.` : `${name(by)} ${toYou ? 'te manque' : `manque ${name(to)}`}.`, tone: dealt };
+      if (sp) return { text: byYou ? tr`${mine(sp)} rate ${name(to)}.` : tr`${sp} de ${name(by)} ${toYou ? tr('te rate') : tr`rate ${name(to)}`}.`, tone: dealt };
+      return { text: byYou ? tr`Tu manques ${name(to)}.` : `${name(by)} ${toYou ? tr('te manque') : tr`manque ${name(to)}`}.`, tone: dealt };
     }
     case 'dodge':
-      return { text: toYou ? tr`Tu esquives ${name(by)}.` : byYou ? tr`${name(to)} esquive ton attaque.` : `${name(to)} esquive ${name(by)}.`, tone: dealt };
+      return { text: toYou ? tr`Tu esquives ${name(by)}.` : byYou ? tr`${name(to)} esquive ton attaque.` : tr`${name(to)} esquive ${name(by)}.`, tone: dealt };
     case 'parry':
-      return { text: toYou ? tr`Tu pares ${name(by)}.` : byYou ? tr`${name(to)} pare ton attaque.` : `${name(to)} pare ${name(by)}.`, tone: dealt };
+      return { text: toYou ? tr`Tu pares ${name(by)}.` : byYou ? tr`${name(to)} pare ton attaque.` : tr`${name(to)} pare ${name(by)}.`, tone: dealt };
     case 'resist': {
       const what = sp ? (byYou ? mine(sp) : tr`${sp} de ${name(by)}`) : tr('l’attaque');
       const part = r.partial ? tr`${Math.round(r.partial * 100)} % de ` : '';
@@ -148,10 +148,10 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
     // (A ward turned the spell back on its caster.)
     case 'reflect': {
       const what = sp ? (byYou ? mine(sp) : tr`${sp} de ${name(by)}`) : tr('le sort');
-      return { text: toYou ? tr`Tu renvoies ${what}.` : `${name(to)} renvoie ${what}.`, tone: dealt };
+      return { text: toYou ? tr`Tu renvoies ${what}.` : tr`${name(to)} renvoie ${what}.`, tone: dealt };
     }
     case 'absorb':
-      return { text: tr`${toYou ? tr('Tu absorbes') : `${name(to)} absorbe`} ${points(amount)} de dégâts.`, tone: 'aura' };
+      return { text: tr`${toYou ? tr('Tu absorbes') : tr`${name(to)} absorbe`} ${points(amount)} de dégâts.`, tone: 'aura' };
     case 'periodic': {
       const src = byYou ? mine(sp || tr('Dégâts')) : sp ? tr`${sp} de ${name(by)}` : name(by);
       return { text: tr`${src} ${toYou ? tr('t’inflige') : 'inflige'} ${points(amount)} de dégâts${toYou ? '' : ` à ${name(to)}`}${dmgWord(r)}.`, tone: dealt };
@@ -161,8 +161,8 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
       // A healing potion drunk (a negative spell id): « Tu bois Minor Healing Potion : 83. »
       if (r.spell < 0) return { text: `${byYou ? tr('Tu bois') : `${name(by)} boit`} ${potionName(ctx.content, r.spell)} : ${amount}${over}.`, tone: 'heal' };
       const verb = /^Soins\b/i.test(sp) ? 'soignent' : 'soigne';
-      if (byYou) return { text: sp ? `${mine(sp)} ${toYou ? `te ${verb}` : `${verb} ${name(to)}`} : ${amount}${over}.` : tr`Tu ${toYou ? 'te soignes' : `soignes ${name(to)}`} : ${amount}${over}.`, tone: 'heal' };
-      return { text: `${name(by)} ${toYou ? 'te soigne' : by === to ? 'se soigne' : `soigne ${name(to)}`} : ${amount}${over}.`, tone: 'heal' };
+      if (byYou) return { text: sp ? `${mine(sp)} ${toYou ? `te ${verb}` : `${verb} ${name(to)}`} : ${amount}${over}.` : tr`Tu ${toYou ? tr('te soignes') : tr`soignes ${name(to)}`} : ${amount}${over}.`, tone: 'heal' };
+      return { text: `${name(by)} ${toYou ? tr('te soigne') : by === to ? tr('se soigne') : tr`soigne ${name(to)}`} : ${amount}${over}.`, tone: 'heal' };
     }
     case 'kill':
       return { text: `${name(to)} meurt.`, tone: 'kill' };
@@ -182,14 +182,14 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
       return null;
     case 'rez':
       if (by === to) return { text: `${toYou ? tr('Tu te relèves') : tr`${name(to)} se relève`}${sp ? ` (${sp})` : ''}.`, tone: 'heal' };
-      return { text: `${byYou ? tr`Tu ressuscites ${name(to)}` : toYou ? `${name(by)} te ressuscite` : `${name(by)} ressuscite ${name(to)}`}${sp ? ` (${sp})` : ''}.`, tone: 'heal' };
+      return { text: `${byYou ? tr`Tu ressuscites ${name(to)}` : toYou ? tr`${name(by)} te ressuscite` : tr`${name(by)} ressuscite ${name(to)}`}${sp ? ` (${sp})` : ''}.`, tone: 'heal' };
     case 'gain':
-      return sp ? { text: `${toYou ? tr('Tu gagnes') : `${name(to)} gagne`} ${sp}.`, tone: 'aura' } : null;
+      return sp ? { text: `${toYou ? tr('Tu gagnes') : tr`${name(to)} gagne`} ${sp}.`, tone: 'aura' } : null;
     case 'ward': {
       // A charged immunity spent (Fear Ward): « Fear Ward absorbe la peur sur Tank. »
       const w = spell?.effects.find((x) => x.kind === 'aura' && x.aura === 'immuneMechanic');
       const what = (w && w.kind === 'aura' ? MECHANIC_WORDS[w.misc ?? 0] : undefined) ?? tr('l’effet');
-      return sp ? { text: `${sp} absorbe ${what}${toYou ? '' : tr` sur ${name(to)}`}.`, tone: 'aura' } : null;
+      return sp ? { text: tr`${sp} absorbe ${what}${toYou ? '' : tr` sur ${name(to)}`}.`, tone: 'aura' } : null;
     }
     case 'fade':
       return sp ? { text: toYou ? tr`${sp} s’estompe.` : tr`${sp} sur ${name(to)} s’estompe.`, tone: 'aura' } : null;

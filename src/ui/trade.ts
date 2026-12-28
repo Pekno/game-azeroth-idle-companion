@@ -153,7 +153,7 @@ export function enchantBox(app: App, r: RecipeDef): string {
   const opts: DdOption[] = targets.map((t) => ({ value: t.slot, label: `${SLOT_LABEL[t.slot]} — ${t.item.name}` }));
   const target = targets.length
     ? dropdown({ id: 'ttarget', options: opts, value: slot ?? '', ariaLabel: tr('Cible') })
-    : `<span style="color:#ff7a6e">${tr`aucune pièce : ${esc(def ? noTargetWhy(g, r) : 'enchantement inconnu')}`}</span>`;
+    : `<span style="color:#ff7a6e">${tr`aucune pièce : ${esc(def ? noTargetWhy(g, r) : tr('enchantement inconnu'))}`}</span>`;
   const now = !slot ? '—' : old ? `<span style="color:#2fe04a">${esc(old.name)}</span>` : 'aucun';
   return (
     `<div class="titem"><img class="px" src="${professionIcon(r.craft)}" width="32" height="32" alt="">` +
@@ -177,7 +177,7 @@ function reagentsBox(app: App, r: RecipeDef): string {
   if (r.tools?.length) h += `<div class="tsub">${tr`Outils`}</div>${r.tools.map((t) => stackLine(g, t, 1, itemCount(p, t) >= 1 ? '✓' : '✗')).join('')}`;
   const cd = p.craftCds[r.id] ?? 0;
   const facts = [tr`Fabrication ${r.castMs >= 1000 ? `${+(r.castMs / 1000).toFixed(1)} s` : tr('instantanée')}`];
-  if (r.cooldownMs) facts.push(`recharge ${cdText(r.cooldownMs)}${cd > 0 ? ` (encore ${cdText(cd)})` : ''}`);
+  if (r.cooldownMs) facts.push(tr`recharge ${cdText(r.cooldownMs)}${cd > 0 ? tr` (encore ${cdText(cd)})` : ''}`);
   if (r.spec) facts.push(tr`spécialité ${esc(specName(g.content, r.craft, r.spec))}`);
   if (r.focus) facts.push(tr`poste : ${esc(r.focus)}, remplacé par la forge de la ville`);
   h += `<div class="tline">${facts.join(' · ')}</div>`;

@@ -77,7 +77,7 @@ export function doorBlock(g: Game, raidId: string): string | null {
     const left = q.steps.filter((x) => !x.done);
     if (!left.length) return null;
     const raid = g.content.raids.find((r) => r.id === raidId);
-    return `${raid?.name ?? tr('Ce raid')} : ${q.quest}, tue encore ${left.map((x) => `${x.name} (${x.dungeon})`).join(', ')}.`;
+    return tr`${raid?.name ?? tr('Ce raid')} : ${q.quest}, tue encore ${left.map((x) => `${x.name} (${x.dungeon})`).join(', ')}.`;
   }
   const d = doorOf(raidId);
   if (!d) return null;

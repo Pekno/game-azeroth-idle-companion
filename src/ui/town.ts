@@ -456,7 +456,7 @@ export function receipt(g: Game): string {
   const nb = (html: string) => `<span class="tnb">${html}</span>`;
   const parts: Array<(end: string) => string> = [];
   const sold = s?.sold;
-  if (sold?.n) parts.push((end) => nb(`butin repris ${sold.n} objet${pl(sold.n)} (${coins(sold.copper)})${end}`));
+  if (sold?.n) parts.push((end) => nb(tr`butin repris ${sold.n} objet${pl(sold.n)} (${coins(sold.copper)})${end}`));
   const bought = SUPPLY_KINDS.flatMap((k) => {
     const b = s?.bought?.[k];
     if (!b) return [];
@@ -467,8 +467,8 @@ export function receipt(g: Game): string {
   });
   if (bought.length) parts.push((end) => tr`réassort ${bought.join(', ')} ${nb(`(${coins(s?.spent ?? 0)})${end}`)}`);
   const repaired = s?.repaired ?? 0;
-  if (repaired) parts.push((end) => nb(`forge ${coins(repaired)}${end}`));
-  if (s?.trained) parts.push((end) => nb(`sorts ${coins(s.trainSpent ?? 0)}${end}`));
+  if (repaired) parts.push((end) => nb(tr`forge ${coins(repaired)}${end}`));
+  if (s?.trained) parts.push((end) => nb(tr`sorts ${coins(s.trainSpent ?? 0)}${end}`));
   if (g.player.craftQueue.length) parts.push((end) => nb(tr`fabrication : ${queueTotals(g).copies} à faire${end}`));
   const short = [s?.short ? tr('Il te manque des provisions.') : '', s?.repairShort ? tr('Réparations impayées.') : '', s?.trainShort ? tr('Sorts non appris.') : ''].filter(Boolean).map((t) => `<span class="tred">${t}</span>`);
   if (!parts.length && !short.length) return tr('Cette nuit : rien à régler.');
@@ -851,7 +851,7 @@ function turnInRows(g: Game, factionId: string): string {
       `<div class="sname">${esc(turnInAsk(g, t))}${pill}</div>` +
       `<button class="btn" data-act="turnIn" data-id="${t.id}" data-n="1"${off}>${tr`Remettre`}</button>` +
       `<button class="btn" data-act="turnIn" data-id="${t.id}" data-n="all"${off}>${tr`Tout${held > 1 ? ` (${held})` : ''}`}</button></div>` +
-      `<div class="snote"><span style="color:${held > 0 ? '#4cc75a' : 'inherit'}">${pays}</span> (${esc(have)}) · ${esc(t.name)}${held > 1 ? ` · ${held} remises possibles` : ''}</div>${say}</div>`
+      `<div class="snote"><span style="color:${held > 0 ? '#4cc75a' : 'inherit'}">${pays}</span> (${esc(have)}) · ${esc(t.name)}${held > 1 ? tr` · ${held} remises possibles` : ''}</div>${say}</div>`
     );
   });
   const keep = g.player.keepFor.includes(factionId);
@@ -1058,7 +1058,7 @@ function merchantBody(app: App): string {
       icon: `<img class="px" data-mtip="${b.id}" style="width:32px;height:32px" src="${itemIcon(b.item)}" alt="">`,
       title: `<span${linkAttr(b.item)}>${esc(b.item.name)}</span>`,
       // What it adds, green; the pill already says when it adds nothing.
-      pill: up ? `${cells} emplacements · +${bagGain(g, b.item)}` : mine ? tr('Le tien') : `${cells} emplacements`,
+      pill: up ? tr`${cells} emplacements · +${bagGain(g, b.item)}` : mine ? tr('Le tien') : tr`${cells} emplacements`,
       pillOk: up || mine,
       what,
       price: b.price,
@@ -1464,7 +1464,7 @@ function markRows(g: Game): string {
         `<div class="sname">${esc(t.name)}</div>` +
         `<button class="btn" data-act="markTurnIn" data-id="${t.id}" data-n="1"${off}>${tr`Remettre`}</button>` +
         `<button class="btn" data-act="markTurnIn" data-id="${t.id}" data-n="all"${off}>${tr`Tout${held > 1 ? ` (${held})` : ''}`}</button></div>` +
-        `<div class="snote">${esc(markAsk(g, t))} (${esc(have)}) · <span style="color:${held > 0 ? '#4cc75a' : 'inherit'}">${pays || tr('Rien')}</span>${held > 1 ? ` · ${held} remises possibles` : ''}${t.repeatable ? '' : tr(' · une seule fois')}</div>` +
+        `<div class="snote">${esc(markAsk(g, t))} (${esc(have)}) · <span style="color:${held > 0 ? '#4cc75a' : 'inherit'}">${pays || tr('Rien')}</span>${held > 1 ? tr` · ${held} remises possibles` : ''}${t.repeatable ? '' : tr(' · une seule fois')}</div>` +
         `${block ? `<div class="snote rwhy">${esc(block)}</div>` : ''}</div>`
       );
     })

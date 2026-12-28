@@ -32,7 +32,7 @@ const GENDER_LABEL: Record<Gender, string> = { m: tr('Homme'), f: tr('Femme') };
 const GENDER_ICON: Record<Gender, string> = { m: 'male', f: 'female' };
 
 const SOLO_TEXT: Record<Role, string> = {
-  heal: 'se soigne entre deux coups',
+  heal: tr('se soigne entre deux coups'),
   tank: tr('encaisse les coups sans broncher'),
   dps: tr('abat les monstres plus vite'),
 };

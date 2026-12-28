@@ -47,7 +47,7 @@ export function resetText(nowMs: number): string {
   const d = new Date(nowMs);
   const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + ((8 - d.getDay()) % 7 || 7), 0, 0, 0, 0).getTime();
   const left = next - nowMs;
-  return `lundi (${left < DAY ? tr`dans ${Math.max(1, Math.ceil(left / HOUR))} h` : tr`dans ${Math.floor(left / DAY)} j`})`;
+  return tr`lundi (${left < DAY ? tr`dans ${Math.max(1, Math.ceil(left / HOUR))} h` : tr`dans ${Math.floor(left / DAY)} j`})`;
 }
 
 const signed = (n: number): string => `${n < 0 ? '−' : '+'}${thousands(Math.abs(n))}`;
@@ -69,7 +69,7 @@ export function honorRows(player: Pick<Player, 'honor'>, side: Side, weekId: str
     { label: tr('Honneur'), value: thousands(h.points) },
     {
       label: tr('Classement estimé'),
-      value: ranked ? `${thousands(est.standing)}e` : `${H.minKills} victoires requises`,
+      value: ranked ? `${thousands(est.standing)}e` : tr`${H.minKills} victoires requises`,
       tip: tr`Ta place parmi les ${thousands(H.realm.size)} joueurs classés du royaume si la semaine finissait maintenant. Estimation : le classement se règle à la fin de la semaine.`,
     },
     {

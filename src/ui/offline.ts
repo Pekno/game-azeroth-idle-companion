@@ -150,7 +150,7 @@ export function outingsNote(r: OfflineReport): string {
 
 /** « JcJ : 3 combats · 2 victoires honorables · 1 mort »: the road's player fights of the absence. */
 export function pvpText(r: OfflineReport): string {
-  const parts = [plural(r.pvp.fights, 'combat', 'combats'), r.pvp.hks ? plural(r.pvp.hks, 'victoire honorable', 'victoires honorables') : tr('aucune victoire honorable')];
+  const parts = [plural(r.pvp.fights, 'combat', 'combats'), r.pvp.hks ? plural(r.pvp.hks, tr('victoire honorable'), tr('victoires honorables')) : tr('aucune victoire honorable')];
   if (r.pvp.honor) parts.push(`${thousands(r.pvp.honor)} honneur`);
   if (r.pvp.deaths) parts.push(plural(r.pvp.deaths, 'mort', 'morts'));
   return `JcJ : ${parts.join(' · ')}`;
@@ -189,7 +189,7 @@ export function nightBlockLines(n: OfflineReport['nights'][number], heroName: st
   return [
     tr`Soirée JcJ : ${n.name}, ${weekdayText(n.at, n.tz)} ${hourText(n.at, n.tz)}`,
     `${plural(r.matches, 'match', 'matchs')} · ${plural(r.wins, 'victoire', 'victoires')}, ${plural(lost, tr('défaite'), tr('défaites'))}`,
-    tr`Honneur ${thousands(r.honor)} · ${plural(r.hks, 'victoire honorable', 'victoires honorables')} · ${plural(r.marks, 'marque', 'marques')}`,
+    tr`Honneur ${thousands(r.honor)} · ${plural(r.hks, tr('victoire honorable'), tr('victoires honorables'))} · ${plural(r.marks, 'marque', 'marques')}`,
     tr`Renommée ${r.renown > 0 ? '+' : ''}${thousands(r.renown)} · Coups fatals : ${top(tops.kills)} · ${nightFeatWords(n.bg)[0]} : ${top(tops.bases)}`,
     ...(r.came.length ? [tr`Présents (${r.came.length}) : ${names}${r.came.length > CAME_SHOWN ? '…' : ''}`] : []),
   ];
@@ -252,7 +252,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
     r.level.from >= cap
       ? `<div>${tr`Niveau`}<b>${cap}</b><small>${tr`niveau maximum`}</small></div>`
       : `<div>${tr`Expérience`}<b>${tr`+${thousands(r.xp)} XP`}</b><small>${r.level.to > r.level.from ? tr`niveau ${r.level.from} → ${r.level.to}` : tr`niveau ${r.level.to}`}</small></div>`;
-  const spent = [tr`gagné ${coins(r.gold.earned)}`, r.gold.supplies ? `provisions −${coins(r.gold.supplies)}` : '', r.gold.repairs ? tr`réparations −${coins(r.gold.repairs)}` : ''].filter(Boolean);
+  const spent = [tr`gagné ${coins(r.gold.earned)}`, r.gold.supplies ? tr`provisions −${coins(r.gold.supplies)}` : '', r.gold.repairs ? tr`réparations −${coins(r.gold.repairs)}` : ''].filter(Boolean);
   const goldCell = `<div>${tr`Or`}<b>${r.gold.net >= 0 ? '+' : '−'}${coins(Math.abs(r.gold.net))}</b>${spent.map((s) => `<small class="onw">${s}</small>`).join('')}</div>`;
   const questCell = `<div>${tr`Quêtes`}<b>${thousands(r.quests)}</b><small>${outingsNote(r)}</small></div>`;
   const lines: string[] = [];
@@ -283,7 +283,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   for (const x of r.poached) lines.push(`<div>${x.outcome === 'left' ? tr`${esc(x.name)} a rejoint « ${esc(x.guild)} ».` : tr`${esc(x.name)} a reçu une offre de « ${esc(x.guild)} » et reste.`}</div>`);
   for (const m of r.missed) {
     const why = m.kind === 'raid' && m.block ? ` (${raidMissReason(m.block)})` : '';
-    lines.push(`<div>${tr`Calendrier : ${esc(m.name)}, ${m.repeat && m.n > 1 ? 'chaque ' : ''}${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)} (heure réelle) : ${m.kind === 'raid' && m.block ? tr('manquée') : tr('manqué')}${m.repeat && m.n > 1 ? ` ×${m.n}` : ''}${esc(why)}`}</div>`);
+    lines.push(`<div>${tr`Calendrier : ${esc(m.name)}, ${m.repeat && m.n > 1 ? tr('chaque ') : ''}${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)} (heure réelle) : ${m.kind === 'raid' && m.block ? tr('manquée') : tr('manqué')}${m.repeat && m.n > 1 ? ` ×${m.n}` : ''}${esc(why)}`}</div>`);
   }
   if (r.zone.to !== r.zone.from) lines.push(`<div>${tr`Tu es maintenant à ${esc(zoneName(app, r.zone.to))}.`}</div>`);
   // The travel of the absence (zone changes, flights and crossings, fares, flight masters learned): what the planner did meanwhile, so that the new zone is no surprise.
@@ -311,7 +311,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   const v = $('veil');
   // The goals and « Continuer » stay in view however long the report runs: only the report scrolls.
   v.innerHTML = `<div class="prop offl" id="offsum"><div class="obody"><div class="h" style="text-align:center;font-size:22px">${tr`Pendant ton absence (${durationText(r.absent)})`}</div>
-<div class="osub">${tr`Ton aventure a continué : ${esc(zoneName(app, r.zone.from))}${r.zone.to !== r.zone.from ? ` puis ${esc(zoneName(app, r.zone.to))}` : ''}. ${r.nights.some((n) => n.result.raid) ? '' : r.dungeons.runs > 0 ? tr('Pas de raid en ton absence.') : tr('Pas de donjon ni de raid en ton absence.')}`}</div>${capLine}
+<div class="osub">${tr`Ton aventure a continué : ${esc(zoneName(app, r.zone.from))}${r.zone.to !== r.zone.from ? tr` puis ${esc(zoneName(app, r.zone.to))}` : ''}. ${r.nights.some((n) => n.result.raid) ? '' : r.dungeons.runs > 0 ? tr('Pas de raid en ton absence.') : tr('Pas de donjon ni de raid en ton absence.')}`}</div>${capLine}
 <div class="stats">${xpCell}${goldCell}${questCell}</div><div class="olines">${lines.join('')}</div>${hl}</div>
 <div class="ofoot">${todo}<div style="display:flex;justify-content:center;margin-top:12px"><button class="btn red" id="offgo">${tr`Continuer`}</button></div></div></div>`;
   v.hidden = false;

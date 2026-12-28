@@ -60,7 +60,7 @@ function crafterOf(app: App, list: GuildMember[]): GuildMember | null {
 /** Where a crafter stands for a recipe: « en ligne », « hors ligne », « en donjon », « recharge 12 h ». */
 function standing(m: GuildMember, r: RecipeDef): string {
   const cd = m.craftCds?.[r.id] ?? 0;
-  if (cd > 0) return `recharge ${cdText(cd)}`;
+  if (cd > 0) return tr`recharge ${cdText(cd)}`;
   if (!m.online) return 'hors ligne';
   if (m.busy) return tr('en donjon');
   if (m.train) return tr('à l’entraînement');
@@ -180,7 +180,7 @@ function reagentsBox(app: App, r: RecipeDef, m: GuildMember | null, others: Guil
   h += `<div class="tsub">${tr`Réactifs`}</div>${r.reagents.map((x) => stackLine(g, x.item, x.count)).join('')}`;
   if (r.tools?.length) h += `<div class="tline">${tr`Outils : ceux de l’artisan`}</div>`;
   const facts = [tr`Fabrication ${r.castMs >= 1000 ? `${+(r.castMs / 1000).toFixed(1)} s` : tr('instantanée')}`];
-  if (r.cooldownMs) facts.push(`recharge ${cdText(r.cooldownMs)}${m && (m.craftCds?.[r.id] ?? 0) > 0 ? ` (encore ${cdText(m.craftCds![r.id])})` : ''}`);
+  if (r.cooldownMs) facts.push(tr`recharge ${cdText(r.cooldownMs)}${m && (m.craftCds?.[r.id] ?? 0) > 0 ? tr` (encore ${cdText(m.craftCds![r.id])})` : ''}`);
   h += `<div class="tline">${facts.join(' · ')}</div>`;
   const slot = r.enchant ? targetSlot(app, r) : null;
   const old = slot ? enchantOf(g.content, g.player.equipment[slot]) : undefined;

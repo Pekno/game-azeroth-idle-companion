@@ -80,8 +80,8 @@ export function runTracker(g: Game, r: Run): { width: number; html: string } {
     rr ? '' : line('ti', tr`Combats ${fights.filter((n) => n.cleared).length}/${fights.length}`, tips.fights),
     line('ti', tr`Boss ${bossesDown}/${rr ? foughtBosses(rr.def) : bosses.length}`, `${list}. ${tips.boss}`),
     nextBoss ? line('ob', esc(nextName), tips.wipes, `color:${GOLD}`) : '',
-    r.att && r.mode !== 'done' ? line('ob', `essai ${r.att + 1}/${tries}`, tips.wipes, 'color:#ff9a7a') : '',
-    rr && node?.t === 'pack' && !node.cleared ? line('ob', `${esc(node.name ?? '')} : ${packCount(node)} encore debout`, tips.pack) : '',
+    r.att && r.mode !== 'done' ? line('ob', tr`essai ${r.att + 1}/${tries}`, tips.wipes, 'color:#ff9a7a') : '',
+    rr && node?.t === 'pack' && !node.cleared ? line('ob', tr`${esc(node.name ?? '')} : ${packCount(node)} encore debout`, tips.pack) : '',
     r.mode === 'rest' ? line('ob', rr ? tr('Le raid se repose') : tr('Le groupe se repose'), tips.rest, 'color:#7fe07f') : '',
     // A faction quartermaster the group has walked to (#516): his page opens from this line until the run ends.
     quartermastersHere(g).length ? `<div class="ob" data-act="runPage" data-stip="${esc(tr`${quartermasterNames(g)} : sa page (Émissaire) : ses biens, ses remises. Elle reste là jusqu’à la fin de la sortie.`)}" style="color:${GOLD};cursor:pointer">${tr`Émissaire : ${esc(quartermasterNames(g))}`}</div>` : '',

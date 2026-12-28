@@ -1,5 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { dumpFiles } from '../import-cmangos/inputs.ts';
+import { readDump } from '../import-cmangos/sql.ts';
 import { visitNames, type NameKind, type NamesFile, type QuestTexts } from '../../src/content/names.ts';
 import { acRows, fetchSources, mzColumn, readTables, ROOT, type Product } from './sources.ts';
 
@@ -7,7 +9,7 @@ import { acRows, fetchSources, mzColumn, readTables, ROOT, type Product } from '
  * npm run names -- fetch [--force]   the French sources into local/locales/ (sources.ts): the client's tables from the CDN, the SQL files.
  * npm run names -- build             src/content/names/fr.json, from those and world.json; run it after an import.
  *   What no source names stays English and is listed, with the kinds' counts, in local/import/names-fr.txt.
- *   tools/names/hand.json holds the few names no table has (the instances' wings) and wins over the sources.
+ *   tools/names/hand.json holds the few names no source has (the instances' wings, the objectives' own words…) and wins over them.
  */
 
 /** World names that are several names: « Stormwind, Elwynn », « Ratchet and Booty Bay ». */
@@ -15,9 +17,27 @@ const COMPOUND: Partial<Record<NameKind, { split: string; join: string }>> = { g
 
 const digits = (s: string): string => (s.replace(/\$[a-z]/gi, '').match(/\d+/g) ?? []).sort().join();
 
-function build(): void {
+/** The achievements of our own, one a zone: their texts from the zone's name. */
+const PATTERNS: Partial<Record<NameKind, [RegExp, (zone: string) => string]>> = {
+  achTitle: [/^(.+) Rares$/, (z) => `Rares : ${z}`],
+  achDesc: [/^Kill the extremely rare and hard to find (.+) creatures listed below\.$/, (z) => `Tuer les créatures extrêmement rares et difficiles à trouver énumérées ci-dessous (${z}).`],
+};
+
+async function build(): Promise<void> {
   const world = JSON.parse(readFileSync(join(ROOT, 'src/content/world.json'), 'utf8'));
-  const hand = JSON.parse(readFileSync(join(ROOT, 'tools/names/hand.json'), 'utf8')) as Partial<Record<NameKind, Record<string, string>>>;
+  const hand = JSON.parse(readFileSync(join(ROOT, 'tools/names/hand.json'), 'utf8')) as Partial<Record<NameKind, Record<string, string>>> & { quests: Record<string, QuestTexts> };
+  // Who a quest's giver is, by the name the world keeps: the dump's own creatures and objects.
+  const dump = await readDump(dumpFiles(join(ROOT, 'local/cmangos')), new Set(['creature_template', 'gameobject_template']));
+  const idsOf = (table: string): Map<string, number[]> => {
+    const t = dump.tables.get(table)!;
+    const [entry, name] = ['entry', 'name'].map((c) => t.columns.findIndex((x) => x.toLowerCase() === c));
+    const out = new Map<string, number[]>();
+    for (const r of t.rows) (out.get(String(r[name])) ?? out.set(String(r[name]), []).get(String(r[name]))!).push(Number(r[entry]));
+    return out;
+  };
+  const [creatureIds, objectIds] = ['creature_template', 'gameobject_template'].map(idsOf);
+  /** Any row of that name the sources translate. */
+  const named = (ids: number[] | undefined, kind: 'creature' | 'object', en: string) => ids?.map((id) => find(kind, en, id)).find(Boolean);
   const era = readTables('era').tables;
   const retail = readTables('retail').tables;
   const src = (p: Product) => (p === 'era' ? era : retail);
@@ -65,7 +85,7 @@ function build(): void {
   const spell: Source[] = [from('era', 'SpellName', 'Name_lang')];
   const instance: Source[] = [from('retail', 'Map', 'MapName_lang'), ...area, from('era', 'Map', 'MapName_lang')];
   const SOURCES: Record<NameKind, Source[]> = {
-    creature: [sql(creatures, 0, mzCreature)],
+    creature: [sql(creatures, 0, mzCreature), (en, id) => (id === undefined ? named(creatureIds.get(en), 'creature', en) : undefined)],
     title: [sql(creatures, 1, mzTitle)],
     item: [from('retail', 'ItemSparse', 'Display_lang'), from('era', 'ItemSparse', 'Display_lang'), byId('era', 'ItemSparse', 'Display_lang')],
     object: [sql(objects, 0, mzObject)],
@@ -95,16 +115,21 @@ function build(): void {
   const missing = new Map<string, Set<string>>();
   const seen = new Map<string, Set<string>>();
   const note = (m: Map<string, Set<string>>, k: string, x: string) => (m.get(k) ?? m.set(k, new Set()).get(k)!).add(x);
+  const byRow = new Map<string, string>();
   const vote = (kind: NameKind, en: string, to: string | undefined, id?: number): void => {
     note(seen, kind, en);
     if (!to) return note(missing, kind, id === undefined ? en : `${en} (${id})`), undefined;
     const key = `${kind}\u0000${en}`;
     const v = votes.get(key) ?? votes.set(key, new Map()).get(key)!;
     v.set(to, (v.get(to) ?? 0) + 1);
+    if (id !== undefined) byRow.set(`${key}#${id}`, to);
   };
   const find = (kind: NameKind, en: string, id?: number): string | undefined => {
     const own = hand[kind]?.[en];
     if (own) return own;
+    const p = PATTERNS[kind];
+    const zone = p?.[0].exec(en)?.[1];
+    if (p && zone) return p[1](find('area', zone) ?? zone);
     for (const s of SOURCES[kind]) {
       const to = s(en, id)?.replace(/\s+/g, ' ').trim();
       if (to) return to;
@@ -120,7 +145,7 @@ function build(): void {
       else if (kind === 'line') {
         // A « use » objective's own words: the quest's ObjectiveText1-4, in order.
         const own = (quests.get(id!) ?? []).slice(5, 9).filter(Boolean);
-        const k = (lineAt.get(id!) ?? 0);
+        const k = lineAt.get(id!) ?? 0;
         lineAt.set(id!, k + 1);
         vote(kind, en, hand.line?.[en] ?? own[k], id);
       } else if (c && !hand[kind]?.[en]) {
@@ -137,7 +162,8 @@ function build(): void {
         // The official client's row, unless its numbers are a later patch's and the 1.12 pack's are ours.
         const to = ac && mz && digits(ac) !== digits(en) && digits(mz) === digits(en) ? mz : ac || mz;
         note(seen, `quest ${k}`, String(id));
-        if (to) out[k] = to;
+        const own = hand.quests[id]?.[k];
+        if (own || to) out[k] = own ?? to;
         else note(missing, `quest ${k}`, String(id));
       };
       pick('details', quests.get(id)?.[1], mzQuest.details.get(id));
@@ -155,10 +181,16 @@ function build(): void {
       const to = [...v].sort((a, b) => b[1] - a[1])[0][0];
       (names[kind] ??= {})[en] = to;
     }
+    // The rows named otherwise than most of their namesakes (« Marchande », « Marchand »).
+    for (const [row, to] of byRow) {
+      const [kind, key] = row.split('\u0000') as [NameKind, string];
+      if (names[kind]![key.replace(/#\d+$/, '')] !== to) names[kind]![key] = to;
+    }
+    byRow.clear();
     votes.clear();
   };
   settle();
-  for (const en of givers) vote('giver', en, hand.giver?.[en] ?? names.creature?.[en] ?? names.object?.[en] ?? names.item?.[en] ?? column('era', 'ItemSparse', 'Display_lang').byText.get(en) ?? byName(creatures, en));
+  for (const en of givers) vote('giver', en, names.creature?.[en] ?? named(creatureIds.get(en), 'creature', en) ?? named(objectIds.get(en), 'object', en) ?? column('era', 'ItemSparse', 'Display_lang').byText.get(en));
   settle();
 
   // A name the same in both languages needs no row, except where another kind may miss it.
@@ -175,12 +207,10 @@ function build(): void {
   console.log(`${lines.join('\n')}\n${out}: ${(JSON.stringify(file).length / 1e6).toFixed(1)} MB; the names left in English: local/import/names-fr.txt`);
 }
 const lineAt = new Map<number, number>();
-/** A giver no zone places is not in the world's creatures: nothing to look it up by but its name, which the SQL lacks in English. */
-const byName = (_rows: Map<number, string[]>, _en: string): undefined => undefined;
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === 'fetch') await fetchSources(rest.includes('--force'));
-else if (cmd === 'build') build();
+else if (cmd === 'build') await build();
 else {
   console.error('npm run names -- fetch [--force] | build');
   process.exit(2);

@@ -47,7 +47,7 @@ export function flightAction(app: App, zd: ZoneDef, known: boolean): { go: strin
   if (roadOf(app) === zd.id) return { go: null, lines: [roadText(app)] };
   if (g.mode !== 'zone') return { go: null, lines: [tr('Termine d’abord ton donjon.')] };
   if (!known) return { go: null, lines: [UNKNOWN_MASTER, tr('Non découvert.')] };
-  return { go: zd.id, lines: [zd.name, tripLine(g, zd), 'Clic : y aller'] };
+  return { go: zd.id, lines: [zd.name, tripLine(g, zd), tr('Clic : y aller')] };
 }
 
 /** The zone panel's action row: a text, a hint, or a button where no master's icon can do the job. */

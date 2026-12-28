@@ -155,7 +155,7 @@ export function nightReportLines(result: NightResult, opts: { heroName: string; 
 /** The « Présents » list: one row a member who came, « Ysolde · 21 coups fatals · 4 bases ». */
 export const cameRows = (result: NightResult, bg?: string): string[] => {
   const [, one, many] = nightFeatWords(bg);
-  return result.came.map((c) => `${c.name} · ${plural(c.kills, 'coup fatal', 'coups fatals')} · ${plural(c.bases, one, many)}`);
+  return result.came.map((c) => `${c.name} · ${plural(c.kills, tr('coup fatal'), 'coups fatals')} · ${plural(c.bases, one, many)}`);
 };
 
 /** Why a battleground night that passed has no match (one reason, lower case, after « Manquée : »). `minLevel` is the battleground's. */

@@ -117,7 +117,7 @@ export function nodeTitle(n: OutingNode, content?: Content, mode: { ahead?: bool
               : n.kind === 'pvp' ? pvpTitle(n, content)
                 : n.kind === 'node' ? (n.node ? `${n.node.prof === 'mining' ? tr('Un filon') : tr('Une plante')} : ${n.node.name}` : tr('Une ressource'))
                   : tr('Combat');
-  return n.failed ? (n.kind === 'pvp' ? `${what} (perdu)` : tr`${what} (abandonnée)`) : what;
+  return n.failed ? (n.kind === 'pvp' ? tr`${what} (perdu)` : tr`${what} (abandonnée)`) : what;
 }
 
 /** The quest an objective step is working now (the sim's pick), when it is the current step; else null. */
@@ -345,7 +345,7 @@ function pvpTip(g: Game, node: OutingNode): string {
 function nodeTip(g: Game, def: NonNullable<OutingNode['node']>): string {
   const mining = def.prof === 'mining';
   const name = profName(g.content, def.prof);
-  let h = line(`${esc(name)} (${def.skill}) : ${mining ? 'minerai, pierre, gemmes' : tr('des herbes')}.`);
+  let h = line(`${esc(name)} (${def.skill}) : ${mining ? tr('minerai, pierre, gemmes') : tr('des herbes')}.`);
   const sure = g.content.lootTables[def.loot]?.rows?.find((r) => r.item && r.chance >= 100 && !r.quest);
   const item = sure?.item ? g.content.items[sure.item] : null;
   if (item) h += line(tr`Toujours : ${esc(item.name)}.`, TONE.dim);

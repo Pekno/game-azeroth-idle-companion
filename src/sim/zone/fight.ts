@@ -376,7 +376,7 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
       g.player.honor.kills += 1;
       g.player.honor.points += pts;
       stat(g, 'honorKills');
-      g.say(`${u.name} meurt : victoire honorable (+${pts} honneur).`, 'gold');
+      g.say(tr`${u.name} meurt : victoire honorable (+${pts} honneur).`, 'gold');
       g.touch('save', 'honor');
       checkAch(g, 'hk');
     },
@@ -426,7 +426,7 @@ export function pvpEnd(g: Game, f: ZoneFight, fled = false): void {
   stat(g, 'pvpWins');
   teachPvp(g, f);
   const n = f.honor ?? 0;
-  const kills = n ? `${n} victoire${pl(n)} honorable${pl(n)} (+${f.honorPts ?? 0} honneur)` : tr('aucune victoire honorable');
+  const kills = n ? tr`${n} victoire${pl(n)} honorable${pl(n)} (+${f.honorPts ?? 0} honneur)` : tr('aucune victoire honorable');
   if (!fled) g.say(tr`${f.pvp!.length > 1 ? tr`Les joueurs ${deSide(enemySide(g))} sont vaincus` : tr`Le joueur ${deSide(enemySide(g))} est vaincu`}. Aucune XP ni butin : ${kills}.`, 'gold');
   z.t = 0;
   g.touch('tracker', 'hud');
@@ -593,8 +593,8 @@ export function fallenLine(g: Game): void {
   const rez = rezzer(g);
   if (rez) {
     if (rez.me) g.say(tr`Tu ressuscites ${andList(others)}.`, 'faint');
-    else if (meDead) g.say(`${rez.name} te ressuscite${others.length ? tr`, ainsi que ${andList(others)}` : ''}.`, 'faint');
-    else g.say(`${rez.name} ressuscite ${andList(others)}.`, 'faint');
+    else if (meDead) g.say(tr`${rez.name} te ressuscite${others.length ? tr`, ainsi que ${andList(others)}` : ''}.`, 'faint');
+    else g.say(tr`${rez.name} ressuscite ${andList(others)}.`, 'faint');
   } else if (meDead) ghostLine(g);
   else g.say(others.length > 1 ? tr`Les fantômes de ${andList(others)} repartent de l’auberge : le groupe les attend.` : tr`Le fantôme de ${others[0]} repart de l’auberge : le groupe l’attend.`, 'faint');
 }
@@ -668,7 +668,7 @@ export function fightEnd(g: Game): void {
     kills ? Math.round(kills.reduce((s, k) => s + k.mob.gold[0] + r.int(k.mob.gold[1] - k.mob.gold[0] + 1), 0)) : Math.round((mob.gold[0] + r.int(mob.gold[1] - mob.gold[0] + 1)) * f.mobs),
   );
   const shown = f.pack ? packNames(f.pack) : f.name;
-  const what = f.pack ? `${shown} vaincus` : f.elite ? `${f.name} tombe !` : `${f.mobs > 1 ? `${f.mobs} × ${f.name} vaincus` : `${f.name} meurt`}.`;
+  const what = f.pack ? `${shown} vaincus` : f.elite ? `${f.name} tombe !` : `${f.mobs > 1 ? `${f.mobs} × ${f.name} vaincus` : tr`${f.name} meurt`}.`;
   const halved = top ? tr` (moitié : gris pour ${top.name})` : '';
   gainXP(g, xp, `${what} ${xp ? `+${thousands(xp)} XP${halved}` : capped && rep ? tr`+${thousands(rep)} réputation` : down ? tr('Tu étais mort : aucune XP') : tr('Aucune XP')}.`);
   petGainXP(g, xp);

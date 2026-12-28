@@ -53,8 +53,8 @@ export function bgRows(g: Game): BgRow[] {
       id: b.id,
       name: b.name,
       levels: tr`niv. ${b.minLevel}-${b.maxLevel}`,
-      teams: `${b.maxPlayers} contre ${b.maxPlayers}`,
-      sub: g.player.level < b.minLevel ? tr`niveau ${b.minLevel} requis` : `tranche ${bgBracketRange(g, b)} · attente ${bgWaitText()}`,
+      teams: tr`${b.maxPlayers} contre ${b.maxPlayers}`,
+      sub: g.player.level < b.minLevel ? tr`niveau ${b.minLevel} requis` : tr`tranche ${bgBracketRange(g, b)} · attente ${bgWaitText()}`,
     }));
 }
 
@@ -111,7 +111,7 @@ export function bgQueueLines(g: Game): { pill: string; title: string; status: st
   const name = def?.name ?? q.bg;
   return {
     pill: name,
-    title: `${name} · tranche ${bgBracketRange(g, def)}`,
+    title: tr`${name} · tranche ${bgBracketRange(g, def)}`,
     status: q.phase === 'prop' ? tr('Proposition en cours…') : tr`En file · attente ${bgWaitText()}`,
   };
 }
@@ -144,12 +144,12 @@ export function bgChat(e: SimEvent, g: Game): string | null {
     case 'bgGates':
       return tr`La bataille pour ${bgName(e.bg)} a commencé !`;
     case 'bgAssault': {
-      if (e.name) return `${sideName(e.side)} attaque ${e.name} !`;
+      if (e.name) return tr`${sideName(e.side)} attaque ${e.name} !`;
       const min = Math.round(CONFIG.bg.arathi.contestMs / 60_000);
       return tr`${sideName(e.side)} attaque ${placeName(e.bg, e.place)} ! Sans réaction, elle en prendra le contrôle dans ${min} minute${pl(min)}.`;
     }
     case 'bgTaken':
-      return e.name ? `${sideName(e.side)} a pris ${e.name}.` : `${sideName(e.side)} a pris ${placeName(e.bg, e.place)} !`;
+      return e.name ? tr`${sideName(e.side)} a pris ${e.name}.` : tr`${sideName(e.side)} a pris ${placeName(e.bg, e.place)} !`;
     case 'bgDefended':
       return e.name ? tr`${sideName(e.side)} a défendu ${e.name}.` : tr`${sideName(e.side)} a défendu ${placeName(e.bg, e.place)} !`;
     case 'bgTower':
@@ -163,7 +163,7 @@ export function bgChat(e: SimEvent, g: Game): string | null {
       if (e.kind === 'captain') return tr`Le capitaine ${npcShort(e.name)} est mort !`;
       return e.kind === 'general' ? tr`${npcShort(e.name)} est mort !` : null;
     case 'bgFlagTaken':
-      return `${e.by} a pris ${flagOf(e.flag)} !`;
+      return tr`${e.by} a pris ${flagOf(e.flag)} !`;
     case 'bgFlagDropped':
       return tr`${flagOf(e.flag)[0].toUpperCase()}${flagOf(e.flag).slice(1)} a été lâché par ${e.by} !`;
     case 'bgFlagReturned':
@@ -175,7 +175,7 @@ export function bgChat(e: SimEvent, g: Game): string | null {
     case 'bgEnd':
       if (e.quit) return tr`Tu as quitté le champ de bataille. Déserteur pendant ${Math.round(CONFIG.bg.deserterMs / 60_000)} min.`;
       if (e.view.winner === 'draw') return tr('Match nul : aucun camp ne l\'emporte.');
-      return e.view.winner ? `${sideName(e.view.winner)} gagne !` : null;
+      return e.view.winner ? tr`${sideName(e.view.winner)} gagne !` : null;
     default:
       return null;
   }
@@ -673,7 +673,7 @@ export function bgScoreHeads(view: Pick<MatchView, 'feats'>): string[] {
 /** The board's texts: the title, the band under it and the hero's honor line. */
 export function bgScoreTexts(view: MatchView, name: string, final: boolean): { title: string; head: string; foot: string } {
   return {
-    title: final && view.winner ? (view.winner === 'draw' ? tr('Match nul') : `${sideName(view.winner)} gagne !`) : name,
+    title: final && view.winner ? (view.winner === 'draw' ? tr('Match nul') : tr`${sideName(view.winner)} gagne !`) : name,
     head: tr`Alliance ${view.score.alliance} · Horde ${view.score.horde} · durée ${fmtT(view.time)}`,
     foot: tr`Honneur gagné : ${view.honorPts} · Victoires honorables : ${view.honorKills}`,
   };

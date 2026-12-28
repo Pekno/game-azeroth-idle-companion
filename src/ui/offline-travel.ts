@@ -15,15 +15,15 @@ export function travelLines(t: TravelMade | null | undefined): string[] {
   const out: string[] = [];
   if (t.n > 0) {
     const parts = [tr`${t.n} changement${pl(t.n)} de zone`];
-    if (t.flights) parts.push(`${t.flights} vol${pl(t.flights)}`);
+    if (t.flights) parts.push(tr`${t.flights} vol${pl(t.flights)}`);
     if (t.boats) parts.push(tr`${t.boats} traversée${pl(t.boats)}`);
     parts.push(tr`${durationText(t.ms)} de route`);
     out.push(tr`Voyages : ${parts.join(' · ')}`);
     out.push(t.fare > 0 ? tr`Tarifs payés aux maîtres de vol : ${money(t.fare)}${t.broke ? tr` · ${t.broke} voyage${pl(t.broke)} fait${pl(t.broke)} à pied faute d’or` : ''}` : t.broke ? tr`${t.broke} voyage${pl(t.broke)} fait${pl(t.broke)} à pied faute d’or` : tr('Aucun tarif à payer.'));
   }
   if (t.fights > 0) {
-    const parts = [`${t.fights} combat${pl(t.fights)}`];
-    if (t.fightDeaths) parts.push(`${t.fightDeaths} mort${pl(t.fightDeaths)}`);
+    const parts = [tr`${t.fights} combat${pl(t.fights)}`];
+    if (t.fightDeaths) parts.push(tr`${t.fightDeaths} mort${pl(t.fightDeaths)}`);
     if (t.gaveUp) parts.push(tr`${t.gaveUp} voyage${pl(t.gaveUp)} abandonné${pl(t.gaveUp)}`);
     out.push(tr`Sur la route : ${parts.join(' · ')}`);
   }

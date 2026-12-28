@@ -325,7 +325,7 @@ export function shadowSeatWanted(g: Game, raid: RaidDef, rd: Readiness): boolean
 export function startRaid(g: Game, raidId: string, weekId: string): boolean {
   const raid = g.content.raids.find((r) => r.id === raidId);
   const wk = typeof weekId === 'string' ? weekId.trim().slice(0, 40) : '';
-  const why = wk ? raidBlock(g, raid, wk) : 'Semaine inconnue.';
+  const why = wk ? raidBlock(g, raid, wk) : tr('Semaine inconnue.');
   if (why || !raid) {
     g.say(why ?? tr('Ce raid n’existe pas.'), 'red');
     return false;
@@ -392,7 +392,7 @@ export function startRaid(g: Game, raidId: string, weekId: string): boolean {
   g.emit({ type: 'teleport', classes: group.map((m) => m.cls) });
   g.emit({ type: 'enterDungeon' });
   const pct = Math.round(rd.score * 100);
-  g.say(tr`Raid : ${raid.name}. ${rd.guild} de ta guilde${rd.strangers ? `, ${rd.strangers} inconnu${pl(rd.strangers)}` : ''} : préparation ${pct} %. Butin : ${rr.rule === 'dkp' ? 'DKP' : tr('maître du butin')}.`, 'gold');
+  g.say(tr`Raid : ${raid.name}. ${rd.guild} de ta guilde${rd.strangers ? tr`, ${rd.strangers} inconnu${pl(rd.strangers)}` : ''} : préparation ${pct} %. Butin : ${rr.rule === 'dkp' ? 'DKP' : tr('maître du butin')}.`, 'gold');
   if (rr.resumed) {
     const last = g.run.map.route[g.run.i];
     g.say(tr`Reprise après ${last?.name ?? tr('le dernier boss vaincu')} : ${rr.resumed}/${foughtBosses(raid)} boss déjà vaincus cette semaine.`, 'gold');
@@ -468,7 +468,7 @@ export function raidStop(g: Game): void {
   endWeek(g, 'tries');
   // A hopper of the guild in a night that fails loses loyalty (guild.ts runFailed).
   runFailed(g, raidMates(r));
-  changeRenown(g, CONFIG.guild.renown.raidLost, 'raid perdu');
+  changeRenown(g, CONFIG.guild.renown.raidLost, tr('raid perdu'));
   g.say(tr`Le raid s’arrête là pour cette semaine : ${r.att} wipes sur ${r.fight?.node.name ?? tr('ce boss')}. ${r.raid!.down.length}/${foughtBosses(r.raid!.def)} boss vaincus.`, 'red');
   r.mode = 'done';
   r.t = 0;

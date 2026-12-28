@@ -57,9 +57,9 @@ function askOf(app: App, zd: ZoneDef, m: OrderMark): MapOrderAsk | null {
 const DOES: Partial<Record<OrderMark['kind'], string>> = {
   giver: tr('Clic : y aller et prendre'),
   ender: tr('Clic : y aller et rendre'),
-  objective: 'Clic : remplir cet objectif',
-  met: 'Clic : chasser ici',
-  inn: 'Clic : y aller',
+  objective: tr('Clic : remplir cet objectif'),
+  met: tr('Clic : chasser ici'),
+  inn: tr('Clic : y aller'),
   emissary: tr('Clic : y aller, sa page s’ouvre tant que tu y es'),
 };
 
@@ -88,6 +88,6 @@ export function orderAction(app: App, zd: ZoneDef, mark: OrderMark): { ask: MapO
   if (pending && sameOrder(pending, ask)) return { ask, lines: [tr('Clic : annuler l’ordre')] };
   const why = orderBlock(g, ask);
   if (why) return { ask, lines: [why] };
-  if (mark.kind === 'flight') return { ask, lines: [mark.known ? 'Clic : y aller' : 'Clic : y aller (il sera appris)'] };
-  return { ask, lines: [DOES[mark.kind] ?? 'Clic : y aller'] };
+  if (mark.kind === 'flight') return { ask, lines: [mark.known ? tr('Clic : y aller') : tr('Clic : y aller (il sera appris)')] };
+  return { ask, lines: [DOES[mark.kind] ?? tr('Clic : y aller')] };
 }

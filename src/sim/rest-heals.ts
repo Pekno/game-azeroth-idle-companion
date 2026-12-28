@@ -74,7 +74,7 @@ function startRezzes(g: Game): void {
     pushRecord(g.combat, { t: r.t, kind: 'cast', by: mateId(m), to: mateId(to), spell: spell.id, school: spell.school });
     if (namesRezzes(g)) {
       const what = tr`${rezName(g, m, spell)} sur ${to.me ? 'toi' : to.name} (${Math.round(ms / 1000)} s)`;
-      g.say(m.me ? tr`Tu lances ${what}.` : `${m.name} lance ${what}.`, 'faint');
+      g.say(m.me ? tr`Tu lances ${what}.` : tr`${m.name} lance ${what}.`, 'faint');
     }
   }
   if (!unclaimed.length) return;

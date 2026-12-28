@@ -83,7 +83,7 @@ export function bindQueueIndicator(app: App): void {
       tipOn = null;
       openMenu({
         kind: 'queue',
-        head: "File d'attente",
+        head: tr("File d'attente"),
         color: '#ffd100',
         entries: queueMenuEntries(app.game),
         clientX: e.clientX,

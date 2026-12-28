@@ -279,7 +279,7 @@ export function poachStep(g: Game, dt: number): void {
 /** Why « Lui parler » refuses, or null when it can be done. */
 export function talkBlock(g: Game): string | null {
   const c = g.player.guild.courtship;
-  if (!c || !g.member(c.name)) return 'Personne ne te courtise.';
+  if (!c || !g.member(c.name)) return tr('Personne ne te courtise.');
   if (c.talked) return tr('Tu lui as déjà parlé.');
   if (g.player.gold < P.talkCost) return tr`Il te faut ${money(P.talkCost)}.`;
   return null;

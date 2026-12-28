@@ -73,7 +73,7 @@ const listedHere = (g: Game, q: QuestDef, z: ZoneDef, zd: ZoneDef): boolean => z
 export function orderBlock(g: Game, ask: MapOrderAsk): string | null {
   if (g.mode !== 'zone') return tr('Termine d’abord ton donjon.');
   const zd = zoneById(g.content, ask.zone);
-  if (!zd) return 'Zone inconnue.';
+  if (!zd) return tr('Zone inconnue.');
   const own = zd.id === g.player.zone;
   // In flight the hero is still of the origin zone until he lands: an order for it would sit on no track.
   if (own && g.zone.phase === 'travel') return tr('Tu es en vol.');

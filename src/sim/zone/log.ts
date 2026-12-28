@@ -136,7 +136,7 @@ export function taskSpots(g: Game, t: ZoneTask | null): { spots: Spot[]; hand: b
 
 /** A quest of the zone past CONFIG.zone.quest.maxTurns leaves the log whether or not it is worked next: given up (a quest met is ready already). */
 export function logExpire(g: Game): void {
-  for (const t of [...g.zone.log]) if (!t.done && here(g, t) && t.turns >= Z.quest.maxTurns) giveUp(g, t, 'cela dure trop longtemps');
+  for (const t of [...g.zone.log]) if (!t.done && here(g, t) && t.turns >= Z.quest.maxTurns) giveUp(g, t, tr('cela dure trop longtemps'));
 }
 
 /** A quest's objective is met: it is ready, and waits in the log to be handed in. */

@@ -373,7 +373,7 @@ export function useItem(g: Game, index: number, replace = false): boolean {
   const left = itemCount(p, id);
   const tail = ate ? ' Il se restaure.' : food.food > 0 || food.drink > 0 ? tr(' (Il ne se restaure qu’à la pause du camp.)') : '';
   const gives = [food.food ? tr`rend ${food.food} points de vie` : '', food.drink ? `${food.food ? tr('et ') : 'rend '}${food.drink} mana` : ''].filter(Boolean).join(' ');
-  g.say(msg`Tu utilises ${g.content.items[id]} : ${isFoodOnly(def) ? gives : buffText(g.content, def)}${left > 0 ? ` (encore ${left})` : ''}.${tail}`, 'green');
+  g.say(msg`Tu utilises ${g.content.items[id]} : ${isFoodOnly(def) ? gives : buffText(g.content, def)}${left > 0 ? tr` (encore ${left})` : ''}.${tail}`, 'green');
   g.touch('inventory', 'hud', 'save');
   return true;
 }
@@ -431,7 +431,7 @@ export function buffText(content: Content, def: BuffDef): string {
     }
   }
   // (Under a minute, in seconds: a Swiftness Potion lasts 15 s.)
-  return `${parts.length ? parts.join(', ') : 'effet'} pendant ${def.durationMs < 60_000 ? `${Math.round(def.durationMs / 1000)} s` : durationText(def.durationMs)}`;
+  return tr`${parts.length ? parts.join(', ') : 'effet'} pendant ${def.durationMs < 60_000 ? `${Math.round(def.durationMs / 1000)} s` : durationText(def.durationMs)}`;
 }
 
 /** The share of the hero's gear fit a buff has (for the tests: the weight of its best effect). */

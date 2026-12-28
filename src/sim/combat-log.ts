@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { CombatRecord, Fight, Meter } from './combat/index.ts';
 import { CONFIG } from './config.ts';
 
@@ -34,7 +35,7 @@ export function pullRecords(c: CombatState, fight: Fight, from: number, say?: (t
   // An active racial cast is one chat line (« <name> utilise <spell> »), whether the log is kept or not.
   if (fight.racialCasts.length) {
     const casts = fight.racialCasts.splice(0);
-    if (say) for (const k of casts) say(`${fight.units.get(k.unit)?.name ?? c.names.get(k.unit) ?? '?'} utilise ${fight.content.spells[k.spell]?.name ?? '?'}.`);
+    if (say) for (const k of casts) say(tr`${fight.units.get(k.unit)?.name ?? c.names.get(k.unit) ?? '?'} utilise ${fight.content.spells[k.spell]?.name ?? '?'}.`);
   }
   if (!c.logOn) return fight.seq;
   const fresh = Math.min(fight.seq - from, fight.log.length);

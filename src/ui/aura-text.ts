@@ -101,7 +101,7 @@ const vb = (v: Verb, rest: string): Phrase => ({ inf: `${VERBS[v][0]} ${rest}`, 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** « pendant 12 s » for an aura that lasts, '' for one that does not (or has no end). */
-const during = (s: SpellDef): string => (s.durationMs > 0 && !s.permanent ? ` pendant ${seconds(s.durationMs)}` : '');
+const during = (s: SpellDef): string => (s.durationMs > 0 && !s.permanent ? tr` pendant ${seconds(s.durationMs)}` : '');
 
 /**
  * What an absorb aura soaks, after « Absorbe »: « 48 points de dégâts », « 165 points de dégâts de Feu », « 120 points de dégâts physiques, au prix de
@@ -117,7 +117,7 @@ export function absorbWords(e: Extract<SpellEffectDef, { kind: 'aura' }>, points
 
 /** The client's absorb sentence, without its final stop: « Absorbe 48 points de dégâts. Dure 30 s ». */
 export function absorbSentence(s: SpellDef, e: Extract<SpellEffectDef, { kind: 'aura' }>, points: string): string {
-  return tr`Absorbe ${absorbWords(e, points)}${s.durationMs > 0 && !s.permanent ? `. Dure ${seconds(s.durationMs)}` : ''}`;
+  return tr`Absorbe ${absorbWords(e, points)}${s.durationMs > 0 && !s.permanent ? tr`. Dure ${seconds(s.durationMs)}` : ''}`;
 }
 
 /** « , jusqu’à 5 fois » for a stacking aura, « , pour 12 coups au plus » for charges. */
@@ -167,14 +167,14 @@ function immuneWords(effects: readonly AuraEffect[], next = false): string | nul
     ...effects.filter((e) => e.aura === 'immuneMechanic').map((e) => (next && e.misc === 5 ? tr('la prochaine peur') : MECHANIC_WORDS[e.misc ?? 0] ?? tr('certains effets de contrôle'))),
     ...effects.filter((e) => e.aura === 'immuneState').map((e) => STATE_WORDS[e.misc ?? 0] ?? tr('certains effets de contrôle')),
   ].filter((w, i, all) => all.indexOf(w) === i);
-  if (control.length) parts.push(`contre ${and(control)}`);
+  if (control.length) parts.push(tr`contre ${and(control)}`);
   return parts.length ? parts.join(tr(' et ')) : null;
 }
 
 /** « te rendre invulnérable », « immuniser ton familier contre la peur ». */
 function immunePhrase(h: { you: boolean; who: string }, words: string, d: string): Phrase {
   if (words === 'invulnérable') return h.you ? { inf: tr`te rendre invulnérable${d}`, pres: tr`Te rend invulnérable${d}` } : { inf: tr`rendre ${h.who} invulnérable${d}`, pres: tr`Rend ${h.who} invulnérable${d}` };
-  return h.you ? { inf: tr`t’immuniser ${words}${d}`, pres: tr`T’immunise ${words}${d}` } : { inf: `immuniser ${h.who} ${words}${d}`, pres: tr`Immunise ${h.who} ${words}${d}` };
+  return h.you ? { inf: tr`t’immuniser ${words}${d}`, pres: tr`T’immunise ${words}${d}` } : { inf: tr`immuniser ${h.who} ${words}${d}`, pres: tr`Immunise ${h.who} ${words}${d}` };
 }
 
 /** The parts of a spell modifier aura, in the verbs of a subject of one spell or of several (`many`); `subj` the subjunctive of a « faire que ». */
@@ -244,7 +244,7 @@ export function auraPhrase(s: SpellDef, e: AuraEffect, scope: ModScope = {}): Ph
       const lo = Math.max(0, Math.round(e.min));
       const hi = Math.max(lo, Math.round(e.max));
       const pts = lo === hi ? String(lo) : `${lo} à ${hi}`;
-      return { inf: `absorber ${absorbWords(e, pts)}${d}`, pres: absorbSentence(s, e, pts) };
+      return { inf: tr`absorber ${absorbWords(e, pts)}${d}`, pres: absorbSentence(s, e, pts) };
     }
     case 'silence': return vb('silence', tr`la cible${d}`);
     case 'root': return vb('immobiliser', tr`la cible${d}`);

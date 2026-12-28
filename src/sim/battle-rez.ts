@@ -115,5 +115,5 @@ function rezzed(g: Game, m: Mate, by: Mate, line: string): void {
   const spell = Object.values(g.content.classSpells).flatMap((c) => c.lines).find((l) => l.line === line)!.fr;
   if (by === m) g.say(tr`${m.me ? tr('Tu te relèves') : tr`${m.name} se relève`} en plein combat (${spell}).`, 'gold');
   else if (by.me) g.say(tr`Tu ressuscites ${m.name} en plein combat (${spell}).`, 'gold');
-  else g.say(tr`${by.name} ${m.me ? 'te ressuscite' : `ressuscite ${m.name}`} en plein combat (${spell}).`, 'gold');
+  else g.say(tr`${by.name} ${m.me ? tr('te ressuscite') : tr`ressuscite ${m.name}`} en plein combat (${spell}).`, 'gold');
 }

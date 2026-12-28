@@ -176,7 +176,7 @@ export const noteBlock = (name: string, note: string | undefined): string =>
 /** « depuis 2 h »: the time since a stamp, from `ago` (« il y a 2 h »); '' while unknown. */
 function sinceText(g: Game, at: number): string {
   const a = ago(g, at);
-  return a ? (a.startsWith('il y a ') ? `depuis ${a.slice(7)}` : a) : '';
+  return a ? (a.startsWith('il y a ') ? tr`depuis ${a.slice(7)}` : a) : '';
 }
 
 /** « À l’essai · depuis 2 h »: what the trial is and what the full membership changes. */
@@ -244,8 +244,8 @@ export function masteryRows(g: Game, m: GuildMember, ms: ReturnType<typeof maste
   const runsPvp = !!m.audit || known;
   const evalPvp = stat(tr('Évaluation'), `${insightPvp} %`, insightPvp, knownPvp ? '#4cc75a' : EVAL_COLOR, evalTipPvp, evalWord(knownPvp, runsPvp));
   const rates = m.audit
-    ? dim(`route ${comma(A.roadPerMin)} %/min · boss +${A.dungeonBoss} % · raid +${A.raidBoss} % · combat JcJ +${A.pvpFight} %`)
-    : runsPvp && !knownPvp ? dim(`combat JcJ +${A.pvpFight} %`) : '';
+    ? dim(tr`route ${comma(A.roadPerMin)} %/min · boss +${A.dungeonBoss} % · raid +${A.raidBoss} % · combat JcJ +${A.pvpFight} %`)
+    : runsPvp && !knownPvp ? dim(tr`combat JcJ +${A.pvpFight} %`) : '';
   return (
     masteryRow(tr('Maîtrise JcE'), MASTERY_TIP, ms) + claim + evalRow +
     masteryRow(tr('Maîtrise JcJ'), MASTERY_PVP_TIP, masteryShown(m, m.insightPvp ?? 0, 'pvp')) + evalPvp + rates

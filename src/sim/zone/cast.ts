@@ -112,7 +112,7 @@ export function matePostureLine(g: Game, m: Mate, spell: SpellDef): string {
     case 'demon': return tr`${m.name} invoque son démon.`;
     case 'stance': return tr`${m.name} passe en ${lower(fr)}.`;
     case 'form': return formOfSpell(spell) === 'prowl' ? tr`${m.name} rôdera avant chaque combat.` : tr`${m.name} prend la ${lower(fr)}.`;
-    case 'stealth': return `${m.name} se camouflera avant chaque combat.`;
+    case 'stealth': return tr`${m.name} se camouflera avant chaque combat.`;
     default: return `${m.name} : ${fr}.`;
   }
 }

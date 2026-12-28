@@ -594,7 +594,7 @@ function memberTip(app: App, m: Mate): string {
     h += line(tr`Encore ${left} quête${pl(left)} avec toi`, 'var(--muted)');
   }
   if (m.gone) h += line(tr('A quitté le groupe'), TONE.red);
-  else h += line('Clic droit : menu', 'var(--muted)');
+  else h += line(tr('Clic droit : menu'), 'var(--muted)');
   return h;
 }
 
@@ -954,7 +954,7 @@ export function renderTracker(app: App): void {
       const side = enemySideOf(g.content, pn.pvp[0]);
       const d = pj - z.outing;
       const who = `${pn.pvp.length > 1 ? tr('Joueurs') : tr('Un joueur')} ${deSide(side)}`;
-      quest += `<div class="ob pvpl" style="padding-left:0;color:${TONE.red}"><span class="pvpic pulse ${side}">${pvpIcon(side, 12)}</span> ${d <= 0 ? esc(`${pn.pvp.length > 1 ? tr('Des joueurs') : tr('Un joueur')} ${deSide(side)} attaque${pn.pvp.length > 1 ? 'nt' : ''}`) : esc(`${who} ${d === 1 ? tr('à la prochaine étape') : tr`dans ${d} étapes`}`)}</div>`;
+      quest += `<div class="ob pvpl" style="padding-left:0;color:${TONE.red}"><span class="pvpic pulse ${side}">${pvpIcon(side, 12)}</span> ${d <= 0 ? esc(tr`${pn.pvp.length > 1 ? tr('Des joueurs') : tr('Un joueur')} ${deSide(side)} attaque${pn.pvp.length > 1 ? 'nt' : ''}`) : esc(`${who} ${d === 1 ? tr('à la prochaine étape') : tr`dans ${d} étapes`}`)}</div>`;
     }
     // How far from the inn, and the food and drink left (in red when there is none).
     const far = distanceText(g);

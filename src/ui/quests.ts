@@ -181,7 +181,7 @@ function listHTML(app: App, ls: Listing, sel: Row | null): string {
       : def?.group && r.state !== 'done' ? tr('Groupe')
       : c ? tr`étape ${c.step}/${c.of}` : '';
     const color = CON_COLOR[conOf(g.player.level, r.level)];
-    const title = tr`Niveau ${r.level}${c && !['waiting', 'ready', 'doing', 'failed', 'passed'].includes(r.state) ? tr` · étape ${c.step} sur ${c.of} de la chaîne « ${c.first} »` : ''}${r.state === 'waiting' ? tr` · en attente : ${r.why}` : r.state === 'failed' ? tr(' · abandonnée après ') + Z.quest.maxTries + ' morts' : ''}`;
+    const title = tr`Niveau ${r.level}${c && !['waiting', 'ready', 'doing', 'failed', 'passed'].includes(r.state) ? tr` · étape ${c.step} sur ${c.of} de la chaîne « ${c.first} »` : ''}${r.state === 'waiting' ? tr` · en attente : ${r.why}` : r.state === 'failed' ? tr(' · abandonnée après ') + Z.quest.maxTries + tr(' morts') : ''}`;
     // The game lights the picked row (and the one under the mouse) with its highlight, tinted in the quest's color.
     return (
       `<button class="qr${on ? ' on' : ''}${r.state === 'done' ? ' qdone' : ''}" data-qsel="${r.key}" style="--c:${color}" title="${esc(title)}"${on ? ' aria-current="true"' : ''}>` +

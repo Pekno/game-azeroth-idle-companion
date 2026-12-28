@@ -521,11 +521,11 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
           const big = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
           const red = (s: string) => `<span style="color:#ff9a7a">${esc(s)}</span>`;
           const parts = [
-            e.sold.n ? esc(`butin +${money(e.sold.copper)}`) : '',
-            e.spent ? esc(`provisions −${money(e.spent)}`) : '',
-            e.repaired ? esc(`forge −${money(e.repaired)}`) : '',
-            e.trained ? esc(`sorts −${money(e.trainSpent)}`) : '',
-            e.short ? red('provisions manquantes') : '',
+            e.sold.n ? esc(tr`butin +${money(e.sold.copper)}`) : '',
+            e.spent ? esc(tr`provisions −${money(e.spent)}`) : '',
+            e.repaired ? esc(tr`forge −${money(e.repaired)}`) : '',
+            e.trained ? esc(tr`sorts −${money(e.trainSpent)}`) : '',
+            e.short ? red(tr('provisions manquantes')) : '',
             e.repairShort ? red(tr('réparations impayées')) : '',
             e.trainShort ? red(tr('sorts non appris')) : '',
           ].filter(Boolean);

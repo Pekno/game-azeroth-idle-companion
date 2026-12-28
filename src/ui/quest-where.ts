@@ -40,7 +40,7 @@ export function whereOf(g: Game, t: ZoneTask): Where {
 
 /** « À rendre à Westfall », « Objectifs à Westfall », and « lieu inconnu » for a step the dump gives no place. */
 export function whereText(w: Where): string {
-  if (w.unknown) return `${w.name} · lieu inconnu`;
+  if (w.unknown) return tr`${w.name} · lieu inconnu`;
   return w.ender ? tr`À rendre : ${w.name}` : tr`Objectifs : ${w.name}`;
 }
 

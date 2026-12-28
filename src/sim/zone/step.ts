@@ -201,7 +201,7 @@ export function nextStep(g: Game): void {
       return startMeal(g, below, tr`Tu te prépares avant ${/^[aeéiou]/.test(what) ? 'd’' : tr('de ')}${what}`);
     }
   }
-  if (t.turns >= Z.quest.maxTurns) return giveUp(g, t, 'cela dure trop longtemps');
+  if (t.turns >= Z.quest.maxTurns) return giveUp(g, t, tr('cela dure trop longtemps'));
   if (t.ambush) return startFight(g);
   const i = nextLine(g, t);
   // Every line met: the ender comes (a quest with nothing else to do), or the quest is ready (the step is over: a giver takes it later).
@@ -534,7 +534,7 @@ export function zoneStep(g: Game, dt: number): void {
       // (The cast's first tick.)
       if (rez && z.t <= dt) {
         const what = tr`${rezName(g, rez.by, rez.spell)} sur ${rez.body.me ? 'toi' : rez.body.name} (${Math.round(rez.ms / 1000)} s)`;
-        g.say(rez.by.me ? tr`Tu lances ${what}.` : `${rez.by.name} lance ${what}.`, 'faint');
+        g.say(rez.by.me ? tr`Tu lances ${what}.` : tr`${rez.by.name} lance ${what}.`, 'faint');
       }
       if (z.t > fallenMs(g)) {
         // A rezzer raises one body a cast, paid as it lands; the next cast starts while someone still lies. Without one, the ghost run raises

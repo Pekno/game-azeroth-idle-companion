@@ -92,7 +92,7 @@ function live(g: Game): string {
   const best = tries.reduce((b, t) => Math.max(b, t.dps), 0);
   return (
     `<div class="dmcur"><div class="dmset">${setupText(g)}</div>` +
-    `<div class="dmnum"><b class="dmdps"${run ? ` style="color:${TONE.gold}"` : ''}>${tr`${rateText(dps)} DPS`}</b><span>${tr`${thousands(m.dealt)} dégâts · ${fmtT(m.activeMs)}${pet > 0 ? ` · dont familier ${thousands(pet)}` : ''}`}</span></div></div>` +
+    `<div class="dmnum"><b class="dmdps"${run ? ` style="color:${TONE.gold}"` : ''}>${tr`${rateText(dps)} DPS`}</b><span>${tr`${thousands(m.dealt)} dégâts · ${fmtT(m.activeMs)}${pet > 0 ? tr` · dont familier ${thousands(pet)}` : ''}`}</span></div></div>` +
     `<div class="dmtab">${rows(g)}</div>` +
     `<div class="tsec">${tr`Essais précédents`}</div>` +
     (tries.length ? tries.map((t) => tryLine(t, t.dps >= best && tries.length > 1)).join('') : `<div class="snote">${tr`Un essai se range ici quand tu le réinitialises, ou quand ton niveau, ta spécialisation ou ton équipement change.`}</div>`)
