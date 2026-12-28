@@ -1,3 +1,4 @@
+import { enOf } from '../../../content/names.ts';
 import { CONFIG } from '../../config.ts';
 import { removeAura } from '../auras.ts';
 import { gain } from '../power.ts';
@@ -80,7 +81,7 @@ export const SCRIPTS_WARRIOR: Record<string, TalentScript> = {
   'warrior.bloodthirst': {
     onEvent(fight, by, _to, ev) {
       if (ev !== 'meleeHit') return;
-      const a: Aura | undefined = by.auras.find((x) => x.kind === 'procTrigger' && x.spell.name === 'Bloodthirst' && (x.charges ?? 0) > 0);
+      const a: Aura | undefined = by.auras.find((x) => x.kind === 'procTrigger' && enOf(x.spell) === 'Bloodthirst' && (x.charges ?? 0) > 0);
       if (!a) return;
       const eff = a.spell.effects[a.effect];
       const heal = eff && eff.kind === 'aura' && eff.spell !== undefined ? fight.content.spells[eff.spell] : undefined;

@@ -1,4 +1,5 @@
 import { tr } from '../i18n/index.ts';
+import { savedName } from './loot-table.ts';
 import { initCrafts } from './artisans.ts';
 import { DISENCHANT_ID, plainEnchant, recipeUsable } from '../content/enchants.ts';
 import { spawnBackOf } from './spawn-state.ts';
@@ -392,6 +393,9 @@ function worldItemBase(content: Content, it: Item): Item {
       if (t.only === undefined) delete out.only;
       else out.only = [...t.only];
     }
+    // Its name in the game's language: the template's, with the rolled suffix the saved copy bears.
+    const name = savedName(content, it, t);
+    if (name !== out.name) out = { ...out, name };
     // Its durability is the template's (the world is the truth): the points it had stay, within the template's.
     if (out.maxDur !== t.maxDur || out.dcost !== t.dcost || (out.dur !== undefined && (t.maxDur === undefined || out.dur >= t.maxDur))) {
       out = { ...out };

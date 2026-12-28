@@ -1,3 +1,4 @@
+import { enOf } from '../../../content/names.ts';
 import type { Content, SpellDef } from '../../../content/types.ts';
 import { flagsOf, ppmChance } from '../mods.ts';
 import { armorReduction, weaponBlow } from '../damage.ts';
@@ -35,7 +36,7 @@ function costOf(content: Content, spell: SpellDef): number {
   if (!m) {
     SHOCKS.set(content, (m = new Map()));
     for (const s of Object.values(content.spells)) {
-      if (s.name === 'Holy Shock' && s.family === 10) for (const t of s.triggers ?? []) m.set(t, s);
+      if (enOf(s) === 'Holy Shock' && s.family === 10) for (const t of s.triggers ?? []) m.set(t, s);
     }
   }
   return m.get(spell.id)?.cost ?? 0;
@@ -104,7 +105,7 @@ export const SCRIPTS_PALADIN: Record<string, TalentScript> = {
       return { dps: rate * weaponBlow(u, procSpell, wp, w, (w.min + w.max) / 2) * through * (1 - armorReduction(vs.stats.armor, u.level)) };
     },
     onDamage(_by, to, spell) {
-      return spell?.name === 'Judgement of Command' && !to.auras.some((a) => a.kind === 'stun') ? 0.5 : 1;
+      return spell && enOf(spell) === 'Judgement of Command' && !to.auras.some((a) => a.kind === 'stun') ? 0.5 : 1;
     },
   },
 };

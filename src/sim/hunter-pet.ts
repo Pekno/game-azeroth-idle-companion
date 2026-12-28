@@ -1,3 +1,4 @@
+import { enOf } from '../content/names.ts';
 import { tr } from '../i18n/index.ts';
 import type { Content, CreatureDef, HunterPetFamily } from '../content/types.ts';
 import { CONFIG } from './config.ts';
@@ -27,7 +28,7 @@ export function raceBeast(content: Content, race: string): string | null {
   if (!name) return null;
   let id = by.get(name);
   if (id === undefined) {
-    id = Object.values(content.creatures).find((c) => c.name === name && content.petStats[c.id])?.id ?? Object.values(content.creatures).find((c) => c.name === name)?.id ?? '';
+    id = Object.values(content.creatures).find((c) => enOf(c) === name && content.petStats[c.id])?.id ?? Object.values(content.creatures).find((c) => enOf(c) === name)?.id ?? '';
     by.set(name, id);
   }
   return id || null;

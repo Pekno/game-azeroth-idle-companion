@@ -10,6 +10,7 @@ import type { CharSave, RosterV5 } from '../save/schema.ts';
 import { CONFIG } from '../sim/config.ts';
 import { className } from '../sim/hero.ts';
 import { bindBars, frameArt, scrollPart, setFramed, syncBars } from './frame.ts';
+import { glueLanguage } from './language.ts';
 import { $, esc, frameImg } from './kit.ts';
 import { unseenReleases } from './changelog.ts';
 import { showNotes } from './notes.ts';
@@ -61,6 +62,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
 <button class="gbig" id="csEnter">${tr`Entrer dans le monde`}</button>
 <button class="csrot l" id="csRotL" aria-label="${tr`Tourner le personnage vers la gauche`}"></button>
 <button class="csrot" id="csRotR" aria-label="${tr`Tourner le personnage vers la droite`}"></button>`;
+  glueLanguage(root);
   $('screen').appendChild(root);
   const panel = $('csPanel');
   setFramed(panel, info, 'cspanel');

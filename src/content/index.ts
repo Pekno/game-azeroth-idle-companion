@@ -1,3 +1,4 @@
+import { enOf } from './names.ts';
 import { tr } from '../i18n/index.ts';
 import base from './base.json' with { type: 'json' };
 import { withCamps } from './camps.ts';
@@ -55,7 +56,7 @@ function racialLinesOf(b: Base, c: Record<string, unknown>): Record<string, Reco
         // (A racial with one spell for every class — Blood Fury — serves them all, whatever the power the dump gives it.)
         const id = r.spells.find((s) => (spells[s] as { power?: string } | undefined)?.power === power) ?? (r.spells.length === 1 ? r.spells[0] : undefined);
         if (id === undefined) continue;
-        (lines[cls] ??= {})[r.name] ??= { line: r.name, fr: '', ranks: [{ id, rank: 1, level: 1, price: 0 }] };
+        (lines[cls] ??= {})[enOf(r)] ??= { line: enOf(r), fr: r.en ? r.name : '', ranks: [{ id, rank: 1, level: 1, price: 0 }] };
       }
     }
   }

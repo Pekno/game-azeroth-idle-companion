@@ -104,6 +104,8 @@ export interface TalentDef {
   /** The column, 0..3. */
   col: number;
   name: string;
+  /** Classic's English name when `name` is translated (content/names.ts `enOf`). */
+  en?: string;
   /** A spell icon name, as `SpellDef.icon`. */
   icon: string;
   /** The spell id of each rank, 1 to 5 of them (the dump's rank spells; passives, not in `World.spells`). */

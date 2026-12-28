@@ -4,7 +4,7 @@ import type { Lang } from '../i18n/index.ts';
  * The world's names in another language (issue #23). world.json is in Classic's English, with the tooltips' lines the import
  * writes in French; `localizeWorld` lays a names file (src/content/names/<lang>.json, `npm run names -- build`) over it before
  * the content is built. `visitNames` is the one walk over everything the world names: the tool collects the names with it, the
- * game replaces them. What the code tells apart by name (a talent, a racial, a spell, a creature, a quest) keeps Classic's
+ * game replaces them. What the code tells apart by name (a talent, a racial, a spell, a creature, a quest, an item) keeps Classic's
  * English one as `en`: read it with `enOf`, so a save or a rule never depends on the language.
  */
 
@@ -55,11 +55,11 @@ export function visitNames(world: Any, v: NameVisitor): void {
   };
 
   each(world.items, (it, id) => {
-    set(it, 'item', num(id));
+    keep(it, 'item', num(id));
     if (Array.isArray(it.effects)) it.effects = it.effects.map((e: string) => v.effect(e));
   });
   each(world.suffixes, (s, id) => {
-    set(s, 'suffix', num(id));
+    keep(s, 'suffix', num(id));
     if (Array.isArray(s.effects)) s.effects = s.effects.map((e: string) => v.effect(e));
   });
   each(world.creatures, (c, id) => keep(c, 'creature', num(id)));

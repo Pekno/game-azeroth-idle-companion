@@ -47,8 +47,14 @@ export function tr(text: string | TemplateStringsArray, ...vals: unknown[]): str
 /** The plural's « s »: from 2 in French, for anything but 1 in English. */
 export const pl = (n: number): string => ((current === 'fr' ? n > 1 : n !== 1) ? 's' : '');
 
-/** One of two texts by number, where the plural is more than an « s ». */
-export const plural = (n: number, one: string, many: string): string => (pl(n) ? many : one);
+/** A line the world's import wrote in French with its numbers in it (« +7 à la résistance à l’Ombre »): looked up with `{0}`… for the numbers. */
+export function trLine(text: string): string {
+  if (!table) return text;
+  const nums: string[] = [];
+  const key = text.replace(NUMBER, (n) => `{${nums.push(n) - 1}}`);
+  return table[key]?.replace(/\{(\d+)\}/g, (_, i: string) => nums[Number(i)].replace(',', '.')) ?? text;
+}
+export const NUMBER = /\d+(?:[.,]\d+)?/g;
 
 /** The locale the browser's own formats take (dates, numbers). */
 export const locale = (): string => (current === 'fr' ? 'fr-FR' : 'en-GB');

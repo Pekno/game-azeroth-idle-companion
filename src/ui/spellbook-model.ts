@@ -1,3 +1,4 @@
+import { enOf } from '../content/names.ts';
 import { tr } from '../i18n/index.ts';
 import { lineOf, racialsOf, spellById } from '../content/index.ts';
 import type { ClassSpellLine, ClassSpellRank, Content, SpellDef, TotemElement } from '../content/types.ts';
@@ -162,9 +163,9 @@ export function bookCells(content: Content, cls: ClassId, race: string, known: R
 function racialCells(content: Content, cls: ClassId, race: string, shown: ReturnType<typeof barCells>['cells']): BookCell[] {
   const out: BookCell[] = [];
   for (const r of racialsOf(content, race)) {
-    const text = racialText(content, race, r.name);
+    const text = racialText(content, race, enOf(r));
     if (r.kind === 'active') {
-      const line = content.racialLines?.[cls]?.[r.name];
+      const line = content.racialLines?.[cls]?.[enOf(r)];
       if (!line) continue;
       const at = shown.findIndex((c) => c.line.line === r.name);
       out.push({ line: { ...line, fr: r.name }, spell: spellById(content, line.ranks[0].id), kind: 'rotation', sub: tr('Racial actif'), slot: at >= 0 ? shown[at].slot : null, racial: { text } });

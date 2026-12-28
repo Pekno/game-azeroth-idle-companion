@@ -201,6 +201,8 @@ export type SpellEffectBody =
 export interface SpellDef {
   id: number;
   name: string;
+  /** Classic's English name when `name` is translated (content/names.ts `enOf`). */
+  en?: string;
   /** The rank (1 when the spell has none). */
   rank: number;
   /** The curated line it belongs to (the chain's first spell's name); '' for a creature's spell. */
@@ -382,6 +384,8 @@ export interface CreatureCast {
 export interface CreatureDef {
   id: string;
   name: string;
+  /** Classic's English name when `name` is translated (content/names.ts `enOf`). */
+  en?: string;
   display: number;
   /** Every distinct client model of the creature (CMaNGOS ModelId1..4, non-zero, in order, the first equal to `display`); left out when there is only one. */
   displays?: number[];

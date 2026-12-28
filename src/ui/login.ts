@@ -2,6 +2,7 @@ import { tr } from '../i18n/index.ts';
 import { GlueScene } from '../render/glue-scene.ts';
 import { fxRng, H, W } from '../render/pixel.ts';
 import { watchBoot } from './boot.ts';
+import { glueLanguage } from './language.ts';
 import { $, esc } from './kit.ts';
 import { versionLine } from './version.ts';
 
@@ -44,6 +45,7 @@ export async function playLogin(opts: { account: string; ready: Promise<unknown>
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', tr('Connexion'));
   root.innerHTML = markup();
+  glueLanguage(root);
   $('screen').appendChild(root);
   const go = $<HTMLButtonElement>('loginGo');
   const remember = $('loginRemember');

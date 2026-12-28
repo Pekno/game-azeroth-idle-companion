@@ -1,3 +1,4 @@
+import { enOf } from '../content/names.ts';
 import { tr } from '../i18n/index.ts';
 import { spentInTab, talentGate } from '../content/talent-rules.ts';
 import type { BuildDef, ClassSpellLine, Content, TalentDef, TalentTab } from '../content/types.ts';
@@ -53,7 +54,7 @@ function indexOf(content: Content): Index {
   for (const d of Object.values(content.talents)) {
     (byTab.get(d.tab) ?? byTab.set(d.tab, []).get(d.tab)!).push(d);
     const cls = tabById.get(d.tab)?.cls;
-    if (cls) (byName.get(cls) ?? byName.set(cls, new Map()).get(cls)!).set(d.name, d);
+    if (cls) (byName.get(cls) ?? byName.set(cls, new Map()).get(cls)!).set(enOf(d), d);
   }
   for (const list of byTab.values()) list.sort((a, b) => a.tier - b.tier || a.col - b.col);
   ix = { tabs, byTab, byName, tabById };

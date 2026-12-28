@@ -18,6 +18,7 @@ import {
 import type { ClassId, Gender, Role } from '../sim/types.ts';
 import { GENDERS, ROLES } from '../sim/types.ts';
 import { bindBars, frameArt, scrollPart, setFramed, syncBars } from './frame.ts';
+import { glueLanguage } from './language.ts';
 import { $, esc, frameImg, link, RL } from './kit.ts';
 
 /*
@@ -111,6 +112,7 @@ export function showCreation(content: Content, roster: RosterV5): Promise<HeroCh
 ${roster.chars.length ? '<button class="gbtn" id="cback">' + tr('Retour') + '</button>' : ''}<button class="gbig" id="cgo">${tr`Entrer dans le monde`}</button>
 <button class="csrot l" id="ccRotL" aria-label="${tr`Tourner le personnage vers la gauche`}"></button>
 <button class="csrot" id="ccRotR" aria-label="${tr`Tourner le personnage vers la droite`}"></button>`;
+  glueLanguage(root);
   $('screen').appendChild(root);
 
   const sheet = frameArt('infoPanel');

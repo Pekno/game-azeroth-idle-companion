@@ -1,3 +1,4 @@
+import { enOf } from '../content/names.ts';
 import { pl, tr } from '../i18n/index.ts';
 import { matches } from '../sim/combat/mods.ts';
 import { FORM_BITS } from '../sim/combat/spells.ts';
@@ -220,7 +221,7 @@ function extraOf(content: Content, def: TalentDef, fam: number, mask: string): S
     const own = new Set((content.classSpells[cls]?.lines ?? []).map((l) => l.line));
     const byName = new Map<string, SpellDef>();
     for (const s of Object.values(content.spells)) {
-      if (s.family !== fam || own.has(s.line || s.name) || !matches(fam, bits, s)) continue;
+      if (s.family !== fam || own.has(s.line || enOf(s)) || !matches(fam, bits, s)) continue;
       // (Only the spells the game names: a pet's or a totem's own, not the creatures' copies.)
       const name = spellName(content, s);
       if (!name || (!s.line && name === s.name) || byName.has(name)) continue;
@@ -354,7 +355,7 @@ function effectsNoun(content: Content, spells: readonly SpellDef[]): { say: (nam
 
 function modText(content: Content, def: TalentDef, fx: Extract<TalentFx, { k: 'mod' }>, v: number): string {
   const m = matched(content, def, fx.fam, fx.mask, true, fx.op);
-  const L = TALENT_SCOPE[def.name]?.[fx.op] ?? m.say();
+  const L = TALENT_SCOPE[enOf(def)]?.[fx.op] ?? m.say();
   const spells = m.spells;
   const heals = spells.length > 0 && spells.every((s) => s.effects.some((e) => e.kind === 'heal' || (e.kind === 'aura' && e.aura === 'hot')) && !s.effects.some((e) => e.kind === 'damage' || e.kind === 'weapon' || (e.kind === 'aura' && e.aura === 'dot')));
   const abs = Math.abs(v);
@@ -376,7 +377,7 @@ function modText(content: Content, def: TalentDef, fx: Extract<TalentFx, { k: 'm
     case 'cost': return sentence(fx, tr`${dir === 'Augmente' ? tr('Augmente') : tr('Réduit')} le coût en ${power} ${de(L)} de ${num(abs)}${pct ? ' %' : ''}`);
     case 'allEffects': {
       const noun = effectsNoun(content, spells);
-      const forced = TALENT_NOUN[def.name];
+      const forced = TALENT_NOUN[enOf(def)];
       return sentence(fx, tr`${dir} ${forced ?? noun.say(L)} de ${num(abs)}${pct || noun.pct || forced ? ' %' : ''}`);
     }
     case 'critDamage': return sentence(fx, tr`${dir} le bonus de dégâts des coups critiques ${de(L)} de ${num(abs)} %`);
@@ -555,7 +556,7 @@ export function talentText(content: Content, talent: TalentDef, rank: number, de
     }
   }
   if (!out.length) {
-    const what = TALENT_WHAT[talent.name];
+    const what = TALENT_WHAT[enOf(talent)];
     if (what) out.push(what);
   }
   return out.length ? out : [FALLBACK_TEXT];
@@ -564,8 +565,8 @@ export function talentText(content: Content, talent: TalentDef, rank: number, de
 /** The grey line for a talent the game does not play, or not entirely: « Sans effet dans ce jeu : … » (its reasons joined), « Pas encore dans le jeu. », or null. */
 export function noMechanicLine(talent: TalentDef): string | null {
   if (!talent.none?.length) return null;
-  if (PENDING_TALENTS.has(talent.name)) return tr('Pas encore dans le jeu.');
-  const reasons = [...new Set(talent.none.map((n) => (n === 'other' ? TALENT_WHY[talent.name] ?? NO_MECHANIC_TEXT.other : NO_MECHANIC_TEXT[n])))];
+  if (PENDING_TALENTS.has(enOf(talent))) return tr('Pas encore dans le jeu.');
+  const reasons = [...new Set(talent.none.map((n) => (n === 'other' ? TALENT_WHY[enOf(talent)] ?? NO_MECHANIC_TEXT.other : NO_MECHANIC_TEXT[n])))];
   return tr`Sans effet dans ce jeu : ${reasons.join(' ; ')}.`;
 }
 

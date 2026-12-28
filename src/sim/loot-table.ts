@@ -1,3 +1,4 @@
+import { enOf } from '../content/names.ts';
 import type { Content, LootRow } from '../content/types.ts';
 import type { Rng } from './rng.ts';
 import { isCosmetic } from './items.ts';
@@ -184,13 +185,14 @@ export function rollGear(rng: Rng, content: Content, tableId: string, share: num
 export function instantiate(content: Content, id: string, rng?: Rng): Item | null {
   const t = content.items[id];
   if (!t) return null;
-  const { suffixPool, ...rest } = JSON.parse(JSON.stringify(t)) as Item;
+  const { suffixPool, en: _en, ...rest } = JSON.parse(JSON.stringify(t)) as Item;
   const it: Item = { ...rest, id };
   if (rng && suffixPool) {
     const pool = content.suffixPools[suffixPool];
     const [sid] = rng.weighted(pool, (x) => x[1]);
     const s = content.suffixes[sid];
     it.name = `${it.name} ${s.name}`;
+    it.suffix = sid;
     it.stats = [...it.stats];
     for (const b of s.stats) {
       const at = it.stats.find((x) => x.stat === b.stat);
@@ -200,6 +202,14 @@ export function instantiate(content: Content, id: string, rng?: Rng): Item | nul
     if (s.effects?.length) it.effects = [...(it.effects ?? []), ...s.effects];
   } else if (suffixPool) it.suffixPool = suffixPool;
   return it;
+}
+
+/** A saved item's name in the game's language: its template's, with the suffix it rolled (a save from before `suffix` holds the English name alone, and the suffix is read from it). */
+export function savedName(content: Content, it: Item, t: Item): string {
+  if (!t.suffixPool) return t.name;
+  const sid = it.suffix ?? content.suffixPools[t.suffixPool]?.find(([id]) => it.name === `${enOf(t)} ${enOf(content.suffixes[id])}`)?.[0];
+  const s = sid === undefined ? undefined : content.suffixes[sid];
+  return s ? `${t.name} ${s.name}` : it.suffixPool || it.name === enOf(t) ? t.name : it.name;
 }
 
 /* ---------- expectations (tests, import report, balance) ---------- */

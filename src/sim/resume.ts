@@ -1,3 +1,4 @@
+import { enOf } from '../content/names.ts';
 import { zoneById } from '../content/index.ts';
 import { cloneRoute } from './zone/route.ts';
 import { routeStops } from './zone/stops.ts';
@@ -36,7 +37,7 @@ const roadPile = (g: Game): LootPile | null => (g.mode === 'zone' && g.loot && g
 const round2 = (v: number): number => Math.round(v * 100) / 100;
 
 /** A plan is its def's entry and name: the rest is the world's (planQuest). */
-const planSave = (p: QuestPlan): QuestPlanSave => ({ name: p.name, quest: p.quest });
+const planSave = (p: QuestPlan): QuestPlanSave => ({ name: enOf(p.def), quest: p.quest });
 
 /** The outing as the save keeps it (toSave's second argument). */
 export function outingSave(g: Game): OutingSave {
@@ -70,7 +71,7 @@ export function outingSave(g: Game): OutingSave {
   });
   // The log: every quest the hero holds, by its dump entry (a quest with none, a hand-made one, is not saved), and which is being worked.
   const kept = z.log.filter((t) => t.plan.quest >= 1);
-  const log = kept.map((t): QuestLogSave => ({ quest: t.plan.quest, name: t.plan.name, got: [...t.got], tries: t.tries, turns: t.turns, ready: t.ready, ...(t.done ? { done: true as const } : {}) }));
+  const log = kept.map((t): QuestLogSave => ({ quest: t.plan.quest, name: enOf(t.plan.def), got: [...t.got], tries: t.tries, turns: t.turns, ready: t.ready, ...(t.done ? { done: true as const } : {}) }));
   const active = z.task ? kept.indexOf(z.task) : -1;
   const state = stateOf(z);
   const pile = state === 'loot' || state === 'fallen' || state === 'mourn' ? roadPile(g) : null;
@@ -126,7 +127,7 @@ function trackOf(g: Game, zd: ZoneDef, s: OutingSave): { track: OutingNode[] } |
   for (const q of s.plans) {
     // Its def by quest entry, when it is still the one of that name: the plan is made from it again (a quest the world lost makes it a new outing).
     const def = questOfEntry(zd, q.quest);
-    if (!def || def.name !== q.name) return null;
+    if (!def || enOf(def) !== q.name) return null;
     plans.push(planQuest(g, def));
   }
   const track: OutingNode[] = [];
@@ -184,7 +185,7 @@ function logOf(g: Game, s: OutingSave): { log: ZoneTask[]; active: ZoneTask | nu
     if (log.length >= CONFIG.zone.quest.logMax || log.some((t) => t.plan.quest === e.quest)) return;
     const def = questById(g.content, `quest:${e.quest}`);
     const zd = questZone(g.content, e.quest);
-    if (!def || !zd || def.name !== e.name) return;
+    if (!def || !zd || enOf(def) !== e.name) return;
     const plan = planQuest(g, def, zd);
     const got = plan.goals.map((_, i) => e.got[i] ?? 0);
     g.player.questGot[e.quest] = got;

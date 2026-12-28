@@ -293,6 +293,10 @@ export interface Item {
    * instance never carries it.
    */
   suffixPool?: string;
+  /** The suffix it rolled (a key of the world's `suffixes`): its name is rebuilt from it in the game's language (loot-table.ts `savedName`). */
+  suffix?: string;
+  /** Classic's English name, on a template whose `name` is translated (content/names.ts `enOf`). */
+  en?: string;
   /** Tooltip lines kept verbatim from an older save that could not be parsed. */
   extra?: string[];
 }
