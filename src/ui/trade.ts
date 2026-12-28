@@ -63,14 +63,13 @@ function picked(app: App, rows: RecipeDef[]): RecipeDef | null {
 function headHTML(app: App, craft: CraftId): string {
   const g = app.game;
   const st = craftState(g, craft)!;
-  const def = g.content.crafting.professions.find((d) => d.id === craft)!;
   const k = rankIndex(st.max);
   const spec = st.spec ? ` · ${esc(specName(g.content, craft, st.spec))}` : '';
   const kinds = CATEGORIES.filter((c) => knownRecipes(g, craft).some((r) => (r.product || r.enchant) && categoryOf(g.content, r) === c));
   const opts: DdOption[] = ['all', ...kinds].map((c) => ({ value: c, label: c === 'all' ? tr('Tout') : c }));
   const pct = Math.round((st.skill / st.max) * 100);
   return (
-    `<span class="tname" title="${esc(def.name)}">${esc(craftName(craft))} · ${esc(rankName(g.content, k))}${spec}</span>` +
+    `<span class="tname">${esc(craftName(craft))} · ${esc(rankName(g.content, k))}${spec}</span>` +
     `<span class="tskill"><span class="bar"><i style="width:${pct}%;background:#3aa0ff"></i></span><b>${st.skill}/${st.max}</b></span>` +
     `<label class="tfl">${tr`Filtre : ${dropdown({ id: 'tfilter', options: opts, value: app.ui.tradeFilter, ariaLabel: tr('Filtre') })}`}</label>` +
     `<span class="dr tmk" data-act="tradeMakeable" title="${tr`N’afficher que ce que tes sacs permettent de fabriquer`}">${cbx(app.ui.tradeMakeable)}<span>${tr`Fabricable seulement`}</span></span>`
@@ -177,7 +176,7 @@ function reagentsBox(app: App, r: RecipeDef): string {
   h += `<div class="tsub">${tr`Réactifs`}</div>${r.reagents.map((x) => stackLine(g, x.item, x.count)).join('')}`;
   if (r.tools?.length) h += `<div class="tsub">${tr`Outils`}</div>${r.tools.map((t) => stackLine(g, t, 1, itemCount(p, t) >= 1 ? '✓' : '✗')).join('')}`;
   const cd = p.craftCds[r.id] ?? 0;
-  const facts = [tr`Fabrication ${r.castMs >= 1000 ? `${+(r.castMs / 1000).toFixed(1)} s` : tr('instantanée')}`];
+  const facts = [tr`Fabrication ${r.castMs >= 1000 ? `${String(+(r.castMs / 1000).toFixed(1)).replace('.', decimal())} s` : tr('instantanée')}`];
   if (r.cooldownMs) facts.push(tr`recharge ${cdText(r.cooldownMs)}${cd > 0 ? tr` (encore ${cdText(cd)})` : ''}`);
   if (r.spec) facts.push(tr`spécialité ${esc(specName(g.content, r.craft, r.spec))}`);
   if (r.focus) facts.push(tr`poste : ${esc(r.focus)}, remplacé par la forge de la ville`);

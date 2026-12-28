@@ -121,7 +121,7 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
   expect(await visibilities(page)).toEqual(['hidden', 'hidden', 'hidden']);
 
   // A click on a base: the gold ring, the dashed line, « Ordre : attaquer … ».
-  await map.locator('.bmbase', { hasText: 'Gold Mine' }).locator('.bmname').click();
+  await map.locator('.bmbase', { hasText: 'Mine d’or' }).locator('.bmname').click();
   await expect(map.locator('.bmbase.ord')).toHaveCount(1);
   await expect(map.locator('.bml1')).toContainText(/Ordre : (attaquer|défendre) /);
   await expect(map.locator('svg.bmord line')).toHaveCount(1);

@@ -6,7 +6,7 @@ import { decimal, nth, percent, pl, setLang, tr, trLine } from '../../src/i18n/i
 import { overlay } from '../../src/i18n/files.ts';
 import baseEn from '../../src/content/names/base.en.json';
 import { assertContent, buildContent, type Base, type Content } from '../../src/content/index.ts';
-import { enOf, localizeWorld, type NamesFile } from '../../src/content/names.ts';
+import { enOf, localizeWorld, visitNames, type NamesFile } from '../../src/content/names.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -55,6 +55,19 @@ describe('Classic’s names', () => {
   it('carry no web markup nor a later patch’s mark', () => {
     const texts = [...Object.values(FR.names).flatMap((m) => Object.values(m)), ...Object.values(FR.quests).flatMap((q) => Object.values(q))];
     expect(texts.filter((t) => /&[a-z]+;|<br|<NYI>|\[(DEPRECATED|PÉRIMÉ|INUTILISÉ)/.test(t))).toEqual([]);
+  });
+
+  it('reach every name the world holds: a list an import adds is walked too', () => {
+    const world = loadWorld();
+    visitNames(world, { name: () => '', quest: () => {}, effect: (l) => l });
+    const left = new Set<string>();
+    const walk = (o: unknown, path: string): void => {
+      if (Array.isArray(o)) for (const x of o) walk(x, path);
+      else if (o && typeof o === 'object') for (const [k, x] of Object.entries(o)) typeof x === 'string' ? x && /^(name|npcName|title|place)$/.test(k) && left.add(`${path}.${k}`) : walk(x, /^[a-z][A-Za-z]*$/.test(k) ? `${path}.${k}` : path);
+    };
+    walk(world, '');
+    // A pet family's shows as `fr`; the professions' names are the base's; a spell group's is never shown.
+    expect([...left].sort()).toEqual(['.crafting.professions.name', '.hunterPets.families.name', '.professions.name', '.spellGroups.name']);
   });
 
   it('in French, Classic’s English one kept beside for what the code tells apart by it', () => {

@@ -38,7 +38,7 @@ export function itemFit(g: Game, it: Item): [string, string, string] | null {
   // A shirt or a tabard is dress, not gear: worn in an empty slot, never an upgrade.
   if (isCosmetic(it)) return [fillsSlot(g.player, it, g.content) ? tr('Tu peux le porter (esthétique)') : tr('Esthétique : ton emplacement est pris'), TONE.dim, tr('Esthétique')];
   if (!usable(g, it)) return [tr('Tu peux le porter, mais il n’est pas fait pour ta classe'), '#e6a23c', tr('Pas pour ta classe')];
-  if (isUp(g, it)) return [tr`Amélioration (+${upGain(g, it) ?? 0} de score)`, '#4cc75a', tr('Amélioration')];
+  if (isUp(g, it)) return [tr`Amélioration (+${String(upGain(g, it) ?? 0).replace('.', decimal())} de score)`, '#4cc75a', tr('Amélioration')];
   return [tr('Moins bien que ton objet équipé'), '#e6a23c', tr('Pas une amélioration')];
 }
 

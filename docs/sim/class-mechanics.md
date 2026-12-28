@@ -2,7 +2,7 @@
 
 Part of the simulation's docs (docs/sim.md).
 
-- **The training dummy** (`dummy.ts`, `CONFIG.dummy`; the owner, 2026-11-10): « Combat Dummy » in the Town (`Content.dummy` from `base.json`: the dump's creature 1921, display 3019 = the client's `woodendummy.m2`, CreatureType 9) to read one's DPS.
+- **The training dummy** (`dummy.ts`, `CONFIG.dummy`; the owner, 2026-11-10): « Mannequin de combat », « Combat Dummy » in English, in the Town (`Content.dummy` from `base.json`: the dump's creature 1921, display 3019 = the client's `woodendummy.m2`, CreatureType 9) to read one's DPS.
   Usable only with the Town window open (`g.zone.shop`, `g.mode === 'zone'`; `dummyBlock(g)` says why not, in French).
   **State** `g.dummy: DummyState` (runtime, never saved, kept from night to night; the archived tries alone are the hero's and saved, below): `level` (`'same'`, or `'boss'` = the hero's level + `CONFIG.dummy.bossLevels`, 3, Classic's skull level, which the engine reads as `isBoss` for the hit, glancing and crit suppression and the rotation's boss cooldowns), `fight`, `units` (id → Mate, for the render), `acc` (the try's `Meter` over its stopped fights, `bySpell` merged), `petDealt`, `at` (the setup the try began with: level, boss, role, spec, gear score).
   **The tries are saved** (issue #69, 2026-11-15): `Player.dummyTries` (`DummyTry`, `types.ts`: `{ n, role, spec, level, boss, ms, dealt, dps, gs }`), newest first, `CONFIG.dummy.tries` = 5 at most; `archive` numbers a try on from the newest kept (`n` of the first + 1, so the count goes on across sessions), cuts the list and touches `save` (the field: `docs/save/fields-progression.md`).

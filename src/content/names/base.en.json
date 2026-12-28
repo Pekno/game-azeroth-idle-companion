@@ -664,6 +664,9 @@
    "Bosses die faster when I’m around."
   ]
  ],
+ "dummy": {
+  "name": "Combat Dummy"
+ },
  "glue": {
   "account": "adventurer"
  }

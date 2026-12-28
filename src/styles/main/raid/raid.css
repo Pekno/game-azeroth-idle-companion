@@ -5,7 +5,7 @@
 .rhead b{color:var(--gold);font-size:14px}
 .rhead span{color:var(--muted);font-size:12px}
 .rline{color:#cfd6e6;font-size:12px}
-.rcard .rline.rcomp,.rpanel .rline.rcomp{display:block;white-space:normal}
+.rcard .rline.rcomp,.rpanel .rline.rcomp,.rcard .rline.rstep,.rpanel .rline.rstep{display:block;white-space:normal}
 .rdoor .rcount{margin-left:auto}
 .rstep{padding-left:10px;color:#ff9a7a}.rstep.done{color:#4cc75a}
 .rlk.on{color:#4cc75a}.rlk.mid{color:#ffd36b}.rlk.off{color:#ff7a6e}

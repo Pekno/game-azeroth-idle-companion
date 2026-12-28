@@ -18,7 +18,7 @@ Closes #23
 
 ## Open
 
-- 319 of 5,107 creature names and 273 of 1,675 texts of a quest's end have no French in either database (AzerothCore's own French rows are the English text for about 170 of them). Most of the creatures are proper names.
+- 319 of 5,110 creature names and 273 of 1,675 texts of a quest's end have no French in either database (AzerothCore's own French rows are the English text for about 170 of them). Most of the creatures are proper names.
 - An artisan's disenchant order waiting under an item's old name may be dropped when the language changes.
 - The spell and talent names typed by hand gave way to the client's. The ones that were in doubt: Concussion Blow « Bourrasque », Nature's Grasp « Emprise de la nature », Mana Tide Totem « Totem de Vague de mana », Slice and Dice « Débiter », Seal of Command « Sceau d'autorité », Holy Shock « Horion sacré », Sweeping Strikes « Attaques circulaires », Cold Snap « Morsure du froid », Presence of Mind « Présence spirituelle », Arcane Power « Pouvoir des arcanes », Prayer of Healing « Prière de soins », Stormstrike « Courroux naturel », Trueshot Aura « Aura de précision », Wyvern Sting « Piqûre de wyverne », Siphon Life « Siphon de vie », Curse of Exhaustion « Malédiction de fatigue », Hamstring « Brise-genou », Sap « Assommer ».
 

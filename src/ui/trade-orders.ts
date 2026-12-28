@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { decimal, tr } from '../i18n/index.ts';
 import { itemIcon, professionIcon, type Art } from '../assets/index.ts';
 import { CRAFTS, type CraftId, type RecipeDef } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -179,7 +179,7 @@ function reagentsBox(app: App, r: RecipeDef, m: GuildMember | null, others: Guil
   let h = `<div class="tline tgcr">${tr`Artisan : ${dropdown({ id: 'tcrafter', options: crafters, value: m?.name ?? '', ariaLabel: tr('Artisan') })}`}</div>`;
   h += `<div class="tsub">${tr`Réactifs`}</div>${r.reagents.map((x) => stackLine(g, x.item, x.count)).join('')}`;
   if (r.tools?.length) h += `<div class="tline">${tr`Outils : ceux de l’artisan`}</div>`;
-  const facts = [tr`Fabrication ${r.castMs >= 1000 ? `${+(r.castMs / 1000).toFixed(1)} s` : tr('instantanée')}`];
+  const facts = [tr`Fabrication ${r.castMs >= 1000 ? `${String(+(r.castMs / 1000).toFixed(1)).replace('.', decimal())} s` : tr('instantanée')}`];
   if (r.cooldownMs) facts.push(tr`recharge ${cdText(r.cooldownMs)}${m && (m.craftCds?.[r.id] ?? 0) > 0 ? tr` (encore ${cdText(m.craftCds![r.id])})` : ''}`);
   h += `<div class="tline">${facts.join(' · ')}</div>`;
   const slot = r.enchant ? targetSlot(app, r) : null;

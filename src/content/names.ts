@@ -97,6 +97,10 @@ export function visitNames(world: Any, v: NameVisitor): void {
     set(d, 'instance');
     for (const k of ['bosses', 'packs', 'patrols']) each(d[k], (b) => set(b, 'creature', num(b.id)));
     each(d.layout?.floors, (f) => set(f, 'floor', f.map));
+    each(d.people, (p) => {
+      set(p, 'creature', p.entry);
+      set(p, 'title', p.entry, 'title');
+    });
   }
   each(world.supplies, (list) => each(list, (s) => set(s, 'item', num(s.item))));
 
@@ -114,13 +118,18 @@ export function visitNames(world: Any, v: NameVisitor): void {
   each(world.crafting?.recipes, (r) => {
     keep(r, 'spell', r.spell);
     set(r, 'focus', undefined, 'focus');
+    if (r.source) set(r.source, 'creature', r.source.npc, 'npcName');
   });
+  each(world.crafting?.professions, (p) => each(p.specs, (s) => set(s, 'spell', s.spell)));
   each(world.crafting?.enchants, (e, id) => {
     set(e, 'enchant', num(id));
     if (Array.isArray(e.lines)) e.lines = e.lines.map((l: string) => v.effect(l));
   });
   for (const list of [world.turnIns, world.exchanges, world.pvp?.turnIns]) each(list, (t) => set(t, 'quest', t.quest ?? num(t.id)));
-  each(world.pvp?.battlegrounds, (b) => set(b, 'instance'));
+  each(world.pvp?.battlegrounds, (b) => {
+    set(b, 'instance');
+    for (const list of [b.nodes, b.graveyards, b.av?.towers]) each(list, (p) => set(p, 'area'));
+  });
   each(world.pvp?.vendors, (p) => {
     set(p, 'creature', p.id);
     set(p, 'title', p.id, 'title');

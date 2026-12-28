@@ -108,7 +108,7 @@ test('Lokhtos Darkbargainer’s page, in Blackrock Depths: the Thorium Brotherho
   }, [x, y, f] as const);
   const shop = page.locator('#wTown');
   await expect(shop).toBeVisible();
-  await expect(page.locator('#tracker [data-act="runPage"]')).toContainText('Lokhtos Darkbargainer');
+  await expect(page.locator('#tracker [data-act="runPage"]')).toContainText('Lokhtos Sombrescompte');
   // Only his page is a tab of the run's window.
   await expect(shop.locator('.ftabs .ftab')).toHaveCount(1);
   const body = shop.locator('.qscroll.tbody');

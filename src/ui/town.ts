@@ -1248,7 +1248,7 @@ function craftRows(g: Game): string {
     const forget = mine ? ` <button class="btn" data-act="unlearnCraft" data-craft="${id}" title="${esc(tr`Oublier ${craftName(id)} : la compétence et les recettes sont perdues.`)}">${tr`Oublier`}</button>` : '';
     out += townRow({
       icon: `<img class="px" style="width:18px;height:18px" src="${professionIcon(id)}" alt="">`,
-      title: `${esc(craftName(id))} <span class="snote">(${esc(def.name)})</span>`,
+      title: esc(craftName(id)),
       pill: mine ? `${rankName(g.content, rankIndex(mine.max))} ${mine.skill}/${mine.max}` : tr('Non appris'),
       pillOk: !!mine,
       what: esc(CRAFT_WHAT[id]) + forget,
@@ -1345,7 +1345,7 @@ function professionsBody(app: App): string {
       : '';
     return townRow({
       icon: `<img class="px" style="width:18px;height:18px" src="${professionIcon(id)}" alt="">`,
-      title: `${esc(profName(g.content, id))} <span class="snote">(${esc(def.name)})</span>`,
+      title: esc(profName(g.content, id)),
       pill,
       pillOk: !!mine,
       what: esc(PROF_WHAT[id]) + forget,

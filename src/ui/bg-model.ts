@@ -119,6 +119,22 @@ export function bgQueueLines(g: Game): { pill: string; title: string; status: st
 /** The title of the battleground's ready dialog, two lines. */
 export const bgProposalTitle = (name: string): string => `${tr`Ton champ de bataille est prêt !`}<br>${name}`;
 
+/** The articles of the nouns the battlegrounds' French names start with. */
+const NOUNS: Record<string, string[]> = {
+  'la ': ['Ferme', 'Forge', 'Hutte', 'Mine', 'Salle', 'Scierie', 'Tour'],
+  'le ': ['Cimetière', 'Départ', 'Fort', 'Fortin', 'Manoir', 'Poste'],
+  'les ': ['Écuries'],
+  'l’': ['Antre'],
+};
+/** A place inside a sentence: « la scierie », « le cimetière des Neiges »; a person's name (a keep's, a captain's), and English, as they are. */
+const the = (name: string): string => {
+  const article = lang() === 'fr' && Object.keys(NOUNS).find((a) => NOUNS[a].includes(/^[^\s-]+/.exec(name)?.[0] ?? ''));
+  return article ? `${article}${name[0].toLowerCase()}${name.slice(1)}` : name;
+};
+/** « à la scierie », « au fort d’Aile-argent », « aux écuries ». */
+const to = (name: string): string => (lang() === 'fr' ? `à ${the(name)}`.replace(/^à les? /, (m) => (m === 'à le ' ? 'au ' : 'aux ')) : name);
+const cap = (s: string): string => s[0].toUpperCase() + s.slice(1);
+
 const sideName = (s: PvpSide): string => (s === 'alliance' ? tr("L'Alliance") : tr('La Horde'));
 /** « le drapeau de la Horde »: the flag of `s`'s side. */
 const flagOf = (s: PvpSide): string => (s === 'alliance' ? tr("le drapeau de l'Alliance") : tr('le drapeau de la Horde'));
@@ -138,22 +154,22 @@ export function bgChat(e: SimEvent, g: Game): string | null {
     case 'bgProposal':
       return e.auto ? tr`Proposition acceptée automatiquement : ${bgName(e.bg)}.` : null;
     case 'bgDeclined':
-      return e.expired ? tr`Proposition expirée : tu as quitté la file d'${bgName(e.bg)}.` : null;
+      return e.expired ? tr`Proposition expirée : tu as quitté la file (${bgName(e.bg)}).` : null;
     case 'bgStart':
       return tr`La bataille pour ${bgName(e.bg)} commence dans ${Math.round(CONFIG.bg.prepMs / 60_000)} minutes.`;
     case 'bgGates':
       return tr`La bataille pour ${bgName(e.bg)} a commencé !`;
     case 'bgAssault': {
-      if (e.name) return tr`${sideName(e.side)} attaque ${e.name} !`;
+      if (e.name) return tr`${sideName(e.side)} attaque ${the(e.name)} !`;
       const min = Math.round(CONFIG.bg.arathi.contestMs / 60_000);
-      return tr`${sideName(e.side)} attaque ${placeName(e.bg, e.place)} ! Sans réaction, elle en prendra le contrôle dans ${min} minute${pl(min)}.`;
+      return tr`${sideName(e.side)} attaque ${the(placeName(e.bg, e.place))} ! Sans réaction, elle en prendra le contrôle dans ${min} minute${pl(min)}.`;
     }
     case 'bgTaken':
-      return e.name ? tr`${sideName(e.side)} a pris ${e.name}.` : tr`${sideName(e.side)} a pris ${placeName(e.bg, e.place)} !`;
+      return e.name ? tr`${sideName(e.side)} a pris ${the(e.name)}.` : tr`${sideName(e.side)} a pris ${the(placeName(e.bg, e.place))} !`;
     case 'bgDefended':
-      return e.name ? tr`${sideName(e.side)} a défendu ${e.name}.` : tr`${sideName(e.side)} a défendu ${placeName(e.bg, e.place)} !`;
+      return e.name ? tr`${sideName(e.side)} a défendu ${the(e.name)}.` : tr`${sideName(e.side)} a défendu ${the(placeName(e.bg, e.place))} !`;
     case 'bgTower':
-      return tr`${e.name} est détruite !`;
+      return the(e.name).startsWith('le ') ? tr`${cap(the(e.name))} est détruit !` : tr`${cap(the(e.name))} est détruite !`;
     case 'bgGeneral': {
       const npc = g.content.pvp?.battlegrounds.find((b) => b.id === e.bg)?.av?.generals[e.side].npc;
       const name = npc ? g.content.creatures[npc]?.name : undefined;
@@ -263,7 +279,7 @@ const placeNameOf = (view: MatchView, id: string): string => {
 const isMid = (view: MatchView, id: string): boolean => view.places.find((q) => q.id === id)?.kind === 'mid';
 
 /** « à Silverwing Hold », « au milieu »: a place with its preposition. */
-const placeAt = (view: MatchView, id: string): string => (isMid(view, id) ? tr('au milieu') : `${lang() === 'fr' ? 'à' : 'at'} ${placeNameOf(view, id)}`);
+const placeAt = (view: MatchView, id: string): string => (isMid(view, id) ? tr('au milieu') : lang() === 'fr' ? to(placeNameOf(view, id)) : `at ${placeNameOf(view, id)}`);
 
 const foeOf = (s: PvpSide): PvpSide => (s === 'alliance' ? 'horde' : 'alliance');
 
@@ -290,9 +306,9 @@ export function bgOrderLine(view: MatchView): string {
       return tr`Ordre : prendre ${flagOf(side)}`;
     }
     if (f.state === 'carried') return tr`Ordre : poursuivre ${f.carrier}`;
-    return tr`Ordre : défendre ${placeNameOf(view, `room:${side}`)}`;
+    return tr`Ordre : défendre ${the(placeNameOf(view, `room:${side}`))}`;
   }
-  return tr`Ordre : ${o.attack ? tr('attaquer') : tr('défendre')} ${placeNameOf(view, o.place)}`;
+  return tr`Ordre : ${o.attack ? tr('attaquer') : tr('défendre')} ${the(placeNameOf(view, o.place))}`;
 }
 
 /** The tracker's hero line: where the hero is and what he is doing. */
@@ -303,7 +319,7 @@ export function bgHeroLine(view: MatchView): string {
   const carried = heroCarries(view);
   if (carried) return tr`Tu portes ${flagOf(carried)}`;
   if (me.state === 'prep' || !view.open) return tr`Préparation : ouverture dans ${fmtT(view.prepLeft)}`;
-  if (me.state === 'walk' && me.to) return tr`En route vers ${isMid(view, me.to) ? tr('le milieu') : placeNameOf(view, me.to)}`;
+  if (me.state === 'walk' && me.to) return tr`En route vers ${isMid(view, me.to) ? tr('le milieu') : the(placeNameOf(view, me.to))}`;
   const here = view.players.filter((p) => p.place === me.place && (p.state === 'idle' || p.state === 'fight'));
   if (me.state === 'fight') {
     const mine = here.filter((p) => p.team === me.team).length;
@@ -493,14 +509,11 @@ export function bgMapModel(view: MatchView): {
     if (from) order = { place: view.order.place, attack: view.order.attack, from, to: [target.x, target.y] };
   }
   const carried = heroCarries(view);
-  const carryLine = carried ? tr`Tu portes le drapeau : retour à ${placeNameOf(view, `room:${view.hero}`)}` : null;
+  const carryLine = carried ? tr`Tu portes le drapeau : retour ${to(placeNameOf(view, `room:${view.hero}`))}` : null;
   return { bases, starts, dots, flags, order, orderLine: bgOrderLine(view), heroLine: bgHeroLine(view), carryLine };
 }
 
 /* ---------- Alterac Valley's window: the strip and the list (ui/bg-map.ts) ---------- */
-
-/** The longest place name shown whole in the list, in characters. */
-export const BG_AV_NAME = 20;
 
 /** A line under a place's row: one fact, and its burn bar when it has one. */
 export interface BgAvSub {
@@ -514,9 +527,7 @@ export interface BgAvSub {
 /** A row of the list: one place of the road. */
 export interface BgAvRow {
   id: string;
-  /** The name cut with « … » past `BG_AV_NAME`, and the full one for the `title`. */
   name: string;
-  full: string;
   /** `[A]`, `[H]`, `[H>A]` (the Horde assaults the Alliance's), `[A>-]` (assaults a neutral one), `[✕]` destroyed; '' for a place that holds no objective. */
   mark: string;
   /** « 3 – 6 »: the hero's side's players there, then the enemy's. */
@@ -599,8 +610,7 @@ export function bgAvModel(view: MatchView): {
     const main = pl.objectives[0];
     rows.push({
       id: pl.place,
-      name: name.length > BG_AV_NAME ? `${name.slice(0, BG_AV_NAME - 1)}…` : name,
-      full: name,
+      name,
       mark: main ? avMark(main) : '',
       count: `${pl.here[view.hero]} – ${pl.here[foe]}`,
       subs, grave: g,

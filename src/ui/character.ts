@@ -309,7 +309,7 @@ export function charFramed(app: App, f: Art): string {
     frameImg(f) +
     frameTitle(A.title, esc(titled(heroSide(g), heroRank(p), p.name))) +
     frameClose('wChar', A.close) +
-    `<div class="clevel" style="${at(A.level)}">${tr`${classAndRace(`<span style="color:${col}">${esc(g.hero.clsName)}</span>`, esc(g.hero.raceName))} de niveau ${p.level}`}</div>`;
+    `<div class="clevel" style="${at(A.level)}"><span>${tr`${classAndRace(`<span style="color:${col}">${esc(g.hero.clsName)}</span>`, esc(g.hero.raceName))} de niveau ${p.level}`}</span></div>`;
   // The combat numbers, the Dungeon Set (from 60, `showsSet`) and the consumables beside the sheet, in the dialog's border: the frame has no room for them.
   const side = `<div class="csidep" style="left:${f.width * FRAME_K + 8}px">${combatBlock(g)}${setBlock(g)}${buffsBlock(g)}</div>`;
   // « Honneur » and « Réputation »: their panel in place of the slots, the model and the stats; the rest of the window stays as it is.

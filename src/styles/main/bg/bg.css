@@ -90,7 +90,7 @@
 #wBg.av .avrow.ord{background:rgba(255,209,0,.14);outline:1px solid #ffd100}
 #wBg.av .avh{display:flex;gap:4px;white-space:nowrap}
 #wBg.av .avmk{flex:none;min-width:34px;color:#ffd100;font-variant-numeric:tabular-nums}
-#wBg.av .avnm{flex:1;min-width:0;overflow:hidden}
+#wBg.av .avnm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #wBg.av .avn{flex:none;font-variant-numeric:tabular-nums}
 #wBg.av .avsub{padding-left:38px;font-size:11px;line-height:13px;color:#c8c8c8;display:flex;align-items:center;gap:4px}
 #wBg.av .avsub.dim{color:#8a8a8a}

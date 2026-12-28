@@ -6,7 +6,10 @@
   },
   "floor": { "Hall of Binding": "Salle des Liens" },
   "faction": { "League of Arathor": "Ligue d’Arathor", "The League of Arathor": "Ligue d’Arathor" },
-  "area": { "Grom'Gol Base Camp": "Campement Grom’gol", "Forgotton Coast": "Côte Oubliée" },
+  "area": {
+    "Snowfall Grave": "Cimetière des Neiges", "Stormpike Grave": "Cimetière Foudrepique", "Frostwolf Grave": "Cimetière Loup-de-givre", "Stoneheart Grave": "Cimetière de Gîtepierre", "Iceblood Grave": "Cimetière de Glace-sang", "Frostwolf Hut": "Hutte de guérison Loup-de-givre", "Firstaid Station": "Poste de secours Foudrepique",
+    "Dunbaldar South": "Fortin sud de Dun Baldar", "Dunbaldar North": "Fortin nord de Dun Baldar", "Stoneheart Bunker": "Fortin de Gîtepierre", "Iceblood Tower": "Tour de Glace-sang", "Frostwolf east Tower": "Tour Loup-de-givre orientale", "Frostwolf west Tower": "Tour Loup-de-givre occidentale", "Alliance Rez Loc": "Cimetière de l’Alliance", "Horde Rez Loc": "Cimetière de la Horde",
+    "Grom'Gol Base Camp": "Campement Grom’gol", "Forgotton Coast": "Côte Oubliée" },
   "route": {
     "Grom'Gol Base Camp and Orgrimmar": "Campement Grom’gol – Orgrimmar", "Grom'Gol Base Camp and Undercity": "Campement Grom’gol – Fossoyeuse", "Forgotton Coast and Feathermoon Stronghold": "Côte Oubliée – Bastion de Pennelune"
   },

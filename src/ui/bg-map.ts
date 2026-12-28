@@ -57,7 +57,7 @@ const avShell = (): string =>
   `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>${tr`Annuler l'ordre`}</button><button class="btn red" data-bgmap-scores>${tr`Scores`}</button><button class="btn red" data-bgmap-quit>${tr`Quitter…`}</button></div>`;
 
 const avRowHTML = (r: BgAvRow): string =>
-  `<div class="avrow${r.ordered ? ' ord' : ''}" data-base="${esc(r.id)}"><div class="avh"><span class="avmk">${esc(r.mark)}</span><span class="avnm" title="${esc(r.full)}">${esc(r.name)}</span><span class="avn">${esc(r.count)}</span></div>` +
+  `<div class="avrow${r.ordered ? ' ord' : ''}" data-base="${esc(r.id)}"><div class="avh"><span class="avmk">${esc(r.mark)}</span><span class="avnm" title="${esc(r.name)}">${esc(r.name)}</span><span class="avn">${esc(r.count)}</span></div>` +
   r.subs.map((u) => `<div class="avsub${u.dim ? ' dim' : ''}">${esc(u.text)}${u.bar ? `<span class="bmbar"><i class="${u.bar.side}" style="width:${Math.round(u.bar.share * 100)}%"></i></span>` : ''}</div>`).join('') +
   `</div>`;
 
