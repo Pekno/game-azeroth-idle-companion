@@ -12,7 +12,6 @@ import {
   cutBody,
   cutCommitted,
   cutMeasured,
-  timedOutBlocks,
   cutPositionalRefusal,
   cutProblems,
   FRAGMENT_ROOT,
@@ -46,6 +45,7 @@ import {
   shippedComment,
   staleCut,
   tagOfVersion,
+  timedOutBlocks,
   TITLE_MARKER,
   upperDrive,
   usableParts,
@@ -55,7 +55,7 @@ import {
   mainCheckout,
 } from './lib.ts';
 import { compareToRefs, loadRefs, readSnapshot } from './compare.ts';
-import { balanceParts, CUT_LIMIT_MIN, e2eParts, fanOut, type PartResult, resultLines, resultsOf, runParts, runSides, type Side, takeSnapshot, unitParts } from './fanout.ts';
+import { balanceParts, CUT_GATE_MIN, e2eParts, fanOut, type PartResult, resultLines, resultsOf, runParts, runSides, type Side, takeSnapshot, unitParts } from './fanout.ts';
 import { createLanding, fail } from './landing.ts';
 import { takeGateLock } from './lock.ts';
 import { RELEASE_REBASE_EXIT, touchesGame } from '../pipeline/lib.ts';
@@ -325,7 +325,7 @@ async function stage2(): Promise<void> {
       `unit tests${skipE2e ? '' : ', the full e2e'}${blocks.length ? ' and the full balance report' : ''} on GitHub's runners (${sides.map((s) => `${s.name}: ${s.parts.length} parts`).join('; ')})`,
       () => {
         try {
-          results = runSides(sides, { cwd: top, timeoutMin: CUT_LIMIT_MIN });
+          results = runSides(sides, { cwd: top, timeoutMin: CUT_GATE_MIN });
         } catch (e) {
           console.error((e as Error).message);
           return 1;

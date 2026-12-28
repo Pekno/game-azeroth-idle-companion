@@ -98,7 +98,7 @@ export const REST_SHARDS = 5;
 /** A part's job limit, in minutes: `timeout-minutes` of `pipeline-gate.yml` (a test holds them together), and a run's default limit. */
 export const PART_LIMIT_MIN = 90;
 /** A cut's limit for its whole run: a part's own, plus the wait for a runner (its two sides hold more parts than GitHub runs at once). */
-export const CUT_LIMIT_MIN = PART_LIMIT_MIN + 60;
+export const CUT_GATE_MIN = PART_LIMIT_MIN + 60;
 
 /**
  * The balance blocks: the climb and the routes each on their own runner, a sharded block on several, the others together (in two

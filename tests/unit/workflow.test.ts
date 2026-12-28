@@ -44,7 +44,7 @@ import {
   worktreePath,
 } from '../../tools/workflow/lib.ts';
 import { attempt, checksVerdict, excludeLines, followNote, staleMainBefores } from '../../tools/workflow/lib.ts';
-import { balanceParts, e2eParts, fanOut, flakyOfGate, flakyTests, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, shardGroups, SHARDED, REST_SHARDS, PART_LIMIT_MIN, CUT_LIMIT_MIN, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
+import { balanceParts, e2eParts, fanOut, flakyOfGate, flakyTests, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, shardGroups, SHARDED, REST_SHARDS, PART_LIMIT_MIN, CUT_GATE_MIN, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
 import { mainSideOf } from '../../tools/workflow/gate-run.ts';
 import { inShard, parseShard, readRaws, writeRaws } from '../../tools/balance/run.ts';
 import type { Snapshot } from '../../tools/balance/report.ts';
@@ -802,7 +802,7 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
     expect(balanceParts(rest, 'm').map((p) => p.shard)).toEqual([undefined, undefined]);
 
     expect(readFileSync('.github/workflows/pipeline-gate.yml', 'utf8')).toContain(`timeout-minutes: ${PART_LIMIT_MIN}`);
-    expect(CUT_LIMIT_MIN).toBeGreaterThan(PART_LIMIT_MIN);
+    expect(CUT_GATE_MIN).toBeGreaterThan(PART_LIMIT_MIN);
   });
 
   it('tells a part stopped by a time limit from a crashed one (#637)', () => {
@@ -1406,8 +1406,8 @@ import {
   shippedComment,
   staleCut,
   tagOfVersion,
-  usableParts,
   timedOutBlocks,
+  usableParts,
   withLanded,
 } from '../../tools/workflow/lib.ts';
 
