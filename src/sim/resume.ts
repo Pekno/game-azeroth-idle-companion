@@ -40,6 +40,9 @@ const round2 = (v: number): number => Math.round(v * 100) / 100;
 /** A plan is its def's entry and name: the rest is the world's (planQuest). */
 const planSave = (p: QuestPlan): QuestPlanSave => ({ name: enOf(p.def), quest: p.quest });
 
+/** The hero in the save's `life`, whatever the language in play calls them (player.ts `ME`). */
+const HERO = 'Toi';
+
 /** The outing as the save keeps it (toSave's second argument). */
 export function outingSave(g: Game): OutingSave {
   const z = g.zone;
@@ -109,7 +112,7 @@ export function outingSave(g: Game): OutingSave {
     shopDone: z.shopDone && !z.shop,
     travel: z.travel ? { to: z.travel.to, ...(z.travel.auto ? { auto: true as const } : {}), ...(z.travel.route ? { route: cloneRoute(z.travel.route), lang: lang() } : {}) } : null,
     // The non-temporary members and their pets (a stranger's pet, like the stranger, doesn't stay).
-    life: lifeRoster(g).map((m) => ({ name: m.name, hp: round2(m.hp), mana: round2(m.mana) })),
+    life: lifeRoster(g).map((m) => ({ name: m.me ? HERO : m.name, hp: round2(m.hp), mana: round2(m.mana) })),
     loot: pile ? lootSave(pile) : null,
   };
 }
@@ -230,7 +233,7 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
   const z = g.zone;
   resumePosture(g, s);
   for (const l of s.life ?? []) {
-    const m = g.group.find((x) => x.name === l.name) ?? petsOf(g).find((p) => p.name === l.name);
+    const m = g.group.find((x) => (x.me ? HERO : x.name) === l.name) ?? petsOf(g).find((p) => p.name === l.name);
     if (!m) continue;
     m.hp = clamp(l.hp, 0, 100);
     m.mana = clamp(l.mana, 0, 100);

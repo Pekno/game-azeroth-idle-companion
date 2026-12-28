@@ -122,7 +122,7 @@ test('PvP: an enemy player under the engine’s Polymorph is drawn as a sheep', 
   const sheep = await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const combat = g.zone.fight.combat;
-    const spell = Object.values(g.content.spells as Record<string, any>).find((s) => s.morph && s.breaksOnDamage && /^Polymorph$/.test(s.name));
+    const spell = Object.values(g.content.spells as Record<string, any>).find((s) => s.morph && s.breaksOnDamage && /^Métamorphose$/.test(s.name));
     const by = [...combat.units.values()].find((u: any) => u.side === 'party');
     const to = combat.foes.find((u: any) => u.kind === 'mate');
     if (!spell || !by || !to) return false;

@@ -30,7 +30,7 @@ test('the trade window: a real craft list, a queue, and a cast played at the Tow
   expect(await rows.count()).toBeGreaterThanOrEqual(8);
   await expect(trade.locator('.tlist .tsec').first()).toBeVisible();
   const bracers = trade.locator(`[data-tsel="${BRACERS}"]`);
-  await expect(bracers).toContainText('Brassards en cuivre');
+  await expect(bracers).toContainText('Bracelets en cuivre');
   await expect(bracers.locator('.tc')).toHaveText('(3)');
   await bracers.click();
   const pane = trade.locator('.treagents');
@@ -61,7 +61,7 @@ test('the trade window: a real craft list, a queue, and a cast played at the Tow
   await expect(trade.locator('.qpb', { hasText: 'Créer (2)' })).toBeVisible();
   await trade.locator('.qpb', { hasText: 'Créer (2)' }).click();
   await expect(trade.locator('.treagents')).toContainText('File : 2 à fabriquer');
-  await expect(trade.locator('.tq')).toContainText('Brassards en cuivre × 2');
+  await expect(trade.locator('.tq')).toContainText('Bracelets en cuivre × 2');
   expect(await page.evaluate(() => (window as any).__ga.game.player.craftQueue)).toEqual([{ recipe: BRACERS, n: 2 }]);
 
   // At the next night the Town window opens by itself on the professions' tab and stays open while the casts run; the product reaches the bags.
@@ -97,7 +97,7 @@ test('the trade window: a real craft list, a queue, and a cast played at the Tow
   // stacks… », « is added from anywhere, waits away from the Town, and plays when the window is open, which stays open while a cast runs »): the Town is closed by hand.
   await page.evaluate(() => (window as any).__ga.game.dispatch({ type: 'closeShop' }));
   await expect(shop).toBeHidden({ timeout: 30_000 });
-  await expect(trade.locator('.treagents')).toContainText('Brassards en cuivre');
+  await expect(trade.locator('.treagents')).toContainText('Bracelets en cuivre');
   // The spellbook's professions tab lists the crafts too (Smelting with the Mining's bar).
   await page.keyboard.press('k');
   const book = page.locator('#wSpell');

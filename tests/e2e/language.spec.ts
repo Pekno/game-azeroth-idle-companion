@@ -13,7 +13,7 @@ const frenchLeft = (page: Page): Promise<string[]> =>
       if (!/^(SCRIPT|STYLE)$/.test(p.tagName) && p.checkVisibility()) out.push(walk.currentNode.nodeValue!);
     }
     for (const a of ['title', 'aria-label', 'placeholder']) for (const e of document.querySelectorAll(`[${a}]`)) if (e.checkVisibility()) out.push(e.getAttribute(a)!);
-    return out.filter((t) => /[éèêàùçîôœÉÈÀÇ«»]|\s[:;?!](\s|$)/.test(t.replace('Français', '')));
+    return out.filter((t) => /[éèêàùçîôœÉÈÀÇ«»]|[ \u00a0][:;?!](\s|$)/.test(t.replace('Français', '')));
   });
 
 test('the game in English: the select’s button, the world’s own names, every window, and French again from the Game Menu', async ({ page }) => {

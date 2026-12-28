@@ -23,7 +23,7 @@ export async function questGiver(ctx: Ctx): Promise<void> {
     // second level he is fair, so the hero is raised to the third, which the night's step below sets them back to anyway.)
     if (g.player.level < 3) { g.player.level = 3; g.player.xp = 0; g.touch('hud', 'party', 'inventory', 'shop'); }
     // Every other quest of the zone is passed by hand (what « Refuser » does, `questChoice`): the hub offers just the three.
-    const names = ['Les vils quasits', 'A Peon\u2019s Burden', "Un fardeau de péon"];
+    const names = ['Les vils quasits', 'Un fardeau de péon'];
     const keep = new Set([Number(def.id.slice(6)), ...zd.quests.filter((q: { name: string }) => names.includes(q.name)).map((q: { id: string }) => Number(q.id.slice(6)))]);
     // (What the valley's givers gave on the way to the first monster leaves the log first, as « Abandonner » does, and what was turned in there is forgotten: the
     // hub's three start from an empty log, and its « Terminées » is step 6's to fill.)
@@ -157,7 +157,7 @@ export async function questGiver(ctx: Ctx): Promise<void> {
   await expect(gv.locator('.ftitle')).not.toHaveText(quest.giver);
   await page.mouse.move(4, 4);
   await page.screenshot({ path: `${SHOTS}/07-quest-refuse.png` });
-  await standAtGiver('A Peon’s Burden');
+  await standAtGiver('Un fardeau de péon');
   await gv.getByRole('button', { name: 'Refuser' }).click();
   await expect(chat).toContainText('Tu refuses la quête « Les vils quasits »');
   const refusedLog = await page.evaluate(() => {
@@ -168,10 +168,10 @@ export async function questGiver(ctx: Ctx): Promise<void> {
   expect(refusedLog).toEqual({ choice: 'skip', inLog: false });
   // The third frame, the last one: taken.
   await frameOpen('offer');
-  await expect(gv.locator('.gvtext .qt')).toHaveText(/^A Peon.s Burden$/);
+  await expect(gv.locator('.gvtext .qt')).toHaveText('Un fardeau de péon');
   await gv.getByRole('button', { name: 'Accepter', exact: true }).click();
   await expect(gv).toBeHidden();
-  await expect(chat).toContainText('Nouvelle quête : « A Peon');
+  await expect(chat).toContainText('Nouvelle quête : « Un fardeau de péon');
   ctx.quest = quest;
   ctx.giver = giver;
   ctx.frameOpen = frameOpen;

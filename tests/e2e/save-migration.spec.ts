@@ -52,7 +52,7 @@ test('migrates a prototype v2 save', async ({ page }) => {
   const setLevel = (lv: number) => page.evaluate((n) => ((window as any).__ga.game.player.level = n), lv);
   await setLevel(60);
   await page.keyboard.press('c');
-  await expect(set).toContainText('Tenue de donjon : Cadaverous 0/1');
+  await expect(set).toContainText('Tenue de donjon : Atours cadavériques 0/1');
   await expect(set).toContainText('Compléments : 0/');
   await expect(set).toContainText('remplacée par');
   await expect(set.locator('.csp.own')).toHaveCount(0);

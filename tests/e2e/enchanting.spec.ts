@@ -80,7 +80,7 @@ test('Enchanting: a cast on a worn piece and its green line, the Désenchanter v
   await shop.locator('.ftabs .ftab[data-tab="emissary"]').click();
   const panel = shop.locator('.qscroll.tbody .mpanel');
   await expect(panel).toContainText('te salue');
-  const mantles = panel.locator('.rrow', { hasText: 'Mantle of the Dawn' });
+  const mantles = panel.locator('.rrow', { hasText: 'Mantelet de l’Aube' });
   expect(await mantles.count()).toBe(6);
   const flame = panel.locator('.rrow', { hasText: 'Mantelet de l’Aube de flammes' });
   await expect(flame).toContainText('Dès Révéré');

@@ -168,12 +168,14 @@ describe('the zone change as a played route', () => {
     const g = hero(6, 'humain', { taxi: everyMaster('alliance'), gold: 100_000 });
     g.dispatch({ type: 'travel', zoneId: DUN_MOROGH });
     step(g, () => g.zone.phase === 'travel' && travelLegOf(g).leg === 'fly');
+    g.group[0].hp = 40;
     const back = sanitizeV4(JSON.parse(JSON.stringify(toSave(g.player, outingSave(g)))), defaultSave(CONTENT), CONTENT);
     setLang('en', {});
     try {
       const h = new Game({ seed: 6, content: CONTENT, save: back });
       expect(h.zone.travel!.route).not.toBe(back.outing!.travel!.route);
       expect(h.zone.travel!.route!.paid).toBe(true);
+      expect(h.group[0].hp).toBe(40);
       step(h, () => landed(h));
       expect(h.player.zone).toBe(DUN_MOROGH);
       expect(h.player.gold).toBe(g.player.gold);

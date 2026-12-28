@@ -101,8 +101,8 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   await expect(win).toBeVisible();
   await expect(win.locator('.ftitle')).toHaveText('Talents');
   await expect(win).toHaveClass(/\bfwin\b/);
-  await expect(win.locator('.ftab')).toHaveText(['Arms 0', 'Fury 0', 'Protection 0']);
-  await expect(win.locator('.ftab.on')).toHaveText('Arms 0');
+  await expect(win.locator('.ftab')).toHaveText(['Armes 0', 'Fureur 0', 'Protection 0']);
+  await expect(win.locator('.ftab.on')).toHaveText('Armes 0');
   await expect(points(page)).toContainText('Points à dépenser : 21');
   await expect(win.locator('[data-tact="learn"]')).toHaveCount(0);
   await expect(win.locator('.qpb.off')).toHaveCount(2);
@@ -136,7 +136,7 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   await page.screenshot({ path: `${SHOTS}/61-talents-tooltip.png` });
   // A talent of the second tier is locked: the tooltip says why, in red, and a click does nothing.
   await node(page, 'Charge améliorée').hover();
-  await expect(tip).toContainText('Il faut 5 points en Arms.');
+  await expect(tip).toContainText('Il faut 5 points en Armes.');
   await expect(tip).not.toContainText('Clic pour apprendre');
   await node(page, 'Charge améliorée').click();
   await expect(points(page)).not.toContainText('en attente');
@@ -150,7 +150,7 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   await expect(count(page, 'Déviation')).toHaveText('2/5');
   await expect(node(page, 'Déviation')).toHaveClass(/\bgo\b/);
   await expect(points(page)).toContainText('Points à dépenser : 16 (5 en attente)');
-  await expect(win.locator('.ftab').first()).toHaveText('Arms 5');
+  await expect(win.locator('.ftab').first()).toHaveText('Armes 5');
   await expect(node(page, 'Charge améliorée')).toHaveClass(/\bgo\b/);
   await expect(win.locator('[data-tact="learn"]')).toHaveCount(1);
   await buy(page, 'Charge améliorée', 1);
@@ -189,7 +189,7 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   await win.locator('[data-tact="learn"]').click();
   await expect(points(page)).toContainText('Points à dépenser : 15');
   await expect(points(page)).not.toContainText('en attente');
-  await expect(win.locator('.ftab').first()).toHaveText('Arms 6');
+  await expect(win.locator('.ftab').first()).toHaveText('Armes 6');
   expect(await spentOf(page)).toBe(6);
   await expect(button.locator('.mbadge')).toHaveText('15');
   await expect(count(page, 'Frappe héroïque améliorée')).toHaveText('3/3');
@@ -203,7 +203,7 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   // The tabs: another tree, its own background, its own counts; the choice is kept while the window is closed and opened again.
   const bgArms = await win.locator('.tbg').getAttribute('src');
   await win.locator('.ftab', { hasText: 'Fureur' }).click();
-  await expect(win.locator('.ftab.on')).toHaveText('Fury 0');
+  await expect(win.locator('.ftab.on')).toHaveText('Fureur 0');
   expect(await win.locator('.tbg').getAttribute('src')).not.toBe(bgArms);
   await expect(node(page, 'Cruauté')).toBeVisible();
   await expect(node(page, 'Frappe héroïque améliorée')).toHaveCount(0);
@@ -216,7 +216,7 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   await page.keyboard.press('n');
   await expect(win).toBeHidden();
   await page.keyboard.press('n');
-  await expect(win.locator('.ftab.on')).toHaveText('Fury 0');
+  await expect(win.locator('.ftab.on')).toHaveText('Fureur 0');
   expect(errors).toEqual([]);
 });
 

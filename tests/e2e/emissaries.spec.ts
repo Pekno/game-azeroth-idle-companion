@@ -159,9 +159,9 @@ test('a quartermaster in no town: Timbermaw Hold’s Gorn One Eye, a mark on the
     mark = marks.nth(i);
     await mark.hover();
     await page.waitForTimeout(200);
-    if (/Émissaire de Grumegueules : vend/.test((await page.locator('#tip').textContent()) ?? '')) break;
+    if (/Émissaire des Grumegueules : vend/.test((await page.locator('#tip').textContent()) ?? '')) break;
   }
-  await expect(page.locator('#tip')).toContainText('Émissaire de Grumegueules : vend ses biens');
+  await expect(page.locator('#tip')).toContainText('Émissaire des Grumegueules : vend ses biens');
   await expect(page.locator('#tip')).toContainText('Clic : y aller, sa page s’ouvre tant que tu y es');
   for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
     await page.setViewportSize({ width: w, height: 720 });

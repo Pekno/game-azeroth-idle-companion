@@ -157,7 +157,7 @@ test('a raid has the raid frames and fights the real trash, and the warlock’s 
   await expect.poll(() => page.evaluate((id) => (window as any).__ga.game.run.fight.combat.units.get(id).alive, holder.id), { timeout: 20_000, intervals: [50] }).toBe(true);
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/22-soulstone-stands.png` });
-  await expect(page.locator('#chatbox')).toContainText(`${holder.id === 'hero' ? 'Tu te relèves' : `${holder.name} se relève`} en plein combat (Pierre d’âme)`);
+  await expect(page.locator('#chatbox')).toContainText(`${holder.id === 'hero' ? 'Tu te relèves' : `${holder.name} se relève`} en plein combat (Création de Pierre d’âme)`);
   expect(await page.evaluate(() => (window as any).__ga.game.run.rezzes)).toBe(1);
   await page.evaluate(() => (window as any).__ga.setSpeed(4));
 
@@ -286,7 +286,7 @@ test('a raid behind a quest door shows its steps on the card, then opens', async
   await page.keyboard.press('i');
   await page.locator('#wLfg .cat[data-c="raid"]').first().click();
   const card = page.locator('#wLfg .rcard[data-rcard="raid:249"]');
-  await expect(card.locator('.rdoor')).toContainText('Harmonisation : Drakefire Amulet');
+  await expect(card.locator('.rdoor')).toContainText('Harmonisation : Amulette drakefeu');
   await expect(card.locator('.rdoor .rcount')).toHaveText('2/3');
   await expect(card.locator('.rstep')).toHaveText(['✓ Général Forgehargne (Profondeurs de Rochenoire)', '✓ Seigneur golem Argelmach (Profondeurs de Rochenoire)', '· Général Drakkisath (Pic Rochenoire – Supérieur)']);
   await expect(card.locator('[data-raidgo]')).toBeDisabled();
