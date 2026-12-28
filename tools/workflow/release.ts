@@ -12,6 +12,7 @@ import {
   cutBody,
   cutCommitted,
   cutMeasured,
+  timedOutBlocks,
   cutPositionalRefusal,
   cutProblems,
   FRAGMENT_ROOT,
@@ -54,7 +55,7 @@ import {
   mainCheckout,
 } from './lib.ts';
 import { compareToRefs, loadRefs, readSnapshot } from './compare.ts';
-import { balanceParts, e2eParts, fanOut, type PartResult, resultLines, resultsOf, runParts, runSides, type Side, takeSnapshot, unitParts } from './fanout.ts';
+import { balanceParts, CUT_LIMIT_MIN, e2eParts, fanOut, type PartResult, resultLines, resultsOf, runParts, runSides, type Side, takeSnapshot, unitParts } from './fanout.ts';
 import { createLanding, fail } from './landing.ts';
 import { takeGateLock } from './lock.ts';
 import { RELEASE_REBASE_EXIT, touchesGame } from '../pipeline/lib.ts';
@@ -234,6 +235,8 @@ interface Balance {
   baseline: string | null;
   lines: string[];
   crashed: string[];
+  /** The ones among `crashed` that a time limit stopped. */
+  timedOut?: string[];
 }
 
 /** The full balance report's comparison with the previous version's full run when there is one, else the committed refs. Information only. */
@@ -322,7 +325,7 @@ async function stage2(): Promise<void> {
       `unit tests${skipE2e ? '' : ', the full e2e'}${blocks.length ? ' and the full balance report' : ''} on GitHub's runners (${sides.map((s) => `${s.name}: ${s.parts.length} parts`).join('; ')})`,
       () => {
         try {
-          results = runSides(sides, { cwd: top, timeoutMin: 150 });
+          results = runSides(sides, { cwd: top, timeoutMin: CUT_LIMIT_MIN });
         } catch (e) {
           console.error((e as Error).message);
           return 1;
@@ -381,6 +384,7 @@ async function stage2(): Promise<void> {
     balance = ran
       ? compareFull(out, prev ? { file: join(top, 'local', 'workflow', prev), version: highest } : null, blocks)
       : { skipped: false, baseline: null, lines: [], crashed: blocks.length ? blocks : ['(the balance script listed no block)'] };
+    balance.timedOut = timedOutBlocks(resultsOf(results, 'head'));
     console.log(`\n${cutMeasured(balance)}`);
   }
   state.measured = cutMeasured(balance);

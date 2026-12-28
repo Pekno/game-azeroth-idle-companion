@@ -44,7 +44,7 @@ import {
   worktreePath,
 } from '../../tools/workflow/lib.ts';
 import { attempt, checksVerdict, excludeLines, followNote, staleMainBefores } from '../../tools/workflow/lib.ts';
-import { balanceParts, e2eParts, fanOut, flakyOfGate, flakyTests, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, shardGroups, SHARDED, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
+import { balanceParts, e2eParts, fanOut, flakyOfGate, flakyTests, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, shardGroups, SHARDED, REST_SHARDS, PART_LIMIT_MIN, CUT_LIMIT_MIN, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
 import { mainSideOf } from '../../tools/workflow/gate-run.ts';
 import { inShard, parseShard, readRaws, writeRaws } from '../../tools/balance/run.ts';
 import type { Snapshot } from '../../tools/balance/report.ts';
@@ -786,6 +786,35 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
     }
   });
 
+  it("cuts each half of the full report's other blocks across runners, and keeps the job's limit and the cut's in step (#637)", () => {
+    const rest = Array.from({ length: 33 }, (_, i) => `b${i}`);
+    const parts = balanceParts([...rest, 'climb'], 'cut', true);
+    const halves = parts.filter((p) => p.args[0] !== 'climb');
+    expect(halves).toHaveLength(2 * REST_SHARDS);
+    expect(halves[0]).toMatchObject({ id: `balance-1of2-1of${REST_SHARDS}`, shard: `1/${REST_SHARDS}` });
+    expect(halves.every((p) => parsePart(JSON.stringify(p)))).toBe(true);
+    // Each half is one group of shards, and every block is in exactly one.
+    const groups = shardGroups(halves.map((part) => ({ part, ok: true, seconds: 1, log: '', dir: null })));
+    expect([...groups.values()].map((g) => g.length)).toEqual([REST_SHARDS, REST_SHARDS]);
+    expect([...groups.keys()].flatMap((k) => k.split(',')).sort()).toEqual([...rest].sort());
+    // A few blocks, or a tree from before --shard: whole halves.
+    expect(balanceParts(rest.slice(0, 5), 'm', true).map((p) => p.shard)).toEqual([undefined, undefined]);
+    expect(balanceParts(rest, 'm').map((p) => p.shard)).toEqual([undefined, undefined]);
+
+    expect(readFileSync('.github/workflows/pipeline-gate.yml', 'utf8')).toContain(`timeout-minutes: ${PART_LIMIT_MIN}`);
+    expect(CUT_LIMIT_MIN).toBeGreaterThan(PART_LIMIT_MIN);
+  });
+
+  it('tells a part stopped by a time limit from a crashed one (#637)', () => {
+    const parts = balanceParts(['climb', 'routes'], 'x');
+    const at = (min: number) => ({ status: 'completed', conclusion: 'cancelled', startedAt: '2026-12-28T10:00:00Z', completedAt: new Date(Date.parse('2026-12-28T10:00:00Z') + min * 60_000).toISOString() });
+    const jobs = [{ name: 'balance-climb', ...at(PART_LIMIT_MIN) }, { name: 'balance-routes', ...at(3) }];
+    expect(readResults(parts, jobs, () => null).map((r) => r.timedOut ?? false)).toEqual([true, false]);
+    // The run passed its own limit: whatever it cancelled ran out of time, a part that failed by itself did not.
+    const cut = [{ name: 'balance-climb', status: 'in_progress', conclusion: null }, { name: 'balance-routes', status: 'completed', conclusion: 'failure' }];
+    expect(readResults(parts, cut, () => null, true).map((r) => r.timedOut ?? false)).toEqual([true, false]);
+  });
+
   it('turns a part into its node command, and reads back only a real part', () => {
     const unit: Part = { id: 'unit-2of4', kind: 'unit', shard: '2/4', args: [] };
     expect(partCommand(unit)).toEqual(['node_modules/vitest/vitest.mjs', 'run', '--shard=2/4']);
@@ -1378,6 +1407,7 @@ import {
   staleCut,
   tagOfVersion,
   usableParts,
+  timedOutBlocks,
   withLanded,
 } from '../../tools/workflow/lib.ts';
 
@@ -1533,6 +1563,12 @@ describe("the cut's pull request body", () => {
     expect(text).toContain('\n    xp: 1 → 2');
     expect(text).toContain('Crashed, so not in the comparison: raid.');
     expect(cutMeasured({ skipped: false, baseline: null, lines: [], crashed: [] })).toContain('could not be compared');
+    const late = cutMeasured({ skipped: false, baseline: null, lines: ['a'], crashed: ['set', 'gear', 'raid'], timedOut: ['set', 'gear'] });
+    expect(late).toContain('Cancelled at the time limit, so not in the comparison: set, gear.');
+    expect(late).toContain('Crashed, so not in the comparison: raid.');
+    const r = (args: string, ok: boolean, timedOut?: boolean) => ({ ok, timedOut, part: { kind: 'balance', args: args.split(',') } });
+    // A group with one shard out of time loses its blocks to the limit; one that also crashed is a crash.
+    expect(timedOutBlocks([r('set,gear', true), r('set,gear', false, true), r('zone', false, true), r('zone', false), r('climb', true)])).toEqual(['set', 'gear']);
     expect(cutMeasured({ skipped: false, baseline: null, lines: ['a'], crashed: [] })).toContain('the committed refs');
   });
 });
