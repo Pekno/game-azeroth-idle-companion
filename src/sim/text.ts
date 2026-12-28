@@ -1,3 +1,4 @@
+import { piecesOf, tr } from '../i18n/index.ts';
 import type { Item, Role } from './types.ts';
 
 /*
@@ -9,7 +10,7 @@ export type Tone = 'gold' | 'red' | 'dim' | 'party' | 'guild' | 'green' | 'orang
 export type ChatCat = 'sys' | 'party' | 'guild' | 'loot';
 export type Seg = string | { item: Item };
 
-/** Tagged template: msg`Tu reçois ${item}.` keeps the item as a segment. */
+/** Tagged template, in the game's language as `tr` is: msg`Tu reçois ${item}.` keeps the item as a segment. */
 export function msg(strings: TemplateStringsArray, ...vals: Array<string | number | Item>): Seg[] {
   const out: Seg[] = [];
   const push = (s: string) => {
@@ -18,14 +19,11 @@ export function msg(strings: TemplateStringsArray, ...vals: Array<string | numbe
     if (typeof last === 'string') out[out.length - 1] = last + s;
     else out.push(s);
   };
-  strings.forEach((s, i) => {
-    push(s);
-    if (i < vals.length) {
-      const v = vals[i];
-      if (typeof v === 'object') out.push({ item: v });
-      else push(String(v));
-    }
-  });
+  for (const p of piecesOf(strings)) {
+    const v = typeof p === 'number' ? vals[p] : p;
+    if (typeof v === 'object') out.push({ item: v });
+    else push(String(v));
+  }
   return out;
 }
 
@@ -35,7 +33,7 @@ export const plainText = (segs: readonly Seg[]): string =>
 /** « A, B et C »: parts joined as French lists them. */
 export function joinSegs(parts: readonly Seg[][]): Seg[] {
   const out: Seg[] = [];
-  parts.forEach((p, i) => out.push(...(i === 0 ? [] : [i === parts.length - 1 ? ' et ' : ', ']), ...p));
+  parts.forEach((p, i) => out.push(...(i === 0 ? [] : [i === parts.length - 1 ? tr(' et ') : ', ']), ...p));
   return out;
 }
 
@@ -101,7 +99,7 @@ export function isNight(gameMs: number): boolean {
   return m >= 21 * 60 || m < 5 * 60 + 30;
 }
 
-export const ROLE_LABEL: Record<Role, string> = { tank: 'Tank', heal: 'Soins', dps: 'DPS' };
+export const ROLE_LABEL: Record<Role, string> = { tank: tr('Tank'), heal: tr('Soins'), dps: 'DPS' };
 export const ROLE_NOUN: Record<Role, string> = { tank: 'tank', heal: 'soigneur', dps: 'DPS' };
 
 export const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -121,4 +119,4 @@ export function durationText(ms: number): string {
 }
 
 /** « de X », or « d’X » before a vowel (Classic's elision, the typographic apostrophe like the barks'). */
-export const ofOwner = (owner: string): string => (/^[aeiouyàâäéèêëîïôöùûüÿœæ]/i.test(owner) ? `d’${owner}` : `de ${owner}`);
+export const ofOwner = (owner: string): string => (/^[aeiouyàâäéèêëîïôöùûüÿœæ]/i.test(owner) ? `d’${owner}` : tr`de ${owner}`);

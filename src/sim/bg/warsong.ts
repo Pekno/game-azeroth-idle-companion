@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import type { BattlegroundDef, PvpSide } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
@@ -27,7 +28,7 @@ function places(def: BattlegroundDef): BgPlace[] {
   const f = def.flags;
   const room = (s: PvpSide): BgPlace => ({ id: roomId(s), name: ROOMS[s], at: f[s].at, kind: 'flag', graveyard: null, map: f[s].map });
   const mid: BgPlace = {
-    id: 'mid', name: 'Middle', kind: 'mid', graveyard: null,
+    id: 'mid', name: tr('Middle'), kind: 'mid', graveyard: null,
     at: [(f.alliance.at[0] + f.horde.at[0]) / 2, (f.alliance.at[1] + f.horde.at[1]) / 2],
     map: [(f.alliance.map[0] + f.horde.map[0]) / 2, (f.alliance.map[1] + f.horde.map[1]) / 2],
   };

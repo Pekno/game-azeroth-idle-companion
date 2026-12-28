@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { DungeonLayout, FloorPoint, LayoutFloor, LayoutNode } from './types.ts';
 import { LAYOUT_H, LAYOUT_W } from './types.ts';
 
@@ -153,7 +154,7 @@ export function checkEntry(entry: RouteEntry, bosses: readonly number[], floors:
   const have = r.filter((p) => p.k === 'boss').map((p) => p.entry);
   const miss = bosses.filter((b) => !have.includes(b));
   const extra = have.filter((b, i) => !bosses.includes(b as number) || have.indexOf(b) !== i);
-  if (miss.length || extra.length) out.push(`the bosses must be the import's, each once (${bosses.join(', ')}): ${miss.length ? `missing ${miss.join(', ')}` : ''}${miss.length && extra.length ? '; ' : ''}${extra.length ? `unknown or twice ${extra.join(', ')}` : ''}`);
+  if (miss.length || extra.length) out.push(`the bosses must be the import's, each once (${bosses.join(', ')}): ${miss.length ? `missing ${miss.join(', ')}` : ''}${miss.length && extra.length ? '; ' : ''}${extra.length ? tr`unknown or twice ${extra.join(', ')}` : ''}`);
   if (entry.assist !== undefined && !(entry.assist >= 1 && entry.assist <= 100)) out.push(`the radius ${entry.assist} yd is not 1 to 100`);
   return out;
 }

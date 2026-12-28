@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { zoneById } from '../content/index.ts';
 import type { Content, ProfessionId } from '../content/types.ts';
 import { toSave } from '../save/migrate.ts';
@@ -53,8 +54,8 @@ export function hm(ms: number): string {
 /** « Soirée JcJ : Arathi Basin (2/3) » or « Soirée de raid : Molten Core (1/2) » during the nights phase, the road's clock before. */
 export const progressText = (run: CatchUpRun): string =>
   run.phase === 'nights' && run.nightNow
-    ? `${run.nightNow.kind === 'raid' ? 'Soirée de raid' : 'Soirée JcJ'} : ${run.nightNow.name} (${run.nightNow.i}/${run.nightNow.n})`
-    : `Rattrapage : ${hm(run.played)} / ${hm(run.total)}`;
+    ? `${run.nightNow.kind === 'raid' ? tr('Soirée de raid') : tr('Soirée JcJ')} : ${run.nightNow.name} (${run.nightNow.i}/${run.nightNow.n})`
+    : tr`Rattrapage : ${hm(run.played)} / ${hm(run.total)}`;
 export const progressPct = (run: CatchUpRun): string => (run.phase === 'nights' ? '100%' : `${((run.played / Math.max(1, run.total)) * 100).toFixed(1)}%`);
 
 /** Plays the catch-up to its end, a budget of compute at a time, with its progress bar in the veil (left on screen). */
@@ -64,7 +65,7 @@ export async function playWithProgress(run: CatchUpRun): Promise<void> {
 
 async function playRun(run: CatchUpRun): Promise<void> {
   const v = $('veil');
-  v.innerHTML = `<div class="prop offl oprog"><div class="h" style="text-align:center;font-size:18px">Pendant ton absence…</div><div class="otxt" id="oftxt">${progressText(run)}</div><div class="bar" style="height:8px;margin:8px 0 2px"><i id="ofbar" style="width:${progressPct(run)};background:#e8b84a"></i></div></div>`;
+  v.innerHTML = `<div class="prop offl oprog"><div class="h" style="text-align:center;font-size:18px">${tr`Pendant ton absence…`}</div><div class="otxt" id="oftxt">${progressText(run)}</div><div class="bar" style="height:8px;margin:8px 0 2px"><i id="ofbar" style="width:${progressPct(run)};background:#e8b84a"></i></div></div>`;
   v.hidden = false;
   for (;;) {
     const t0 = performance.now();
@@ -101,7 +102,7 @@ const QUALITY_WORDS: Record<Quality, [string, string]> = {
   white: ['blanc', 'blancs'],
   green: ['vert', 'verts'],
   blue: ['bleu', 'bleus'],
-  purple: ['épique', 'épiques'],
+  purple: [tr('épique'), tr('épiques')],
 };
 const QUALITY_ORDER: readonly Quality[] = ['purple', 'blue', 'green', 'white', 'gray'];
 
@@ -118,7 +119,7 @@ function itemsText(r: OfflineReport): string {
 const GATHER_WORDS: Record<ProfessionId, [string, string]> = {
   mining: ['filon', 'filons'],
   herbalism: ['plante', 'plantes'],
-  skinning: ['dépouille', 'dépouilles'],
+  skinning: [tr('dépouille'), tr('dépouilles')],
 };
 
 /** « Minage 37 → 52 (14 filons), Dépeçage 41 (3 dépouilles) »: the professions used or risen in, as the window's line. */
@@ -133,7 +134,7 @@ function professionsText(r: OfflineReport): string {
 
 /** « Arcanite Bar (Thalorik) livrée ; Flask of the Titans (Bouclidur) prête, à retirer en ville » : the guild crafters' orders the absence moved. */
 export function ordersText(content: Content, r: OfflineReport, html = true): string {
-  const word = { done: 'livrée', ready: 'prête, à retirer en ville', back: 'annulée, réactifs rendus' } as const;
+  const word = { done: tr('livrée'), ready: tr('prête, à retirer en ville'), back: tr('annulée, réactifs rendus') } as const;
   const e = html ? esc : (x: string): string => x;
   return r.orders.map((o) => `${e(recipeById(content, o.recipe)?.name ?? o.recipe)} (${e(o.member)}) ${word[o.state]}`).join(' ; ');
 }
@@ -142,14 +143,14 @@ const zoneName = (app: App, id: string): string => zoneById(app.game.content, id
 
 /** The line under the Quêtes cell: the outings, the deaths, and the retreats when there were any. */
 export function outingsNote(r: OfflineReport): string {
-  const parts = [plural(r.outings, 'sortie', 'sorties'), r.deaths ? plural(r.deaths, 'mort', 'morts') : 'aucune mort'];
+  const parts = [plural(r.outings, 'sortie', 'sorties'), r.deaths ? plural(r.deaths, 'mort', 'morts') : tr('aucune mort')];
   if (r.retreats > 0) parts.push(plural(r.retreats, 'retraite', 'retraites').replace(' ', '\u00a0'));
   return parts.join(' · ');
 }
 
 /** « JcJ : 3 combats · 2 victoires honorables · 1 mort »: the road's player fights of the absence. */
 export function pvpText(r: OfflineReport): string {
-  const parts = [plural(r.pvp.fights, 'combat', 'combats'), r.pvp.hks ? plural(r.pvp.hks, 'victoire honorable', 'victoires honorables') : 'aucune victoire honorable'];
+  const parts = [plural(r.pvp.fights, 'combat', 'combats'), r.pvp.hks ? plural(r.pvp.hks, 'victoire honorable', 'victoires honorables') : tr('aucune victoire honorable')];
   if (r.pvp.honor) parts.push(`${thousands(r.pvp.honor)} honneur`);
   if (r.pvp.deaths) parts.push(plural(r.pvp.deaths, 'mort', 'morts'));
   return `JcJ : ${parts.join(' · ')}`;
@@ -158,7 +159,7 @@ export function pvpText(r: OfflineReport): string {
 /** « 14 terminés, 1 abandonné · 3 wipes » then the dungeons by name: the runs of the absence. */
 export function dungeonsText(r: OfflineReport): { head: string; names: string } {
   const d = r.dungeons;
-  const runs = [d.done ? `${d.done} ${d.done > 1 ? 'terminés' : 'terminé'}` : '', d.gaveUp ? plural(d.gaveUp, 'abandonné', 'abandonnés') : '', d.kicked ? plural(d.kicked, 'exclusion', 'exclusions') : ''].filter(Boolean);
+  const runs = [d.done ? `${d.done} ${d.done > 1 ? tr('terminés') : tr('terminé')}` : '', d.gaveUp ? plural(d.gaveUp, tr('abandonné'), tr('abandonnés')) : '', d.kicked ? plural(d.kicked, 'exclusion', 'exclusions') : ''].filter(Boolean);
   const names = [...d.names].sort((a, b) => b.n - a.n).map((x) => `${esc(x.name)} ×${x.n}`).join(', ');
   return { head: `${runs.join(', ')}${d.wipes ? ` · ${plural(d.wipes, 'wipe', 'wipes')}` : ''}`, names };
 }
@@ -175,10 +176,10 @@ export function nightBlockLines(n: OfflineReport['nights'][number], heroName: st
   if (r.raid) {
     const rr = r.raid;
     return [
-      `Soirée de raid : ${n.name}, ${weekdayText(n.at, n.tz)} ${hourText(n.at, n.tz)}`,
+      tr`Soirée de raid : ${n.name}, ${weekdayText(n.at, n.tz)} ${hourText(n.at, n.tz)}`,
       ...raidReportLines(r, { repair: money(rr.repair) }),
-      `Présents : ${rr.came.length} + ${plural(rr.strangers, 'inconnu', 'inconnus')}`,
-      rr.why === 'absence' ? 'Reprise possible cette semaine' : 'Verrou : jusqu’à la semaine prochaine',
+      tr`Présents : ${rr.came.length} + ${plural(rr.strangers, 'inconnu', 'inconnus')}`,
+      rr.why === 'absence' ? tr('Reprise possible cette semaine') : tr('Verrou : jusqu’à la semaine prochaine'),
     ];
   }
   const tops = nightTops(r, heroName);
@@ -186,11 +187,11 @@ export function nightBlockLines(n: OfflineReport['nights'][number], heroName: st
   const lost = r.matches - r.wins;
   const names = r.came.slice(0, CAME_SHOWN).map((c) => c.name).join(', ');
   return [
-    `Soirée JcJ : ${n.name}, ${weekdayText(n.at, n.tz)} ${hourText(n.at, n.tz)}`,
-    `${plural(r.matches, 'match', 'matchs')} · ${plural(r.wins, 'victoire', 'victoires')}, ${plural(lost, 'défaite', 'défaites')}`,
-    `Honneur ${thousands(r.honor)} · ${plural(r.hks, 'victoire honorable', 'victoires honorables')} · ${plural(r.marks, 'marque', 'marques')}`,
-    `Renommée ${r.renown > 0 ? '+' : ''}${thousands(r.renown)} · Coups fatals : ${top(tops.kills)} · ${nightFeatWords(n.bg)[0]} : ${top(tops.bases)}`,
-    ...(r.came.length ? [`Présents (${r.came.length}) : ${names}${r.came.length > CAME_SHOWN ? '…' : ''}`] : []),
+    tr`Soirée JcJ : ${n.name}, ${weekdayText(n.at, n.tz)} ${hourText(n.at, n.tz)}`,
+    `${plural(r.matches, 'match', 'matchs')} · ${plural(r.wins, 'victoire', 'victoires')}, ${plural(lost, tr('défaite'), tr('défaites'))}`,
+    tr`Honneur ${thousands(r.honor)} · ${plural(r.hks, 'victoire honorable', 'victoires honorables')} · ${plural(r.marks, 'marque', 'marques')}`,
+    tr`Renommée ${r.renown > 0 ? '+' : ''}${thousands(r.renown)} · Coups fatals : ${top(tops.kills)} · ${nightFeatWords(n.bg)[0]} : ${top(tops.bases)}`,
+    ...(r.came.length ? [tr`Présents (${r.came.length}) : ${names}${r.came.length > CAME_SHOWN ? '…' : ''}`] : []),
   ];
 }
 
@@ -201,17 +202,17 @@ export function offlineChat(r: OfflineReport, content?: Content): Seg[] {
   const bgNights = r.nights.length - raidNights;
   const parts = [
     r.xp > 0 ? `+${thousands(r.xp)} XP` : '',
-    r.level.to > r.level.from ? `niveau ${r.level.to}` : '',
+    r.level.to > r.level.from ? tr`niveau ${r.level.to}` : '',
     r.gold.net ? `${r.gold.net > 0 ? '+' : '−'}${money(Math.abs(r.gold.net))}` : '',
-    r.quests ? plural(r.quests, 'quête', 'quêtes') : '',
+    r.quests ? plural(r.quests, tr('quête'), tr('quêtes')) : '',
     kills ? plural(kills, 'rare', 'rares') : '',
     r.dungeons.runs ? plural(r.dungeons.runs, 'donjon', 'donjons') : '',
-    bgNights ? plural(bgNights, 'soirée JcJ', 'soirées JcJ') : '',
-    raidNights ? plural(raidNights, 'soirée de raid', 'soirées de raid') : '',
+    bgNights ? plural(bgNights, tr('soirée JcJ'), tr('soirées JcJ')) : '',
+    raidNights ? plural(raidNights, tr('soirée de raid'), tr('soirées de raid')) : '',
   ].filter(Boolean);
-  const capped = r.capped ? ` (plafonné à ${durationText(CONFIG.offline.capMs)})` : '';
-  const lines = [`Pendant ton absence (${durationText(r.absent)})${capped} : ${parts.length ? parts.join(', ') : 'rien de notable'}.`];
-  if (content && r.orders.length) lines.push(`Commandes : ${ordersText(content, r, false)}.`);
+  const capped = r.capped ? tr` (plafonné à ${durationText(CONFIG.offline.capMs)})` : '';
+  const lines = [tr`Pendant ton absence (${durationText(r.absent)})${capped} : ${parts.length ? parts.join(', ') : tr('rien de notable')}.`];
+  if (content && r.orders.length) lines.push(tr`Commandes : ${ordersText(content, r, false)}.`);
   return lines;
 }
 
@@ -220,24 +221,24 @@ export function orderLine(r: OfflineReport): string | null {
   const o = r.order;
   if (!o.given) return null;
   switch (o.ended) {
-    case 'done': return `Ordre terminé : ${o.given}`;
-    case 'cancel': return `Ordre annulé : ${o.given}`;
-    case 'deaths': return `Ordre abandonné : ${CONFIG.zone.death.outingMax} morts (${o.given})`;
-    case 'stuck': return `Ordre abandonné : rien ne progresse (${o.given})`;
-    case 'failed': return `Ordre abandonné : quête abandonnée (${o.given})`;
-    default: return `Ordre en cours : ${o.given}`;
+    case 'done': return tr`Ordre terminé : ${o.given}`;
+    case 'cancel': return tr`Ordre annulé : ${o.given}`;
+    case 'deaths': return tr`Ordre abandonné : ${CONFIG.zone.death.outingMax} morts (${o.given})`;
+    case 'stuck': return tr`Ordre abandonné : rien ne progresse (${o.given})`;
+    case 'failed': return tr`Ordre abandonné : quête abandonnée (${o.given})`;
+    default: return tr`Ordre en cours : ${o.given}`;
   }
 }
 
 /** The outings of the absence by cause (#481): « 4 sorties finies : 2 sacs pleins, 1 objectif atteint », the routes that fell back to a grind, the quests handed in. */
 export function outingLines(r: OfflineReport): string[] {
-  const WORDS: Array<[keyof OfflineReport['ends'], string]> = [['goal', 'objectif atteint'], ['full', 'sacs pleins'], ['out', 'provisions épuisées'], ['worn', 'équipement usé'], ['hearth', 'pierre de foyer'], ['stuck', 'itinéraire bloqué'], ['dry', 'rien à faire au journal']];
+  const WORDS: Array<[keyof OfflineReport['ends'], string]> = [['goal', 'objectif atteint'], ['full', 'sacs pleins'], ['out', tr('provisions épuisées')], ['worn', tr('équipement usé')], ['hearth', tr('pierre de foyer')], ['stuck', tr('itinéraire bloqué')], ['dry', tr('rien à faire au journal')]];
   const ends = WORDS.filter(([k]) => r.ends[k] > 0).map(([k, w]) => `${r.ends[k]} ${w}`);
   const out: string[] = [];
-  if (ends.length) out.push(`Sorties finies : ${ends.join(', ')}.`);
-  const fell = [r.fell.dry ? `${plural(r.fell.dry, 'sortie', 'sorties')} en chasse faute de quête` : '', r.fell.stuck ? `${plural(r.fell.stuck, 'itinéraire bloqué', 'itinéraires bloqués')}, repris en chasse` : ''].filter(Boolean);
+  if (ends.length) out.push(tr`Sorties finies : ${ends.join(', ')}.`);
+  const fell = [r.fell.dry ? tr`${plural(r.fell.dry, 'sortie', 'sorties')} en chasse faute de quête` : '', r.fell.stuck ? tr`${plural(r.fell.stuck, tr('itinéraire bloqué'), tr('itinéraires bloqués'))}, repris en chasse` : ''].filter(Boolean);
   if (fell.length) out.push(`${fell.join(' ; ')}.`);
-  if (r.handedIn > 0) out.push(`${plural(r.handedIn, 'quête rendue', 'quêtes rendues')} en chemin.`);
+  if (r.handedIn > 0) out.push(tr`${plural(r.handedIn, tr('quête rendue'), tr('quêtes rendues'))} en chemin.`);
   return out;
 }
 
@@ -249,70 +250,70 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   const capText = durationText(CONFIG.offline.capMs);
   const xpCell =
     r.level.from >= cap
-      ? `<div>Niveau<b>${cap}</b><small>niveau maximum</small></div>`
-      : `<div>Expérience<b>+${thousands(r.xp)} XP</b><small>${r.level.to > r.level.from ? `niveau ${r.level.from} → ${r.level.to}` : `niveau ${r.level.to}`}</small></div>`;
-  const spent = [`gagné ${coins(r.gold.earned)}`, r.gold.supplies ? `provisions −${coins(r.gold.supplies)}` : '', r.gold.repairs ? `réparations −${coins(r.gold.repairs)}` : ''].filter(Boolean);
-  const goldCell = `<div>Or<b>${r.gold.net >= 0 ? '+' : '−'}${coins(Math.abs(r.gold.net))}</b>${spent.map((s) => `<small class="onw">${s}</small>`).join('')}</div>`;
-  const questCell = `<div>Quêtes<b>${thousands(r.quests)}</b><small>${outingsNote(r)}</small></div>`;
+      ? `<div>${tr`Niveau`}<b>${cap}</b><small>${tr`niveau maximum`}</small></div>`
+      : `<div>${tr`Expérience`}<b>${tr`+${thousands(r.xp)} XP`}</b><small>${r.level.to > r.level.from ? tr`niveau ${r.level.from} → ${r.level.to}` : tr`niveau ${r.level.to}`}</small></div>`;
+  const spent = [tr`gagné ${coins(r.gold.earned)}`, r.gold.supplies ? `provisions −${coins(r.gold.supplies)}` : '', r.gold.repairs ? tr`réparations −${coins(r.gold.repairs)}` : ''].filter(Boolean);
+  const goldCell = `<div>${tr`Or`}<b>${r.gold.net >= 0 ? '+' : '−'}${coins(Math.abs(r.gold.net))}</b>${spent.map((s) => `<small class="onw">${s}</small>`).join('')}</div>`;
+  const questCell = `<div>${tr`Quêtes`}<b>${thousands(r.quests)}</b><small>${outingsNote(r)}</small></div>`;
   const lines: string[] = [];
   const items = itemsText(r);
-  lines.push(items ? `<div>Objets gardés : ${items}${r.best ? ` · le meilleur : <span class="obest" tabindex="0">${link(r.best)}</span>` : ''}</div>` : '<div class="omut">Aucun objet à garder.</div>');
+  lines.push(items ? `<div>${tr`Objets gardés : ${items}${r.best ? ` ${tr`· le meilleur :`} <span class="obest" tabindex="0">${link(r.best)}</span>` : ''}`}</div>` : '<div class="omut">' + tr('Aucun objet à garder.') + '</div>');
   for (const l of outingLines(r)) lines.push(`<div>${esc(l)}</div>`);
   const ord = orderLine(r);
   if (ord) lines.push(`<div>${esc(ord)}</div>`);
   if (r.dungeons.runs > 0) {
     const t = dungeonsText(r);
-    lines.push(`<div>Donjons : ${t.head}<br><span class="omut">${t.names}</span></div>`);
+    lines.push(`<div>${tr`Donjons : ${t.head}`}<br><span class="omut">${t.names}</span></div>`);
   }
   if (r.dungeons.rollsLapsed > 0) {
-    lines.push(`<div class="orolls">${plural(r.dungeons.rollsLapsed, 'jet sans réponse, passé', 'jets sans réponse, passés')}. <button class="btn" data-rolls="1">Régler les jets</button></div>`);
+    lines.push(`<div class="orolls">${plural(r.dungeons.rollsLapsed, tr('jet sans réponse, passé'), tr('jets sans réponse, passés'))}. <button class="btn" data-rolls="1">${tr`Régler les jets`}</button></div>`);
   }
-  if (r.rares.length) lines.push(`<div>Rares abattus : ${r.rares.map((x) => `${esc(x.name)}${x.kills > 1 ? ` ×${x.kills}` : ''}`).join(', ')}</div>`);
-  for (const f of r.reputation) lines.push(`<div>Réputation : +${thousands(f.gained)} auprès ${esc(ofName(f.name))} (<b style="color:${f.up ? 'var(--gold)' : 'inherit'}">${esc(f.rank)}</b>)</div>`);
-  if (r.professions.length) lines.push(`<div>Métiers : ${professionsText(r)}</div>`);
-  if (r.orders.length) lines.push(`<div>Commandes : ${ordersText(g.content, r)}</div>`);
+  if (r.rares.length) lines.push(`<div>${tr`Rares abattus : ${r.rares.map((x) => `${esc(x.name)}${x.kills > 1 ? ` ×${x.kills}` : ''}`).join(', ')}`}</div>`);
+  for (const f of r.reputation) lines.push(`<div>${tr`Réputation : +${thousands(f.gained)} auprès ${esc(ofName(f.name))} (`}<b style="color:${f.up ? 'var(--gold)' : 'inherit'}">${esc(f.rank)}</b>)</div>`);
+  if (r.professions.length) lines.push(`<div>${tr`Métiers : ${professionsText(r)}`}</div>`);
+  if (r.orders.length) lines.push(`<div>${tr`Commandes : ${ordersText(g.content, r)}`}</div>`);
   for (const l of r.settled) lines.push(`<div class="ohonor">${esc(l)}</div>`);
   if (r.pvp.fights > 0) lines.push(`<div>${pvpText(r)}</div>`);
-  if (r.pet && r.pet.to > r.pet.from) lines.push(`<div>Ton familier est passé du niveau ${r.pet.from} au niveau ${r.pet.to}.</div>`);
+  if (r.pet && r.pet.to > r.pet.from) lines.push(`<div>${tr`Ton familier est passé du niveau ${r.pet.from} au niveau ${r.pet.to}.`}</div>`);
   if (r.members.length) {
-    const who = g.player.guild.founded ? 'Ta guilde' : 'Ta future guilde';
+    const who = g.player.guild.founded ? tr('Ta guilde') : tr('Ta future guilde');
     const shown = r.members.slice(0, 6).map((m) => `${esc(m.name)} ${m.from} → ${m.to}`).join(', ');
     lines.push(`<div>${who} : +${plural(r.memberLevels, 'niveau', 'niveaux')} (${shown}${r.members.length > 6 ? '…' : ''})</div>`);
   }
-  for (const x of r.poached) lines.push(`<div>${x.outcome === 'left' ? `${esc(x.name)} a rejoint « ${esc(x.guild)} ».` : `${esc(x.name)} a reçu une offre de « ${esc(x.guild)} » et reste.`}</div>`);
+  for (const x of r.poached) lines.push(`<div>${x.outcome === 'left' ? tr`${esc(x.name)} a rejoint « ${esc(x.guild)} ».` : tr`${esc(x.name)} a reçu une offre de « ${esc(x.guild)} » et reste.`}</div>`);
   for (const m of r.missed) {
     const why = m.kind === 'raid' && m.block ? ` (${raidMissReason(m.block)})` : '';
-    lines.push(`<div>Calendrier : ${esc(m.name)}, ${m.repeat && m.n > 1 ? 'chaque ' : ''}${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)} (heure réelle) : ${m.kind === 'raid' && m.block ? 'manquée' : 'manqué'}${m.repeat && m.n > 1 ? ` ×${m.n}` : ''}${esc(why)}</div>`);
+    lines.push(`<div>${tr`Calendrier : ${esc(m.name)}, ${m.repeat && m.n > 1 ? 'chaque ' : ''}${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)} (heure réelle) : ${m.kind === 'raid' && m.block ? tr('manquée') : tr('manqué')}${m.repeat && m.n > 1 ? ` ×${m.n}` : ''}${esc(why)}`}</div>`);
   }
-  if (r.zone.to !== r.zone.from) lines.push(`<div>Tu es maintenant à ${esc(zoneName(app, r.zone.to))}.</div>`);
+  if (r.zone.to !== r.zone.from) lines.push(`<div>${tr`Tu es maintenant à ${esc(zoneName(app, r.zone.to))}.`}</div>`);
   // The travel of the absence (zone changes, flights and crossings, fares, flight masters learned): what the planner did meanwhile, so that the new zone is no surprise.
   const trav = travelLines(r.travel);
   if (trav.length) lines.push(`<div class="otravel">${trav.map((l) => esc(l)).join('<br>')}</div>`);
   const grey = greyLine(app, r);
   if (grey) lines.push(grey);
-  if (r.leftQueue && r.dungeons.runs === 0) lines.push('<div class="omut">Tu as quitté la file d’attente : pas de donjon en ton absence.</div>');
+  if (r.leftQueue && r.dungeons.runs === 0) lines.push('<div class="omut">' + tr('Tu as quitté la file d’attente : pas de donjon en ton absence.') + '</div>');
   for (const n of [...r.nights].sort((a, b) => a.at - b.at)) {
     const [head, ...rest] = nightBlockLines(n, g.player.name).map(esc);
     // A raid night's hero pieces, as item links under the loot line (an id the content lacks is skipped).
     const mine = (n.result.raid?.mine ?? []).map((id) => g.content.items[id]).filter((it): it is Item => !!it);
     if (mine.length) {
       const at = rest.findIndex((l) => l.startsWith('Butin'));
-      rest.splice(at + 1, 0, `Pour toi : ${mine.map((it) => link(it)).join(' ')}`);
+      rest.splice(at + 1, 0, tr`Pour toi : ${mine.map((it) => link(it)).join(' ')}`);
     }
     lines.push(`<div class="onight"><b>${head}</b>${rest.map((l) => `<span>${l}</span>`).join('')}</div>`);
   }
-  const hl = r.highlights.length ? `<div class="h">Moments forts</div><div class="ohl">${r.highlights.map((s) => `<div>${segsHtml(s)}</div>`).join('')}</div>` : '';
-  const capLine = r.capped ? `<div class="ocap">Rattrapage plafonné à ${capText} : ton aventure n’a continué que ${capText} sur les ${durationText(r.absent)} de ton absence.</div>` : '';
+  const hl = r.highlights.length ? `<div class="h">${tr`Moments forts`}</div><div class="ohl">${r.highlights.map((s) => `<div>${segsHtml(s)}</div>`).join('')}</div>` : '';
+  const capLine = r.capped ? `<div class="ocap">${tr`Rattrapage plafonné à ${capText} : ton aventure n’a continué que ${capText} sur les ${durationText(r.absent)} de ton absence.`}</div>` : '';
   const goals = nextGoals(g, thisWeek());
   const todo = goals.length
-    ? `<div class="h ogh">À faire maintenant</div><div class="ogoals">${goals.map((x, i) => `<div class="ogoal" data-gid="${x.id}"><span>${esc(x.text)}</span><button class="btn" data-goal="${i}">${esc(x.label)}</button></div>`).join('')}</div>`
+    ? `<div class="h ogh">${tr`À faire maintenant`}</div><div class="ogoals">${goals.map((x, i) => `<div class="ogoal" data-gid="${x.id}"><span>${esc(x.text)}</span><button class="btn" data-goal="${i}">${esc(x.label)}</button></div>`).join('')}</div>`
     : '';
   const v = $('veil');
   // The goals and « Continuer » stay in view however long the report runs: only the report scrolls.
-  v.innerHTML = `<div class="prop offl" id="offsum"><div class="obody"><div class="h" style="text-align:center;font-size:22px">Pendant ton absence (${durationText(r.absent)})</div>
-<div class="osub">Ton aventure a continué : ${esc(zoneName(app, r.zone.from))}${r.zone.to !== r.zone.from ? ` puis ${esc(zoneName(app, r.zone.to))}` : ''}. ${r.nights.some((n) => n.result.raid) ? '' : r.dungeons.runs > 0 ? 'Pas de raid en ton absence.' : 'Pas de donjon ni de raid en ton absence.'}</div>${capLine}
+  v.innerHTML = `<div class="prop offl" id="offsum"><div class="obody"><div class="h" style="text-align:center;font-size:22px">${tr`Pendant ton absence (${durationText(r.absent)})`}</div>
+<div class="osub">${tr`Ton aventure a continué : ${esc(zoneName(app, r.zone.from))}${r.zone.to !== r.zone.from ? ` puis ${esc(zoneName(app, r.zone.to))}` : ''}. ${r.nights.some((n) => n.result.raid) ? '' : r.dungeons.runs > 0 ? tr('Pas de raid en ton absence.') : tr('Pas de donjon ni de raid en ton absence.')}`}</div>${capLine}
 <div class="stats">${xpCell}${goldCell}${questCell}</div><div class="olines">${lines.join('')}</div>${hl}</div>
-<div class="ofoot">${todo}<div style="display:flex;justify-content:center;margin-top:12px"><button class="btn red" id="offgo">Continuer</button></div></div></div>`;
+<div class="ofoot">${todo}<div style="display:flex;justify-content:center;margin-top:12px"><button class="btn red" id="offgo">${tr`Continuer`}</button></div></div></div>`;
   v.hidden = false;
   const best = v.querySelector<HTMLElement>('.obest');
   if (best && r.best) bindTip(g, best, r.best);
@@ -341,7 +342,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
     travel.onclick = () => {
       app.send({ type: 'setAutoTravel', on: true });
       travel.disabled = true;
-      travel.textContent = 'Voyage automatique activé';
+      travel.textContent = tr('Voyage automatique activé');
     };
   }
 }
@@ -355,10 +356,10 @@ const GREY_MIN_MS = 60_000;
  */
 function greyLine(app: App, r: OfflineReport): string {
   if (r.grey.ms < GREY_MIN_MS || !r.grey.zone) return '';
-  const head = `${esc(zoneName(app, r.grey.zone))} était grise pour toi pendant ${durationText(r.grey.ms)} : presque pas d’expérience.`;
+  const head = tr`${esc(zoneName(app, r.grey.zone))} était grise pour toi pendant ${durationText(r.grey.ms)} : presque pas d’expérience.`;
   if (app.game.settings.autoTravel) return `<div class="ogrey">${head}</div>`;
-  const taken = app.game.player.gender === 'f' ? 'emmenée' : 'emmené';
-  return `<div class="ogrey">${head} Le voyage automatique t’aurait ${taken} plus loin. <button class="btn" data-autotravel="1">Activer le voyage automatique</button></div>`;
+  const taken = app.game.player.gender === 'f' ? tr('emmenée') : tr('emmené');
+  return `<div class="ogrey">${tr`${head} Le voyage automatique t’aurait ${taken} plus loin.`} <button class="btn" data-autotravel="1">${tr`Activer le voyage automatique`}</button></div>`;
 }
 
 /** A goal's button: the Town's tab (the group goes home for it, or the window that is already open changes page), or a window. */

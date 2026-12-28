@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Content, SpellDef } from '../content/types.ts';
 import { holderOf, talentSetOf } from './combat/mods.ts';
 import { castMsOf, highestKnown } from './combat/spells.ts';
@@ -17,7 +18,7 @@ const P = CONFIG.pet;
 export { ofOwner };
 
 /** A pet's name, as Classic's « X's pet »: « Familier de X » (« Familier d’X » before a vowel). */
-export const petName = (owner: string): string => `Familier ${ofOwner(owner)}`;
+export const petName = (owner: string): string => tr`Familier ${ofOwner(owner)}`;
 
 /** Who can have a pet: a member of the group, or an enemy player (who has only what a partner has). */
 type PetOwner = Pick<Mate, 'name' | 'cls' | 'race' | 'role' | 'level' | 'me' | 'pet' | 'demonGone'>;
@@ -184,7 +185,7 @@ export function creatureOf(g: Game, pet: Mate): { name: string; family: string; 
   }
   if (!pet.creature) return raceById(g.content, pet.race)?.pet;
   const c = g.content.creatures[pet.creature];
-  return c ? { name: minionName(g.content, pet.creature), family: 'Démon', display: c.display } : undefined;
+  return c ? { name: minionName(g.content, pet.creature), family: tr('Démon'), display: c.display } : undefined;
 }
 
 /** Whether a pet is the hero's. */
@@ -248,18 +249,18 @@ export function revivePet(g: Game): void {
       if (isHeroPet(g, p)) {
         const line = activePosture(g);
         g.zone.demonGone = true;
-        g.say('Ton démon est tombé : tu devras l’invoquer de nouveau.', 'faint');
+        g.say(tr('Ton démon est tombé : tu devras l’invoquer de nouveau.'), 'faint');
         if (line && !g.zone.cast) queuePostureCast(g, line, 'resummon');
       } else {
         const owner = g.group.find((m) => m.name === p.owner);
         if (owner) owner.demonGone = true;
-        g.say(`Le démon ${ofOwner(p.owner!)} est tombé.`, 'faint');
+        g.say(tr`Le démon ${ofOwner(p.owner!)} est tombé.`, 'faint');
       }
       g.touch('party');
       continue;
     }
     p.hp = P.reviveHp;
-    if (isHeroPet(g, p)) g.say('Tu ranimes ton familier.', 'faint');
+    if (isHeroPet(g, p)) g.say(tr('Tu ranimes ton familier.'), 'faint');
     g.touch('party');
   }
 }
@@ -305,6 +306,6 @@ export function queueMateCast(g: Game): boolean {
 export function tameLine(g: Game): void {
   const pet = g.player.level === P.level ? petOf(g) : null;
   if (!pet) return;
-  g.say(`Tu apprivoises ${creatureOf(g, pet)!.name} : il se bat désormais à tes côtés. Ouvre « Familier » (clic sur son cadre) pour en apprivoiser un autre.`, 'gold');
+  g.say(tr`Tu apprivoises ${creatureOf(g, pet)!.name} : il se bat désormais à tes côtés. Ouvre « Familier » (clic sur son cadre) pour en apprivoiser un autre.`, 'gold');
   g.touch('party');
 }

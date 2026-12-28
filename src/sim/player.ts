@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { initCrafts } from './artisans.ts';
 import { DISENCHANT_ID, plainEnchant, recipeUsable } from '../content/enchants.ts';
 import { spawnBackOf } from './spawn-state.ts';
@@ -74,7 +75,7 @@ export function lootTrips(log: readonly LootEntry[]): LootTrip[] {
 }
 
 /** The hero's name in groups, rolls and the loot log. */
-export const ME = 'Toi';
+export const ME = tr('Toi');
 
 /** A fresh character with the content's default hero (headless runs, and the fallback of every save field). */
 export function defaultSave(content: Content): SaveV4 {
@@ -754,8 +755,8 @@ function levelGains(was: Pick<Sheet, 'life' | 'mana' | 'stats'>, now: Pick<Sheet
 
 /** The client's level-up lines, under « Tu as atteint le niveau N ! »: the life and mana gained, then a line a stat. */
 function gainLines(x: LevelGains): string[] {
-  const out = [x.mana ? `Tu gagnes ${x.life} points de vie et ${x.mana} points de mana.` : `Tu gagnes ${x.life} points de vie.`];
-  for (const [k, n] of x.stats) out.push(`${k === 'spi' ? 'Ton' : 'Ta'} ${STAT_NAME[k]} augmente de ${n}.`);
+  const out = [x.mana ? tr`Tu gagnes ${x.life} points de vie et ${x.mana} points de mana.` : tr`Tu gagnes ${x.life} points de vie.`];
+  for (const [k, n] of x.stats) out.push(tr`${k === 'spi' ? tr('Ton') : tr('Ta')} ${STAT_NAME[k]} augmente de ${n}.`);
   return out;
 }
 
@@ -783,7 +784,7 @@ export function gainXP(g: Game, points: number, text?: string | Seg[], tone: Ton
     const was = shownSheet(g);
     p.level++;
     // Friends and members level on their own (guild.ts): their own climb, and the kills and quests they share (sharedXp).
-    g.say(`Tu as atteint le niveau ${p.level} !`, 'gold', undefined, 'level');
+    g.say(tr`Tu as atteint le niveau ${p.level} !`, 'gold', undefined, 'level');
     const gains = levelGains(was, shownSheet(g));
     for (const line of gainLines(gains)) g.say(line);
     g.emit({ type: 'levelUp', level: p.level, gains });
@@ -806,7 +807,7 @@ const FIGHT_SLOTS: readonly SlotKey[] = ['weapon', 'offhand', 'ranged'];
 export const armorSlot = (slot: SlotKey): boolean => !FIGHT_SLOTS.includes(slot);
 
 /** The red line a refused armor change says. */
-export const NO_ARMOR_IN_FIGHT = 'Impossible de changer d’armure en combat.';
+export const NO_ARMOR_IN_FIGHT = tr('Impossible de changer d’armure en combat.');
 
 /** A hand change of any of these slots is refused while a fight is on: said in red, nothing changes. True when refused. */
 function armorLocked(g: Game, ...slots: SlotKey[]): boolean {
@@ -885,7 +886,7 @@ export function equip(g: Game, it: Item, silent = false, into?: SlotKey): boolea
   // A bag goes to a bag slot (bags.ts), when it adds cells.
   if (isBag(it)) {
     if (!bagUp(g, it)) {
-      g.say('Tes sacs sont déjà aussi grands.', 'red');
+      g.say(tr('Tes sacs sont déjà aussi grands.'), 'red');
       return false;
     }
     wearBag(g, it, silent);
@@ -893,7 +894,7 @@ export function equip(g: Game, it: Item, silent = false, into?: SlotKey): boolea
   }
   if (!rankAllows(g, it)) {
     const side = raceById(g.content, p.race)?.faction === 'horde' ? 'horde' : 'alliance';
-    g.say(`Grade ${itemRank(g.content, it.id)} requis (${rankTitle(side, itemRank(g.content, it.id))}).`, 'red');
+    g.say(tr`Grade ${itemRank(g.content, it.id)} requis (${rankTitle(side, itemRank(g.content, it.id))}).`, 'red');
     return false;
   }
   const at = bestSlot(p, it, g.content);
@@ -903,12 +904,12 @@ export function equip(g: Game, it: Item, silent = false, into?: SlotKey): boolea
     const armor = armorRank(it.type) >= 0 ? it.type!.toLowerCase() : null;
     g.say(
       from === null
-        ? 'Ta classe ne peut pas utiliser cet objet.'
+        ? tr('Ta classe ne peut pas utiliser cet objet.')
         : from > (it.req ?? 0) && p.level < from
           ? armor
-            ? `Tu porteras les ${armor} au niveau ${from}.`
-            : `Tu manieras une arme en main gauche au niveau ${from}.`
-          : `Il faut être niveau ${it.req} pour porter cet objet.`,
+            ? tr`Tu porteras les ${armor} au niveau ${from}.`
+            : tr`Tu manieras une arme en main gauche au niveau ${from}.`
+          : tr`Il faut être niveau ${it.req} pour porter cet objet.`,
       'red',
     );
     return false;
@@ -916,7 +917,7 @@ export function equip(g: Game, it: Item, silent = false, into?: SlotKey): boolea
   // The slot the player dropped it on (a ring on the second finger, a one-hander in the off hand), when the item goes there.
   if (into) {
     if (!fitSlots(it, g.content, p.cls, p.level).includes(into)) {
-      g.say('Cet objet ne va pas dans cet emplacement.', 'red');
+      g.say(tr('Cet objet ne va pas dans cet emplacement.'), 'red');
       return false;
     }
     at.slot = into;
@@ -966,7 +967,7 @@ export function unequip(g: Game, slot: SlotKey, cell?: number): boolean {
     if (under !== null) return equip(g, p.bag[under], false, slot);
   }
   if (bagFull(g)) {
-    g.say('Ton sac est plein.', 'red');
+    g.say(tr('Ton sac est plein.'), 'red');
     return false;
   }
   delete p.equipment[slot];
@@ -990,7 +991,7 @@ export function moveWorn(g: Game, from: SlotKey, to: SlotKey): boolean {
   if (!a) return false;
   if (armorLocked(g, from, to)) return false;
   if (!fitSlots(a, g.content, p.cls, p.level).includes(to) || (b && !fitSlots(b, g.content, p.cls, p.level).includes(from))) {
-    g.say('Cet objet ne va pas dans cet emplacement.', 'red');
+    g.say(tr('Cet objet ne va pas dans cet emplacement.'), 'red');
     return false;
   }
   eq[to] = a;
@@ -1234,7 +1235,7 @@ export function sellAt(g: Game, index: number): boolean {
   const it = p.bag[index];
   if (!it) return false;
   if (!g.zone.shop) {
-    g.say('L’aubergiste n’est pas là : on lui vend son butin à l’auberge.', 'red');
+    g.say(tr('L’aubergiste n’est pas là : on lui vend son butin à l’auberge.'), 'red');
     return false;
   }
   p.bag.splice(index, 1);
@@ -1284,7 +1285,7 @@ export function innSale(g: Game): InnSale {
     else list.push({ ...s });
   }
   const segs = listSegs(list.map(({ it, n }) => ({ it: n === countOf(it) ? it : { ...it, count: n }, n })));
-  g.say(['L’aubergiste te rachète ton butin : ', ...segs, ` (${money(sale.copper)}).`], 'dim', 'loot');
+  g.say([tr('L’aubergiste te rachète ton butin : '), ...segs, ` (${money(sale.copper)}).`], 'dim', 'loot');
   g.touch('inventory', 'hud', 'save');
   return sale;
 }

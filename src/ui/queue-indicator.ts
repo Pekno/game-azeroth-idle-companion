@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art, im } from '../assets/index.ts';
 import { inQueue } from '../sim/queue.ts';
 import { fmtT } from '../sim/text.ts';
@@ -35,10 +36,10 @@ function queueTipHTML(app: App): string {
   const dj = inQueue(app.game) && !!q;
   const bg = bgQueueLines(app.game);
   const djHtml = dj
-    ? `<div class="h">${esc(q.label)}</div><div style="color:var(--muted);margin:2px 0 4px">${q.phase === 'queue' ? `En file depuis ${fmtT(q.t)} · attente moyenne ${EST[q.myRole]}` : 'Proposition en cours…'}</div><div style="display:flex;gap:10px;margin-bottom:6px">${pips(app)}</div>`
+    ? `<div class="h">${esc(q.label)}</div><div style="color:var(--muted);margin:2px 0 4px">${q.phase === 'queue' ? tr`En file depuis ${fmtT(q.t)} · attente moyenne ${EST[q.myRole]}` : tr('Proposition en cours…')}</div><div style="display:flex;gap:10px;margin-bottom:6px">${pips(app)}</div>`
     : '';
   const bgHtml = bg ? `<div class="h">${esc(bg.title)}</div><div style="color:var(--muted);margin:2px 0 6px">${esc(bg.status)}</div>` : '';
-  return `${djHtml}${bgHtml}<div style="color:var(--muted)">Clic droit : quitter la file</div>`;
+  return `${djHtml}${bgHtml}<div style="color:var(--muted)">${tr`Clic droit : quitter la file`}</div>`;
 }
 
 export function renderQueueIndicator(app: App): void {
@@ -62,7 +63,7 @@ export function renderQueueIndicator(app: App): void {
   const bgPill = bg ? `<span class="qpbgn">${esc(bg.pill)}</span>` : '';
   // Both queues running: each says which it is (the pips alone read as the dungeon's, the name as the battleground's).
   const both = dj && bg;
-  pill.innerHTML = (both ? '<span class="qpbgn">Donjon</span> ' : '') + (dj ? pips(app) : '') + (both ? ' <span class="qpbgn">· CB</span> ' : '') + bgPill;
+  pill.innerHTML = (both ? '<span class="qpbgn">' + tr('Donjon') + '</span> ' : '') + (dj ? pips(app) : '') + (both ? ' <span class="qpbgn">' + tr('· CB') + '</span> ' : '') + bgPill;
   if (tipOn) placeTip(queueTipHTML(app), tipOn);
 }
 
@@ -107,7 +108,7 @@ export function bindQueueIndicator(app: App): void {
 /* ---------- proposal ---------- */
 
 /** The roles as the client's dungeon ready dialog names them (the French client's TANK, HEALER, DAMAGER). */
-const ROLE_NAME: Record<Role, string> = { tank: 'Tank', heal: 'Soigneur', dps: 'Dégâts' };
+const ROLE_NAME: Record<Role, string> = { tank: tr('Tank'), heal: tr('Soigneur'), dps: tr('Dégâts') };
 
 /** The dialog's background: the random dungeon's door, or the dungeon's own picture, by its map id (`dungeon:<map>[:<wing>]`). */
 const bgOf = (dungeonId: string, random: boolean): string => `lfgd:bg:${random ? 'random' : dungeonId.split(':')[1]}`;
@@ -134,11 +135,11 @@ export function showProposal(app: App): void {
   const d = q.final.dungeon;
   const random = q.dest.random;
   // Two lines, broken where the client breaks its own: the random dungeon's, or « ready » over the dungeon's name in gold.
-  const title = random ? 'Ton groupe de donjon aléatoire<br>est prêt !' : `Ton groupe est prêt !<br><span class="lfgdn">${esc(d.name)}</span>`;
+  const title = random ? '' + tr('Ton groupe de donjon aléatoire') + '<br>' + tr('est prêt !') + '' : `${tr`Ton groupe est prêt !`}<br><span class="lfgdn">${esc(d.name)}</span>`;
   const v = $('veil');
   v.innerHTML = `<div class="prop pready lfgd"><div class="lfgdart">${artImg(art(bgOf(d.id, random)), 'lfgdbg')}
 <div class="lfgdt">${title}</div>
-<div class="lfgdrow"><div class="lfgdrole"><span>Ton rôle</span><b>${ROLE_NAME[q.myRole]}</b></div>${artImg(art(`lfgd:role:${q.myRole}`), 'lfgdic')}<div class="lfgdrew"><span class="lfgdring">${artImg(art('lfgd:coin'), 'lfgdcoin')}${artImg(art('lfgd:ring'))}</span><b>Récompenses</b></div></div>
+<div class="lfgdrow"><div class="lfgdrole"><span>${tr`Ton rôle`}</span><b>${ROLE_NAME[q.myRole]}</b></div>${artImg(art(`lfgd:role:${q.myRole}`), 'lfgdic')}<div class="lfgdrew"><span class="lfgdring">${artImg(art('lfgd:coin'), 'lfgdcoin')}${artImg(art('lfgd:ring'))}</span><b>${tr`Récompenses`}</b></div></div>
 <span class="lfgdsecs" id="pcount"></span><i class="lfgdtime" id="ptbar"></i></div><div class="lfgdfoot" id="pfoot"></div></div>`;
   v.hidden = false;
   footKey = '';
@@ -159,14 +160,14 @@ export function updateProposal(app: App): void {
   if (key === footKey) return;
   footKey = key;
   if (!q.meReady) {
-    foot.innerHTML = '<button class="btn red" id="pin">Entrer</button><button class="btn red" id="pout">Quitter la file</button>';
+    foot.innerHTML = '<button class="btn red" id="pin">' + tr('Entrer') + '</button><button class="btn red" id="pout">' + tr('Quitter la file') + '</button>';
     $('pin').onclick = () => app.send({ type: 'acceptProposal' });
     $('pout').onclick = () => app.send({ type: 'leaveQueue' });
     return;
   }
   // The ready status: each seat's role, the ready check's mark on it.
   foot.innerHTML = q.slots
-    .map((s, i) => `<span class="lfgdmate" title="${ROLE_NAME[s.role]} : ${ready[i] ? 'prêt' : 'en attente'}">${artImg(art(`lfgd:mark:${s.role}`))}${artImg(art(ready[i] ? 'readyYes' : 'readyWait'), 'lfgdok')}</span>`)
+    .map((s, i) => `<span class="lfgdmate" title="${ROLE_NAME[s.role]} : ${ready[i] ? tr('prêt') : tr('en attente')}">${artImg(art(`lfgd:mark:${s.role}`))}${artImg(art(ready[i] ? 'readyYes' : 'readyWait'), 'lfgdok')}</span>`)
     .join('');
 }
 
@@ -178,7 +179,7 @@ export function showBgProposal(app: App): void {
   const v = $('veil');
   v.innerHTML = `<div class="prop pready lfgd"><div class="lfgdart">${artImg(art(`zoneMap:${def.area}`), 'lfgdbg lfgdbgm')}
 <div class="lfgdt">${bgProposalTitle(esc(def.name))}</div>
-<span class="lfgdsecs" id="pcount"></span><i class="lfgdtime" id="ptbar"></i></div><div class="lfgdfoot" id="pfoot"><button class="btn red" id="pin">Entrer</button><button class="btn red" id="pout">Quitter la file</button></div></div>`;
+<span class="lfgdsecs" id="pcount"></span><i class="lfgdtime" id="ptbar"></i></div><div class="lfgdfoot" id="pfoot"><button class="btn red" id="pin">${tr`Entrer`}</button><button class="btn red" id="pout">${tr`Quitter la file`}</button></div></div>`;
   v.hidden = false;
   $('pin').onclick = () => app.send({ type: 'bgAccept' });
   $('pout').onclick = () => app.send({ type: 'bgLeave' });

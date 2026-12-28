@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { type Art } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import { classColor } from '../content/index.ts';
@@ -32,7 +33,7 @@ function row(g: Game, e: Entry, sel: string | null): string {
   const col = classColor(g.content, c.cls);
   const good = c.known.some(isGoodTrait);
   const star = good ? `<span class="gtr" title="${esc(c.known.map((t) => g.content.traits[t]).join(', '))}">${imPx('raidStar')}</span>` : '';
-  const tip = why ?? (e.applicant ? 'Candidat : dit oui.' : e.former ? 'Ancien membre' : 'Contact');
+  const tip = why ?? (e.applicant ? tr('Candidat : dit oui.') : e.former ? tr('Ancien membre') : tr('Contact'));
   return (
     `<button class="grow rrow${c.name === sel ? ' on' : ''}${why ? ' no' : ''}" data-rsel="${esc(c.name)}" title="${esc(tip)}">${rowGlow()}` +
     `<span class="gn">${why ? '<span class="gx">✗</span>' : ''}<img class="por" src="${heroFace(g.content, { race: look.race, cls: c.cls, gender: look.gender })}" alt="" title="${race ? esc(raceName(race, look.gender)) : ''}"><b style="color:${col}">${esc(c.name)}</b>${star}</span>` +
@@ -45,11 +46,11 @@ function row(g: Game, e: Entry, sel: string | null): string {
 
 /** The tab's column headers: label, share of the width, tooltip, sort key (the mastery is « ? » for everyone here: nothing to sort by). */
 const COLUMNS: ReadonlyArray<readonly [label: string, share: number, tip: string | undefined, key: RecruitSortCol | null]> = [
-  ['Nom', 0.31, undefined, 'name'],
-  ['Classe', 0.24, undefined, 'cls'],
-  ['Niv.', 0.1, undefined, 'level'],
-  ['Équip.', 0.13, undefined, 'gs'],
-  ['Maîtrise', 0.22, MASTERY_TIP, null],
+  [tr('Nom'), 0.31, undefined, 'name'],
+  [tr('Classe'), 0.24, undefined, 'cls'],
+  [tr('Niv.'), 0.1, undefined, 'level'],
+  [tr('Équip.'), 0.13, undefined, 'gs'],
+  [tr('Maîtrise'), 0.22, MASTERY_TIP, null],
 ];
 
 const section = (text: string): string => `<div class="gsec">${text}</div>`;
@@ -74,33 +75,33 @@ export function guildRecruitBody(app: App, f: Art): { body: string; foot: string
   const AP = CONFIG.guild.applicants;
   const inMin = Math.max(1, Math.ceil(gd.applicantsIn / 60000));
   const list =
-    (gd.founded ? section(`Candidats (${apps.length}/${AP.max})${apps.length < AP.max ? ` · d’autres dans ${inMin} min` : ''}`) + apps.map((e) => row(g, e, sel?.c.name ?? null)).join('') : '') +
-    section(`Contacts (${cons.length}/${CONFIG.guild.contacts.max})`) +
-    (cons.length ? cons.map((e) => row(g, e, sel?.c.name ?? null)).join('') : '<div class="gnone">Aucun contact encore : les joueurs croisés en donjon ou sur la route s’ajoutent ici.</div>') +
-    (formers.length ? section(`Anciens membres (${formers.length}/${CONFIG.guild.former.max})`) + formers.map((e) => row(g, e, sel?.c.name ?? null)).join('') : '');
+    (gd.founded ? section(tr`Candidats (${apps.length}/${AP.max})${apps.length < AP.max ? tr` · d’autres dans ${inMin} min` : ''}`) + apps.map((e) => row(g, e, sel?.c.name ?? null)).join('') : '') +
+    section(tr`Contacts (${cons.length}/${CONFIG.guild.contacts.max})`) +
+    (cons.length ? cons.map((e) => row(g, e, sel?.c.name ?? null)).join('') : '<div class="gnone">' + tr('Aucun contact encore : les joueurs croisés en donjon ou sur la route s’ajoutent ici.') + '</div>') +
+    (formers.length ? section(tr`Anciens membres (${formers.length}/${CONFIG.guild.former.max})`) + formers.map((e) => row(g, e, sel?.c.name ?? null)).join('') : '');
 
-  const rules = `<div class="prule"></div><div class="pblock"><div class="pdim">Les candidats disent oui ; un contact peut refuser, et on ne le redemande pas tout de suite.</div><div class="pdim">Avant la charte, une recrue signera ta charte ; ensuite elle est d’abord à l’essai.</div></div>`;
+  const rules = `<div class="prule"></div><div class="pblock"><div class="pdim">${tr`Les candidats disent oui ; un contact peut refuser, et on ne le redemande pas tout de suite.`}</div><div class="pdim">${tr`Avant la charte, une recrue signera ta charte ; ensuite elle est d’abord à l’essai.`}</div></div>`;
   const pane = sel ? (sel.former ? formerProfile(g, sel.c as FormerSave) : contactProfile(g, sel)) : renownCard(g) + rules;
 
   const n = nextRank(g);
-  const first = n ? `Prochain rang, ${esc(n.name)} : elle attirera des joueurs jusqu’à « ${ceilingWord(n.mastery)} ».` : 'Rang le plus haut.';
-  const hint = gd.founded ? 'Un candidat dit oui ; un contact peut refuser, et on ne le redemande pas tout de suite.' : 'Avant la charte, une recrue signera ta charte.';
+  const first = n ? tr`Prochain rang, ${esc(n.name)} : elle attirera des joueurs jusqu’à « ${ceilingWord(n.mastery)} ».` : tr('Rang le plus haut.');
+  const hint = gd.founded ? tr('Un candidat dit oui ; un contact peut refuser, et on ne le redemande pas tout de suite.') : tr('Avant la charte, une recrue signera ta charte.');
 
-  const none = 'Choisis d’abord quelqu’un dans la liste.';
+  const none = tr('Choisis d’abord quelqu’un dans la liste.');
   const refusal = sel ? declineReason(g, sel) : null;
   const nm = esc(sel?.c.name ?? '');
   const buttons: FootButton[] = [
-    [sel?.former ? (gd.founded ? 'Réinviter à l’essai' : 'Recruter') : gd.founded ? 'Inviter à l’essai' : 'Inviter', sel ? `data-invite="${nm}"` : '', sel ? (refusal ?? '') : none],
-    ['Oublier', sel ? `data-forget="${nm}"` : '', sel ? '' : none],
-    ['Inspecter', sel ? `data-inspect="${nm}"` : '', sel ? '' : none],
-    ['Fermer', 'data-close="wGuild"'],
+    [sel?.former ? (gd.founded ? tr('Réinviter à l’essai') : tr('Recruter')) : gd.founded ? tr('Inviter à l’essai') : tr('Inviter'), sel ? `data-invite="${nm}"` : '', sel ? (refusal ?? '') : none],
+    [tr('Oublier'), sel ? `data-forget="${nm}"` : '', sel ? '' : none],
+    [tr('Inspecter'), sel ? `data-inspect="${nm}"` : '', sel ? '' : none],
+    [tr('Fermer'), 'data-close="wGuild"'],
   ];
   return {
     body:
       columnHeads(A.cols, COLUMNS.map(([label, share, tip, k]) => [label, share, tip, k ? { key: k, dir: sort?.col === k ? sort.dir : undefined } : undefined] as const)) +
       scrollPart('glist', A.list, A.listBar, list) +
       scrollPart('gpane', A.pane, A.paneBar, `<div class="gpanei">${pane}</div>`) +
-      `<div class="ginfo" style="${at(A.info)}"><div>${first}</div><div class="gsub">${professionFilter(g, everyone, app.ui.guildProf)}${out ? ` (${out} masqués par le filtre)` : ''} · ${hint}</div></div>`,
+      `<div class="ginfo" style="${at(A.info)}"><div>${first}</div><div class="gsub">${professionFilter(g, everyone, app.ui.guildProf)}${out ? tr` (${out} masqués par le filtre)` : ''} · ${hint}</div></div>`,
     foot: footButtons(A.foot, buttons, 4),
   };
 }

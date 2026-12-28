@@ -1,3 +1,4 @@
+import { tr } from './i18n/index.ts';
 import './styles/main.css';
 import clientUrl from './assets/client.json?url';
 import timingUrl from './assets/sheets/timing.json?url';
@@ -53,7 +54,7 @@ initZoneMaps(ZONE_MAP_URLS);
 
 // Everything starts downloading at once (Vite emits these beside the scripts: too big to bundle; the base comes with the code), but the
 // client's pictures, the glue scenes' and the fonts are awaited first: they are what the login screen and the loading bar are made of.
-const [clientP, gluesP, worldP, timingP, townP, floraP, transportsP, zoneAreasP] = bootJsonEach([clientUrl, gluesUrl, worldUrl, timingUrl, townUrl, floraUrl, transportsUrl, zoneAreasUrl], 0, 0.7, 'Téléchargement du monde…');
+const [clientP, gluesP, worldP, timingP, townP, floraP, transportsP, zoneAreasP] = bootJsonEach([clientUrl, gluesUrl, worldUrl, timingUrl, townUrl, floraUrl, transportsUrl, zoneAreasUrl], 0, 0.7, tr('Téléchargement du monde…'));
 // The zones' walk grids (about 1 MB gzipped) come beside the world: the walks follow their paths.
 const gridsP = fetchWalkGrids(walkGridsUrl);
 
@@ -77,7 +78,7 @@ try {
 /** The rest of the boot: the world and its checks, the sheets the screens draw (the heroes, the steeds, the Town…). */
 async function loadRest(): Promise<Content> {
   const [world, walkGrids, timing, town, flora, transportsInfo, zoneAreas] = await Promise.all([worldP, gridsP, timingP, townP, floraP, transportsP, zoneAreasP]);
-  bootStage(0.7, 'Préparation du monde…');
+  bootStage(0.7, tr('Préparation du monde…'));
   await painted();
   const content = assertContent(buildContent(BASE, world, walkGrids));
   // Each row's own pace and stride (render/clock.ts reads them): the legs follow the road at the clip's.
@@ -88,7 +89,7 @@ async function loadRest(): Promise<Content> {
   // Which zone each chunk of the terrain is (issue #475): the road draws the zone under the hero.
   initZoneAreas(zoneAreas);
   // The 80 heroes (the select and the creation screen draw them), the steeds and the road chest now; a scene's creatures and riders once the game exists.
-  await bootSheets(() => Promise.all([loadHeroSheets(), loadSteedSheets(), loadObjectSheets(), loadNodeSheets(), loadNpcSheets(), loadTownSheets(), loadTransportSheets(), loadFloraSheets()]), 0.76, 0.95, 'Chargement des personnages…');
+  await bootSheets(() => Promise.all([loadHeroSheets(), loadSteedSheets(), loadObjectSheets(), loadNodeSheets(), loadNpcSheets(), loadTownSheets(), loadTransportSheets(), loadFloraSheets()]), 0.76, 0.95, tr('Chargement des personnages…'));
   return content;
 }
 
@@ -136,8 +137,8 @@ ${(e as Error).stack ?? e}`);
   setNotesSeen(GAME.version, content);
   setLastHero(id, content);
   writeSave(game, id);
-  showBoot(0.95, fresh ? 'Entrée dans le monde…' : 'Chargement de la zone…');
-  await bootSheets(() => loadSceneSheets(game), 0.95, 1, fresh ? 'Entrée dans le monde…' : 'Chargement de la zone…');
+  showBoot(0.95, fresh ? tr('Entrée dans le monde…') : tr('Chargement de la zone…'));
+  await bootSheets(() => loadSceneSheets(game), 0.95, 1, fresh ? tr('Entrée dans le monde…') : tr('Chargement de la zone…'));
   hideBoot();
   await new Promise<void>((done) => {
     startApp(game, { seed, saveFrom: from }, fresh, caught?.report ?? null, id, done);

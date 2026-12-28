@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import { nightTops } from '../sim/bg/night.ts';
 import { RULES } from '../sim/bg/rules.ts';
@@ -86,9 +87,9 @@ export function countdown(ms: number, now: number): string {
   const min = Math.max(0, Math.ceil((ms - now) / 60_000));
   const d = Math.floor(min / 1440);
   const h = Math.floor((min % 1440) / 60);
-  if (d > 0) return h ? `Dans ${d} j ${h} h` : `Dans ${d} j`;
-  if (h > 0) return `Dans ${h} h${min % 60 ? ` ${two(min % 60)}` : ''}`;
-  return `Dans ${min} min`;
+  if (d > 0) return h ? tr`Dans ${d} j ${h} h` : tr`Dans ${d} j`;
+  if (h > 0) return tr`Dans ${h} h${min % 60 ? ` ${two(min % 60)}` : ''}`;
+  return tr`Dans ${min} min`;
 }
 
 /** The day the tab opens on: today when it has an event, else the next one still to come, else today. */
@@ -106,7 +107,7 @@ export function dayTitle(key: string): string {
   return t[0].toUpperCase() + t.slice(1);
 }
 
-const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+const MONTHS = [tr('Janvier'), tr('Février'), tr('Mars'), tr('Avril'), tr('Mai'), tr('Juin'), tr('Juillet'), tr('Août'), tr('Septembre'), tr('Octobre'), tr('Novembre'), tr('Décembre')];
 export const monthTitle = (y: number, m: number): string => `${MONTHS[m]} ${y}`;
 
 /** The form's hours: every half hour of the day, « 00:00 » to « 23:30 ». */
@@ -130,7 +131,7 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ?
  * at Arathi Basin, flags captured and returned where the rules count captures (Warsong Gulch).
  */
 export const nightFeatWords = (bg?: string): readonly [string, string, string] =>
-  RULES[bg ?? '']?.feats[0] === 'captures' ? ['Drapeaux', 'drapeau', 'drapeaux'] : ['Bases', 'base', 'bases'];
+  RULES[bg ?? '']?.feats[0] === 'captures' ? [tr('Drapeaux'), 'drapeau', 'drapeaux'] : [tr('Bases'), 'base', 'bases'];
 
 /**
  * The lines of a played night's report (plain text, French): « Jouée en ton absence » only when the catch-up played it, the matches
@@ -141,12 +142,12 @@ export function nightReportLines(result: NightResult, opts: { heroName: string; 
   const top = (t: { name: string; n: number } | null): string => (t ? `${t.name} (${thousands(t.n)})` : '—');
   const lost = result.matches - result.wins;
   return [
-    ...(result.away ? ['Jouée en ton absence'] : []),
-    `Matchs : ${result.matches} · ${plural(result.wins, 'victoire', 'victoires')}, ${plural(lost, 'défaite', 'défaites')}`,
-    `Honneur : ${thousands(result.honor)} · Victoires honorables : ${thousands(result.hks)}`,
-    `Marques : ${thousands(result.marks)}`,
-    `Renommée : ${result.renown > 0 ? '+' : ''}${thousands(result.renown)}`,
-    `Coups fatals : ${top(tops.kills)}`,
+    ...(result.away ? [tr('Jouée en ton absence')] : []),
+    tr`Matchs : ${result.matches} · ${plural(result.wins, 'victoire', 'victoires')}, ${plural(lost, tr('défaite'), tr('défaites'))}`,
+    tr`Honneur : ${thousands(result.honor)} · Victoires honorables : ${thousands(result.hks)}`,
+    tr`Marques : ${thousands(result.marks)}`,
+    tr`Renommée : ${result.renown > 0 ? '+' : ''}${thousands(result.renown)}`,
+    tr`Coups fatals : ${top(tops.kills)}`,
     `${nightFeatWords(opts.bg)[0]} : ${top(tops.bases)}`,
   ];
 }
@@ -159,14 +160,14 @@ export const cameRows = (result: NightResult, bg?: string): string[] => {
 
 /** Why a battleground night that passed has no match (one reason, lower case, after « Manquée : »). `minLevel` is the battleground's. */
 export function missReason(result: NightResult | undefined, minLevel: number): string {
-  if (result?.stopped) return 'tu as arrêté la soirée';
+  if (result?.stopped) return tr('tu as arrêté la soirée');
   switch (result?.block) {
     case 'level':
-      return `niveau ${minLevel} requis`;
+      return tr`niveau ${minLevel} requis`;
     case 'deserter':
-      return 'déserteur';
+      return tr('déserteur');
     default:
-      return 'aucun match n’a pu commencer';
+      return tr('aucun match n’a pu commencer');
   }
 }
 
@@ -174,13 +175,13 @@ export function missReason(result: NightResult | undefined, minLevel: number): s
 export function raidStopLine(raid: RaidNight): string {
   switch (raid.why) {
     case 'cleared':
-      return 'Raid terminé : tous les boss sont tombés';
+      return tr('Raid terminé : tous les boss sont tombés');
     case 'wipes':
-      return `Arrêt : ${plural(raid.wipes, 'wipe', 'wipes')}${raid.boss ? ` sur ${raid.boss}` : ''}`;
+      return tr`Arrêt : ${plural(raid.wipes, 'wipe', 'wipes')}${raid.boss ? tr` sur ${raid.boss}` : ''}`;
     case 'absence':
-      return 'Arrêt : ton retour (reprise possible cette semaine)';
+      return tr('Arrêt : ton retour (reprise possible cette semaine)');
     default:
-      return 'Raid en cours';
+      return tr('Raid en cours');
   }
 }
 
@@ -193,14 +194,14 @@ export function raidReportLines(result: NightResult, opts: { repair: string }): 
   if (!r) return [];
   const mine = r.mine.length;
   return [
-    ...(result.away ? ['Jouée en ton absence'] : []),
-    `Boss vaincus : ${r.down}/${r.bosses}`,
-    `Wipes : ${r.wipes}`,
+    ...(result.away ? [tr('Jouée en ton absence')] : []),
+    tr`Boss vaincus : ${r.down}/${r.bosses}`,
+    tr`Wipes : ${r.wipes}`,
     raidStopLine(r),
-    `Butin : ${plural(r.epics, 'épique', 'épiques')}, dont ${mine} pour toi`,
-    ...(r.lapsed > 0 ? [`${plural(r.lapsed, 'pièce laissée', 'pièces laissées')} (délai écoulé)`] : []),
-    `DKP gagnés : ${thousands(r.dkp)}`,
-    ...(r.repair > 0 ? [`Réparations à prévoir : ${opts.repair}`] : []),
+    tr`Butin : ${plural(r.epics, tr('épique'), tr('épiques'))}, dont ${mine} pour toi`,
+    ...(r.lapsed > 0 ? [tr`${plural(r.lapsed, tr('pièce laissée'), tr('pièces laissées'))} (délai écoulé)`] : []),
+    tr`DKP gagnés : ${thousands(r.dkp)}`,
+    ...(r.repair > 0 ? [tr`Réparations à prévoir : ${opts.repair}`] : []),
   ];
 }
 
@@ -208,19 +209,19 @@ export function raidReportLines(result: NightResult, opts: { repair: string }): 
 export function raidMissReason(block?: string): string {
   switch (block) {
     case 'level':
-      return 'niveau requis';
+      return tr('niveau requis');
     case 'door':
-      return 'accès au raid manquant';
+      return tr('accès au raid manquant');
     case 'guild':
-      return 'pas de guilde';
+      return tr('pas de guilde');
     case 'roster':
       return 'effectif insuffisant';
     case 'locked':
-      return 'raid verrouillé cette semaine';
+      return tr('raid verrouillé cette semaine');
     case 'busy':
-      return 'donjon en cours';
+      return tr('donjon en cours');
     default:
-      return 'le raid n’a pas été lancé';
+      return tr('le raid n’a pas été lancé');
   }
 }
 

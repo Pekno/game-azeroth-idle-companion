@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { QuestDef, QuestGoal } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
 import { questById } from '../sim/quests.ts';
@@ -20,11 +21,11 @@ export function whereText(g: Game, goal: QuestGoal): string {
   const mobName = (id: string): string => zoneMob(zd, id)?.name ?? g.content.creatures[id.replace(/@.*$/, '')]?.name ?? id;
   if (goal.kind === 'loot') {
     const names = [...new Set([...goal.from].sort((a, b) => b.chance - a.chance).map((f) => mobName(f.mob)))];
-    return names.length ? `sur ${some(names)}` : '';
+    return names.length ? tr`sur ${some(names)}` : '';
   }
   if (goal.kind === 'gather') {
     const names = [...new Set(goal.from.map((f) => g.content.objects[f.object]?.name ?? f.object))];
-    return names.length ? `dans ${some(names)}` : '';
+    return names.length ? tr`dans ${some(names)}` : '';
   }
   return '';
 }
@@ -85,7 +86,7 @@ export function chainOf(g: Game, def: QuestDef): { step: number; of: number; fir
 
 /** « 1re étape sur 2 », « 3e étape sur 13 » (the offer frame). */
 export function chainWords(c: { step: number; of: number }): string {
-  return `${c.step === 1 ? '1re' : `${c.step}e`} étape sur ${c.of}`;
+  return tr`${c.step === 1 ? '1re' : `${c.step}e`} étape sur ${c.of}`;
 }
 
 /** One objective line of a quest: its text with the count (« Tough Wolf Meat : 5/8 »), whether it is met, and where to find it (« sur Prowler, Young Wolf »). */
@@ -101,7 +102,7 @@ export interface QuestLine {
  * no goal has the one line, going to see the ender.
  */
 export function planLines(g: Game, plan: QuestPlan, task: ZoneTask | null = null, full = false): QuestLine[] {
-  if (!plan.goals.length) return [{ text: `Parler à ${plan.ender}`, met: full, where: '' }];
+  if (!plan.goals.length) return [{ text: tr`Parler à ${plan.ender}`, met: full, where: '' }];
   const t: ZoneTask = task && task.plan === plan ? task : { plan, zone: g.player.zone, got: plan.goals.map(() => 0), tries: 0, turns: 0, ready: false };
   return plan.goals.map((goal, i): QuestLine => {
     const need = goalNeed(goal);
@@ -111,7 +112,7 @@ export function planLines(g: Game, plan: QuestPlan, task: ZoneTask | null = null
     let text: string;
     switch (goal.kind) {
       case 'kill': case 'loot': case 'gather': text = `${n} : ${got}/${need}`; break;
-      case 'use': text = `Utiliser : ${n} ${got}/${need}`; break;
+      case 'use': text = tr`Utiliser : ${n} ${got}/${need}`; break;
       default: text = goalLine(g, t, i);
     }
     return { text, met, where: whereText(g, goal) };

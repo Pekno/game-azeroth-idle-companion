@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { talentStart, type TipId } from '../save/sanitize/tips.ts';
 import type { Game } from '../sim/game.ts';
 import type { TownTab, WinId } from './types.ts';
@@ -47,8 +48,8 @@ export const gainedAway = (g: Game, id: WinId, left: number | null): boolean => 
 
 /** Why a window is still shut, as the chat says it. */
 export function winWhy(g: Game, id: WinId): string {
-  if (id === 'wAch') return 'Au premier haut fait';
-  return `Au niveau ${winLevel(g, id)}`;
+  if (id === 'wAch') return tr('Au premier haut fait');
+  return tr`Au niveau ${winLevel(g, id)}`;
 }
 
 /** The level a Town tab appears at (0: from the start). A hunter's stables keep the pets: they come with the pet's level. */

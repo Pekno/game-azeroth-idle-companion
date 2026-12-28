@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import type { ZoneFight } from './types.ts';
 import { fightCost } from '../combat/estimate.ts';
 import { reactMs } from '../combat/lock.ts';
@@ -63,7 +64,7 @@ function foesChanged(f: ZoneFight): boolean {
 function breakOff(g: Game, f: ZoneFight, u: Unit): void {
   f.combat.retreat(u, R.runMs);
   if (u.runUntil === undefined) return;
-  g.say(u.id === HERO_ID ? 'Tu bats en retraite !' : `${f.units.get(u.id)?.name ?? u.name} bat en retraite !`, 'orange');
+  g.say(u.id === HERO_ID ? tr('Tu bats en retraite !') : tr`${f.units.get(u.id)?.name ?? u.name} bat en retraite !`, 'orange');
   retreatLines(g, f);
 }
 
@@ -109,13 +110,13 @@ export function retreatEnd(g: Game, f: ZoneFight): void {
   closeFight(g, f);
   if (g.group[0].hp > 0) {
     const many = (f.pack?.length ?? 1) > 1;
-    g.say(`Tu t’échappes : ${f.pack ? packNames(f.pack) : f.name} ${many ? 'abandonnent' : 'abandonne'} la poursuite.`, 'gold');
+    g.say(tr`Tu t’échappes : ${f.pack ? packNames(f.pack) : f.name} ${many ? 'abandonnent' : 'abandonne'} la poursuite.`, 'gold');
   } else {
-    for (const u of f.combat.party) if (u.left && u.kind !== 'pet') g.say(`${f.units.get(u.id)?.name ?? u.name} s’échappe.`, 'gold');
+    for (const u of f.combat.party) if (u.left && u.kind !== 'pet') g.say(tr`${f.units.get(u.id)?.name ?? u.name} s’échappe.`, 'gold');
   }
   stat(g, 'retreats');
   g.emit({ type: 'retreat' });
-  goAround(g, f, g.group[0].hp > 0 ? 'Tu' : 'Une fois relevé, tu');
+  goAround(g, f, g.group[0].hp > 0 ? tr('Tu') : tr('Une fois relevé, tu'));
   // An escort starts over: its ambushes are fought again.
   const t = f.obj ? z.task : null;
   if (t && f.line >= 0 && t.plan.goals[f.line].kind === 'escort') t.got[f.line] = 0;
@@ -128,7 +129,7 @@ export function retreatEnd(g: Game, f: ZoneFight): void {
     g.emit({ type: 'tripFight', died: false, gaveUp: true });
     z.travel = null;
     z.task = null;
-    g.say('Tu abandonnes le voyage.', 'orange');
+    g.say(tr('Tu abandonnes le voyage.'), 'orange');
     g.touch('save');
   } else if (!trip && !f.obj) markStep(g);
   // Someone lies dead: as after a fight won (fightEnd).

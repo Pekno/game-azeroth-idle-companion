@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { spellIcon } from '../assets/index.ts';
 import { classColor } from '../content/index.ts';
 import type { Game } from '../sim/game.ts';
@@ -33,7 +34,7 @@ const iconOf = (g: Game, id: number): string => {
 };
 
 /** « Attaque auto », or the spell's name as the spellbook says it. */
-const nameOfSpell = (g: Game, id: number): string => (id === 0 ? 'Attaque auto' : g.content.spells[id] ? spellName(g.content, g.content.spells[id]) : `Sort ${id}`);
+const nameOfSpell = (g: Game, id: number): string => (id === 0 ? tr('Attaque auto') : g.content.spells[id] ? spellName(g.content, g.content.spells[id]) : tr`Sort ${id}`);
 
 /** The spell lists a spell's healing only (its amount is not damage). */
 const healOnly = (g: Game, id: number): boolean => {
@@ -49,7 +50,7 @@ function setupText(g: Game): string {
   const lv = now?.level ?? dummyLevel(g);
   const gs = now?.gs ?? g.gearScore();
   const boss = now?.boss ?? d.level === 'boss';
-  return `Essai ${(g.player.dummyTries[0]?.n ?? 0) + 1} · ${esc(spec)} (${esc(className(g.content, g.player.cls, g.player.gender))}) · niv. ${lv}${boss ? ' élite' : ''} · Score ${gs}`;
+  return tr`Essai ${(g.player.dummyTries[0]?.n ?? 0) + 1} · ${esc(spec)} (${esc(className(g.content, g.player.cls, g.player.gender))}) · niv. ${lv}${boss ? tr(' élite') : ''} · Score ${gs}`;
 }
 
 /** The meter's rows, best first: the spells (and the white blows) that did damage. */
@@ -57,7 +58,7 @@ function rows(g: Game): string {
   const m = dummyMeter(g);
   const secs = m.activeMs / 1000;
   const list = [...m.bySpell].filter(([id, s]) => s.amount > 0 && !healOnly(g, id)).sort((a, b) => b[1].amount - a[1].amount);
-  if (!list.length) return `<div class="snote">Aucun coup pour l’instant : lance le combat.</div>`;
+  if (!list.length) return `<div class="snote">${tr`Aucun coup pour l’instant : lance le combat.`}</div>`;
   const top = Math.max(1, list[0][1].amount);
   const body = list
     .map(([id, s]) => {
@@ -71,15 +72,15 @@ function rows(g: Game): string {
     })
     .join('');
   return (
-    `<div class="dmr dmh"><span class="dmn">Sort</span><span class="dmc">Coups</span><span class="dmc">Crit.</span><span class="dmc">Total</span><span class="dmc">%</span><span class="dmc">DPS</span></div>` +
+    `<div class="dmr dmh"><span class="dmn">${tr`Sort`}</span><span class="dmc">${tr`Coups`}</span><span class="dmc">${tr`Crit.`}</span><span class="dmc">${tr`Total`}</span><span class="dmc">%</span><span class="dmc">${tr`DPS`}</span></div>` +
     body
   );
 }
 
 /** An archived try on one line: « Essai 2 · Armes · niv. 30 · 2:05 · 131,8 DPS · Score 298 », its number first. */
 const tryLine = (t: DummyTry, best: boolean): string =>
-  `<div class="dmt${best ? ' best' : ''}"><b>Essai ${t.n}</b><span>${esc(t.spec)} · niv. ${t.level}${t.boss ? ' élite' : ''} · ${fmtT(t.ms)}</span>` +
-  `<span class="dmtv">${rateText(t.dps)} DPS</span><span class="dmtg">${thousands(t.dealt)} dégâts · Score ${t.gs}</span></div>`;
+  `<div class="dmt${best ? ' best' : ''}"><b>${tr`Essai ${t.n}`}</b><span>${tr`${esc(t.spec)} · niv. ${t.level}${t.boss ? tr(' élite') : ''} · ${fmtT(t.ms)}`}</span>` +
+  `<span class="dmtv">${tr`${rateText(t.dps)} DPS`}</span><span class="dmtg">${tr`${thousands(t.dealt)} dégâts · Score ${t.gs}`}</span></div>`;
 
 /** The numbers: the try under way, its meter, the earlier tries (a region of the page: `updateDummy` writes it again while the fight runs). */
 function live(g: Game): string {
@@ -91,10 +92,10 @@ function live(g: Game): string {
   const best = tries.reduce((b, t) => Math.max(b, t.dps), 0);
   return (
     `<div class="dmcur"><div class="dmset">${setupText(g)}</div>` +
-    `<div class="dmnum"><b class="dmdps"${run ? ` style="color:${TONE.gold}"` : ''}>${rateText(dps)} DPS</b><span>${thousands(m.dealt)} dégâts · ${fmtT(m.activeMs)}${pet > 0 ? ` · dont familier ${thousands(pet)}` : ''}</span></div></div>` +
+    `<div class="dmnum"><b class="dmdps"${run ? ` style="color:${TONE.gold}"` : ''}>${tr`${rateText(dps)} DPS`}</b><span>${tr`${thousands(m.dealt)} dégâts · ${fmtT(m.activeMs)}${pet > 0 ? ` · dont familier ${thousands(pet)}` : ''}`}</span></div></div>` +
     `<div class="dmtab">${rows(g)}</div>` +
-    `<div class="tsec">Essais précédents</div>` +
-    (tries.length ? tries.map((t) => tryLine(t, t.dps >= best && tries.length > 1)).join('') : `<div class="snote">Un essai se range ici quand tu le réinitialises, ou quand ton niveau, ta spécialisation ou ton équipement change.</div>`)
+    `<div class="tsec">${tr`Essais précédents`}</div>` +
+    (tries.length ? tries.map((t) => tryLine(t, t.dps >= best && tries.length > 1)).join('') : `<div class="snote">${tr`Un essai se range ici quand tu le réinitialises, ou quand ton niveau, ta spécialisation ou ton équipement change.`}</div>`)
   );
 }
 
@@ -109,15 +110,15 @@ export function dummyBody(app: App): string {
   const numbers = live(g);
   shown = numbers;
   return (
-    `<div class="shopq">« Frappe le mannequin pour mesurer tes dégâts. »</div>` +
-    `<div class="tsec">Niveau du mannequin</div>` +
-    lvl('same', `Ton niveau (${L})`) +
-    lvl('boss', `Boss (${L + 3}, élite)`) +
+    `<div class="shopq">${tr`« Frappe le mannequin pour mesurer tes dégâts. »`}</div>` +
+    `<div class="tsec">${tr`Niveau du mannequin`}</div>` +
+    lvl('same', tr`Ton niveau (${L})`) +
+    lvl('boss', tr`Boss (${L + 3}, élite)`) +
     `<div class="dmbtns">` +
     (run
-      ? `<button class="btn dmgo" data-act="dummyStop"><i class="dmstop"></i>Arrêter</button>`
-      : `<button class="btn dmgo" data-act="dummyStart"${block ? ` disabled title="${esc(block)}"` : ''}><i class="dmplay"></i>Combattre</button>`) +
-    `<button class="btn" data-act="dummyReset" title="Range l’essai en cours dans les essais précédents et remet le compteur à zéro">Réinitialiser</button></div>` +
+      ? `<button class="btn dmgo" data-act="dummyStop"><i class="dmstop"></i>${tr`Arrêter`}</button>`
+      : `<button class="btn dmgo" data-act="dummyStart"${block ? ` disabled title="${esc(block)}"` : ''}><i class="dmplay"></i>${tr`Combattre`}</button>`) +
+    `<button class="btn" data-act="dummyReset" title="${tr`Range l’essai en cours dans les essais précédents et remet le compteur à zéro`}">${tr`Réinitialiser`}</button></div>` +
     (block ? `<div class="snote rwhy">${esc(block)}</div>` : '') +
     `<div id="dmLive">${numbers}</div>`
   );
@@ -127,7 +128,7 @@ export function dummyBody(app: App): string {
 export function dummyDoor(g: Game): { lines: string[]; tone: 'gold' | '' } {
   if (dummyRunning(g)) return { lines: [`${rateText(dummyDps(g))} DPS`], tone: 'gold' };
   const dps = dummyDps(g);
-  return { lines: [dps > 0 ? `${rateText(dps)} DPS` : 'Prêt'], tone: '' };
+  return { lines: [dps > 0 ? `${rateText(dps)} DPS` : tr('Prêt')], tone: '' };
 }
 
 let shown = '';

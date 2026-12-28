@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { zoneById } from '../content/index.ts';
 import type { Content, ZoneDef } from '../content/types.ts';
 import type { SaveV4 } from '../save/schema.ts';
@@ -176,7 +177,7 @@ export class Game {
     initAchievements(this);
     // A save that lists no spells (an old one) is taught the ranks of its level for free (player.ts knownSpells).
     if (init.save && this.player.level > 1 && knownSpells(this.content, this.player.cls, this.player.level, init.save.spells, this.player.talents).granted) {
-      this.say(`Tes sorts jusqu’au niveau ${this.player.level} te sont acquis.`, 'gold');
+      this.say(tr`Tes sorts jusqu’au niveau ${this.player.level} te sont acquis.`, 'gold');
     }
   }
 

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art, type Art } from '../assets/index.ts';
 import { FRAME_AREAS } from '../assets/frames.ts';
 import type { Rect } from '../assets/types.ts';
@@ -130,9 +131,9 @@ function scrollBar(part: string, style: string, w: number, s: ScrollArt): string
     `<button class="qsb ${dir < 0 ? 'up' : 'down'}" data-dir="${dir}" aria-label="${label}" style="${x(on)}">${artImg(on, 'on')}${artImg(off, 'off')}</button>`;
   return (
     `<div class="qbar" data-bar="${part}" style="${style}">` +
-    arrow(-1, s.up, s.upOff, 'Défiler vers le haut') +
+    arrow(-1, s.up, s.upOff, tr('Défiler vers le haut')) +
     `<i class="qtrack" style="top:${s.up.height * FRAME_K}px;bottom:${s.down.height * FRAME_K}px">${artImg(s.knob, 'qknob', x(s.knob))}</i>` +
-    arrow(1, s.down, s.downOff, 'Défiler vers le bas') +
+    arrow(1, s.down, s.downOff, tr('Défiler vers le bas')) +
     `</div>`
   );
 }

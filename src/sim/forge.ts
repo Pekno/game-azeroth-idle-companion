@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { CONFIG } from './config.ts';
 import { stat } from './stats.ts';
 import { HERO_ID } from './combat-party.ts';
@@ -95,7 +96,7 @@ export function deathWear(g: Game): number {
   let cost = 0;
   for (const [, it] of worn) cost += wearItem(g, it, Math.max(1, Math.trunc(it.maxDur! * CONFIG.wear.death)));
   g.touch('inventory', 'save', 'hud');
-  g.say(`Ton équipement a souffert : −${Math.round(CONFIG.wear.death * 100)} % de durabilité${cost ? ` (réparations : ${money(cost)})` : ''}.`, 'orange');
+  g.say(tr`Ton équipement a souffert : −${Math.round(CONFIG.wear.death * 100)} % de durabilité${cost ? tr` (réparations : ${money(cost)})` : ''}.`, 'orange');
   return cost;
 }
 
@@ -127,12 +128,12 @@ export interface RepairResult {
 export function repairGear(g: Game, auto = false): RepairResult | false {
   const p = g.player;
   if (!auto && !g.zone.shop) {
-    g.say('Le forgeron n’est pas là : on répare son équipement à la forge, en ville.', 'red');
+    g.say(tr('Le forgeron n’est pas là : on répare son équipement à la forge, en ville.'), 'red');
     return false;
   }
   const todo = [...wornItems(g).map(([, it]) => it), ...bagWorn(g)].filter((it) => durPoints(it) < it.maxDur!);
   if (!todo.length) {
-    if (!auto) g.say('Ton équipement n’a pas besoin de réparation.', 'faint');
+    if (!auto) g.say(tr('Ton équipement n’a pas besoin de réparation.'), 'faint');
     return { spent: 0, short: false };
   }
   const bill = repairBill(g);
@@ -157,12 +158,12 @@ export function repairGear(g: Game, auto = false): RepairResult | false {
   if (short) {
     g.say(
       fixed.length
-        ? ['Pas assez d’argent pour tout réparer : le forgeron répare ', ...joinSegs(fixed), ` (${money(spent)} sur ${money(bill)}). En attente, faute d’or : `, ...joinSegs(waiting), '.']
-        : `Pas assez d’argent pour réparer ton équipement (${money(bill)}).`,
+        ? [tr('Pas assez d’argent pour tout réparer : le forgeron répare '), ...joinSegs(fixed), tr` (${money(spent)} sur ${money(bill)}). En attente, faute d’or : `, ...joinSegs(waiting), '.']
+        : tr`Pas assez d’argent pour réparer ton équipement (${money(bill)}).`,
       fixed.length ? 'orange' : 'red',
       'loot',
     );
-  } else if (spent || !auto) g.say(['Le forgeron répare ton équipement : ', ...joinSegs(fixed), spent ? ` (${money(spent)}).` : '.'], 'dim', 'loot');
+  } else if (spent || !auto) g.say([tr('Le forgeron répare ton équipement : '), ...joinSegs(fixed), spent ? ` (${money(spent)}).` : '.'], 'dim', 'loot');
   g.touch('inventory', 'hud', 'save', 'tracker', 'shop');
   return { spent, short };
 }

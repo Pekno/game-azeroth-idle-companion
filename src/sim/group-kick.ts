@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { changePatience } from './loot.ts';
@@ -72,7 +73,7 @@ export function castVotes(g: Game, r: Run, caller: Mate, target: Mate, reasoned:
 }
 
 /** « (3 voix sur 4) ». */
-export const tallyText = (t: Tally): string => `(${t.yes} voix sur ${t.of})`;
+export const tallyText = (t: Tally): string => tr`(${t.yes} voix sur ${t.of})`;
 
 /** Someone the hero can put out: in the group the frames show (the zone's, the run's or the raid's), not the hero, a pet or one gone. */
 function targetOf(g: Game, name: string): Mate | null {
@@ -102,13 +103,13 @@ const fem = (m: Pick<Mate, 'gender'>, word: string): string => (m.gender === 'f'
  */
 export function kickBlock(g: Game, name: string): string | null {
   const m = targetOf(g, name);
-  if (!m) return 'Personne à exclure.';
+  if (!m) return tr('Personne à exclure.');
   const r = g.run;
   if (g.mode !== 'dungeon' || !r) return null;
-  if (r.mode === 'over' || r.mode === 'done') return r.raid ? 'Le raid est fini.' : 'Le donjon est fini.';
+  if (r.mode === 'over' || r.mode === 'done') return r.raid ? tr('Le raid est fini.') : tr('Le donjon est fini.');
   if (r.raid) return null;
-  if (r.kickVote !== null || r.voting) return 'Un vote est en cours.';
-  if ((r.kickAgain[m.name] ?? -Infinity) > r.el) return `Un vote contre ${m.gender === 'f' ? 'elle' : 'lui'} vient d’échouer.`;
+  if (r.kickVote !== null || r.voting) return tr('Un vote est en cours.');
+  if ((r.kickAgain[m.name] ?? -Infinity) > r.el) return tr`Un vote contre ${m.gender === 'f' ? 'elle' : 'lui'} vient d’échouer.`;
   return null;
 }
 
@@ -136,9 +137,9 @@ function zoneKick(g: Game, m: Mate): void {
     if (g.player.companion === m.name) {
       // The companion would walk straight back in (guild.ts companionWalk): they stop walking along.
       g.player.companion = null;
-      g.say(`${m.name} ne t’accompagne plus.`, 'guild', 'guild');
+      g.say(tr`${m.name} ne t’accompagne plus.`, 'guild', 'guild');
       g.touch('guild', 'save');
-    } else g.say(`Tu as exclu ${m.name} du groupe.`, 'dim');
+    } else g.say(tr`Tu as exclu ${m.name} du groupe.`, 'dim');
     g.touch('party', 'pops');
   });
 }
@@ -153,7 +154,7 @@ export function startHeroVote(g: Game, r: Run, m: Mate, ninja: 'ninja' | null): 
   const me = r.mates.find((x) => x.me)!;
   const reasoned = ninja !== null || reasonOn(m, false);
   r.kickVote = m.name;
-  g.say(`Tu as lancé un vote pour exclure ${m.name}.${reasoned ? ` Raison : ${ninja ?? reasonName(g, m)}.` : ''}`, 'gold');
+  g.say(tr`Tu as lancé un vote pour exclure ${m.name}.${reasoned ? tr` Raison : ${ninja ?? reasonName(g, m)}.` : ''}`, 'gold');
   g.touch('pops');
   g.after(L.kickNinja.voteMs, () => {
     if (g.run !== r) return;
@@ -162,13 +163,13 @@ export function startHeroVote(g: Game, r: Run, m: Mate, ninja: 'ninja' | null): 
     const t = castVotes(g, r, me, m, reasoned);
     if (!t.passed) {
       r.kickAgain[m.name] = r.el + V.againMs;
-      g.say(`Le vote pour exclure ${m.name} a échoué ${tallyText(t)}.`, 'orange');
+      g.say(tr`Le vote pour exclure ${m.name} a échoué ${tallyText(t)}.`, 'orange');
       g.touch('pops');
       return;
     }
     whenCalm(g, () => {
       if (g.run !== r || m.gone || r.mode === 'over') return;
-      leaveMember(g, m, `est ${fem(m, 'exclu')} du groupe ${tallyText(t)}.`, L.kickNinja.replaceMs, 'Recherche d’un remplaçant…');
+      leaveMember(g, m, tr`est ${fem(m, 'exclu')} du groupe ${tallyText(t)}.`, L.kickNinja.replaceMs, tr('Recherche d’un remplaçant…'));
       kickedOutLoyalty(g, m);
       if (ninja !== null || m.known.includes('ninja')) {
         stat(g, 'ninjas');
@@ -205,7 +206,7 @@ function kickedOutLoyalty(g: Game, m: Mate): void {
   const gm = m.guild || m.comp ? g.member(m.name) : undefined;
   if (!gm) return;
   gm.loyalty = clamp(gm.loyalty + L.loyalty.kickedOut, 0, 100);
-  g.say(`[Guilde] ${gm.name} : ${L.loyalty.kickedOut} de loyauté (${fem(gm, 'exclu')} par toi).`, 'guild', 'guild');
+  g.say(tr`[Guilde] ${gm.name} : ${L.loyalty.kickedOut} de loyauté (${fem(gm, 'exclu')} par toi).`, 'guild', 'guild');
   g.touch('guild', 'save');
 }
 
@@ -227,8 +228,8 @@ function raidKick(g: Game, r: Run, m: Mate): void {
     if (g.run !== r || !rr || m.gone || r.mode === 'over') return;
     m.gone = true;
     rr.members = rr.members.filter((n) => n !== m.name);
-    g.say(`${m.name} est ${fem(m, 'retiré')} du raid.`, 'red');
-    g.say('Recherche d’un remplaçant…', 'faint');
+    g.say(tr`${m.name} est ${fem(m, tr('retiré'))} du raid.`, 'red');
+    g.say(tr('Recherche d’un remplaçant…'), 'faint');
     kickedOutLoyalty(g, m);
     g.touch('party');
     g.after(L.kickNinja.replaceMs, () => {
@@ -240,8 +241,8 @@ function raidKick(g: Game, r: Run, m: Mate): void {
       list[list.indexOf(m)] = next;
       if (gm) {
         rr.members.push(gm.name);
-        g.say(`${next.name} (membre de ta guilde) prend la place de ${m.name}.`, 'guild', 'guild');
-      } else g.say(`${next.name} (${next.cls}) a rejoint le raid.`, 'dim');
+        g.say(tr`${next.name} (membre de ta guilde) prend la place de ${m.name}.`, 'guild', 'guild');
+      } else g.say(tr`${next.name} (${next.cls}) a rejoint le raid.`, 'dim');
       g.touch('party', 'guild');
     });
   });

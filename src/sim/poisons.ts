@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { lineOf } from '../content/index.ts';
 import type { Content, PoisonsDef, SpellDef } from '../content/types.ts';
 import { dualWields } from './items.ts';
@@ -24,7 +25,7 @@ export const POISON_HANDS = ['main', 'off'] as const;
 export type PoisonHand = (typeof POISON_HANDS)[number];
 
 /** The French names of the hands, for the chat and the spellbook (the tab's sections). */
-export const HAND_FR: Record<PoisonHand, string> = { main: 'Main droite', off: 'Main gauche' };
+export const HAND_FR: Record<PoisonHand, string> = { main: tr('Main droite'), off: tr('Main gauche') };
 
 /** The class's poisons declaration (base.json `hero.poisons`), or null for a class without one. */
 export const poisonsDef = (content: Content, cls: ClassId): PoisonsDef | null => content.classes[cls]?.hero?.poisons ?? null;
@@ -137,9 +138,9 @@ export interface PoisonOption {
 export function poisonOptions(g: Game, hand: PoisonHand): PoisonOption[] {
   const def = poisonsDef(g.content, g.player.cls);
   if (!def || !heroHands(g)[hand]) return [];
-  const out: PoisonOption[] = [{ value: null, kind: 'auto', label: 'Par défaut' }];
+  const out: PoisonOption[] = [{ value: null, kind: 'auto', label: tr('Par défaut') }];
   for (const line of def.lines) out.push({ value: line, kind: 'line', label: lineOf(g.content, g.player.cls, line).fr, spell: knownSpell(g, line) ?? undefined });
-  out.push({ value: NO_POISON, kind: 'none', label: 'Aucun' });
+  out.push({ value: NO_POISON, kind: 'none', label: tr('Aucun') });
   return out;
 }
 
@@ -163,7 +164,7 @@ function queuePoisonCast(g: Game, hand: PoisonHand, spell: SpellDef): void {
 export function applyPoison(g: Game, hand: PoisonHand, spell: number): void {
   g.zone.poisons[hand] = spell;
   g.touch('party', 'hud', 'save');
-  g.say(`${lineOf(g.content, g.player.cls, g.content.spells[spell].line).fr} : ${HAND_FR[hand].toLowerCase()}, en vigueur.`, 'faint');
+  g.say(tr`${lineOf(g.content, g.player.cls, g.content.spells[spell].line).fr} : ${HAND_FR[hand].toLowerCase()}, en vigueur.`, 'faint');
 }
 
 /**
@@ -203,7 +204,7 @@ export function setPoison(g: Game, hand: PoisonHand, line: string | null): boole
   const def = poisonsDef(g.content, p.cls);
   if (!def || !heroHands(g)[hand]) return false;
   if (line !== null && line !== NO_POISON && (!def.lines.includes(line) || !knownSpell(g, line))) {
-    g.say('Tu ne connais pas ce poison.', 'red');
+    g.say(tr('Tu ne connais pas ce poison.'), 'red');
     return false;
   }
   if ((p.poisons[hand] ?? null) === line) return false;

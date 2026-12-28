@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { mourning } from '../sim/zone.ts';
 import type { DeathRecap } from '../sim/death-recap.ts';
@@ -27,8 +28,8 @@ export function releaseView(m: ReturnType<typeof mourning>, recap: boolean): Rel
     // While the rezzer drinks, the cast has not started: an empty bar and no countdown.
     const left = Math.max(0, m.castMs - m.t);
     return {
-      title: 'Tu es mort',
-      line: m.drinking ? `${m.who} boit avant de te ressusciter…` : `${m.who} te ressuscite… ${Math.ceil(left / 1000)} s`,
+      title: tr('Tu es mort'),
+      line: m.drinking ? tr`${m.who} boit avant de te ressusciter…` : tr`${m.who} te ressuscite… ${Math.ceil(left / 1000)} s`,
       pct: m.drinking ? 0 : Math.min(100, Math.max(0, (m.t / m.castMs) * 100)),
       canRecap: recap,
       kind: 'rez',
@@ -36,8 +37,8 @@ export function releaseView(m: ReturnType<typeof mourning>, recap: boolean): Rel
   }
   if (m.t < D.lieMs) return null;
   return {
-    title: 'Tu es mort',
-    line: `Libération automatique dans ${Math.ceil(m.leftMs / 1000)} s`,
+    title: tr('Tu es mort'),
+    line: tr`Libération automatique dans ${Math.ceil(m.leftMs / 1000)} s`,
     pct: Math.min(100, Math.max(0, (m.leftMs / D.releaseMs) * 100)),
     canRecap: recap,
     kind: 'release',
@@ -62,7 +63,7 @@ export function recapRows(r: DeathRecap): RecapRow[] {
     .map((h, i) => ({
       ago: `${Math.round(h.ago / 1000)} s`,
       source: h.by,
-      spell: h.spell || 'Mêlée',
+      spell: h.spell || tr('Mêlée'),
       damage: `-${thousands(h.amount)}${h.over > 0 ? ` (+${thousands(h.over)})` : ''}`,
       life: `${thousands(h.left)} / ${thousands(r.max)}`,
       last: i === n - 1,

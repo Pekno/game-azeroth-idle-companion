@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import type { Landmark, MobDef, Place, QuestGoal, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import { learnAlong } from './discover.ts';
@@ -266,7 +267,7 @@ function planLeg(g: Game): WalkLeg {
     node.failed = true;
     // Its quest is given up (back after `quest.backLevels` levels, as any quest given up): left in the log, the refresh would make the same stop again at every step.
     const lost = node.kind === 'objective' ? (node.order ? orderTask(g, g.player.mapOrder ?? {}) : logWork(g)) : null;
-    if (lost) giveUp(g, lost, 'aucun chemin n’y mène');
+    if (lost) giveUp(g, lost, tr('aucun chemin n’y mène'));
     return flat(g, 'fight', z.outing);
   }
   if (leg.from[0] === leg.to[0] && leg.from[1] === leg.to[1]) return leg;
@@ -535,12 +536,12 @@ export function questMarks(g: Game, zoneId: string = g.player.zone): QuestMark[]
     if (t.zone !== zone) {
       // A done quest of another zone whose ender stands here is handed in here.
       const spots = t.done ? enderSpots(g, t.plan.def, t.zone) : [];
-      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: tr`À rendre à ${t.plan.ender}`, spots });
       continue;
     }
     if (t.done || deliverOnly(t.plan)) {
       const spots = enderSpots(g, t.plan.def);
-      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: tr`À rendre à ${t.plan.ender}`, spots });
       continue;
     }
     t.plan.goals.forEach((goal, i) => {
@@ -550,13 +551,13 @@ export function questMarks(g: Game, zoneId: string = g.player.zone): QuestMark[]
     });
     // The client's grey « ? » at the ender of a quest held and not finished.
     const enders = enderSpots(g, t.plan.def);
-    if (enders.length) out.push({ kind: 'incomplete', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}, quand elle sera faite`, spots: enders });
+    if (enders.length) out.push({ kind: 'incomplete', quest: questEntry(t.plan.def), name: t.plan.name, text: tr`À rendre à ${t.plan.ender}, quand elle sera faite`, spots: enders });
   }
   const held = new Set(g.zone.log.map((t) => t.plan.def));
   for (const def of questsReady(g, g.zoneDef())) {
     if (held.has(def)) continue;
     const spots = giverSpots(g, def);
-    if (spots.length) out.push({ kind: 'giver', quest: questEntry(def), name: def.name, text: def.giver ? `Donnée par ${def.giver}` : 'À prendre ici', spots });
+    if (spots.length) out.push({ kind: 'giver', quest: questEntry(def), name: def.name, text: def.giver ? tr`Donnée par ${def.giver}` : tr('À prendre ici'), spots });
   }
   return out;
 }
@@ -572,7 +573,7 @@ function otherZoneMarks(g: Game, zoneId: string): QuestMark[] {
   for (const t of g.zone.log) {
     if (t.done || deliverOnly(t.plan)) {
       const spots = placeSpots(g, t.plan.def.at?.ender, t.zone, zoneId);
-      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      if (spots.length) out.push({ kind: 'ender', quest: questEntry(t.plan.def), name: t.plan.name, text: tr`À rendre à ${t.plan.ender}`, spots });
       continue;
     }
     if (t.zone !== zoneId) continue;
@@ -586,7 +587,7 @@ function otherZoneMarks(g: Game, zoneId: string): QuestMark[] {
   for (const def of offersAt(g, zd)) {
     if (held.has(def)) continue;
     const spots = placeSpots(g, def.at?.giver, listedZone(g, def)?.id ?? zoneId, zoneId);
-    if (spots.length) out.push({ kind: 'giver', quest: questEntry(def), name: def.name, text: def.giver ? `Donnée par ${def.giver}` : 'À prendre ici', spots });
+    if (spots.length) out.push({ kind: 'giver', quest: questEntry(def), name: def.name, text: def.giver ? tr`Donnée par ${def.giver}` : tr('À prendre ici'), spots });
   }
   return out;
 }
@@ -677,14 +678,14 @@ export function provisionsOut(g: Game): void {
   z.leg = { kind: 'home', from, to, yd: route?.yd ?? dist(from, to), step: z.outing, then: 'vendor', vendor: v.name, ...(route ? { route } : {}) };
   z.meal = { food: { left: 0, rate: 0 }, drink: { left: 0, rate: 0 } };
   noteHome(g, 'vendor', z.leg.yd, z.leg);
-  g.say(`Plus de provisions : tu vas chez ${v.name}, le marchand le plus proche (${metresOf(z.leg.yd)} m).`, 'orange');
+  g.say(tr`Plus de provisions : tu vas chez ${v.name}, le marchand le plus proche (${metresOf(z.leg.yd)} m).`, 'orange');
   g.touch('tracker', 'inventory');
 }
 
 /** The hero reached the vendor: the food and the drink are restocked at the hero's price, then the outing goes on. */
 export function vendorStop(g: Game): void {
   const leg = g.zone.leg;
-  restock(g, mealKinds(g), 0, `à ${leg?.vendor ?? 'le marchand'}`);
+  restock(g, mealKinds(g), 0, `à ${leg?.vendor ?? tr('le marchand')}`);
   g.touch('inventory', 'save', 'tracker');
   restOrWait(g, 0);
 }

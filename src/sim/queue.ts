@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import type { DungeonDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
@@ -141,19 +142,19 @@ export function startQueue(g: Game, req: QueueRequest): boolean {
   const p = g.player;
   const r = g.rng.queue;
   if (g.mode !== 'zone') {
-    g.say('Tu es déjà dans un donjon.', 'red');
+    g.say(tr('Tu es déjà dans un donjon.'), 'red');
     return false;
   }
   if (g.queue) return false;
   if (p.deserterMs > 0) {
-    g.say(`Malus de déserteur : encore ${fmtT(p.deserterMs)} avant de relancer la recherche.`, 'red');
+    g.say(tr`Malus de déserteur : encore ${fmtT(p.deserterMs)} avant de relancer la recherche.`, 'red');
     return false;
   }
   // The hero's spec first when it is ticked, then the other ticked roles in finder order: a seat that is not the spec
   // plays off-spec (run.ts), which the finder allows.
   const roles = [...ROLES].filter((x) => req.roles.includes(x) && g.hero.roles.includes(x)).sort((a, b) => Number(b === g.hero.role) - Number(a === g.hero.role));
   if (!roles.length) {
-    g.say(req.roles.length ? `${g.hero.gender === 'f' ? 'Une' : 'Un'} ${g.hero.clsName.toLowerCase()} ne peut pas tenir ce rôle.` : 'Coche au moins un rôle.', 'red');
+    g.say(req.roles.length ? tr`${g.hero.gender === 'f' ? tr('Une') : tr('Un')} ${g.hero.clsName.toLowerCase()} ne peut pas tenir ce rôle.` : tr('Coche au moins un rôle.'), 'red');
     return false;
   }
   let label: string;
@@ -161,15 +162,15 @@ export function startQueue(g: Game, req: QueueRequest): boolean {
   if (req.random) {
     // A new hero levels in the zones first: the random dungeon opens with the first dungeon.
     if (g.content.dungeons.every((d) => isLocked(g, d))) {
-      g.say(`Aucun donjon à ton niveau : la recherche s’ouvre au niveau ${firstDungeonLevel(g)}.`, 'red');
+      g.say(tr`Aucun donjon à ton niveau : la recherche s’ouvre au niveau ${firstDungeonLevel(g)}.`, 'red');
       return false;
     }
-    label = 'Donjon aléatoire';
+    label = tr('Donjon aléatoire');
     dest = { random: true };
   } else {
     const list = g.content.dungeons.filter((d) => req.dungeons.includes(d.id) && !isLocked(g, d));
     if (!list.length) {
-      g.say('Sélectionne au moins un donjon.', 'red');
+      g.say(tr('Sélectionne au moins un donjon.'), 'red');
       return false;
     }
     label = list.length === 1 ? list[0].name : `${list.length} donjons`;
@@ -219,13 +220,13 @@ export function startQueue(g: Game, req: QueueRequest): boolean {
   };
   const shown = req.roles.filter((x) => roles.includes(x)).map((x) => ROLE_LABEL[x]).join(', ');
   const withC = c && slots.some((s) => s.who?.name === c.name);
-  g.say(`Inscrit en ${shown} : ${label}${withC ? ` (avec ${c.name})` : ''}. Tu continues tes quêtes en attendant.`, 'gold');
-  if (fromGuild.length) g.say(`[Guilde] ${fromGuild.join(', ')} rejoint ta file.`, 'guild', 'guild');
+  g.say(tr`Inscrit en ${shown} : ${label}${withC ? tr` (avec ${c.name})` : ''}. Tu continues tes quêtes en attendant.`, 'gold');
+  if (fromGuild.length) g.say(tr`[Guilde] ${fromGuild.join(', ')} rejoint ta file.`, 'guild', 'guild');
   g.touch('queue');
   return true;
 }
 
-export function leaveQueue(g: Game, text: string | null = 'Tu as quitté la file.'): void {
+export function leaveQueue(g: Game, text: string | null = tr('Tu as quitté la file.')): void {
   if (!g.queue) return;
   g.queue = null;
   if (text !== null) g.say(text, 'red');
@@ -249,7 +250,7 @@ function propose(g: Game): void {
     const wished = g.settings.wishFirst ? pool.filter((x) => wishedIn(g, x).length > 0) : [];
     if (wished.length) pool = wished;
     dungeon = r.pick(pool);
-    source = 'Donjon aléatoire';
+    source = tr('Donjon aléatoire');
   } else {
     dungeon = r.pick(pool);
     source = dungeon.name;
@@ -257,13 +258,13 @@ function propose(g: Game): void {
   // A dungeon of more than five (Upper Blackrock Spire) keeps the one drawn while its seats are filled.
   if (q.chosen && pool.includes(q.chosen)) {
     dungeon = q.chosen;
-    source = q.dest.random ? 'Donjon aléatoire' : dungeon.name;
+    source = q.dest.random ? tr('Donjon aléatoire') : dungeon.name;
   }
   // A guild member it is under (none could suit them all) passes: their place goes back to the finder.
   const out = guildies.filter((s) => outgrown(levelOf(s), dungeon));
   if (out.length) {
     for (const s of out) {
-      g.say(`[Guilde] ${s.who!.name} : ${dungeon.name} ? Plus rien à y gagner à mon niveau, je passe.`, 'guild', 'guild');
+      g.say(tr`[Guilde] ${s.who!.name} : ${dungeon.name} ? Plus rien à y gagner à mon niveau, je passe.`, 'guild', 'guild');
       s.who = null;
       s.at = q.t + r.range(...Q.requeueMs);
     }
@@ -276,7 +277,7 @@ function propose(g: Game): void {
   if (more.length) {
     q.chosen = dungeon;
     for (const role of more) q.slots.push({ role, who: null, at: q.t + q.waitK * arrival(r, role) });
-    g.say(`${dungeon.name} se fait à ${dungeon.size} : la file cherche ${more.length} joueur${more.length > 1 ? 's' : ''} de plus.`, 'gold');
+    g.say(tr`${dungeon.name} se fait à ${dungeon.size} : la file cherche ${more.length} joueur${pl(more.length)} de plus.`, 'gold');
     q.phase = 'queue';
     g.touch('queue');
     return;
@@ -306,7 +307,7 @@ function propose(g: Game): void {
       ...(s === refuser && gs ? { gs } : {}),
       ok: false,
     }));
-  if (q.autoAccepted) g.say(`Proposition acceptée automatiquement : ${source}.`, 'gold');
+  if (q.autoAccepted) g.say(tr`Proposition acceptée automatiquement : ${source}.`, 'gold');
   g.touch('queue');
 }
 
@@ -322,8 +323,8 @@ function refuse(g: Game, plan: ProposalPlan): void {
   if (plan.gs) {
     const d = q.final!.dungeon;
     g.say(`[Groupe] ${plan.slot.who!.name} : ${g.rng.queue.pick(g.content.barks.gsRefusal)}`, 'party');
-    g.say(`Un ${ROLE_NOUN[plan.slot.role]} a refusé la proposition : ton équipement (${g.seatGearScore(q.myRole)}) est loin des ${bandGs(d)} conseillés pour ${d.name}. Retour en file, ta priorité est conservée.`, 'red');
-  } else g.say(`Un ${ROLE_NOUN[plan.slot.role]} a refusé la proposition. Retour en file, ta priorité est conservée.`, 'red');
+    g.say(tr`Un ${ROLE_NOUN[plan.slot.role]} a refusé la proposition : ton équipement (${g.seatGearScore(q.myRole)}) est loin des ${bandGs(d)} conseillés pour ${d.name}. Retour en file, ta priorité est conservée.`, 'red');
+  } else g.say(tr`Un ${ROLE_NOUN[plan.slot.role]} a refusé la proposition. Retour en file, ta priorité est conservée.`, 'red');
   q.declined = true;
   plan.slot.who = null;
   plan.slot.at = q.t + g.rng.queue.range(...Q.requeueMs);
@@ -335,7 +336,7 @@ function refuse(g: Game, plan: ProposalPlan): void {
 function teleport(g: Game): void {
   const q = g.queue!;
   const temps = g.group.filter((m) => m.temp);
-  if (temps.length) g.say(`Tu quittes le groupe de ${temps.map((m) => m.name).join(' et ')} pour le donjon.`, 'faint');
+  if (temps.length) g.say(tr`Tu quittes le groupe de ${temps.map((m) => m.name).join(tr(' et '))} pour le donjon.`, 'faint');
   g.zone.invite = null;
   g.zone.offer = null;
   g.emit({ type: 'teleport', classes: q.slots.map((s) => s.who!.cls) });
@@ -373,7 +374,7 @@ export function queueStep(g: Game, dt: number): void {
     for (const s of q.slots) {
       if (!s.who && q.t >= s.at) {
         s.who = newMember(g, g.rng.queue, s.role);
-        g.say(`File : ${ROLE_NOUN[s.role]} trouvé.`, 'faint');
+        g.say(tr`File : ${ROLE_NOUN[s.role]} trouvé.`, 'faint');
         filled = true;
       }
     }
@@ -404,7 +405,7 @@ export function queueStep(g: Game, dt: number): void {
       q.phase = 'go';
       teleport(g);
     } else if (q.pt >= Q.proposalMs && !q.meReady) {
-      leaveQueue(g, "Tu n'as pas répondu à temps : inscription annulée.");
+      leaveQueue(g, tr("Tu n'as pas répondu à temps : inscription annulée."));
     }
   }
 }

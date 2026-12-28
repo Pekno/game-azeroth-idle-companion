@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art, professionIcon } from '../assets/index.ts';
 import type { CraftId } from '../content/types.ts';
 import { craftsOf, craftState, CRAFT_NAME } from '../sim/crafting.ts';
@@ -63,7 +64,7 @@ export function renderTradeButtons(app: App): void {
       const a = (ANGLES[i] * Math.PI) / 180;
       const x = Math.round(CENTRE[0] + RADIUS * Math.cos(a) - HOLE[0]);
       const y = Math.round(CENTRE[1] + RADIUS * Math.sin(a) - HOLE[1]);
-      const tip = `${b.name} : compétence ${b.skill} sur ${b.max} (T)`;
+      const tip = tr`${b.name} : compétence ${b.skill} sur ${b.max} (T)`;
       const at = (side: number) => `left:${Math.round(HOLE[0] - side / 2)}px;top:${Math.round(HOLE[1] - side / 2)}px`;
       return (
         `<button class="tbtn${app.ui.win === 'wTrade' && shownCraft(app) === b.craft ? ' on' : ''}" data-craft="${b.craft}" data-stip="${esc(tip)}" aria-label="${esc(b.name)}" style="left:${x}px;top:${y}px;width:${BOX}px;height:${BOX}px">` +

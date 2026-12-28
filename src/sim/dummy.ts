@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Content, CreatureDef } from '../content/types.ts';
 import { creatureUnit, newFight, type Fight, type Meter } from './combat/index.ts';
 import { newMeter } from './combat/stats.ts';
@@ -197,9 +198,9 @@ function archive(g: Game): void {
 
 /** Why Play can't begin, in French, or null: the dummy is in the Town, so the window must be open, and the hero on their feet. */
 export function dummyBlock(g: Game): string | null {
-  if (g.mode !== 'zone' || !g.zone.shop) return 'Le mannequin est en ville : ouvre la fenêtre de la ville.';
+  if (g.mode !== 'zone' || !g.zone.shop) return tr('Le mannequin est en ville : ouvre la fenêtre de la ville.');
   const me = g.group.find((m) => m.me);
-  if (!me || me.hp <= 0) return 'Tu es à terre : le mannequin attendra.';
+  if (!me || me.hp <= 0) return tr('Tu es à terre : le mannequin attendra.');
   return null;
 }
 

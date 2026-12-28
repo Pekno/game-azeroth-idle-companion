@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { highestRankOf } from '../sim/combat/spells.ts';
 import { familyOf } from '../sim/hunter-pet.ts';
 import { foePortrait } from '../render/monsters.ts';
@@ -38,16 +39,16 @@ export function petLines(g: Game, creature: string, level: number): Array<{ fr: 
 export function petPaneHTML(g: Game, entry: PetEntry, actions = ''): string {
   const c = g.content.creatures[entry.creature];
   const fam = familyOf(g.content, entry.creature);
-  if (!c || !fam) return '<div class="ppnone">Aucun familier.</div>';
+  if (!c || !fam) return '<div class="ppnone">' + tr('Aucun familier.') + '</div>';
   const face = foePortrait({ display: c.display });
   const lines = petLines(g, entry.creature, entry.level)
-    .map((l) => `<div class="ppl"><span class="ppn">${esc(l.fr)}</span>${l.ranked ? `<b>rang ${l.rank}</b>` : ''}</div>`)
+    .map((l) => `<div class="ppl"><span class="ppn">${esc(l.fr)}</span>${l.ranked ? `<b>${tr`rang ${l.rank}`}</b>` : ''}</div>`)
     .join('');
   return (
     `<div class="ppt">${entry.tag ? `<div class="ppg">${esc(entry.tag)}</div>` : ''}` +
     `<div class="pph">${face ? `<img class="px ppf" src="${face}" width="48" height="48" alt="">` : '<span class="ppf"></span>'}` +
-    `<div class="ppc"><div class="ppname" data-stip="${esc(c.name)}">${esc(c.name)}</div><div class="ppfam">${esc(fam.fr)} · niveau ${entry.level}</div></div></div>` +
-    `<div class="ppm">Vie ${pctText(fam.hpPct)} · Armure ${pctText(fam.armorPct)} · Dégâts ${pctText(fam.dmgPct)}</div></div>` +
-    `<div class="ppab"><div class="ppsub">Techniques</div>${lines}${actions}</div>`
+    `<div class="ppc"><div class="ppname" data-stip="${esc(c.name)}">${esc(c.name)}</div><div class="ppfam">${tr`${esc(fam.fr)} · niveau ${entry.level}`}</div></div></div>` +
+    `<div class="ppm">${tr`Vie ${pctText(fam.hpPct)} · Armure ${pctText(fam.armorPct)} · Dégâts ${pctText(fam.dmgPct)}`}</div></div>` +
+    `<div class="ppab"><div class="ppsub">${tr`Techniques`}</div>${lines}${actions}</div>`
   );
 }

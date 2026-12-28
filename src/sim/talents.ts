@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { spentInTab, talentGate } from '../content/talent-rules.ts';
 import type { BuildDef, ClassSpellLine, Content, TalentDef, TalentTab } from '../content/types.ts';
 import type { Game } from './game.ts';
@@ -92,12 +93,12 @@ const classOfTalent = (content: Content, def: TalentDef | undefined): ClassId | 
  */
 export function canLearn(content: Content, cls: ClassId, level: number, talents: Talents, id: number): string | null {
   const def = content.talents[id];
-  if (!def || classOfTalent(content, def) !== cls) return 'Ce talent n’est pas celui de ta classe.';
-  if (freePoints(content, level, talents) <= 0) return 'Tu n’as plus de point de talent à dépenser.';
-  if ((talents[id] ?? 0) >= def.ranks.length) return `${def.name} est déjà à son dernier rang.`;
+  if (!def || classOfTalent(content, def) !== cls) return tr('Ce talent n’est pas celui de ta classe.');
+  if (freePoints(content, level, talents) <= 0) return tr('Tu n’as plus de point de talent à dépenser.');
+  if ((talents[id] ?? 0) >= def.ranks.length) return tr`${def.name} est déjà à son dernier rang.`;
   const gate = talentGate(content.talents, def, talents);
-  if (gate?.kind === 'tier') return `Il faut ${gate.need} points en ${indexOf(content).tabById.get(def.tab)?.name ?? 'cet arbre'}.`;
-  if (gate?.kind === 'req') return `Il faut ${content.talents[gate.talent]?.name ?? 'un autre talent'} au rang ${gate.rank}.`;
+  if (gate?.kind === 'tier') return tr`Il faut ${gate.need} points en ${indexOf(content).tabById.get(def.tab)?.name ?? 'cet arbre'}.`;
+  if (gate?.kind === 'req') return tr`Il faut ${content.talents[gate.talent]?.name ?? tr('un autre talent')} au rang ${gate.rank}.`;
   return null;
 }
 
@@ -152,8 +153,8 @@ const grantedLine = (g: Game, def: TalentDef): ClassSpellLine | null => (def.lin
 /** Why these picks cannot be learned now (null: they can, all of them, in this order): a fight under way, or a pick `canLearn` refuses. */
 export function learnTalentsBlock(g: Game, picks: readonly number[]): string | null {
   const p = g.player;
-  if (!Array.isArray(picks) || !picks.length || !picks.every((n) => Number.isInteger(n))) return 'Aucun talent choisi.';
-  if (liveFight(g)) return 'Tu ne peux pas changer tes talents en plein combat.';
+  if (!Array.isArray(picks) || !picks.length || !picks.every((n) => Number.isInteger(n))) return tr('Aucun talent choisi.');
+  if (liveFight(g)) return tr('Tu ne peux pas changer tes talents en plein combat.');
   const have: Record<number, number> = { ...p.talents };
   for (const id of picks) {
     const why = canLearn(g.content, p.cls, p.level, have, id);
@@ -198,9 +199,9 @@ export function learnTalents(g: Game, picks: readonly number[]): boolean {
   const names: string[] = [];
   for (const id of new Set(picks)) {
     const def = g.content.talents[id];
-    names.push(def.ranks.length > 1 ? `${def.name} (rang ${next[id]})` : def.name);
+    names.push(def.ranks.length > 1 ? tr`${def.name} (rang ${next[id]})` : def.name);
   }
-  g.say(`Tu apprends ${names.join(', ')}.`, 'gold', 'loot');
+  g.say(tr`Tu apprends ${names.join(', ')}.`, 'gold', 'loot');
   g.touch('save', 'hud', 'talents');
   return true;
 }
@@ -223,7 +224,7 @@ export function resetTalents(g: Game): boolean {
     return !!it && !canWear(it, g.content, p.cls, p.level, {});
   });
   if (lost.length && p.bag.length + lost.length > bagRoom(g)) {
-    g.say('Ton sac est trop plein pour y ranger ce que tes talents te laissaient porter.', 'red');
+    g.say(tr('Ton sac est trop plein pour y ranger ce que tes talents te laissaient porter.'), 'red');
     return false;
   }
   const price = respecPrice(g);
@@ -248,7 +249,7 @@ export function resetTalents(g: Game): boolean {
   g.refreshHero();
   postureChanged(g);
   poisonsChanged(g);
-  g.say(`Tu oublies tes talents. ${money(price)}`, 'gold');
+  g.say(tr`Tu oublies tes talents. ${money(price)}`, 'gold');
   g.touch('save', 'hud', 'inventory', 'shop', 'party', 'talents');
   return true;
 }
@@ -271,12 +272,12 @@ export function setRole(g: Game, role: Role): boolean {
   postureChanged(g);
   poisonsChanged(g);
   for (const m of g.group) if (m.me) m.role = role;
-  g.say(`Te voilà ${specLabel(g)} (${ROLE_LABEL[role]}).`, 'gold');
+  g.say(tr`Te voilà ${specLabel(g)} (${ROLE_LABEL[role]}).`, 'gold');
   // The new role plays its own rotation: the bars the player arranged were for the other one.
   if (p.bar || Object.keys(p.formBars).length) {
     p.bar = null;
     p.formBars = {};
-    g.say('Ta barre de sorts revient à la rotation de ta spécialisation.', 'faint');
+    g.say(tr('Ta barre de sorts revient à la rotation de ta spécialisation.'), 'faint');
   }
   g.touch('save', 'hud', 'inventory', 'shop', 'party', 'queue', 'talents');
   return true;

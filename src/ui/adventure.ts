@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { itemIcon } from '../assets/index.ts';
 import { zoneById } from '../content/index.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -25,24 +26,24 @@ const S = CONFIG.supplies;
 
 /** The roll policies as the windows name and explain them, one line each (the Aventure window). */
 export const ROLL_POLICY: Record<RollPolicy, { n: string; d: string }> = {
-  manual: { n: 'Je décide', d: `Tu choisis à chaque objet ; sans réponse au bout de ${Math.round(CONFIG.loot.rollMs / 1000)} s, tu passes.` },
-  fair: { n: 'Honnête', d: 'Besoin si l’objet est une amélioration pour toi, sinon Cupidité.' },
-  aggressive: { n: 'Agressif', d: 'Besoin sur tout ce que ta classe peut porter : le groupe et ta réputation en pâtissent.' },
+  manual: { n: tr('Je décide'), d: tr`Tu choisis à chaque objet ; sans réponse au bout de ${Math.round(CONFIG.loot.rollMs / 1000)} s, tu passes.` },
+  fair: { n: tr('Honnête'), d: tr('Besoin si l’objet est une amélioration pour toi, sinon Cupidité.') },
+  aggressive: { n: tr('Agressif'), d: tr('Besoin sur tout ce que ta classe peut porter : le groupe et ta réputation en pâtissent.') },
 };
 
 /** The loot window's rules (« Ramassage ») as the windows name and explain them, one line each. */
 export const LOOT_POLICY: Record<LootPolicy, { n: string; d: string }> = {
-  all: { n: 'Tout ramasser', d: `Au bout de ${Math.round(CONFIG.loot.window.ms / 1000)} s, ton héros prend tout ce qui reste.` },
-  keep: { n: 'Seulement l’utile', d: 'Il prend l’argent et les améliorations, laisse le reste : le sac reste libre.' },
-  manual: { n: 'Je décide', d: 'Ce que tu n’as pas cliqué reste sur place.' },
+  all: { n: tr('Tout ramasser'), d: tr`Au bout de ${Math.round(CONFIG.loot.window.ms / 1000)} s, ton héros prend tout ce qui reste.` },
+  keep: { n: tr('Seulement l’utile'), d: tr('Il prend l’argent et les améliorations, laisse le reste : le sac reste libre.') },
+  manual: { n: tr('Je décide'), d: tr('Ce que tu n’as pas cliqué reste sur place.') },
 };
 
 /** What the hero answers an adventurer's invitation on the road (sim zone.ts meetAdventurer), named and explained. */
 export const INVITE_POLICY: Record<InvitePolicy, { n: string; d: string }> = {
-  manual: { n: 'Je décide', d: 'L’invitation attend ta réponse ; sans réponse, tu déclines.' },
-  all: { n: 'Tout accepter', d: 'Tu rejoins chaque aventurier qui t’invite (un groupe de trois au plus).' },
-  support: { n: 'Tanks et soigneurs seulement', d: 'Tu rejoins un tank ou un soigneur, tu salues les autres et poursuis ta route.' },
-  none: { n: 'Tout refuser', d: 'Tu poursuis ta route seul.' },
+  manual: { n: tr('Je décide'), d: tr('L’invitation attend ta réponse ; sans réponse, tu déclines.') },
+  all: { n: tr('Tout accepter'), d: tr('Tu rejoins chaque aventurier qui t’invite (un groupe de trois au plus).') },
+  support: { n: tr('Tanks et soigneurs seulement'), d: tr('Tu rejoins un tank ou un soigneur, tu salues les autres et poursuis ta route.') },
+  none: { n: tr('Tout refuser'), d: tr('Tu poursuis ta route seul.') },
 };
 
 /**
@@ -50,9 +51,9 @@ export const INVITE_POLICY: Record<InvitePolicy, { n: string; d: string }> = {
  * end, zone.ts as a road partner leaves), named and explained. The summary shows each one asked as joined or declined.
  */
 export const RECRUIT_POLICY: Record<RecruitPolicy, { n: string; d: string }> = {
-  manual: { n: 'Je décide', d: 'Tu invites toi-même, sur le bilan du donjon ou quand un partenaire te quitte.' },
-  good: { n: 'Les bons coéquipiers', d: 'Ceux dont tu as vu un bon trait (pro, généreux, fiable) et aucun mauvais.' },
-  all: { n: 'Tout le monde', d: 'Tous ceux que ta guilde (ou ta future guilde) peut prendre ; ils peuvent refuser.' },
+  manual: { n: tr('Je décide'), d: tr('Tu invites toi-même, sur le bilan du donjon ou quand un partenaire te quitte.') },
+  good: { n: tr('Les bons coéquipiers'), d: tr('Ceux dont tu as vu un bon trait (pro, généreux, fiable) et aucun mauvais.') },
+  all: { n: tr('Tout le monde'), d: tr('Tous ceux que ta guilde (ou ta future guilde) peut prendre ; ils peuvent refuser.') },
 };
 
 /** A dropdown's options as data (the picked one is the dropdown's value). */
@@ -67,10 +68,10 @@ function wornBox(app: App): string {
   const p = app.game.player;
   if (p.wornBelow > 0) wornMemory.v = p.wornBelow;
   const opts = CONFIG.zone.route.wornOptions.filter((v) => v > 0).map((v) => ({ value: String(v), label: `${Math.round(v * 100)} %` }));
-  const tip = 'Quand une pièce d’équipement est usée sous ce seuil et que « Réparer automatiquement » est activé : la pierre de foyer, pour que le forgeron la répare.';
+  const tip = tr('Quand une pièce d’équipement est usée sous ce seuil et que « Réparer automatiquement » est activé : la pierre de foyer, pour que le forgeron la répare.');
   // (One line, the threshold beside its box: a row more and the left column no longer holds without scrolling.)
-  return `<div class="advl in"><div class="dr advworn" title="${esc(tip)}" data-act="wornOff">${cbx(p.wornBelow > 0)}<span>Rentrer si l’équipement &lt;</span></div>` +
-    `${ddHTML({ id: 'advWorn', options: opts, value: String(wornMemory.v), ariaLabel: 'Seuil d’usure' })}</div>`;
+  return `<div class="advl in"><div class="dr advworn" title="${esc(tip)}" data-act="wornOff">${cbx(p.wornBelow > 0)}<span>${tr`Rentrer si l’équipement &lt;`}</span></div>` +
+    `${ddHTML({ id: 'advWorn', options: opts, value: String(wornMemory.v), ariaLabel: tr('Seuil d’usure') })}</div>`;
 }
 
 /** The dialog's divider between two sections. */
@@ -89,15 +90,15 @@ function roadSection(app: App): string {
   const g = app.game;
   const p = g.player;
   return section(
-    'La route',
-    box('hearthOut', p.hearthWhenOut, 'Rentrer s’il n’y a plus rien', 'Quand il faut manger ou boire et qu’il n’y a plus rien : la pierre de foyer, plutôt qu’une pause sans provisions (lente)') +
-      box('hearthFull', p.hearthWhenFull, 'Rentrer quand le sac est plein', 'Quand le sac n’a plus de place et qu’il y a de quoi vendre à l’aubergiste : la pierre de foyer, plutôt que de laisser le butin sur place') +
+    tr('La route'),
+    box('hearthOut', p.hearthWhenOut, tr('Rentrer s’il n’y a plus rien'), tr('Quand il faut manger ou boire et qu’il n’y a plus rien : la pierre de foyer, plutôt qu’une pause sans provisions (lente)')) +
+      box('hearthFull', p.hearthWhenFull, tr('Rentrer quand le sac est plein'), tr('Quand le sac n’a plus de place et qu’il y a de quoi vendre à l’aubergiste : la pierre de foyer, plutôt que de laisser le butin sur place')) +
       wornBox(app) +
-      box('autoTravel', g.settings.autoTravel, 'Voyager automatiquement vers la meilleure zone', AUTO_TRAVEL_TIP),
+      box('autoTravel', g.settings.autoTravel, tr('Voyager automatiquement vers la meilleure zone'), AUTO_TRAVEL_TIP),
   );
 }
 
-const PICK_TIP = 'Chaque nuit, l’aubergiste te vend la meilleure de ton niveau, et la suivante dès que tu y arrives ; ou celle que tu choisis ici.';
+const PICK_TIP = tr('Chaque nuit, l’aubergiste te vend la meilleure de ton niveau, et la suivante dès que tu y arrives ; ou celle que tu choisis ici.');
 
 /** A supply's icon at the dialog's size: the UI icon's whole multiple of pixels closest to `px`, a potion tier's own item icon. */
 function supplyIcon(app: App, k: SupplyKind, px: number): string {
@@ -119,12 +120,12 @@ function supplyRows(app: App, kinds: SupplyKind[]): string[] {
     const tiers = tiersOf(g.content, k).filter((x) => x.level <= p.level);
     // The pick, when it is a tier the hero reaches; else (0, a level the world lacks or one above theirs) the best.
     const pick = tiers.some((x) => x.level === p.supplyPick[k]) ? p.supplyPick[k] : 0;
-    const opts: DdOption[] = [{ value: '0', label: `Toujours la meilleure (${best.name})` }, ...tiers.map((x) => ({ value: String(x.level), label: `${x.name} (niveau ${x.level})` }))];
+    const opts: DdOption[] = [{ value: '0', label: tr`Toujours la meilleure (${best.name})` }, ...tiers.map((x) => ({ value: String(x.level), label: tr`${x.name} (niveau ${x.level})` }))];
     // The dropdown takes the column's whole width: « Toujours la meilleure (…) » reads whole.
     return (
       `<div class="advk"><span class="advki" data-rtip="${k}">${supplyIcon(app, k, 16)}</span>` +
-      `<div class="rline advr" title="${esc(`${KIND_NAME[k]} : ${keepTip(g, k)}`)}">garder ${stepper('restock', p.restock[k], 0, S.max, 1, ` data-kind="${k}"`)} à l’auberge</div></div>` +
-      ddHTML({ id: `advPick-${k}`, options: opts, value: String(pick), cls: ' advpick', data: { kind: k }, ariaLabel: `${KIND_NAME[k]} : ce que l’aubergiste te garde`, title: PICK_TIP }) +
+      `<div class="rline advr" title="${esc(`${KIND_NAME[k]} : ${keepTip(g, k)}`)}">${tr`garder ${stepper('restock', p.restock[k], 0, S.max, 1, ` data-kind="${k}"`)} à l’auberge`}</div></div>` +
+      ddHTML({ id: `advPick-${k}`, options: opts, value: String(pick), cls: ' advpick', data: { kind: k }, ariaLabel: tr`${KIND_NAME[k]} : ce que l’aubergiste te garde`, title: PICK_TIP }) +
       `<div class="snote advn" title="${esc(isPotionKind(k) ? potionText(t, k) : `${cap(healText(k, t))} · ${pauseText(g, k, t)}`)}">${p.supplies[k]} × <span${linkAttr(tierItem(g.content, t))}>${esc(t.name)}</span></div>`
     );
   });
@@ -140,9 +141,9 @@ function mealsSection(app: App): string {
   // When the hero eats and drinks, beside the header (no row of its own): « sous 80 % de vie et de mana ».
   const below = Z.rest.eatBelow;
   const drinks = kinds.includes('drink');
-  const hint = drinks ? `sous ${below} % de vie et de mana` : `sous ${below} % de vie`;
-  const tip = `Pendant une pause, tu manges sous ${below} % de vie${drinks ? `, tu bois sous ${below} % de mana` : ''}.`;
-  return section('Les repas', rows.join('') + potionRows(app), hint, `${tip} En combat, ton héros boit une potion sous ${CONFIG.potion.below} % de vie, quand le combat tourne mal.`);
+  const hint = drinks ? tr`sous ${below} % de vie et de mana` : tr`sous ${below} % de vie`;
+  const tip = tr`Pendant une pause, tu manges sous ${below} % de vie${drinks ? tr`, tu bois sous ${below} % de mana` : ''}.`;
+  return section(tr('Les repas'), rows.join('') + potionRows(app), hint, tr`${tip} En combat, ton héros boit une potion sous ${CONFIG.potion.below} % de vie, quand le combat tourne mal.`);
 }
 
 /**
@@ -156,37 +157,37 @@ function potionRows(app: App): string {
     .filter(isPotionKind)
     .map(
       (k) =>
-        `<div class="advk"><span class="advki" data-rtip="${k}">${supplyIcon(app, k, 16)}</span><div class="rline advr" title="${esc(`${KIND_NAME[k]} : ${keepTip(g, k)}`)}">garder ${stepper('restock', g.player.restock[k], 0, S.max, 1, ` data-kind="${k}"`)} au marchand</div></div>`,
+        `<div class="advk"><span class="advki" data-rtip="${k}">${supplyIcon(app, k, 16)}</span><div class="rline advr" title="${esc(`${KIND_NAME[k]} : ${keepTip(g, k)}`)}">${tr`garder ${stepper('restock', g.player.restock[k], 0, S.max, 1, ` data-kind="${k}"`)} au marchand`}</div></div>`,
     )
     .join('');
 }
 
 
 /** « La nuit en ville »: the innkeeper's window every night, the Forge's repairs, the bigger bag and the lessons. */
-const nightSection = (app: App): string => section('La nuit en ville', innShopBox(app.game) + autoRepairBox(app.game) + autoBagBox(app.game) + autoTrainBox(app.game, false));
+const nightSection = (app: App): string => section(tr('La nuit en ville'), innShopBox(app.game) + autoRepairBox(app.game) + autoBagBox(app.game) + autoTrainBox(app.game, false));
 
 /** « Les rencontres »: what the hero answers an adventurer's invitation on the road, and whom they recruit by themselves. */
 function meetSection(app: App): string {
   const s = app.game.settings;
   return section(
-    'Les rencontres',
-    dropdown('advInv', 'Invitations sur la route :', options(INVITE_POLICIES, (k) => INVITE_POLICY[k].n), s.invitePolicy, INVITE_POLICY[s.invitePolicy].d, false) +
-      dropdown('advRec', 'Recrutement :', options(RECRUIT_POLICIES, (k) => RECRUIT_POLICY[k].n), s.recruitPolicy, RECRUIT_POLICY[s.recruitPolicy].d, true),
+    tr('Les rencontres'),
+    dropdown('advInv', tr('Invitations sur la route :'), options(INVITE_POLICIES, (k) => INVITE_POLICY[k].n), s.invitePolicy, INVITE_POLICY[s.invitePolicy].d, false) +
+      dropdown('advRec', tr('Recrutement :'), options(RECRUIT_POLICIES, (k) => RECRUIT_POLICY[k].n), s.recruitPolicy, RECRUIT_POLICY[s.recruitPolicy].d, true),
   );
 }
 
 /** The option's line, in « La route » (the window has no room for a note under it): what it does, in full, beside the label. */
-const AWAY_NOTE = 'à ton rythme, jamais de raid';
-const AWAY_TIP = 'Pendant ton absence, ton héros fait la queue pour des donjons aléatoires la part de ton temps en ligne que tu passes en donjon (un quart tant que tu n’as pas d’historique), le reste en zone. Les donjons sont ceux de la recherche de groupe, avec tes jets, ton recrutement et ta liste de souhaits. Décoché, ton absence se joue en zone seulement.';
+const AWAY_NOTE = tr('à ton rythme, jamais de raid');
+const AWAY_TIP = tr('Pendant ton absence, ton héros fait la queue pour des donjons aléatoires la part de ton temps en ligne que tu passes en donjon (un quart tant que tu n’as pas d’historique), le reste en zone. Les donjons sont ceux de la recherche de groupe, avec tes jets, ton recrutement et ta liste de souhaits. Décoché, ton absence se joue en zone seulement.');
 
 /** « La recherche de groupe »: the finder's proposals accepted by themselves, and the wishlist's dungeons first. */
 function finderSection(app: App): string {
   const s = app.game.settings;
   return section(
-    'La recherche de groupe',
-    box('autoAccept', s.autoAccept, 'Accepter d’office les propositions', 'Quand la recherche te trouve un groupe, ton héros accepte la proposition sans attendre ton clic.') +
-      box('wishFirst', s.wishFirst, 'Préférer ma liste de souhaits', 'Le donjon aléatoire sera l’un de ceux qui font tomber un objet de ta liste de souhaits, quand il y en a un à ton niveau.') +
-      box('awayDungeons', s.awayDungeons, `Donjons en mon absence <span class="advan">: ${AWAY_NOTE}</span>`, AWAY_TIP),
+    tr('La recherche de groupe'),
+    box('autoAccept', s.autoAccept, tr('Accepter d’office les propositions'), tr('Quand la recherche te trouve un groupe, ton héros accepte la proposition sans attendre ton clic.')) +
+      box('wishFirst', s.wishFirst, tr('Préférer ma liste de souhaits'), tr('Le donjon aléatoire sera l’un de ceux qui font tomber un objet de ta liste de souhaits, quand il y en a un à ton niveau.')) +
+      box('awayDungeons', s.awayDungeons, `${tr`Donjons en mon absence`} <span class="advan">: ${AWAY_NOTE}</span>`, AWAY_TIP),
   );
 }
 
@@ -194,9 +195,9 @@ function finderSection(app: App): string {
 function lootSection(app: App): string {
   const s = app.game.settings;
   return section(
-    'Le butin',
-    dropdown('advRoll', 'Jets automatiques :', options(ROLL_POLICIES, (k) => ROLL_POLICY[k].n), s.rollPolicy, ROLL_POLICY[s.rollPolicy].d, true, s.rollPolicy === 'aggressive' ? 'advbad' : '') +
-      dropdown('advLoot', 'Ramassage :', options(LOOT_POLICIES, (k) => LOOT_POLICY[k].n), s.lootPolicy, LOOT_POLICY[s.lootPolicy].d, true),
+    tr('Le butin'),
+    dropdown('advRoll', tr('Jets automatiques :'), options(ROLL_POLICIES, (k) => ROLL_POLICY[k].n), s.rollPolicy, ROLL_POLICY[s.rollPolicy].d, true, s.rollPolicy === 'aggressive' ? 'advbad' : '') +
+      dropdown('advLoot', tr('Ramassage :'), options(LOOT_POLICIES, (k) => LOOT_POLICY[k].n), s.lootPolicy, LOOT_POLICY[s.lootPolicy].d, true),
   );
 }
 
@@ -209,7 +210,7 @@ export function advBody(app: App): string {
 /** The window's two tabs, under it: the standing rules, the loot history. */
 export function advTabs(app: App): string {
   const tab = (t: AdvTab, label: string) => `<button class="cat ftab${app.ui.advTab === t ? ' on' : ''}" data-advtab="${t}">${label}</button>`;
-  return `<div class="ftabs">${tab('rules', 'Règles')}${tab('loot', 'Butin')}</div>`;
+  return `<div class="ftabs">${tab('rules', tr('Règles'))}${tab('loot', tr('Butin'))}</div>`;
 }
 
 const itemImg = (it: Item): string => `<img class="eqi" src="${itemIcon(it)}" style="border-color:${QC[it.quality]}" alt="${esc(it.name)}" data-tip="1">`;
@@ -217,7 +218,7 @@ const itemImg = (it: Item): string => `<img class="eqi" src="${itemIcon(it)}" st
 /** A group's header: « Sortie · Elwynn Forest », « Donjon · The Deadmines », « Raid · Molten Core ». */
 function tripTitle(app: App, t: LootTrip): string {
   const c = app.game.content;
-  const kind = { zone: 'Sortie', dungeon: 'Donjon', raid: 'Raid' }[t.kind];
+  const kind = { zone: tr('Sortie'), dungeon: tr('Donjon'), raid: tr('Raid') }[t.kind];
   const name = t.kind === 'zone' ? zoneById(c, t.place)?.name : (t.kind === 'raid' ? c.raids : c.dungeons).find((d) => d.id === t.place)?.name;
   return `${kind} · ${esc(name ?? t.place)}`;
 }
@@ -232,13 +233,13 @@ export function lootHistory(app: App): string {
     t.rows
       .map(({ e, i }) => {
         const when = e.time >= 0 ? `<span class="lhw">${clockStr(e.time)}</span>` : '';
-        return `<div class="eqs" data-log="${i}">${itemImg(e.item)}<div class="lhi"><div class="lhn">${link(e.item)}</div><div class="lhs">${e.who === ME ? '<b style="color:var(--gold)">Toi</b>' : esc(e.who)} · ${esc(e.how)}</div></div>${when}</div>`;
+        return `<div class="eqs" data-log="${i}">${itemImg(e.item)}<div class="lhi"><div class="lhn">${link(e.item)}</div><div class="lhs">${e.who === ME ? '<b style="color:var(--gold)">' + tr('Toi') + '</b>' : esc(e.who)} · ${esc(e.how)}</div></div>${when}</div>`;
       })
       .join('');
   const body = trips.length
     ? trips.map((t) => `<section class="advs"><div class="advh">${tripTitle(app, t)}</div><div class="lhg">${rows(t)}</div></section>`).join('')
-    : '<div class="snote">Aucun objet pour l’instant.</div>';
-  return `<div class="lh"><div class="snote">Les ${CONFIG.loot.logMax} derniers objets, des sorties et des donjons.</div>${body}</div>`;
+    : '<div class="snote">' + tr('Aucun objet pour l’instant.') + '</div>';
+  return `<div class="lh"><div class="snote">${tr`Les ${CONFIG.loot.logMax} derniers objets, des sorties et des donjons.`}</div>${body}</div>`;
 }
 
 /** The window's dropdowns: each sends its command, then the window is drawn again (its lines follow the pick). */

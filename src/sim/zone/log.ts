@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { zoneById } from '../../content/index.ts';
 import type { Place, QuestDef, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
@@ -142,7 +143,7 @@ export function logExpire(g: Game): void {
 export function questReady(g: Game, t: ZoneTask): void {
   if (t.done) return;
   t.done = true;
-  g.say(`Objectif accompli : « ${t.plan.name} ». À rendre à ${t.plan.ender}.`, 'gold');
+  g.say(tr`Objectif accompli : « ${t.plan.name} ». À rendre à ${t.plan.ender}.`, 'gold');
   questGroupEnd(g, t.plan.quest);
   g.touch('tracker', 'save');
 }
@@ -206,7 +207,7 @@ export function roomMaker(g: Game): ZoneTask | undefined {
 function logMakeRoom(g: Game): boolean {
   const t = roomMaker(g);
   if (!t) return false;
-  putOffTask(g, t, 'le journal est plein');
+  putOffTask(g, t, tr('le journal est plein'));
   return true;
 }
 
@@ -310,7 +311,7 @@ export function logStale(g: Game): void {
     if (t.done || here(g, t)) continue;
     const zd = zoneById(g.content, t.zone);
     if (!zd || !questGrey(g, t.plan.def, zd)) continue;
-    g.say(`Tu abandonnes la quête « ${t.plan.name} » (${zd.name}) : elle est trop facile maintenant.`, 'faint');
+    g.say(tr`Tu abandonnes la quête « ${t.plan.name} » (${zd.name}) : elle est trop facile maintenant.`, 'faint');
     giveUpItems(g, t.plan.def);
     if (t.plan.quest >= 0) delete g.player.questGot[t.plan.quest];
     questGroupEnd(g, t.plan.quest);
@@ -344,7 +345,7 @@ export function skipQuest(g: Game, entry: number): boolean {
   p.questChoice[entry] = 'skip';
   p.questsLater = p.questsLater.filter((e) => e !== entry);
   if (t) {
-    g.say(`Tu abandonnes la quête « ${t.plan.name} » : elle ne te sera plus proposée.`, 'faint');
+    g.say(tr`Tu abandonnes la quête « ${t.plan.name} » : elle ne te sera plus proposée.`, 'faint');
     giveUpItems(g, t.plan.def);
     delete p.questGot[entry];
     questGroupEnd(g, entry);
@@ -352,7 +353,7 @@ export function skipQuest(g: Game, entry: number): boolean {
     const node = z.track[z.outing];
     if (z.task === t && node?.kind === 'objective') node.failed = true;
     logDrop(g, t);
-  } else g.say(`Tu refuses la quête « ${c.def.name} » : elle ne te sera plus proposée.`, 'faint');
+  } else g.say(tr`Tu refuses la quête « ${c.def.name} » : elle ne te sera plus proposée.`, 'faint');
   g.touch('tracker', 'save', 'inventory');
   // Its frame closes, and the giver goes on to the next.
   if (offered) {
@@ -373,7 +374,7 @@ export function takeQuestBack(g: Game, entry: number): boolean {
   const was = p.questChoice[entry];
   if (was === 'take' || (was !== 'skip' && !questGrey(g, c.def, c.zone))) return false;
   p.questChoice[entry] = 'take';
-  g.say(`« ${c.def.name} » te sera proposée au prochain donneur de quêtes.`, 'faint');
+  g.say(tr`« ${c.def.name} » te sera proposée au prochain donneur de quêtes.`, 'faint');
   g.touch('tracker', 'save');
   return true;
 }

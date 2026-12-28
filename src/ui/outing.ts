@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { clockText } from './buffs-model.ts';
 import { recapState } from './release.ts';
 import { art, im } from '../assets/index.ts';
@@ -57,7 +58,7 @@ const BURST = 900;
 const FLASH = 900;
 const TICK_MERGE = 3;
 /** The goals' names on the bar's button. */
-const GOAL_NAME = { quests: 'Quêtes', hunt: 'Chasser', gather: 'Récolter', track: 'Traquer' } as const;
+const GOAL_NAME = { quests: tr('Quêtes'), hunt: tr('Chasser'), gather: tr('Récolter'), track: tr('Traquer') } as const;
 const BEAT = 1100;
 const BEAT_SOON = 600;
 const MEAL = 12;
@@ -108,15 +109,15 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.max(0, Math
 export function nodeTitle(n: OutingNode, content?: Content, mode: { ahead?: boolean; worked?: QuestPlan | null } = {}): string {
   const p = (n.kind === 'objective' && mode.worked) || n.plan;
   const what =
-    n.kind === 'quest' ? (mode.ahead || !p ? 'Un donneur de quête' : `Quête « ${p.name} »`)
-      : n.kind === 'objective' ? (mode.ahead || !p ? 'Un objectif de ton journal' : `${objOf(p).n} : ${objectiveText(p)}`)
-        : n.kind === 'chest' ? (n.chest ? `Un coffre : ${n.chest.name}` : 'Un coffre au bord du chemin')
-          : n.kind === 'adventurer' ? 'Un aventurier sur la route'
-            : n.kind === 'rare' ? `Un monstre rare${n.mob ? ` : ${n.mob.name}` : ''}`
+    n.kind === 'quest' ? (mode.ahead || !p ? tr('Un donneur de quête') : tr`Quête « ${p.name} »`)
+      : n.kind === 'objective' ? (mode.ahead || !p ? tr('Un objectif de ton journal') : `${objOf(p).n} : ${objectiveText(p)}`)
+        : n.kind === 'chest' ? (n.chest ? tr`Un coffre : ${n.chest.name}` : tr('Un coffre au bord du chemin'))
+          : n.kind === 'adventurer' ? tr('Un aventurier sur la route')
+            : n.kind === 'rare' ? tr`Un monstre rare${n.mob ? ` : ${n.mob.name}` : ''}`
               : n.kind === 'pvp' ? pvpTitle(n, content)
-                : n.kind === 'node' ? (n.node ? `${n.node.prof === 'mining' ? 'Un filon' : 'Une plante'} : ${n.node.name}` : 'Une ressource')
-                  : 'Combat';
-  return n.failed ? (n.kind === 'pvp' ? `${what} (perdu)` : `${what} (abandonnée)`) : what;
+                : n.kind === 'node' ? (n.node ? `${n.node.prof === 'mining' ? tr('Un filon') : tr('Une plante')} : ${n.node.name}` : tr('Une ressource'))
+                  : tr('Combat');
+  return n.failed ? (n.kind === 'pvp' ? `${what} (perdu)` : tr`${what} (abandonnée)`) : what;
 }
 
 /** The quest an objective step is working now (the sim's pick), when it is the current step; else null. */
@@ -128,7 +129,7 @@ const aheadStep = (z: ZoneState, i: number): boolean => i > z.outing && !z.track
 /** « Joueurs de la Horde » / « Un joueur de l’Alliance ». */
 function pvpTitle(n: OutingNode, content?: Content): string {
   const side = n.pvp?.[0] && content ? enemySideOf(content, n.pvp[0]) : 'horde';
-  return (n.pvp?.length ?? 0) > 1 ? `Joueurs ${deSide(side)}` : `Un joueur ${deSide(side)}`;
+  return (n.pvp?.length ?? 0) > 1 ? tr`Joueurs ${deSide(side)}` : tr`Un joueur ${deSide(side)}`;
 }
 
 /** When each PvP step first came out of the fog (ms, performance.now): its burst plays once, and survives the bar's rebuilds. */
@@ -208,7 +209,7 @@ export function keepForward(mem: { track: OutingNode[] | null; k: number; f: num
 
 /** The way home on foot, the stone on its cooldown: « Retour à l’auberge à pied · pierre de foyer 23 min » (the metres and the time left follow, live: `walkEl`). */
 function walkText(g: Game): string {
-  return `Retour à l’auberge à pied · pierre de foyer ${Math.max(1, Math.ceil(hearthLeftMs(g) / 60_000))} min`;
+  return tr`Retour à l’auberge à pied · pierre de foyer ${Math.max(1, Math.ceil(hearthLeftMs(g) / 60_000))} min`;
 }
 
 /** The meals of the outing so far. */
@@ -233,11 +234,11 @@ function tipFor(app: App, e: Event): void {
   const mealEl = t?.closest<HTMLElement>('[data-meal]');
   if (mealEl) return hover(mealTip(g, Number(mealEl.dataset.meal)), mealEl);
   const goalBtn = t?.closest('.tgoal');
-  if (goalBtn) return hover('Objectif de la sortie : Quêtes, Chasser, Récolter ou Traquer.', goalBtn);
+  if (goalBtn) return hover(tr('Objectif de la sortie : Quêtes, Chasser, Récolter ou Traquer.'), goalBtn);
   const gear = t?.closest('.tgear');
-  if (gear) return hover('Régler ta sortie : la fenêtre Aventure (A).', gear);
+  if (gear) return hover(tr('Régler ta sortie : la fenêtre Aventure (A).'), gear);
   const wait = waitLeftMs(g);
-  hover(`${esc(barLabel)}.${wait > 0 ? ` Encore ${clockText(wait)}.` : ''}<br>Régler ta sortie : l’engrenage, ou A.`, t?.closest('#trip') ?? $('trip'));
+  hover(`${esc(barLabel)}.${wait > 0 ? tr` Encore ${clockText(wait)}.` : ''}<br>${tr`Régler ta sortie : l’engrenage, ou A.`}`, t?.closest('#trip') ?? $('trip'));
 }
 
 function build(app: App, T: HTMLElement): NonNullable<typeof parts> {
@@ -247,7 +248,7 @@ function build(app: App, T: HTMLElement): NonNullable<typeof parts> {
   T.innerHTML =
     `<div class="thead"><span class="tcap"></span><span class="tctl">` +
     // No data-act: its click reaches the gear branch (windows.ts), which toggles the Aventure window.
-    `<button class="tgoal" aria-label="Objectif de la sortie"></button><button class="tgear" aria-label="Régler ta sortie (Aventure, A)">${im('roadGear', 16)}</button></span></div>` +
+    `<button class="tgoal" aria-label="${tr`Objectif de la sortie`}"></button><button class="tgear" aria-label="${tr`Régler ta sortie (Aventure, A)`}">${im('roadGear', 16)}</button></span></div>` +
     `<div class="troute"></div>` +
     `<div class="troad"><i class="trl"></i><i class="trf"></i><span class="tinn">${inn}</span><div class="trail"></div><span class="tinn">${inn}</span>` +
     `<span class="tok"><img class="tarrow" src="${arrow.url}" width="${arrow.width * ARROW}" height="${arrow.height * ARROW}" alt=""></span>` +
@@ -289,38 +290,38 @@ export function stepTip(g: Game, i: number): string {
   const lastNode = z.track[last];
   const passed = last < z.outing || !!lastNode.done;
   if (!stepSeen(z, i) && !passed) {
-    return head(`Étape ${i + 1}/${N} · Encore inconnue`) + line(`Tu verras ce qui t’attend en approchant (${Z.route.ahead} étapes devant toi).`);
+    return head(tr`Étape ${i + 1}/${N} · Encore inconnue`) + line(tr`Tu verras ce qui t’attend en approchant (${Z.route.ahead} étapes devant toi).`);
   }
   const ahead = aheadStep(z, i);
   const worked = workedAt(z, i);
-  let h = head(`Étape ${i + 1}/${N} · ${nodeTitle(node, g.content, { ahead, worked })}`);
+  let h = head(tr`Étape ${i + 1}/${N} · ${nodeTitle(node, g.content, { ahead, worked })}`);
   const p = (node.kind === 'objective' && worked) || node.plan;
-  if (node.kind === 'fight') h += line(node.met ? `Un combat sur le chemin : ${node.mob ? esc(node.mob.name) : 'un monstre'} te voit passer.` : node.grind ? `Chasse${node.mob ? ` : ${esc(node.mob.name)}` : ''}.` : 'Un combat ordinaire contre les monstres de la zone.');
+  if (node.kind === 'fight') h += line(node.met ? tr`Un combat sur le chemin : ${node.mob ? esc(node.mob.name) : tr('un monstre')} te voit passer.` : node.grind ? tr`Chasse${node.mob ? ` : ${esc(node.mob.name)}` : ''}.` : tr('Un combat ordinaire contre les monstres de la zone.'));
   else if (node.kind === 'quest') {
     // The giver hands in the quests met and offers the ones the log lacks (several of each); the objective after it works one quest of the log.
-    h += line(`Un donneur de quête : il prend les quêtes terminées de la zone et te propose celles qui te manquent (journal : ${z.log.length}/${Z.quest.logMax}), tu acceptes ou refuses chacune. L’objectif vient juste après.`);
-    if (!ahead && p) h += line(`Dernière quête proposée : « ${esc(p.name)} ».`);
+    h += line(tr`Un donneur de quête : il prend les quêtes terminées de la zone et te propose celles qui te manquent (journal : ${z.log.length}/${Z.quest.logMax}), tu acceptes ou refuses chacune. L’objectif vient juste après.`);
+    if (!ahead && p) h += line(tr`Dernière quête proposée : « ${esc(p.name)} ».`);
   } else if (node.kind === 'objective') {
     h += line(
       p && !ahead
-        ? `Objectif à faire : « ${esc(p.name)} », ${esc(objOf(p).n)} : ${esc(objectiveText(p))}.`
-        : 'Un objectif d’une quête de ton journal : la plus facile de la zone qui reste à faire, et chaque monstre tué compte pour toutes celles qui le demandent.',
+        ? tr`Objectif à faire : « ${esc(p.name)} », ${esc(objOf(p).n)} : ${esc(objectiveText(p))}.`
+        : tr('Un objectif d’une quête de ton journal : la plus facile de la zone qui reste à faire, et chaque monstre tué compte pour toutes celles qui le demandent.'),
     );
     const t = z.task;
     if (worked && t && !t.done) {
       const counts = worked.goals.map((gl, j) => (COUNTED.has(gl.kind) ? goalLine(g, t, j) : '')).filter(Boolean);
       if (counts.length) h += line(counts.map(esc).join(' · '));
     }
-    h += line(`${Z.quest.maxTries} morts sur l’objectif et la quête est abandonnée.`, TONE.dim);
-  } else if (node.kind === 'chest') h += line(node.chest ? 'Une fois ouvert, il met un moment à revenir.' : 'Un coffre au bord du chemin.');
+    h += line(tr`${Z.quest.maxTries} morts sur l’objectif et la quête est abandonnée.`, TONE.dim);
+  } else if (node.kind === 'chest') h += line(node.chest ? tr('Une fois ouvert, il met un moment à revenir.') : tr('Un coffre au bord du chemin.'));
   else if (node.kind === 'node' && node.node) h += nodeTip(g, node.node);
-  else if (node.kind === 'adventurer') h += line('Il peut te proposer de faire équipe (selon tes règles d’invitation).');
+  else if (node.kind === 'adventurer') h += line(tr('Il peut te proposer de faire équipe (selon tes règles d’invitation).'));
   else if (node.kind === 'pvp' && node.pvp) h += pvpTip(g, node);
   else if (node.kind === 'rare') {
-    h += line(`${node.mob ? `${esc(node.mob.name)} : ` : ''}plus coriace ; le groupe mange avant s’il le faut.`);
+    h += line(tr`${node.mob ? `${esc(node.mob.name)} : ` : ''}plus coriace ; le groupe mange avant s’il le faut.`);
   }
   const now = (i === z.outing || last === z.outing) && z.phase !== 'inn' && z.phase !== 'travel';
-  if (lastNode.failed) h += line('Abandonnée.', TONE.red);
+  if (lastNode.failed) h += line(tr('Abandonnée.'), TONE.red);
   else if (passed) h += line('Faite.', TONE.green);
   else if (now) h += line('Maintenant.', TONE.gold);
   return h;
@@ -334,25 +335,25 @@ function pvpTip(g: Game, node: OutingNode): string {
     const skull = isSkull(L, e.level);
     const lv = skull ? '??' : String(e.level);
     const col = skull ? TONE.red : CON_COLOR[conOf(L, e.level)];
-    h += line(`${esc(e.name)} (${esc(enemyWho(g.content, e))} <span style="color:${col}">${lv}</span>)${skull ? ` : <span style="color:${TONE.red}">bien plus fort que toi</span>` : ''}`);
+    h += line(`${esc(e.name)} (${esc(enemyWho(g.content, e))} <span style="color:${col}">${lv}</span>)${skull ? ` : <span style="color:${TONE.red}">${tr`bien plus fort que toi`}</span>` : ''}`);
   }
-  if (node.failed) return h + line('Perdu : les joueurs sont repartis.', TONE.red);
-  return h + line('Ni XP ni butin : de l’honneur.') + line('Une mort ici n’use pas ton équipement.') + line('Ta pierre de foyer te ramène à l’auberge avant.', TONE.dim);
+  if (node.failed) return h + line(tr('Perdu : les joueurs sont repartis.'), TONE.red);
+  return h + line(tr('Ni XP ni butin : de l’honneur.')) + line(tr('Une mort ici n’use pas ton équipement.')) + line(tr('Ta pierre de foyer te ramène à l’auberge avant.'), TONE.dim);
 }
 
 /** A resource node's tooltip lines: what the profession gives, its sure item, and who can gather it. */
 function nodeTip(g: Game, def: NonNullable<OutingNode['node']>): string {
   const mining = def.prof === 'mining';
   const name = profName(g.content, def.prof);
-  let h = line(`${esc(name)} (${def.skill}) : ${mining ? 'minerai, pierre, gemmes' : 'des herbes'}.`);
+  let h = line(`${esc(name)} (${def.skill}) : ${mining ? 'minerai, pierre, gemmes' : tr('des herbes')}.`);
   const sure = g.content.lootTables[def.loot]?.rows?.find((r) => r.item && r.chance >= 100 && !r.quest);
   const item = sure?.item ? g.content.items[sure.item] : null;
-  if (item) h += line(`Toujours : ${esc(item.name)}.`, TONE.dim);
+  if (item) h += line(tr`Toujours : ${esc(item.name)}.`, TONE.dim);
   const who = gathererFor(g, def.prof, def.skill);
-  if (who?.me) h += line(mining ? 'Tu peux l’extraire.' : 'Tu peux la cueillir.', TONE.green);
-  else if (who) h += line(`${esc(who.name)} peut ${mining ? 'l’extraire' : 'la cueillir'}.`, TONE.green);
-  else if (heroShort(g, def.prof, def.skill)) h += line(`Il te faudrait ${esc(name)} (${def.skill}).`, TONE.red);
-  else h += line(`Personne ne sait ${mining ? 'l’extraire' : 'la cueillir'} : le groupe passe.`, TONE.dim);
+  if (who?.me) h += line(mining ? tr('Tu peux l’extraire.') : tr('Tu peux la cueillir.'), TONE.green);
+  else if (who) h += line(`${esc(who.name)} peut ${mining ? tr('l’extraire') : tr('la cueillir')}.`, TONE.green);
+  else if (heroShort(g, def.prof, def.skill)) h += line(tr`Il te faudrait ${esc(name)} (${def.skill}).`, TONE.red);
+  else h += line(tr`Personne ne sait ${mining ? tr('l’extraire') : tr('la cueillir')} : le groupe passe.`, TONE.dim);
   return h;
 }
 
@@ -362,9 +363,9 @@ function mealTip(g: Game, i: number): string {
   const here = z.track[i]?.meals ?? 0;
   const all = mealCount(z);
   return (
-    head(here > 1 ? `${here} pauses pour manger et boire` : 'Une pause pour manger et boire') +
-    line(`En route vers l’étape ${i + 1}/${z.track.length}.`) +
-    line(`Cette sortie : ${all} pause${all > 1 ? 's' : ''}.`, TONE.dim)
+    head(here > 1 ? tr`${here} pauses pour manger et boire` : tr('Une pause pour manger et boire')) +
+    line(tr`En route vers l’étape ${i + 1}/${z.track.length}.`) +
+    line(tr`Cette sortie : ${all} pause${pl(all)}.`, TONE.dim)
   );
 }
 
@@ -404,7 +405,7 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number,
     if (!seen(i) && i >= k) {
       if (rb && Math.abs(x(i) - lastTick) < TICK_MERGE) continue;
       lastTick = x(i);
-      dots += `<i class="td fog" data-i="${i}" style="left:${Math.round(x(i))}px" aria-label="Étape ${i + 1} : encore inconnue"></i>`;
+      dots += `<i class="td fog" data-i="${i}" style="left:${Math.round(x(i))}px" aria-label="${tr`Étape ${i + 1} : encore inconnue`}"></i>`;
       continue;
     }
     if (node.kind === 'fight') {
@@ -437,8 +438,8 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number,
     const title = quest
       ? !p ? cap(nodeTitle(node, g.content))
       : aheadStep(z, i + n - 1) && !worked
-        ? 'Donneur de quête, puis un objectif de ton journal'
-        : `Quête « ${p!.name} » — ${objOf(p!).n} : ${objectiveText(p!)}${failed ? ' (abandonnée)' : done ? ' (terminée)' : ''}`
+        ? tr('Donneur de quête, puis un objectif de ton journal')
+        : tr`Quête « ${p!.name} » — ${objOf(p!).n} : ${objectiveText(p!)}${failed ? tr(' (abandonnée)') : done ? tr(' (terminée)') : ''}`
       : cap(nodeTitle(node, g.content));
     // Behind the group, a quest leaves its mark (done or given up), a chest, a node or a stranger a step passed.
     const mark = failed ? 'roadFailed' : done && quest ? 'roadDone' : '';
@@ -496,7 +497,7 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number,
   const meals: Mark[] = [];
   z.track.forEach((node, i) => {
     for (let j = 0; j < (node.meals ?? 0); j++) {
-      meals.push({ x: rb ? (i > 0 ? rb.x[i - 1] * W : 0) : (i * W) / N, w: wholeSide('roadMeal', MEAL), steps: [], html: (at) => `<i class="tmeal" data-meal="${i}" style="left:${Math.round(at)}px" aria-label="Pause pour manger et boire">${imWhole('roadMeal', MEAL)}</i>` });
+      meals.push({ x: rb ? (i > 0 ? rb.x[i - 1] * W : 0) : (i * W) / N, w: wholeSide('roadMeal', MEAL), steps: [], html: (at) => `<i class="tmeal" data-meal="${i}" style="left:${Math.round(at)}px" aria-label="${tr`Pause pour manger et boire`}">${imWhole('roadMeal', MEAL)}</i>` });
     }
   });
   const all = meals.length ? [...pins, ...meals].sort((a, b) => a.x - b.x) : pins;
@@ -513,11 +514,11 @@ function routeTip(v: TripView): string {
   const color = (s: TripView['stages'][number], i: number): string => (s.state === 'done' ? TONE.green : i === v.now ? TONE.gold : TONE.dim);
   const fare = fareText(v);
   return (
-    head(`Voyage vers ${v.to} · encore ${stageTime(v.left)}`) +
+    head(tr`Voyage vers ${v.to} · encore ${stageTime(v.left)}`) +
     v.stages.map((s, i) => line(`${mark(s, i)} ${esc(s.text)} (${stageTime(s.ms)})`, color(s, i))).join('') +
     (fare ? line(esc(fare)) : '') +
-    (v.broke ? line('Faute d’or, le groupe fait la route à pied et en bateau.', TONE.red) : '') +
-    line('Le voyage ne se change plus une fois commencé.', TONE.dim)
+    (v.broke ? line(tr('Faute d’or, le groupe fait la route à pied et en bateau.'), TONE.red) : '') +
+    line(tr('Le voyage ne se change plus une fois commencé.'), TONE.dim)
   );
 }
 
@@ -554,7 +555,7 @@ function renderRoute(app: App, T: HTMLElement, v: TripView): void {
   parts.caption.classList.remove('timed');
   countEl = null;
   walkEl = null;
-  const label = `Voyage vers ${v.to}. ${s.text}.`;
+  const label = tr`Voyage vers ${v.to}. ${s.text}.`;
   barLabel = label;
   T.setAttribute('aria-valuetext', label);
   T.removeAttribute('aria-valuenow');
@@ -596,9 +597,9 @@ export function renderOuting(app: App, time: number): void {
   const k = back ? 0 : Math.min(z.outing, N);
   const dead = heroGhost(g);
   // A fight won with someone down and the hero not a ghost: a rez under way, or the group waiting for a partner's ghost.
-  const fallen = z.phase === 'fallen' && !dead ? (rezzer(g) ? 'Résurrection' : 'Le groupe attend un fantôme') : '';
+  const fallen = z.phase === 'fallen' && !dead ? (rezzer(g) ? tr('Résurrection') : tr('Le groupe attend un fantôme')) : '';
   // The hero lies dead before the release popup's countdown ends: no ghost run to show yet.
-  const mourn = z.phase === 'mourn' ? 'Tu es mort' : '';
+  const mourn = z.phase === 'mourn' ? tr('Tu es mort') : '';
   const fighting = z.phase === 'come' || z.phase === 'fight' || z.phase === 'die';
   const p = g.player;
   const next = `${k}|${trip?.leg ?? ''}|${z.phase === 'fallen' ? fallen : ''}|${mourn}|${dead}${dead && g.deathRecap ? 'r' : ''}|${fighting}|${stateKey(z)}|${p.zone}|${z.hearth}|${z.shop ? 1 : 0}|${routeKey(g)}`;
@@ -625,21 +626,21 @@ export function renderOuting(app: App, time: number): void {
     const dist = distanceText(g);
     const meals = mealCount(z);
     const label = trip
-      ? trip.leg === 'hearth' ? `Pierre de foyer : retour à ${inn}` : trip.leg === 'walk' ? `${walkText(g)} jusqu’à ${inn}` : trip.leg === 'train' ? `${inn === night ? 'Trajet' : 'Entraînement'} : ${night}` : trip.leg === 'stay' ? (z.shop ? `En ville, à ${night}` : `Une nuit à ${night}`) : 'Retour à la chasse'
-      : dead ? `Ton fantôme revient de ${inn}`
-        : mourn ? `${mourn}. Libère ton esprit pour partir en fantôme`
-        : `${fallen ? `${rezzer(g) ? 'Résurrection en cours' : 'Le groupe attend un fantôme'}. ` : ''}Encore ${left} étape${left > 1 ? 's' : ''} avant ${inn}. Maintenant : ${z.track[k] ? nodeTitle(z.track[k], g.content, { worked: workedAt(z, k) }) : ''}` +
-        (dist ? `. Éloignement : ${dist}` : '') + (meals ? `. Pauses : ${meals}` : '') + (z.hearth ? '. Pierre de foyer : retour après ce combat' : '');
+      ? trip.leg === 'hearth' ? tr`Pierre de foyer : retour à ${inn}` : trip.leg === 'walk' ? tr`${walkText(g)} jusqu’à ${inn}` : trip.leg === 'train' ? `${inn === night ? tr('Trajet') : tr('Entraînement')} : ${night}` : trip.leg === 'stay' ? (z.shop ? tr`En ville, à ${night}` : tr`Une nuit à ${night}`) : tr('Retour à la chasse')
+      : dead ? tr`Ton fantôme revient de ${inn}`
+        : mourn ? tr`${mourn}. Libère ton esprit pour partir en fantôme`
+        : tr`${fallen ? `${rezzer(g) ? tr('Résurrection en cours') : tr('Le groupe attend un fantôme')}. ` : ''}Encore ${left} étape${pl(left)} avant ${inn}. Maintenant : ${z.track[k] ? nodeTitle(z.track[k], g.content, { worked: workedAt(z, k) }) : ''}` +
+        (dist ? tr`. Éloignement : ${dist}` : '') + (meals ? `. Pauses : ${meals}` : '') + (z.hearth ? '. Pierre de foyer : retour après ce combat' : '');
     const now = trip
-      ? trip.leg === 'hearth' ? 'Pierre de foyer' : trip.leg === 'walk' ? walkText(g) : trip.leg === 'train' ? `${inn === night ? 'Trajet' : 'Entraînement'} : ${night}` : trip.leg === 'stay' ? (z.shop ? 'En ville' : `Une nuit à ${night}`) : 'Retour à la chasse'
-      : dead ? 'Ton fantôme revient'
+      ? trip.leg === 'hearth' ? tr('Pierre de foyer') : trip.leg === 'walk' ? walkText(g) : trip.leg === 'train' ? `${inn === night ? tr('Trajet') : tr('Entraînement')} : ${night}` : trip.leg === 'stay' ? (z.shop ? tr('En ville') : tr`Une nuit à ${night}`) : tr('Retour à la chasse')
+      : dead ? tr('Ton fantôme revient')
         : mourn ? mourn
         : fallen ? fallen
-          : z.hearth ? 'étapes · retour après ce combat'
-            : 'étapes';
+          : z.hearth ? tr('étapes · retour après ce combat')
+            : tr('étapes');
     const timed = dead || !!fallen;
     if (timed) {
-      P.caption.innerHTML = `<b class="tn">${k}/${N}</b><span class="tcw">· ${esc(now)}</span><span class="tct"></span>${dead && g.deathRecap ? '<button class="btn tcrecap" id="ghostRecap">Récapitulatif</button>' : ''}`;
+      P.caption.innerHTML = `<b class="tn">${k}/${N}</b><span class="tcw">· ${esc(now)}</span><span class="tct"></span>${dead && g.deathRecap ? '<button class="btn tcrecap" id="ghostRecap">' + tr('Récapitulatif') + '</button>' : ''}`;
       countEl = P.caption.querySelector<HTMLElement>('.tct');
       walkEl = null;
       const gr = P.caption.querySelector<HTMLButtonElement>('#ghostRecap');
@@ -651,7 +652,7 @@ export function renderOuting(app: App, time: number): void {
       const why = trip || dead || fallen || mourn ? null : routeCaption(g);
       const ordered = !!why && !!p.mapOrder && why.startsWith('Prochain : ');
       P.caption.innerHTML = ordered
-        ? `<b class="tn">${done}/${stops}</b><span class="tcw">${esc(why)}</span><span class="tcm"></span><button class="btn red tcno" data-order-cancel>Annuler</button>`
+        ? `<b class="tn">${done}/${stops}</b><span class="tcw">${esc(why)}</span><span class="tcm"></span><button class="btn red tcno" data-order-cancel>${tr`Annuler`}</button>`
         : `<b class="tn">${done}/${stops}</b> ${trip ? '· ' : ''}${esc(why ?? now)}<span class="tcm"></span>`;
       P.caption.classList.toggle('ordered', ordered);
       countEl = null;

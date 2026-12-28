@@ -1,0 +1,187 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { visitNames, type NameKind, type NamesFile, type QuestTexts } from '../../src/content/names.ts';
+import { acRows, fetchSources, mzColumn, readTables, ROOT, type Product } from './sources.ts';
+
+/*
+ * npm run names -- fetch [--force]   the French sources into local/locales/ (sources.ts): the client's tables from the CDN, the SQL files.
+ * npm run names -- build             src/content/names/fr.json, from those and world.json; run it after an import.
+ *   What no source names stays English and is listed, with the kinds' counts, in local/import/names-fr.txt.
+ *   tools/names/hand.json holds the few names no table has (the instances' wings) and wins over the sources.
+ */
+
+/** World names that are several names: « Stormwind, Elwynn », « Ratchet and Booty Bay ». */
+const COMPOUND: Partial<Record<NameKind, { split: string; join: string }>> = { graveyard: { split: ', ', join: ', ' }, route: { split: ' and ', join: ' – ' } };
+
+const digits = (s: string): string => (s.replace(/\$[a-z]/gi, '').match(/\d+/g) ?? []).sort().join();
+
+function build(): void {
+  const world = JSON.parse(readFileSync(join(ROOT, 'src/content/world.json'), 'utf8'));
+  const hand = JSON.parse(readFileSync(join(ROOT, 'tools/names/hand.json'), 'utf8')) as Partial<Record<NameKind, Record<string, string>>>;
+  const era = readTables('era').tables;
+  const retail = readTables('retail').tables;
+  const src = (p: Product) => (p === 'era' ? era : retail);
+
+  /** A table's column by id, and by its English text (the first row that is translated). */
+  const cache = new Map<string, { byId: Map<number, [string, string]>; byText: Map<string, string> }>();
+  const column = (p: Product, table: string, col: string) => {
+    const key = `${p}.${table}.${col}`;
+    let c = cache.get(key);
+    if (!c) {
+      const fr = new Map(src(p).frFR[table].map((r) => [r.ID, r[col]]));
+      c = { byId: new Map(), byText: new Map() };
+      for (const r of src(p).enUS[table]) {
+        const to = fr.get(r.ID)?.trim();
+        const en = r[col]?.trim();
+        if (!to || !en) continue;
+        c.byId.set(r.ID, [en, to]);
+        if (!c.byText.has(en) || c.byText.get(en) === en) c.byText.set(en, to);
+      }
+      cache.set(key, c);
+    }
+    return c;
+  };
+  /** By id when the row still bears this English name, else by the name. */
+  const from = (p: Product, table: string, col: string) => (en: string, id?: number): string | undefined => {
+    const c = column(p, table, col);
+    const row = id === undefined ? undefined : c.byId.get(id);
+    return row?.[0] === en ? row[1] : c.byText.get(en);
+  };
+  /** By id whatever the English says (our name comes from elsewhere). */
+  const byId = (p: Product, table: string, col: string) => (_: string, id?: number): string | undefined => (id === undefined ? undefined : column(p, table, col).byId.get(id)?.[1]);
+
+  const creatures = acRows('ac-creature.sql');
+  const mzCreature = mzColumn('mz-creature.sql', 'name');
+  const mzTitle = mzColumn('mz-creature.sql', 'subname');
+  const objects = acRows('ac-object.sql');
+  const mzObject = mzColumn('mz-object.sql', 'name');
+  const quests = acRows('ac-quest.sql');
+  const rewards = acRows('ac-reward.sql');
+  const mzQuest = { title: mzColumn('mz-quest.sql', 'title'), details: mzColumn('mz-quest.sql', 'details'), objectives: mzColumn('mz-quest.sql', 'objectives'), reward: mzColumn('mz-quest.sql', 'offerrewardtext') };
+  const sql = (ac: Map<number, string[]>, k: number, mz?: Map<number, string>) => (_: string, id?: number) => (id === undefined ? undefined : ac.get(id)?.[k] || mz?.get(id));
+
+  type Source = (en: string, id?: number) => string | undefined;
+  const area: Source[] = [from('retail', 'AreaTable', 'AreaName_lang'), from('era', 'AreaTable', 'AreaName_lang')];
+  const spell: Source[] = [from('era', 'SpellName', 'Name_lang')];
+  const instance: Source[] = [from('retail', 'Map', 'MapName_lang'), ...area, from('era', 'Map', 'MapName_lang')];
+  const SOURCES: Record<NameKind, Source[]> = {
+    creature: [sql(creatures, 0, mzCreature)],
+    title: [sql(creatures, 1, mzTitle)],
+    item: [from('retail', 'ItemSparse', 'Display_lang'), from('era', 'ItemSparse', 'Display_lang'), byId('era', 'ItemSparse', 'Display_lang')],
+    object: [sql(objects, 0, mzObject)],
+    area, graveyard: area, route: area, instance,
+    taxi: [from('retail', 'TaxiNodes', 'Name_lang'), from('era', 'TaxiNodes', 'Name_lang')],
+    floor: [from('retail', 'UiMap', 'Name_lang'), from('retail', 'UiMapGroupMember', 'Name_lang'), ...instance],
+    faction: [from('retail', 'Faction', 'Name_lang'), from('era', 'Faction', 'Name_lang')],
+    spell,
+    suffix: [from('era', 'ItemRandomProperties', 'Name_lang')],
+    set: [byId('era', 'ItemSet', 'Name_lang')],
+    talentTab: [byId('era', 'TalentTab', 'Name_lang')],
+    family: [from('era', 'CreatureFamily', 'Name_lang')],
+    enchant: [from('era', 'SpellItemEnchantment', 'Name_lang')],
+    focus: [from('era', 'SpellFocusObject', 'Name_lang')],
+    achTitle: [from('retail', 'Achievement', 'Title_lang')],
+    achDesc: [from('retail', 'Achievement', 'Description_lang')],
+    quest: [sql(quests, 0, mzQuest.title)],
+    // A quest's giver is a creature, an object or an item, by name alone: filled from theirs below.
+    giver: [],
+    goal: [sql(quests, 3)],
+    line: [],
+  };
+
+  const names: Partial<Record<NameKind, Record<string, string>>> = {};
+  const votes = new Map<string, Map<string, number>>();
+  const texts: Record<string, QuestTexts> = {};
+  const missing = new Map<string, Set<string>>();
+  const seen = new Map<string, Set<string>>();
+  const note = (m: Map<string, Set<string>>, k: string, x: string) => (m.get(k) ?? m.set(k, new Set()).get(k)!).add(x);
+  const vote = (kind: NameKind, en: string, to: string | undefined, id?: number): void => {
+    note(seen, kind, en);
+    if (!to) return note(missing, kind, id === undefined ? en : `${en} (${id})`), undefined;
+    const key = `${kind}\u0000${en}`;
+    const v = votes.get(key) ?? votes.set(key, new Map()).get(key)!;
+    v.set(to, (v.get(to) ?? 0) + 1);
+  };
+  const find = (kind: NameKind, en: string, id?: number): string | undefined => {
+    const own = hand[kind]?.[en];
+    if (own) return own;
+    for (const s of SOURCES[kind]) {
+      const to = s(en, id)?.replace(/\s+/g, ' ').trim();
+      if (to) return to;
+    }
+    return undefined;
+  };
+  const givers: string[] = [];
+
+  visitNames(world, {
+    name(kind, en, id) {
+      const c = COMPOUND[kind];
+      if (kind === 'giver') givers.push(en);
+      else if (kind === 'line') {
+        // A « use » objective's own words: the quest's ObjectiveText1-4, in order.
+        const own = (quests.get(id!) ?? []).slice(5, 9).filter(Boolean);
+        const k = (lineAt.get(id!) ?? 0);
+        lineAt.set(id!, k + 1);
+        vote(kind, en, hand.line?.[en] ?? own[k], id);
+      } else if (c && !hand[kind]?.[en]) {
+        const parts = en.split(c.split).map((p) => find(kind, p));
+        vote(kind, en, parts.every(Boolean) ? parts.join(c.join) : undefined, id);
+      } else vote(kind, en, find(kind, en, id), id);
+      return en;
+    },
+    quest(id, text) {
+      const out: QuestTexts = {};
+      const pick = (k: keyof QuestTexts, ac: string | undefined, mz: string | undefined) => {
+        const en = text[k];
+        if (!en) return;
+        // The official client's row, unless its numbers are a later patch's and the 1.12 pack's are ours.
+        const to = ac && mz && digits(ac) !== digits(en) && digits(mz) === digits(en) ? mz : ac || mz;
+        note(seen, `quest ${k}`, String(id));
+        if (to) out[k] = to;
+        else note(missing, `quest ${k}`, String(id));
+      };
+      pick('details', quests.get(id)?.[1], mzQuest.details.get(id));
+      pick('objectives', quests.get(id)?.[2], mzQuest.objectives.get(id));
+      pick('reward', rewards.get(id)?.[0], mzQuest.reward.get(id));
+      if (Object.keys(out).length) texts[id] = out;
+    },
+    effect: (l) => l,
+  });
+
+  // The most given translation of each English name.
+  const settle = () => {
+    for (const [key, v] of votes) {
+      const [kind, en] = key.split('\u0000') as [NameKind, string];
+      const to = [...v].sort((a, b) => b[1] - a[1])[0][0];
+      (names[kind] ??= {})[en] = to;
+    }
+    votes.clear();
+  };
+  settle();
+  for (const en of givers) vote('giver', en, hand.giver?.[en] ?? names.creature?.[en] ?? names.object?.[en] ?? names.item?.[en] ?? column('era', 'ItemSparse', 'Display_lang').byText.get(en) ?? byName(creatures, en));
+  settle();
+
+  // A name the same in both languages needs no row, except where another kind may miss it.
+  const file: NamesFile = { lang: 'fr', names: {}, quests: texts };
+  for (const kind of Object.keys(names).sort() as NameKind[]) file.names[kind] = Object.fromEntries(Object.entries(names[kind]!).filter(([en, to]) => en !== to || kind === 'spell').sort(([a], [b]) => (a < b ? -1 : 1)));
+  const out = join(ROOT, 'src/content/names/fr.json');
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, JSON.stringify(file));
+
+  const lines = [...seen].map(([k, s]) => `${k}: ${s.size - (missing.get(k)?.size ?? 0)}/${s.size}`);
+  const report = [...lines, '', ...[...missing].flatMap(([k, s]) => [`== ${k}: ${s.size} left in English`, ...s, ''])].join('\n');
+  mkdirSync(join(ROOT, 'local/import'), { recursive: true });
+  writeFileSync(join(ROOT, 'local/import/names-fr.txt'), report);
+  console.log(`${lines.join('\n')}\n${out}: ${(JSON.stringify(file).length / 1e6).toFixed(1)} MB; the names left in English: local/import/names-fr.txt`);
+}
+const lineAt = new Map<number, number>();
+/** A giver no zone places is not in the world's creatures: nothing to look it up by but its name, which the SQL lacks in English. */
+const byName = (_rows: Map<number, string[]>, _en: string): undefined => undefined;
+
+const [cmd, ...rest] = process.argv.slice(2);
+if (cmd === 'fetch') await fetchSources(rest.includes('--force'));
+else if (cmd === 'build') build();
+else {
+  console.error('npm run names -- fetch [--force] | build');
+  process.exit(2);
+}

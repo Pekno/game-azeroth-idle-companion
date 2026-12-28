@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { plainEnchant } from '../content/enchants.ts';
 import type { CraftId, EnchantDef, FactionGood, RecipeDef, ReputationDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
@@ -58,9 +59,9 @@ const haveRecipe = (g: Game, r: RecipeDef, itemId: string): boolean => knows(g, 
 const hasRoom = (g: Game): boolean => g.player.bag.length < bagRoom(g);
 
 /** The refusals of a quartermaster's page (#516): none stands here, or the one here does not sell it. */
-const NO_QUARTERMASTER = 'Aucune faction n’a d’émissaire ici.';
-const NOT_SOLD = 'L’émissaire ne vend pas cela.';
-const IN_TOWN = 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
+const NO_QUARTERMASTER = tr('Aucune faction n’a d’émissaire ici.');
+const NOT_SOLD = tr('L’émissaire ne vend pas cela.');
+const IN_TOWN = tr('L’émissaire de la faction est en ville : passe la nuit à l’auberge.');
 
 /** The good (of `list`'s kind) of a faction the quartermaster here sells, with its faction: the first faction in his order that has it. */
 function soldHere<T>(g: Game, list: (g: Game, factionId: string) => T[], is: (x: T) => boolean): { f: ReputationDef; x: T } | null {
@@ -77,17 +78,17 @@ export function emissaryRecipeBlock(g: Game, itemId: string): string | null {
   const sold = soldHere(g, emissaryRecipes, (x) => x.good.item === itemId);
   if (!sold) return NOT_SOLD;
   const { f, x: rg } = sold;
-  if (!reached(g, f.id, rg.rank)) return `Il faut être ${R.ranks.find((r) => r.id === rg.rank)!.name} auprès ${ofName(f.name)}.`;
+  if (!reached(g, f.id, rg.rank)) return tr`Il faut être ${R.ranks.find((r) => r.id === rg.rank)!.name} auprès ${ofName(f.name)}.`;
   // A guild member who can learn it makes the hero's own craft and specialization no reason to refuse (the plans are handed over: sim/artisans.ts giveRecipe).
   if (!learnersOf(g, rg.recipe, itemId).length) {
-    if (!craftActive(g, rg.recipe.craft)) return `Il te faut ${craftName(rg.recipe.craft)}.`;
+    if (!craftActive(g, rg.recipe.craft)) return tr`Il te faut ${craftName(rg.recipe.craft)}.`;
     const spec = specWhy(g, rg.recipe);
     if (spec) return spec;
   }
-  if (haveRecipe(g, rg.recipe, itemId)) return knows(g, rg.recipe) ? 'Tu connais déjà cette recette.' : 'Tu portes déjà ces plans.';
-  if (g.player.gold < rg.price) return `Il te faut ${money(rg.price)}.`;
+  if (haveRecipe(g, rg.recipe, itemId)) return knows(g, rg.recipe) ? tr('Tu connais déjà cette recette.') : tr('Tu portes déjà ces plans.');
+  if (g.player.gold < rg.price) return tr`Il te faut ${money(rg.price)}.`;
   if (atUniqueLimit(g, itemId)) return UNIQUE_WHY;
-  if (!hasRoom(g)) return 'Ton sac est plein.';
+  if (!hasRoom(g)) return tr('Ton sac est plein.');
   if (!pageOpen(g)) return IN_TOWN;
   return null;
 }
@@ -104,7 +105,7 @@ export function buyEmissaryRecipe(g: Game, itemId: string): boolean {
   g.player.gold -= rg.price;
   g.say(msg`Tu achètes ${it} à l’émissaire ${ofName(f.name)} (${money(rg.price)}).`, 'gold', 'loot');
   addBag(g, it);
-  addLoot(g, it, ME, 'Émissaire');
+  addLoot(g, it, ME, tr('Émissaire'));
   g.touch('inventory', 'hud', 'save', 'shop');
   return true;
 }
@@ -159,11 +160,11 @@ export function emissaryFoodBlock(g: Game, itemId: string): string | null {
   const sold = soldHere(g, emissaryFood, (x) => x.good.item === itemId);
   if (!sold) return NOT_SOLD;
   const { f, x: fg } = sold;
-  if (!reached(g, f.id, fg.rank)) return `Il faut être ${R.ranks.find((r) => r.id === fg.rank)!.name} auprès ${ofName(f.name)}.`;
+  if (!reached(g, f.id, fg.rank)) return tr`Il faut être ${R.ranks.find((r) => r.id === fg.rank)!.name} auprès ${ofName(f.name)}.`;
   if (!pageOpen(g)) return IN_TOWN;
-  if (g.player.gold < fg.price) return `Il te faut ${money(fg.price)}.`;
+  if (g.player.gold < fg.price) return tr`Il te faut ${money(fg.price)}.`;
   if (atUniqueLimit(g, itemId, fg.lot)) return UNIQUE_WHY;
-  if (lotsFit(g, itemId, fg.lot) < 1) return 'Ton sac est plein.';
+  if (lotsFit(g, itemId, fg.lot) < 1) return tr('Ton sac est plein.');
   return null;
 }
 
@@ -217,11 +218,11 @@ export function emissaryMantleBlock(g: Game, itemId: string): string | null {
   const sold = soldHere(g, emissaryMantles, (x) => x.good.item === itemId);
   if (!sold) return NOT_SOLD;
   const { f, x: mg } = sold;
-  if (!reached(g, f.id, mg.rank)) return `Il faut être ${R.ranks.find((r) => r.id === mg.rank)!.name} auprès ${ofName(f.name)}.`;
+  if (!reached(g, f.id, mg.rank)) return tr`Il faut être ${R.ranks.find((r) => r.id === mg.rank)!.name} auprès ${ofName(f.name)}.`;
   if (!pageOpen(g)) return IN_TOWN;
-  if (g.player.gold < mg.price) return `Il te faut ${money(mg.price)}.`;
+  if (g.player.gold < mg.price) return tr`Il te faut ${money(mg.price)}.`;
   if (atUniqueLimit(g, itemId)) return UNIQUE_WHY;
-  if (lotsFit(g, itemId, 1) < 1) return 'Ton sac est plein.';
+  if (lotsFit(g, itemId, 1) < 1) return tr('Ton sac est plein.');
   return null;
 }
 
@@ -237,7 +238,7 @@ export function buyEmissaryMantle(g: Game, itemId: string): boolean {
   g.player.gold -= mg.price;
   g.say(msg`Tu achètes ${it} à l’émissaire ${ofName(f.name)} (${money(mg.price)}).`, 'gold', 'loot');
   addBag(g, it);
-  addLoot(g, it, ME, 'Émissaire');
+  addLoot(g, it, ME, tr('Émissaire'));
   g.touch('inventory', 'hud', 'save', 'shop');
   return true;
 }
@@ -295,22 +296,22 @@ export function merchantRecipes(g: Game): MerchantRecipe[] {
 export function merchantGoodBlock(g: Game, itemId: string): string | null {
   const reagent = merchantGoods(g).find((x) => x.item === itemId);
   const rec = merchantRecipes(g).find((x) => x.item.id === itemId);
-  if (!reagent && !rec) return 'Le marchand ne vend pas cela.';
-  if (!g.zone.shop) return 'Le marchand est en ville : passe la nuit à l’auberge.';
+  if (!reagent && !rec) return tr('Le marchand ne vend pas cela.');
+  if (!g.zone.shop) return tr('Le marchand est en ville : passe la nuit à l’auberge.');
   if (rec) {
-    if (!craftActive(g, rec.recipe.craft)) return `Il te faut ${craftName(rec.recipe.craft)}.`;
+    if (!craftActive(g, rec.recipe.craft)) return tr`Il te faut ${craftName(rec.recipe.craft)}.`;
     const spec = specWhy(g, rec.recipe);
     if (spec) return spec;
-    if (haveRecipe(g, rec.recipe, itemId)) return knows(g, rec.recipe) ? 'Tu connais déjà cette recette.' : 'Tu portes déjà ces plans.';
-    if (g.player.gold < rec.price) return `Il te faut ${money(rec.price)}.`;
+    if (haveRecipe(g, rec.recipe, itemId)) return knows(g, rec.recipe) ? tr('Tu connais déjà cette recette.') : tr('Tu portes déjà ces plans.');
+    if (g.player.gold < rec.price) return tr`Il te faut ${money(rec.price)}.`;
     if (atUniqueLimit(g, itemId)) return UNIQUE_WHY;
-    return hasRoom(g) ? null : 'Ton sac est plein.';
+    return hasRoom(g) ? null : tr('Ton sac est plein.');
   }
   const x = reagent!;
-  if (x.tool && itemCount(g.player, itemId) > 0) return 'Tu portes déjà cet outil.';
-  if (g.player.gold < x.price) return `Il te faut ${money(x.price)}.`;
+  if (x.tool && itemCount(g.player, itemId) > 0) return tr('Tu portes déjà cet outil.');
+  if (g.player.gold < x.price) return tr`Il te faut ${money(x.price)}.`;
   if (atUniqueLimit(g, itemId, x.lot)) return UNIQUE_WHY;
-  return lotsFit(g, itemId, x.lot) > 0 ? null : 'Ton sac est plein.';
+  return lotsFit(g, itemId, x.lot) > 0 ? null : tr('Ton sac est plein.');
 }
 
 /** How many lots of `lot` items of an id the bags have room for. */
@@ -336,7 +337,7 @@ export function buyMerchantGood(g: Game, itemId: string, n: number): boolean {
     p.gold -= rec.price;
     g.say(msg`Tu achètes ${it} (${money(rec.price)}).`, 'gold', 'loot');
     addBag(g, it);
-    addLoot(g, it, ME, 'Marchand');
+    addLoot(g, it, ME, tr('Marchand'));
     g.touch('inventory', 'hud', 'save', 'shop');
     return true;
   }

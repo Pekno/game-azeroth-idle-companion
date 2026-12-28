@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { $ } from './kit.ts';
 import { onLifeEnd } from './life.ts';
 import { hideTip } from './tooltip.ts';
@@ -17,7 +18,7 @@ export function askConfirm(html: string, yes: () => void): void {
   const el = $('confirmPop');
   onYes = yes;
   hideTip();
-  el.innerHTML = `<div class="cfq">${html}</div><div class="row" style="justify-content:center"><button class="btn red" id="cfYes">Oui</button><button class="btn" id="cfNo">Non</button></div>`;
+  el.innerHTML = `<div class="cfq">${html}</div><div class="row" style="justify-content:center"><button class="btn red" id="cfYes">${tr`Oui`}</button><button class="btn" id="cfNo">${tr`Non`}</button></div>`;
   el.hidden = false;
   $('cfYes').onclick = () => {
     const run = onYes;

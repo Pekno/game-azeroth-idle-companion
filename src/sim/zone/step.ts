@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { CONFIG } from '../config.ts';
 import { craftStep } from '../crafting.ts';
 import { dummyStep, stopDummy } from '../dummy.ts';
@@ -94,7 +95,7 @@ export function markStep(g: Game): void {
     partnerQuest(m);
     if (m.questsLeft! <= 0) zoneLeave(g, m, g.content.barks.partnerLeaves);
     else {
-      g.say(`${m.name} termine une de ses quêtes (encore ${m.questsLeft}).`, 'faint');
+      g.say(tr`${m.name} termine une de ses quêtes (encore ${m.questsLeft}).`, 'faint');
       g.touch('party');
     }
   }
@@ -138,10 +139,10 @@ export function nextStep(g: Game): void {
     if (node.goal && node.mob && !rareUp(g.player, node.mob)) {
       if (z.waitSince === null) {
         z.waitSince = g.time;
-        g.say(`${node.mob.name} n’est pas là : tu l’attends.`, 'faint');
+        g.say(tr`${node.mob.name} n’est pas là : tu l’attends.`, 'faint');
       }
       if (g.time - z.waitSince >= Z.route.trackWaitMs) {
-        g.say(`${node.mob.name} ne s’est pas montré : tu rentres.`, 'faint');
+        g.say(tr`${node.mob.name} ne s’est pas montré : tu rentres.`, 'faint');
         return stepDone(g);
       }
       z.phase = 'wait';
@@ -153,7 +154,7 @@ export function nextStep(g: Game): void {
     // the track was rolled: the step is an ordinary fight).
     if (!node.ready) {
       node.ready = true;
-      if (node.mob && rareUp(g.player, node.mob) && (anyBelow(g, Z.rest.prepBelow) || g.group.some((m) => m.mana < Z.rest.prepBelow))) return startMeal(g, Z.rest.prepBelow, `Tu te prépares avant d’affronter ${node.mob.name}`);
+      if (node.mob && rareUp(g.player, node.mob) && (anyBelow(g, Z.rest.prepBelow) || g.group.some((m) => m.mana < Z.rest.prepBelow))) return startMeal(g, Z.rest.prepBelow, tr`Tu te prépares avant d’affronter ${node.mob.name}`);
     }
     return startFight(g);
   }
@@ -161,7 +162,7 @@ export function nextStep(g: Game): void {
     // The group sees them coming: a meal first if anyone is down a bit, once (a PvP step that lost its enemies is a plain fight).
     if (!node.ready) {
       node.ready = true;
-      if (node.pvp && (anyBelow(g, Z.rest.prepBelow) || g.group.some((m) => m.mana < Z.rest.prepBelow))) return startMeal(g, Z.rest.prepBelow, `Tu te prépares : des joueurs ${deSide(otherSide(g.content, g.player.race))} approchent`);
+      if (node.pvp && (anyBelow(g, Z.rest.prepBelow) || g.group.some((m) => m.mana < Z.rest.prepBelow))) return startMeal(g, Z.rest.prepBelow, tr`Tu te prépares : des joueurs ${deSide(otherSide(g.content, g.player.race))} approchent`);
     }
     return startFight(g);
   }
@@ -197,7 +198,7 @@ export function nextStep(g: Game): void {
     const below = Z.rest.prepBelow;
     if (anyBelow(g, below) || g.group.some((m) => m.mana < below)) {
       const what = objectiveText(t.plan);
-      return startMeal(g, below, `Tu te prépares avant ${/^[aeéiou]/.test(what) ? 'd’' : 'de '}${what}`);
+      return startMeal(g, below, tr`Tu te prépares avant ${/^[aeéiou]/.test(what) ? 'd’' : tr('de ')}${what}`);
     }
   }
   if (t.turns >= Z.quest.maxTurns) return giveUp(g, t, 'cela dure trop longtemps');
@@ -229,8 +230,8 @@ export function nextStep(g: Game): void {
 export function noTarget(g: Game, t: ZoneTask): void {
   const z = g.zone;
   t.tries++;
-  if (t.tries >= Z.quest.maxTries) return giveUp(g, t, 'ses cibles restent introuvables');
-  g.say(`Aucune cible de « ${t.plan.name} » en vue : le groupe patiente.`, 'faint');
+  if (t.tries >= Z.quest.maxTries) return giveUp(g, t, tr('ses cibles restent introuvables'));
+  g.say(tr`Aucune cible de « ${t.plan.name} » en vue : le groupe patiente.`, 'faint');
   z.phase = 'wait';
   z.t = 0;
   g.touch('tracker');
@@ -312,7 +313,7 @@ function rezDrink(g: Game, rez: ZoneRez, s: number): void {
     // (Said only when something is drunk: an empty bag leaves the natural rest alone.)
     if (((by.me ? z.meal : by.meal)?.drink.left ?? 0) > 0) {
       const name = rezName(g, by, rez.spell);
-      g.say(by.me ? `Tu bois avant de lancer ${name}.` : `${by.name} boit avant de lancer ${name}.`, 'faint');
+      g.say(by.me ? tr`Tu bois avant de lancer ${name}.` : tr`${by.name} boit avant de lancer ${name}.`, 'faint');
     }
   }
   if (by.me) {
@@ -532,8 +533,8 @@ export function zoneStep(g: Game, dt: number): void {
       }
       // (The cast's first tick.)
       if (rez && z.t <= dt) {
-        const what = `${rezName(g, rez.by, rez.spell)} sur ${rez.body.me ? 'toi' : rez.body.name} (${Math.round(rez.ms / 1000)} s)`;
-        g.say(rez.by.me ? `Tu lances ${what}.` : `${rez.by.name} lance ${what}.`, 'faint');
+        const what = tr`${rezName(g, rez.by, rez.spell)} sur ${rez.body.me ? 'toi' : rez.body.name} (${Math.round(rez.ms / 1000)} s)`;
+        g.say(rez.by.me ? tr`Tu lances ${what}.` : `${rez.by.name} lance ${what}.`, 'faint');
       }
       if (z.t > fallenMs(g)) {
         // A rezzer raises one body a cast, paid as it lands; the next cast starts while someone still lies. Without one, the ghost run raises
@@ -542,7 +543,7 @@ export function zoneStep(g: Game, dt: number): void {
           rez.by.mana = Math.max(0, rez.by.mana - rez.costPct);
           rez.body.hp = rez.rise.hp;
           rez.body.mana = rez.rise.mana;
-          g.say(rez.body.me ? 'Tu te relèves.' : `${rez.body.name} se relève.`, 'faint');
+          g.say(rez.body.me ? tr('Tu te relèves.') : tr`${rez.body.name} se relève.`, 'faint');
           drinkers.delete(g);
         } else {
           for (const m of g.group.filter((m) => m.hp <= 0)) {
@@ -583,7 +584,7 @@ export function zoneStep(g: Game, dt: number): void {
         groupFell(g);
         // The hearthstone used while a ghost: home at once, the meal waits for the inn.
         if (z.hearth) startInn(g, 'hearth');
-        else startMeal(g, Z.rest.eatBelow, 'Tu ressuscites et te reposes');
+        else startMeal(g, Z.rest.eatBelow, tr('Tu ressuscites et te reposes'));
       }
       break;
   }

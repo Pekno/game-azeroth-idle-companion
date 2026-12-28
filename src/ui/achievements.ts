@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { achievementIcon, art } from '../assets/index.ts';
 import type { AchCat, AchievementDef, AchSub } from '../content/types.ts';
 import { achCounts, achPoints, earnedAt, isEarned, progress, recentAch, seriesShown, visibleAch } from '../sim/achievements.ts';
@@ -19,17 +20,17 @@ import { onLifeEnd } from './life.ts';
 
 /** The left panel's buttons: the view they open, their label; exploration's two continents hang under it. */
 const VIEWS: ReadonlyArray<readonly [AchView, string]> = [
-  ['sum', 'Résumé'],
-  ['general', 'Général'],
-  ['quests', 'Quêtes'],
-  ['ek', 'Exploration'],
+  ['sum', tr('Résumé')],
+  ['general', tr('Général')],
+  ['quests', tr('Quêtes')],
+  ['ek', tr('Exploration')],
   ['dungeons', 'Donjons & raids'],
-  ['reputation', 'Réputation'],
+  ['reputation', tr('Réputation')],
   ['pvp', 'JcJ'],
 ];
 const SUBS: ReadonlyArray<readonly [AchView, string]> = [
-  ['ek', 'Royaumes de l’Est'],
-  ['kalimdor', 'Kalimdor'],
+  ['ek', tr('Royaumes de l’Est')],
+  ['kalimdor', tr('Kalimdor')],
 ];
 
 const isExploration = (v: AchView): boolean => v === 'ek' || v === 'kalimdor';
@@ -75,7 +76,7 @@ function details(g: Game, a: AchievementDef): string {
   }
   if (p.of > 1) return `<div class="achdt">${bar(p.done / p.of, '', `${amount(a, Math.min(p.done, p.of))} / ${amount(a, p.of)}`)}</div>`;
   const ok = p.done >= p.of || isEarned(g, a);
-  return `<div class="achdt"><div class="achcr${ok ? ' ok' : ''}">${ok ? img('achf:check', 'achck') : '<span class="achck"></span>'}<span>${ok ? 'Accompli' : 'Pas encore accompli'}</span></div></div>`;
+  return `<div class="achdt"><div class="achcr${ok ? ' ok' : ''}">${ok ? img('achf:check', 'achck') : '<span class="achck"></span>'}<span>${ok ? tr('Accompli') : tr('Pas encore accompli')}</span></div></div>`;
 }
 
 /** The title bar across a card's top (the client's strip, red-brown earned, grey not): the title centred, the day at its right end. */
@@ -109,21 +110,21 @@ function summary(app: App): string {
   const g = app.game;
   const recent = recentAch(g, 4);
   const bars: Array<[string, { earned: number; total: number }]> = [
-    ['Général', achCounts(g, 'general')],
-    ['Quêtes', achCounts(g, 'quests')],
-    ['Exploration', achCounts(g, 'exploration')],
+    [tr('Général'), achCounts(g, 'general')],
+    [tr('Quêtes'), achCounts(g, 'quests')],
+    [tr('Exploration'), achCounts(g, 'exploration')],
     ['Donjons & raids', achCounts(g, 'dungeons')],
-    ['Réputation', achCounts(g, 'reputation')],
+    [tr('Réputation'), achCounts(g, 'reputation')],
     ['JcJ', achCounts(g, 'pvp')],
   ];
   const pb = (name: string, c: { earned: number; total: number }) =>
     `<div class="achpb">${bar(c.total ? c.earned / c.total : 0, name, `${c.earned} / ${c.total}`)}</div>`;
   const total = achCounts(g);
   return (
-    `<div class="achh">Hauts faits récents</div>` +
-    (recent.length ? recent.map((a) => recentRow(app, a)).join('') : '<div class="achnone">Aucun haut fait pour l’instant : ton héros n’a encore rien accompli.</div>') +
-    `<div class="achh">Vue d’ensemble de la progression</div>` +
-    `<div class="achpb tot">${bar(total.total ? total.earned / total.total : 0, 'Hauts faits obtenus', `${total.earned} / ${total.total}`)}</div>` +
+    `<div class="achh">${tr`Hauts faits récents`}</div>` +
+    (recent.length ? recent.map((a) => recentRow(app, a)).join('') : '<div class="achnone">' + tr('Aucun haut fait pour l’instant : ton héros n’a encore rien accompli.') + '</div>') +
+    `<div class="achh">${tr`Vue d’ensemble de la progression`}</div>` +
+    `<div class="achpb tot">${bar(total.total ? total.earned / total.total : 0, tr('Hauts faits obtenus'), `${total.earned} / ${total.total}`)}</div>` +
     `<div class="achgrid">${bars.map(([n, c]) => pb(n, c)).join('')}</div>`
   );
 }
@@ -132,7 +133,7 @@ function summary(app: App): string {
 function category(app: App, v: AchView): string {
   const [cat, sub] = catOf(v);
   const list = seriesShown(app.game, visibleAch(app.game, cat, sub));
-  return list.length ? list.map((a) => row(app, a)).join('') : '<div class="achnone">Rien ici.</div>';
+  return list.length ? list.map((a) => row(app, a)).join('') : '<div class="achnone">' + tr('Rien ici.') + '</div>';
 }
 
 /** « Statistiques »: the category's rows, label and value on the client's stripes; the bosses killed in « Donjons & raids ». */
@@ -157,7 +158,7 @@ function categories(app: App): string {
 /** The window's tabs, under it. The guild's achievements are not in the game: its tab is greyed. */
 function tabs(app: App): string {
   const t = (id: string, label: string) => `<button class="cat ftab${app.ui.achTab === id ? ' on' : ''}" data-achtab="${id}">${label}</button>`;
-  return `<div class="ftabs achtabs">${t('ach', 'Hauts faits')}<button class="cat ftab off" aria-disabled="true" title="Hauts faits de guilde (bientôt)">Guilde</button>${t('stats', 'Statistiques')}</div>`;
+  return `<div class="ftabs achtabs">${t('ach', tr('Hauts faits'))}<button class="cat ftab off" aria-disabled="true" title="${tr`Hauts faits de guilde (bientôt)`}">${tr`Guilde`}</button>${t('stats', tr('Statistiques'))}</div>`;
 }
 
 /** The window: wood, header plaque, the two panels between the metal strips, the corners' ornaments. */
@@ -168,7 +169,7 @@ export function achWin(app: App): string {
   const corners = (['tl', 'tr', 'bl', 'br'] as const).map((c) => img('achf:corner', `achco ${c}`)).join('');
   return (
     `<div class="ach">${corners}` +
-    `<div class="achhd">${img('achf:plaque', 'achpq')}${img('achf:plaqueRight', 'achpr')}<div class="achpt">Points de hauts faits</div><span class="achbox">${img('achf:pointsBox')}<b>${thousands(pts.earned)}</b></span></div>` +
+    `<div class="achhd">${img('achf:plaque', 'achpq')}${img('achf:plaqueRight', 'achpr')}<div class="achpt">${tr`Points de hauts faits`}</div><span class="achbox">${img('achf:pointsBox')}<b>${thousands(pts.earned)}</b></span></div>` +
     closeButton('wAch', 'achx') +
     `<div class="achmt h"></div><div class="achmt v"></div>` +
     `<div class="achl">${categories(app)}<div class="achwm">${imgK('achf:watermark', 2)}</div></div>` +

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { lineOf, racialsOf, spellById } from '../content/index.ts';
 import type { ClassSpellLine, ClassSpellRank, Content, SpellDef, TotemElement } from '../content/types.ts';
 import type { Form } from '../sim/combat/types.ts';
@@ -124,7 +125,7 @@ export function racialText(content: Content, race: string, name: string): string
 }
 
 /** The use a utility cell shows, by its kind. */
-const USE_FR: Record<string, string> = { road: 'Sur la route', utility: 'Hors combat' };
+const USE_FR: Record<string, string> = { road: tr('Sur la route'), utility: tr('Hors combat') };
 
 /**
  * The learned lines of a tab as cells, at their highest rank, the first ranks' levels in order (then the names). The totem and poison
@@ -143,9 +144,9 @@ export function bookCells(content: Content, cls: ClassId, race: string, known: R
     const kind: BookCellKind = uses.has('rotation') ? 'rotation' : uses.has('posture') ? 'posture' : uses.has('utility') || uses.has('road') ? 'utility' : 'passive';
     const multi = line.ranks.length > 1;
     const use = uses.has('road') ? USE_FR.road : USE_FR.utility;
-    const sub = kind === 'rotation' ? (multi ? `Rang ${line.ranks.indexOf(best) + 1}` : '')
-      : kind === 'passive' ? 'Passif'
-      : kind === 'utility' ? (multi ? `${use} · Rang ${line.ranks.indexOf(best) + 1}` : use)
+    const sub = kind === 'rotation' ? (multi ? tr`Rang ${line.ranks.indexOf(best) + 1}` : '')
+      : kind === 'passive' ? tr('Passif')
+      : kind === 'utility' ? (multi ? tr`${use} · Rang ${line.ranks.indexOf(best) + 1}` : use)
       : '';
     const at = shown.findIndex((c) => c.line === line);
     out.push({ line, spell: spellById(content, best.id), kind, sub, slot: at >= 0 ? shown[at].slot : null });
@@ -166,9 +167,9 @@ function racialCells(content: Content, cls: ClassId, race: string, shown: Return
       const line = content.racialLines?.[cls]?.[r.name];
       if (!line) continue;
       const at = shown.findIndex((c) => c.line.line === r.name);
-      out.push({ line: { ...line, fr: r.name }, spell: spellById(content, line.ranks[0].id), kind: 'rotation', sub: 'Racial actif', slot: at >= 0 ? shown[at].slot : null, racial: { text } });
+      out.push({ line: { ...line, fr: r.name }, spell: spellById(content, line.ranks[0].id), kind: 'rotation', sub: tr('Racial actif'), slot: at >= 0 ? shown[at].slot : null, racial: { text } });
     } else {
-      out.push({ line: { line: r.name, fr: r.name, ranks: [{ id: r.id, rank: 1, level: 1, price: 0 }] }, spell: { icon: r.icon } as SpellDef, kind: 'passive', sub: 'Racial passif', slot: null, racial: { text } });
+      out.push({ line: { line: r.name, fr: r.name, ranks: [{ id: r.id, rank: 1, level: 1, price: 0 }] }, spell: { icon: r.icon } as SpellDef, kind: 'passive', sub: tr('Racial passif'), slot: null, racial: { text } });
     }
   }
   return out;
@@ -241,7 +242,7 @@ function reserveRow(g: Game, element: TotemElement, line: string): TotemRow | nu
   if (!held) return null;
   const below = Math.round(CONFIG.combat.conditions.evocationBelow * 100);
   return {
-    element, val: '', kind: 'reserve', line, name: l.fr, tag: '', rank: `Posé tout seul sous ${below} % de mana`, locked: false,
+    element, val: '', kind: 'reserve', line, name: l.fr, tag: '', rank: tr`Posé tout seul sous ${below} % de mana`, locked: false,
     spell: knownSpell(g, line) ?? spellById(g.content, l.ranks[0].id), chosen: false,
   };
 }
@@ -270,17 +271,17 @@ export function totemRows(g: Game): TotemRow[] {
       if (o.kind === 'auto') {
         rows.push({
           ...base, kind: 'auto', tag: ELEMENT_FR[element], rank: autoName, spell: auto ? knownSpell(g, auto) : null, chosen: isAuto,
-          stip: `Le totem de ta spécialité (${ROLE_LABEL[g.hero.role]}) parmi ce que tu as appris : ${autoName}. Il suit l’entraînement.`,
+          stip: tr`Le totem de ta spécialité (${ROLE_LABEL[g.hero.role]}) parmi ce que tu as appris : ${autoName}. Il suit l’entraînement.`,
         });
       } else if (o.kind === 'none') {
-        rows.push({ ...base, kind: 'none', chosen: pick === NO_TOTEM, stip: 'Aucun totem de cet élément.' });
+        rows.push({ ...base, kind: 'none', chosen: pick === NO_TOTEM, stip: tr('Aucun totem de cet élément.') });
       } else {
         // Learned lines only: the ones to come are the trainer's « Plus tard ».
         if (!o.spell) continue;
         const l = lineOf(g.content, cls, o.value!);
         rows.push({
           ...base, kind: 'line', line: o.value!, spell: o.spell,
-          rank: l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '',
+          rank: l.ranks.length > 1 ? tr`Rang ${o.spell.rank}` : '',
           chosen: !isAuto && pick === o.value,
         });
       }
@@ -332,17 +333,17 @@ export function poisonRows(g: Game): PoisonRow[] {
       if (o.kind === 'auto') {
         rows.push({
           ...base, kind: 'auto', rank: autoName, spell: auto ? knownSpell(g, auto) : null, chosen: isAuto, cast: isAuto ? casting : 'none',
-          stip: `Le poison de ta spécialité (${ROLE_LABEL[g.hero.role]}) parmi ce que tu as appris : ${autoName}. Il suit l’entraînement.`,
+          stip: tr`Le poison de ta spécialité (${ROLE_LABEL[g.hero.role]}) parmi ce que tu as appris : ${autoName}. Il suit l’entraînement.`,
         });
       } else if (o.kind === 'none') {
-        rows.push({ ...base, kind: 'none', chosen: pick === NO_POISON, stip: 'Aucun poison sur cette arme.' });
+        rows.push({ ...base, kind: 'none', chosen: pick === NO_POISON, stip: tr('Aucun poison sur cette arme.') });
       } else {
         if (!o.spell) continue;
         const l = lineOf(g.content, cls, o.value!);
         const chosen = !isAuto && pick === o.value;
         rows.push({
           ...base, kind: 'line', line: o.value!, spell: o.spell,
-          rank: l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '',
+          rank: l.ranks.length > 1 ? tr`Rang ${o.spell.rank}` : '',
           chosen, cast: chosen ? casting : 'none',
         });
       }

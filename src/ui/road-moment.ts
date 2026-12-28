@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { $ } from './kit.ts';
 import { holdOver } from './hold.ts';
 import { roadMomentView } from './road-moment-model.ts';
@@ -60,7 +61,7 @@ export function syncRoadMoment(app: App): void {
         .map(
           (o) =>
             `<div class="rmopt"><button class="btn${o.isDefault ? ' default' : ''}" data-pick="${o.pick}">${esc(o.label)}</button>` +
-            `<div class="rmn">Détour : ${o.time}</div><div class="rmn">Risque : <span class="pips">${o.pips}</span> ${o.risk}</div>` +
+            `<div class="rmn">${tr`Détour : ${o.time}`}</div><div class="rmn">${tr`Risque :`} <span class="pips">${o.pips}</span> ${o.risk}</div>` +
             `<div class="rmn rmr">${esc(o.reward)}</div></div>`,
         )
         .join('')}</div>` +

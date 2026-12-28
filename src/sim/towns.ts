@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { CityId, Content, Person, ReputationDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
@@ -27,12 +28,12 @@ export interface Town {
 
 /** Classic's names of the capitals. */
 export const CITY_NAMES: Record<CityId, string> = {
-  orgrimmar: 'Orgrimmar',
-  undercity: 'Undercity',
+  orgrimmar: tr('Orgrimmar'),
+  undercity: tr('Undercity'),
   thunderbluff: 'Thunder Bluff',
   stormwind: 'Stormwind City',
-  ironforge: 'Ironforge',
-  darnassus: 'Darnassus',
+  ironforge: tr('Ironforge'),
+  darnassus: tr('Darnassus'),
 };
 
 const CITY_SIDES: Record<CityId, 'alliance' | 'horde'> = {

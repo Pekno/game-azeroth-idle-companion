@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { fill } from '../../content/index.ts';
 import { held, resumeTrip } from './tripfight.ts';
 import { QUALITIES, type MobDef } from '../../content/types.ts';
@@ -91,7 +92,7 @@ function groupRoll(g: Game, it: Item, pickup: Pickup, leavers: Set<Mate>): void 
     }
   }
   const w = r.pick(need.length ? need : g.group);
-  const how = need.length ? 'Besoin' : 'Cupidité';
+  const how = need.length ? tr('Besoin') : tr('Cupidité');
   if (w.me) heroDrop(g, it, 1, pickup);
   else {
     g.say(msg`${w.name} remporte : ${it} (${how}).`, 'faint', 'loot');
@@ -135,16 +136,16 @@ export function corpseLoot(g: Game, drops: ReadonlyArray<{ it: Item; count: numb
     else if (looter.me) heroDrop(g, d.it, d.count, pickup);
     else {
       theirs.push({ it: d.it, n: d.count });
-      if (d.it.slot && d.it.quality !== 'gray') mateGets(g, looter, d.it, 'Ramassé');
+      if (d.it.slot && d.it.quality !== 'gray') mateGets(g, looter, d.it, tr('Ramassé'));
     }
   }
-  if (theirs.length) g.say([`${looter.name} reçoit `, ...listSegs(theirs), '.'], 'faint', 'loot');
+  if (theirs.length) g.say([tr`${looter.name} reçoit `, ...listSegs(theirs), '.'], 'faint', 'loot');
   // The ragequitters who lost a Need leave in anger: a line, and no offer to recruit them.
   for (const m of leavers) {
     if (!g.group.includes(m)) continue;
     learn(g, m, 'ragequit', true);
     g.say(`[Groupe] ${m.name} : ${g.rng.loot.pick(g.content.barks.ragequitLeaves)}`, 'party');
-    zoneLeave(g, m, 'a quitté le groupe.', false);
+    zoneLeave(g, m, tr('a quitté le groupe.'), false);
   }
 }
 
@@ -171,7 +172,7 @@ export function lootDone(g: Game): void {
         z.cast = { line: null, spell: 0, ms: 0, why: 'skin', from: 0, gather: { prof: 'skinning', who, req, left: sk.n, pickup: [], name: sk.mob.name, src: 'skin', loot: sk.mob.skin, uses: 0 } };
         return startGather(g);
       }
-      if (heroShort(g, 'skinning', req)) g.say(`Il te faudrait ${profName(g.content, 'skinning')} (${req}) pour dépecer ${sk.mob.name}.`, 'faint');
+      if (heroShort(g, 'skinning', req)) g.say(tr`Il te faudrait ${profName(g.content, 'skinning')} (${req}) pour dépecer ${sk.mob.name}.`, 'faint');
     }
   }
   // A fight on a trip's way: the trip goes on from where it held, the outing's step is not touched.

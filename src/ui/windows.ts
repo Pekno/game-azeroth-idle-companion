@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { petFramed, petClick } from './pet-window.ts';
 import { bagFrameId } from '../assets/frames.ts';
 import { art, itemIcon, itemIconSide, type Art } from '../assets/index.ts';
@@ -83,16 +84,16 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab, opts?: { mapZone?: 
     return;
   }
   if (id === 'wLfg' && app.game.mode !== 'zone') {
-    uiSay(app.game.mode === 'bg' ? 'Tu es déjà dans un champ de bataille.' : 'Tu es déjà dans un donjon.');
+    uiSay(app.game.mode === 'bg' ? tr('Tu es déjà dans un champ de bataille.') : tr('Tu es déjà dans un donjon.'));
     return;
   }
   if (id === 'wTalent' && ui.win !== 'wTalent' && talentsLocked(app.game.content, app.game.player.level)) {
-    uiSay(`Talents : débloqués au niveau ${talentStart(app.game.content)}.`);
+    uiSay(tr`Talents : débloqués au niveau ${talentStart(app.game.content)}.`);
     return;
   }
   // A window that is not unlocked yet keeps its key shut too (ui/unlocks.ts).
   if (ui.win !== id && !winShown(app.game, id, app.tips)) {
-    uiSay(`${id === 'wAch' ? 'Hauts faits' : id === 'wGuild' ? 'Guilde' : 'Recherche de groupe'} : ${winWhy(app.game, id).toLowerCase()}.`);
+    uiSay(`${id === 'wAch' ? tr('Hauts faits') : id === 'wGuild' ? tr('Guilde') : tr('Recherche de groupe')} : ${winWhy(app.game, id).toLowerCase()}.`);
     return;
   }
   const was = ui.win;
@@ -225,7 +226,7 @@ function itemCell(app: App, cell: number, bi: number, r: Rect, glows: string, k:
   const icon = it ? `<img class="bic" src="${itemIcon(it)}" alt="" draggable="false" data-tip="1" style="width:${side}px;height:${side}px">` : '';
   const q = it && it.quality !== 'white' && it.quality !== 'gray' ? `;--q:${QC[it.quality]}` : '';
   const cls = `${q ? ' q' : ''}${it && cell === app.ui.bagDrag ? ' dragging' : ''}${wearCls(it)}`;
-  return `<button class="bslot${cls}" data-bi="${bi}" data-cell="${cell}" style="${at(r, k)}${q}" aria-label="${it ? esc(it.name) : 'Emplacement vide'}">${icon}${stackCnt(it)}${glows}</button>`;
+  return `<button class="bslot${cls}" data-bi="${bi}" data-cell="${cell}" style="${at(r, k)}${q}" aria-label="${it ? esc(it.name) : tr('Emplacement vide')}">${icon}${stackCnt(it)}${glows}</button>`;
 }
 
 /** A bag's icon in the round of its frame's ring, at a whole multiple of its pixels (the ring clips it). */
@@ -248,7 +249,7 @@ function bagFrame(app: App, f: Art, k: number, cells: readonly BagCell[], bag: I
     return 'road' in s ? roadSlot(app, s.road, r, glows, k) : itemCell(app, s.cell, s.bi, r, glows, k);
   }).join('');
   // The title in the frame's own width: 14 px at the usual scale, smaller for a long name (Friz Quadrata is about 0.6 em a letter).
-  const name = bag ? bag.name : 'Sac à dos';
+  const name = bag ? bag.name : tr('Sac à dos');
   const font = `font-size:${Math.max(8, Math.min(Math.round((14 * k) / FRAME_K), Math.floor((A.title[2] * k) / (name.length * 0.6))))}px`;
   return (
     `<div class="bframe" style="width:${f.width * k}px;height:${f.height * k}px">${bag ? bagRing(bag, A.portrait, k) : ''}${frameImg(f, k)}` +
@@ -267,7 +268,7 @@ function bagFrame(app: App, f: Art, k: number, cells: readonly BagCell[], bag: I
 export function bagSlotCell(app: App, j: number, k: number, room: number, extra = ''): string {
   const b = app.game.player.bags[j];
   const glows = artImg(art('slotHighlight'), 'bhl', '', k) + artImg(art('slotChecked'), 'bck', '', k);
-  if (!b) return `<div class="bsl empty" data-btip="empty" aria-label="Emplacement de sac vide"${extra}>${glows}</div>`;
+  if (!b) return `<div class="bsl empty" data-btip="empty" aria-label="${tr`Emplacement de sac vide`}"${extra}>${glows}</div>`;
   const n = itemIconSide(b);
   const side = n * Math.max(1, Math.floor(room / n));
   return `<div class="bsl" data-bag="${j}" data-tip="1" aria-label="${esc(b.name)}"${extra}><img class="bic" src="${itemIcon(b)}" alt="" style="width:${side}px;height:${side}px">${glows}</div>`;
@@ -392,7 +393,7 @@ function renderWinBody(app: App, id: WinId): void {
     bindGoal(app, el, () => renderWin(app, 'wGoal'), () => closeWin(app, 'wGoal'));
   } else if (id === 'wAdv') {
     const loot = app.ui.advTab === 'loot';
-    const html = shell(id, 'Aventure', loot ? lootHistory(app) : advBody(app)) + advTabs(app);
+    const html = shell(id, tr('Aventure'), loot ? lootHistory(app) : advBody(app)) + advTabs(app);
     if (unchanged(el, html)) return;
     el.innerHTML = html;
     if (!loot) bindAdventure(app, el, () => renderWin(app, 'wAdv'));
@@ -510,7 +511,7 @@ function tipItem(app: App, x: Element): Item | undefined {
 }
 
 /** The tooltip of an empty slot of the bag bar. */
-const EMPTY_BAG_TIP = '<div style="color:#fff;font-weight:700;font-size:14px">Emplacement de sac</div><div>Achète un sac aux Fournitures de la ville, ou trouves-en un sur la route.</div>';
+const EMPTY_BAG_TIP = '<div style="color:#fff;font-weight:700;font-size:14px">' + tr('Emplacement de sac') + '</div><div>' + tr('Achète un sac aux Fournitures de la ville, ou trouves-en un sur la route.') + '</div>';
 
 /** Item tooltips on a window's `[data-tip]` parts (its slots, its bag, its log, a content item's `[data-pid]`), and the bag bar's empty slots'. */
 export function hookTips(app: App, root: Element): void {
@@ -782,9 +783,9 @@ export function bindWindowClicks(app: App): void {
         app.ui.calView = 'day';
       } else if (d.calcancel !== undefined) {
         const ev = app.game.player.calendar.events.find((e) => e.id === Number(d.calcancel));
-        const label = ev && (ev.kind === 'bg' ? `la soirée JcJ ${eventName(app.game, ev)}` : eventName(app.game, ev));
+        const label = ev && (ev.kind === 'bg' ? tr`la soirée JcJ ${eventName(app.game, ev)}` : eventName(app.game, ev));
         if (!ev || !label) return;
-        askConfirm(`Annuler ${esc(label)} du ${esc(dateText(ev.at, ev.tz))} ?`, () => app.send({ type: 'cancelEvent', id: ev.id }));
+        askConfirm(tr`Annuler ${esc(label)} du ${esc(dateText(ev.at, ev.tz))} ?`, () => app.send({ type: 'cancelEvent', id: ev.id }));
         return;
       }
       renderGuild(app, true);
@@ -820,9 +821,9 @@ export function bindWindowClicks(app: App): void {
       app.ui.recruitSel = null;
       return;
     }
-    const tr = target.closest<HTMLElement>('[data-train]');
-    if (tr) {
-      app.send({ type: 'trainMember', name: tr.dataset.train!, ...(tr.dataset.kind === 'pvp' ? { kind: 'pvp' as const } : {}) });
+    const trow = target.closest<HTMLElement>('[data-train]');
+    if (trow) {
+      app.send({ type: 'trainMember', name: trow.dataset.train!, ...(trow.dataset.kind === 'pvp' ? { kind: 'pvp' as const } : {}) });
       return;
     }
     const au = target.closest<HTMLElement>('[data-audit]');

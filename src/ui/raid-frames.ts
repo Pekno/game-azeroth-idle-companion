@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { im } from '../assets/index.ts';
 import { classColor } from '../content/index.ts';
 import type { PowerKind } from '../content/types.ts';
@@ -34,7 +35,7 @@ function cell(app: App, m: Mate, seat: number, id: number | null): string {
     `<div class="rfc${m.me ? ' me' : ''}${down ? ' dead' : ''}${m.gone ? ' gone' : ''}" data-seat="${seat}"${id !== null ? ` id="pf${id}"` : ''}>` +
     `<i class="rfh" style="background-color:${col};width:${down ? 0 : m.hp}%"></i>` +
     `<span class="rfn">${im(RL[m.role].ic, 8)}<b>${esc(m.me ? g.player.name : m.name)}</b></span>` +
-    `<span class="rfp">${m.gone ? 'Parti' : down ? 'Mort' : `${Math.round(m.hp)} %`}</span>` +
+    `<span class="rfp">${m.gone ? tr('Parti') : down ? tr('Mort') : `${Math.round(m.hp)} %`}</span>` +
     `<i class="rfm"></i></div>`
   );
 }
@@ -44,7 +45,7 @@ export function raidFramesHTML(app: App, r: Run): string {
   let seat = 0;
   const groups = raidGroups(r).map((list, k) => {
     const cells = list.map((m) => cell(app, m, seat++, k === 0 ? r.mates.indexOf(m) : null)).join('');
-    return `<div class="rfg"><div class="rft">Groupe ${k + 1}</div>${cells}</div>`;
+    return `<div class="rfg"><div class="rft">${tr`Groupe ${k + 1}`}</div>${cells}</div>`;
   });
   return `<div class="rfgrid" style="grid-template-rows:repeat(2,auto)">${groups.join('')}</div>`;
 }
@@ -116,7 +117,7 @@ export function bgRaidFramesHTML(app: App): string {
         `<i class="rfm"></i></div>`
       );
     }).join('');
-    return `<div class="rfg"><div class="rft">Groupe ${k + 1}</div>${cells}</div>`;
+    return `<div class="rfg"><div class="rft">${tr`Groupe ${k + 1}`}</div>${cells}</div>`;
   });
   return `<div class="rfgrid" style="grid-template-rows:repeat(2,auto)">${groups.join('')}</div>`;
 }

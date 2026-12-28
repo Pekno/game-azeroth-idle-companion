@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { changeRenown, renownEvent } from '../guild.ts';
@@ -37,8 +38,8 @@ export function bgEnd(g: Game, match: Match, quit: boolean, forfeit = false): vo
   const seats = match.players.filter((p) => p.guild && p.team === match.hero && g.member(p.name) && !g.member(p.name)!.trial).length;
   let renown = 0;
   if (seats >= CONFIG.guild.renown.bgSeats) {
-    if (quit) renown = changeRenown(g, CONFIG.guild.renown.gaveUp, 'champ de bataille abandonné');
-    else if (won) renown = renownEvent(g, CONFIG.guild.renown.bgWinPer, seats + 1, 'champ de bataille gagné', 'pvp');
+    if (quit) renown = changeRenown(g, CONFIG.guild.renown.gaveUp, tr('champ de bataille abandonné'));
+    else if (won) renown = renownEvent(g, CONFIG.guild.renown.bgWinPer, seats + 1, tr('champ de bataille gagné'), 'pvp');
   }
   g.match = null;
   g.mode = 'zone';

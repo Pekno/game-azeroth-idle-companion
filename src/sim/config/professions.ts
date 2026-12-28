@@ -8,9 +8,10 @@
  * `perLevel`, capped by the rank their level allows (`rankLevels`: Classic's trainer levels, a table of ours: the dump's
  * reqlevel is 0 but for the last Skinning rank).
  */
+import { tr } from '../../i18n/index.ts';
 export const professions = {
   max: 2,
-  ranks: [{ id: 'apprentice', name: 'Apprenti', max: 75 }, { id: 'journeyman', name: 'Compagnon', max: 150 }, { id: 'expert', name: 'Expert', max: 225 }, { id: 'artisan', name: 'Artisan', max: 300 }],
+  ranks: [{ id: 'apprentice', name: tr('Apprenti'), max: 75 }, { id: 'journeyman', name: tr('Compagnon'), max: 150 }, { id: 'expert', name: tr('Expert'), max: 225 }, { id: 'artisan', name: tr('Artisan'), max: 300 }],
   skillUp: { orange: 100, yellow: 75, green: 25, bands: [25, 50, 100], steps: { mining: 75, herbalism: 0, skinning: 75 } },
   mate: { perLevel: 5, rankLevels: [5, 10, 20, 35] },
 } as const;

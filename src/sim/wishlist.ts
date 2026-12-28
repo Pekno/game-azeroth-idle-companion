@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { bossShare } from './draws.ts';
 import type { Content, DungeonDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
@@ -116,7 +117,7 @@ export function wish(g: Game, id: string): boolean {
   const it = itemOf(g, id);
   if (!it || p.wishlist.includes(id)) return false;
   if (p.wishlist.length >= CONFIG.wishlist.max) {
-    g.say(`Ta liste de souhaits est pleine (${CONFIG.wishlist.max} objets) : retires-en un d’abord.`, 'red');
+    g.say(tr`Ta liste de souhaits est pleine (${CONFIG.wishlist.max} objets) : retires-en un d’abord.`, 'red');
     return false;
   }
   p.wishlist.push(id);

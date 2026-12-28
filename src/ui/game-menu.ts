@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { setLastHero, writeSave } from '../save/storage.ts';
 import { $, esc } from './kit.ts';
 import { onLifeEnd } from './life.ts';
@@ -36,7 +37,7 @@ export function initGameMenu(app: App, heroId: string, logout: () => void): void
   m.className = 'gmveil';
   m.id = 'gamemenu';
   m.hidden = true;
-  m.innerHTML = `<div class="pop gmdlg" role="dialog" aria-label="Menu du jeu"><div class="wt"><span class="wtt">Menu du jeu</span></div><button class="btn" id="gmNotes">Nouveautés</button><button class="btn" id="gmLogout">Déconnexion</button><button class="btn" id="gmResume">Retour au jeu</button><div class="gmver" id="gmVersion">${esc(versionLine())}</div></div>`;
+  m.innerHTML = `<div class="pop gmdlg" role="dialog" aria-label="${tr`Menu du jeu`}"><div class="wt"><span class="wtt">${tr`Menu du jeu`}</span></div><button class="btn" id="gmNotes">${tr`Nouveautés`}</button><button class="btn" id="gmLogout">${tr`Déconnexion`}</button><button class="btn" id="gmResume">${tr`Retour au jeu`}</button><div class="gmver" id="gmVersion">${esc(versionLine())}</div></div>`;
   $('screen').appendChild(m);
   $('gmResume').onclick = closeGameMenu;
   // The notes over the game, the menu closed behind them.

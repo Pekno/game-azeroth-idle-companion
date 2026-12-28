@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { achSparkle } from './ach-fx.ts';
 import { dingWhite } from './ding-fx.ts';
 import { floraOf } from '../assets/sheets.ts';
@@ -322,7 +323,7 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
       const top = m.pet && form ? petTop(form, p.feet, false) : form ? formTop(form, p.feet) : headTop(p.spec, p.feet);
       v.plates.push({
         key: m.name, name: nameOf(game, m), col: classColor(game.content, m.cls), kind: 'mate', x, y: top, me: !!m.me,
-        tag: m === away ? (f.inc === 'dc' ? 'Déconnecté' : 'AFK') : undefined, frame: frameOf(m, r.mates), ...guildPlate(game, m),
+        tag: m === away ? (f.inc === 'dc' ? tr('Déconnecté') : 'AFK') : undefined, frame: frameOf(m, r.mates), ...guildPlate(game, m),
       });
     }
   });

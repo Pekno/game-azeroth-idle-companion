@@ -39,6 +39,7 @@
  * Invented here (no Classic source): `diffHonor` (a victim's rank points are not known: 1, an equal footing), `realm`, `people`
  * and the level cap on it, `minKills`'s use as a gate on the week, the live estimate of the week (UI), the realm's weekly jitter.
  */
+import { tr } from '../../i18n/index.ts';
 export const honor = {
   kill: { fresh: 10, perFactor: 0.25, rankStep: 5, flat: 1, rankRatioStep: 0.05, diffHonor: 1, cap: 400 },
   minKills: 15,
@@ -60,19 +61,19 @@ export const honor = {
   ],
   decay: { share: 0.2, loss: 0.5, floor: 2_500 },
   ranks: [
-    { min: 1, alliance: 'Private', horde: 'Scout' },
-    { min: 2_000, alliance: 'Corporal', horde: 'Grunt' },
-    { min: 5_000, alliance: 'Sergeant', horde: 'Sergeant' },
+    { min: 1, alliance: tr('Private'), horde: tr('Scout') },
+    { min: 2_000, alliance: tr('Corporal'), horde: tr('Grunt') },
+    { min: 5_000, alliance: tr('Sergeant'), horde: tr('Sergeant') },
     { min: 10_000, alliance: 'Master Sergeant', horde: 'Senior Sergeant' },
     { min: 15_000, alliance: 'Sergeant Major', horde: 'First Sergeant' },
-    { min: 20_000, alliance: 'Knight', horde: 'Stone Guard' },
+    { min: 20_000, alliance: tr('Knight'), horde: 'Stone Guard' },
     { min: 25_000, alliance: 'Knight-Lieutenant', horde: 'Blood Guard' },
-    { min: 30_000, alliance: 'Knight-Captain', horde: 'Legionnaire' },
-    { min: 35_000, alliance: 'Knight-Champion', horde: 'Centurion' },
+    { min: 30_000, alliance: 'Knight-Captain', horde: tr('Legionnaire') },
+    { min: 35_000, alliance: 'Knight-Champion', horde: tr('Centurion') },
     { min: 40_000, alliance: 'Lieutenant Commander', horde: 'Champion' },
-    { min: 45_000, alliance: 'Commander', horde: 'Lieutenant General' },
-    { min: 50_000, alliance: 'Marshal', horde: 'General' },
-    { min: 55_000, alliance: 'Field Marshal', horde: 'Warlord' },
+    { min: 45_000, alliance: tr('Commander'), horde: 'Lieutenant General' },
+    { min: 50_000, alliance: tr('Marshal'), horde: tr('General') },
+    { min: 55_000, alliance: 'Field Marshal', horde: tr('Warlord') },
     { min: 60_000, alliance: 'Grand Marshal', horde: 'High Warlord' },
   ],
   realm: {

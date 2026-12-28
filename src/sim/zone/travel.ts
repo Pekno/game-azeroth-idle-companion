@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { zoneById } from '../../content/index.ts';
 import { type ZoneDef } from '../../content/types.ts';
 import type { TravelRoute, TripMeet } from './types.ts';
@@ -65,24 +66,24 @@ export function travelTo(g: Game, zoneId: string): boolean {
       // The route is planned from here, the Town the hero stands in, for the clock of now.
       travelRoute(g);
       z.shopDone = false;
-      g.say(`Tu repars : direction ${zd.name}.`, 'dim');
+      g.say(tr`Tu repars : direction ${zd.name}.`, 'dim');
       g.touch('tracker', 'inventory', 'save');
       return true;
     }
     if (zoneId === z.travel?.to) return false;
     // The hearthstones are cast: the flight goes somewhere, and `to` the hero's own zone would read as landed.
     if (zoneId === g.player.zone) {
-      g.say(`Tu es déjà en route pour ${zoneById(g.content, z.travel!.to)!.name} : attends d’atterrir.`, 'dim');
+      g.say(tr`Tu es déjà en route pour ${zoneById(g.content, z.travel!.to)!.name} : attends d’atterrir.`, 'dim');
       return false;
     }
     // In the air (or on the road, or at sea) the way is flown: the hero can change it only before he takes off.
     if (z.t >= flightMarksOf(g).fly) {
-      g.say(`Tu es déjà en route pour ${zoneById(g.content, z.travel!.to)!.name} : attends d’arriver.`, 'dim');
+      g.say(tr`Tu es déjà en route pour ${zoneById(g.content, z.travel!.to)!.name} : attends d’arriver.`, 'dim');
       return false;
     }
     z.travel = { to: zoneId };
     travelRoute(g);
-    g.say(`Tu changes de route : direction ${zd.name}.`, 'dim');
+    g.say(tr`Tu changes de route : direction ${zd.name}.`, 'dim');
     g.touch('tracker', 'save');
     return true;
   }
@@ -91,14 +92,14 @@ export function travelTo(g: Game, zoneId: string): boolean {
     z.travel = null;
     // The trip an order for another zone waited on is cancelled: the order goes with it.
     if (g.player.mapOrder && g.player.mapOrder.zone !== g.player.zone) endOrder(g, 'cancel');
-    g.say('Tu restes où tu es.', 'dim');
+    g.say(tr('Tu restes où tu es.'), 'dim');
     g.touch('tracker', 'save');
     return true;
   }
   // Saved at once, like the flight as it sets off (setOff): a page closed without its last save still comes back with
   // the trip, not on the road it left.
   z.travel = { to: zoneId };
-  if (z.phase !== 'wait') g.say(`Tu prendras le vol pour ${zd.name} dès que possible.`, 'dim');
+  if (z.phase !== 'wait') g.say(tr`Tu prendras le vol pour ${zd.name} dès que possible.`, 'dim');
   g.touch('tracker', 'save');
   return true;
 }
@@ -114,10 +115,10 @@ export function setOff(g: Game, fromTown = false): void {
   const auto = !!z.travel!.auto;
   const to = zoneById(g.content, z.travel!.to)!;
   if (z.invite) {
-    g.say(`Tu déclines l’invitation de ${z.invite.mate.name} : tu pars.`, 'faint');
+    g.say(tr`Tu déclines l’invitation de ${z.invite.mate.name} : tu pars.`, 'faint');
     z.invite = null;
   }
-  g.group.filter((m) => m.temp).forEach((m) => zoneLeave(g, m, 'reste ici. « Bonne route ! »'));
+  g.group.filter((m) => m.temp).forEach((m) => zoneLeave(g, m, tr('reste ici. « Bonne route ! »')));
   stat(g, 'flights');
   z.phase = 'travel';
   // From the Town's door (a night asked): no stone, no walk. Else the Hearthstone takes the group to the Town and its hour starts; on its
@@ -140,18 +141,18 @@ export function setOff(g: Game, fromTown = false): void {
   // The destination's errands are still to come.
   z.shopDone = false;
   z.meal = noMeal();
-  const band = `niveau ${to.minLevel} à ${to.maxLevel}`;
-  const stones = walked ? `${g.group.length > 1 ? 'le groupe rentre' : 'tu rentres'} à pied (pierre de foyer prête dans ${Math.ceil(hearthLeftMs(g) / 60_000)} min)` : stonesText(g);
+  const band = tr`niveau ${to.minLevel} à ${to.maxLevel}`;
+  const stones = walked ? tr`${g.group.length > 1 ? tr('le groupe rentre') : tr('tu rentres')} à pied (pierre de foyer prête dans ${Math.ceil(hearthLeftMs(g) / 60_000)} min)` : stonesText(g);
   // What the planner said (`go`: a zone pays more; `leave`: no work left here, « trop facile » only when its monsters pay nothing any more, #631) and the way the route takes first (a flight master, the boat's or the zeppelin's dock).
-  const left = basePace(g, g.zoneDef()) > 0 ? `Plus de quête pour toi à ${g.zoneDef().name}` : `${g.zoneDef().name} est trop facile pour toi`;
-  const why = g.zone.lastPlan?.why === 'leave' ? left : `Une meilleure zone t’attend ailleurs que ${g.zoneDef().name}`;
+  const left = basePace(g, g.zoneDef()) > 0 ? tr`Plus de quête pour toi à ${g.zoneDef().name}` : tr`${g.zoneDef().name} est trop facile pour toi`;
+  const why = g.zone.lastPlan?.why === 'leave' ? left : tr`Une meilleure zone t’attend ailleurs que ${g.zoneDef().name}`;
   const first = route?.legs.find((l) => l.kind !== 'walk' && l.kind !== 'wait');
   // No route is the flat flight (`takeOff`); only a route that has no ride and no flight leg is a walk.
-  const gate = route && !first ? 'partir à pied' : `rejoindre ${first?.kind === 'ride' ? (first.by === 'zeppelin' ? 'le zeppelin' : 'le bateau') : 'le maître de vol'}`;
+  const gate = route && !first ? tr('partir à pied') : `rejoindre ${first?.kind === 'ride' ? (first.by === 'zeppelin' ? tr('le zeppelin') : tr('le bateau')) : tr('le maître de vol')}`;
   g.say(
-    fromTown ? `Bien reposé, ${g.group.length > 1 ? 'le groupe rejoint' : 'tu rejoins'} le maître de vol : direction ${to.name} (${band}).`
-    : auto ? `${why} : ${stones} pour ${gate}, direction ${to.name} (${band}).`
-    : `${cap(stones)} pour ${gate} : direction ${to.name} (${band}).`,
+    fromTown ? tr`Bien reposé, ${g.group.length > 1 ? tr('le groupe rejoint') : tr('tu rejoins')} le maître de vol : direction ${to.name} (${band}).`
+    : auto ? tr`${why} : ${stones} pour ${gate}, direction ${to.name} (${band}).`
+    : tr`${cap(stones)} pour ${gate} : direction ${to.name} (${band}).`,
     'gold',
   );
   // A zone change with no route (a world with no flights) is still a change: the event carries the route's counts only when there is one.
@@ -168,7 +169,7 @@ export function takeOff(g: Game): void {
   const to = zoneById(g.content, g.zone.travel!.to)!;
   const route = travelRoute(g);
   const many = g.group.length > 1;
-  if (!route) g.say(`${many ? 'Le groupe s’envole' : 'Tu t’envoles'} vers ${to.name} à dos de ${flyerName(g)}.`, 'faint');
+  if (!route) g.say(tr`${many ? tr('Le groupe s’envole') : tr('Tu t’envoles')} vers ${to.name} à dos de ${flyerName(g)}.`, 'faint');
   else {
     // The fare is paid as the flyer takes off, once (a reload past it does not pay again); a hero who could not pay it was given a way on foot (`walkedFor`).
     if (!route.paid) {
@@ -191,10 +192,10 @@ export function routeLine(g: Game, route: TravelRoute, to: ZoneDef): string {
   const say = route.legs.filter((l) => l.kind !== 'wait').map((l) => {
     if (l.kind === 'fly') return `vol ${l.from} → ${l.to}`;
     if (l.kind === 'ride') return `${l.by === 'zeppelin' ? 'zeppelin' : 'bateau'} ${l.from} → ${l.to}`;
-    return `à pied jusqu’à ${l.to}`;
+    return tr`à pied jusqu’à ${l.to}`;
   });
   const wait = route.legs.filter((l) => l.kind === 'wait').reduce((s, l) => s + l.ms, 0);
-  return `${g.group.length > 1 ? 'Le groupe part' : 'Tu pars'} pour ${to.name} : ${say.join(', ') || 'à pied'} (${minutes(route.ms)}${wait >= 5000 ? `, dont ${minutes(wait)} d’attente au quai` : ''}${route.fare ? `, ${money(route.fare)}` : ''}).`;
+  return tr`${g.group.length > 1 ? tr('Le groupe part') : tr('Tu pars')} pour ${to.name} : ${say.join(', ') || tr('à pied')} (${minutes(route.ms)}${wait >= 5000 ? tr`, dont ${minutes(wait)} d’attente au quai` : ''}${route.fare ? `, ${money(route.fare)}` : ''}).`;
 }
 
 /**
@@ -215,8 +216,8 @@ export function landing(g: Game): void {
   const [done, all] = zoneProgress(g, zd);
   const wait = questsOpen(g, zd).length ? null : questsWaitFor(g, zd);
   const rep = questsOpen(g, zd).length ? null : questsWaitRep(g, zd);
-  const quests = !questsLeft(g, zd).length ? 'Tu as déjà fait toutes ses quêtes.' : wait ? `Ses prochaines quêtes demandent le niveau ${wait}.` : rep ? `Ses prochaines quêtes demandent ${rep}.` : done ? `Quêtes faites ici : ${done}/${all}.` : `${all} quêtes t’attendent.`;
-  g.say(`Tu arrives : ${zd.name}. ${quests}`, 'gold');
+  const quests = !questsLeft(g, zd).length ? tr('Tu as déjà fait toutes ses quêtes.') : wait ? tr`Ses prochaines quêtes demandent le niveau ${wait}.` : rep ? tr`Ses prochaines quêtes demandent ${rep}.` : done ? tr`Quêtes faites ici : ${done}/${all}.` : tr`${all} quêtes t’attendent.`;
+  g.say(tr`Tu arrives : ${zd.name}. ${quests}`, 'gold');
   g.emit({ type: 'arrivedZone', zone: to });
   applyOrder(g, 'new');
   g.touch('zone', 'tracker', 'save', 'hud');
@@ -387,7 +388,7 @@ export function poorLine(g: Game): void {
   const to = easierZone(g);
   if (!to) return;
   poorSaid.add(g);
-  g.say(`Ton équipement est cassé et tu n’as pas de quoi le réparer : une zone plus facile (${to.name}) t’aiderait à te refaire.`, 'orange');
+  g.say(tr`Ton équipement est cassé et tu n’as pas de quoi le réparer : une zone plus facile (${to.name}) t’aiderait à te refaire.`, 'orange');
 }
 
 /* ---------- the hearthstone (the bag) ---------- */
@@ -411,10 +412,10 @@ export function askHome(g: Game): boolean {
   const z = g.zone;
   z.hearth = !z.hearth;
   g.touch('tracker', 'inventory');
-  if (!z.hearth) g.say('Tu ranges ta pierre de foyer.', 'faint');
-  else if (z.phase === 'dead' || z.phase === 'mourn' || z.phase === 'fallen') g.say(`Tu utiliseras ta pierre de foyer dès que tu seras ressuscité.`, 'dim');
-  else if (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die') g.say(`Tu utiliseras ta pierre de foyer après ce combat.`, 'dim');
-  else if (z.phase === 'event' || z.phase === 'loot') g.say(`Tu utiliseras ta pierre de foyer dans un instant.`, 'dim');
+  if (!z.hearth) g.say(tr('Tu ranges ta pierre de foyer.'), 'faint');
+  else if (z.phase === 'dead' || z.phase === 'mourn' || z.phase === 'fallen') g.say(tr`Tu utiliseras ta pierre de foyer dès que tu seras ressuscité.`, 'dim');
+  else if (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die') g.say(tr`Tu utiliseras ta pierre de foyer après ce combat.`, 'dim');
+  else if (z.phase === 'event' || z.phase === 'loot') g.say(tr`Tu utiliseras ta pierre de foyer dans un instant.`, 'dim');
   return true;
 }
 
@@ -439,15 +440,15 @@ export function hearthBlocked(g: Game): string | null {
   const no = homeBlocked(g);
   if (no) return no;
   const left = hearthLeftMs(g);
-  return left > 0 ? `Ta pierre de foyer n’est pas prête (${Math.ceil(left / 60_000)} min).` : null;
+  return left > 0 ? tr`Ta pierre de foyer n’est pas prête (${Math.ceil(left / 60_000)} min).` : null;
 }
 
 /** Why the group can't go home right now (in a dungeon, already at the inn, on a flight), or null: on cooldown it goes on foot. */
 export function homeBlocked(g: Game): string | null {
   const z = g.zone;
-  if (g.mode !== 'zone' || g.queue?.phase === 'go') return 'Ta pierre de foyer ne marche pas ici.';
-  if (z.phase === 'inn') return `Tu es déjà à ${townNameOf(g)}.`;
-  if (z.phase === 'travel' || z.travel) return 'Tu es en route pour une autre zone.';
+  if (g.mode !== 'zone' || g.queue?.phase === 'go') return tr('Ta pierre de foyer ne marche pas ici.');
+  if (z.phase === 'inn') return tr`Tu es déjà à ${townNameOf(g)}.`;
+  if (z.phase === 'travel' || z.travel) return tr('Tu es en route pour une autre zone.');
   return null;
 }
 

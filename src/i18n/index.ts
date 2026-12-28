@@ -35,6 +35,12 @@ export function piecesOf(strings: readonly string[]): Array<string | number> {
 /** The text in the current language: tr`Tu as ${n} pièces`, tr('Fermer'), or a French word the game keeps as an id (tr(cls)). */
 export function tr(text: string | TemplateStringsArray, ...vals: unknown[]): string {
   if (typeof text === 'string') return table?.[text] ?? text;
+  // French, the source: the template as it is (the sim speaks through here in its hot loops).
+  if (!table) {
+    let s = text[0];
+    for (let i = 1; i < text.length; i++) s += String(vals[i - 1]) + text[i];
+    return s;
+  }
   return piecesOf(text).map((p) => (typeof p === 'number' ? String(vals[p]) : p)).join('');
 }
 

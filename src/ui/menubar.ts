@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { castEndOf, type CastEnd } from './cast-end.ts';
 import { art, restIcon, spellIcon, type Art } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
@@ -221,7 +222,7 @@ function castFrame(app: App, c: ShownCast | null, now: number, key: unknown = nu
       el.classList.toggle('broken', ending.kind === 'broken');
       $('castf').style.width = '100%';
       const t = $('castt');
-      const text = ending.kind === 'broken' ? 'Interrompu' : t.textContent;
+      const text = ending.kind === 'broken' ? tr('Interrompu') : t.textContent;
       if (t.textContent !== text) t.textContent = text;
       return;
     }
@@ -241,7 +242,7 @@ function castFrame(app: App, c: ShownCast | null, now: number, key: unknown = nu
   el.classList.toggle('pushed', performance.now() < pushedUntil);
   $('castf').style.width = `${(castProgress(c, now) * 100).toFixed(1)}%`;
   const tame = (key as { tame?: string } | null)?.tame;
-  const name = c.spell ? spellName(app.game.content, c.spell) : `Apprivoiser ${tame ? (app.game.content.creatures[tame]?.name ?? '') : ''}`.trim();
+  const name = c.spell ? spellName(app.game.content, c.spell) : tr`Apprivoiser ${tame ? (app.game.content.creatures[tame]?.name ?? '') : ''}`.trim();
   const t = $('castt');
   if (t.textContent !== name) t.textContent = name;
 }
@@ -322,7 +323,7 @@ export function renderXp(app: App): void {
   const p = app.game.player;
   $('xpb').style.width = `${p.xp * 100}%`;
   // As the genre writes it: the points in the level, out of what the level costs.
-  $('xpt').textContent = p.level >= CONFIG.levels.max ? `Niveau ${p.level}` : `XP : ${thousands(xpPoints(p))} / ${thousands(xpToLevel(p.level))}`;
+  $('xpt').textContent = p.level >= CONFIG.levels.max ? tr`Niveau ${p.level}` : `XP : ${thousands(xpPoints(p))} / ${thousands(xpToLevel(p.level))}`;
   // Kills and quests give Classic's XP, with no share: nothing to say on the bar.
   $('xpbar').title = '';
 }
@@ -338,16 +339,16 @@ export type MicroId = WinId | 'menu';
  * Game Menu and Aide close the row.
  */
 export const MICRO: Array<[id: MicroId, label: string, key: string]> = [
-  ['wChar', 'Personnage', 'C'],
-  ['wSpell', 'Livre de sorts', 'K'],
-  ['wTalent', 'Talents', 'N'],
-  ['wAch', 'Hauts faits', 'Y'],
-  ['wQuest', 'Quêtes', 'L'],
-  ['wGuild', 'Guilde', 'O'],
-  ['wLfg', 'Recherche de groupe', 'I'],
-  ['wMap', 'Carte du monde', 'M'],
-  ['menu', 'Menu du jeu', 'Échap'],
-  ['wHelp', 'Aide', ''],
+  ['wChar', tr('Personnage'), 'C'],
+  ['wSpell', tr('Livre de sorts'), 'K'],
+  ['wTalent', tr('Talents'), 'N'],
+  ['wAch', tr('Hauts faits'), 'Y'],
+  ['wQuest', tr('Quêtes'), 'L'],
+  ['wGuild', tr('Guilde'), 'O'],
+  ['wLfg', tr('Recherche de groupe'), 'I'],
+  ['wMap', tr('Carte du monde'), 'M'],
+  ['menu', tr('Menu du jeu'), tr('Échap')],
+  ['wHelp', tr('Aide'), ''],
 ];
 
 /** A micro button that opens a window. */
@@ -359,9 +360,9 @@ const isWindow = (id: MicroId): id is WinId => id !== 'menu';
  */
 export const WINDOWS: Array<[id: WinId, label: string, key: string]> = [
   ...MICRO.flatMap(([id, label, key]): Array<[WinId, string, string]> => (isWindow(id) && key ? [[id, label, key]] : [])),
-  ['wBag', 'Sac', 'B'],
-  ['wAdv', 'Aventure', 'A'],
-  ['wTrade', 'Fabrication', 'T'],
+  ['wBag', tr('Sac'), 'B'],
+  ['wAdv', tr('Aventure'), 'A'],
+  ['wTrade', tr('Fabrication'), 'T'],
 ];
 
 /**
@@ -385,7 +386,7 @@ function talentBadge(app: App): void {
     b.appendChild(d);
   }
   d.textContent = String(n);
-  b.title = `Talents (N) : ${n} point${n > 1 ? 's' : ''} à dépenser`;
+  b.title = tr`Talents (N) : ${n} point${pl(n)} à dépenser`;
 }
 
 /** The micro menu's place on the bar (initMenuBar sets it) and the buttons drawn on it (null: none yet). */
@@ -399,10 +400,10 @@ const freshMicro = new Set<MicroId>();
 
 /** What a button says of itself when it appears, after its name. */
 const REVEAL: Partial<Record<MicroId, string>> = {
-  wTalent: 'un point à placer à chaque niveau',
-  wAch: 'ce que ton héros a accompli',
-  wLfg: 'donjons et champs de bataille, à plusieurs',
-  wGuild: 'ta guilde et ses membres',
+  wTalent: tr('un point à placer à chaque niveau'),
+  wAch: tr('ce que ton héros a accompli'),
+  wLfg: tr('donjons et champs de bataille, à plusieurs'),
+  wGuild: tr('ta guilde et ses membres'),
 };
 
 /** The buttons the hero has unlocked (ui/unlocks.ts). */
@@ -460,7 +461,7 @@ export function revealNext(app: App, named: (() => void) | null): boolean {
   const el = $('micro').querySelector(`[data-w="${id}"]`);
   // (A small bubble over the button, gone at the next click, went unseen by a tester: this one waits to be read.)
   const text = `*${label}*${key ? ` (${key})` : ''}${REVEAL[id] ? ` : ${REVEAL[id]}.` : ''}`;
-  if (named && !(el && playTour($('screen'), { title: 'Nouveau', steps: [{ lit: [() => el], text }] }, named))) named();
+  if (named && !(el && playTour($('screen'), { title: tr('Nouveau'), steps: [{ lit: [() => el], text }] }, named))) named();
   return true;
 }
 
@@ -517,7 +518,7 @@ export function renderBagStrip(app: App): void {
   const [px, py, pw, ph] = f.areas.pack;
   const pack = art('backpack');
   const icon = pic(pack, Math.round((pw * k - pack.width * k) / 2), Math.round((ph * k - pack.height * k) / 2));
-  const bag = `<button class="mbtn bagpack${app.ui.bag ? ' on' : ''}" data-w="wBag" title="Sac à dos (B)" aria-label="Sac à dos" style="${at([px, py + stripTop / k, pw, ph])}">${icon}<span class="bfree">${freeText(app)}</span></button>`;
+  const bag = `<button class="mbtn bagpack${app.ui.bag ? ' on' : ''}" data-w="wBag" title="${tr`Sac à dos (B)`}" aria-label="${tr`Sac à dos`}" style="${at([px, py + stripTop / k, pw, ph])}">${icon}<span class="bfree">${freeText(app)}</span></button>`;
   el.innerHTML = pic(f, 0, stripTop) + cells + bag;
   hookTips(app, el);
   microDots(app);
@@ -559,7 +560,7 @@ function slotsHTML(app: App, bar: Art): string {
       const target = free[i - cells.length];
       const cls = `slot rot empty${armed ? ' armed' : ''}`;
       const drop = target === undefined ? '' : ` data-slot="${target}"`;
-      const stip = target === undefined ? 'Barre pleine : glisse un sort hors de la barre pour la vider.' : 'Emplacement libre : glisse un sort du livre (K) ici, ou clique un sort puis cet emplacement.';
+      const stip = target === undefined ? tr('Barre pleine : glisse un sort hors de la barre pour la vider.') : tr('Emplacement libre : glisse un sort du livre (K) ici, ou clique un sort puis cet emplacement.');
       return `<div class="${cls}"${drop} data-stip="${esc(stip)}" style="${at(r)}"><i class="cd" id="cd${i}"></i><span class="k">${key}</span>${glow}</div>`;
     }
     if (i === REST_SLOT) {

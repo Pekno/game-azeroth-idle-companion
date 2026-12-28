@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { LootPileSave, LootRowSave } from '../save/schema.ts';
 import { CONFIG } from './config.ts';
 import { checkAch } from './achievements.ts';
@@ -81,7 +82,7 @@ function take(g: Game, pile: LootPile, row: LootRow): number {
   }
   if (row.won) {
     if (!addBag(g, row.it, true)) return 1;
-    addLoot(g, row.it, ME, 'Ramassé');
+    addLoot(g, row.it, ME, tr('Ramassé'));
     if (pile.src === 'run' && g.run) g.run.won.push(row.it);
     return 0;
   }
@@ -90,7 +91,7 @@ function take(g: Game, pile: LootPile, row: LootRow): number {
 
 /** « Tu reçois X. » */
 function sayWon(g: Game, row: Extract<LootRow, { kind: 'item' }>): void {
-  g.say(['Tu reçois ', { item: row.it }, '.'], 'dim', 'loot');
+  g.say([tr('Tu reçois '), { item: row.it }, '.'], 'dim', 'loot');
 }
 
 /** What a row holds, for a line: its item and count, or its coins. */
@@ -119,9 +120,9 @@ function gather(g: Game, pile: LootPile, rows: readonly LootRow[], left: readonl
     if (row.count - out > 0) got.push({ it: row.it, n: row.count - out });
     if (out) full.push({ it: row.it, n: out });
   }
-  if (got.length || copper) g.say(['Tu ramasses ', ...listSegs(got, copper), '.'], 'faint', 'loot');
-  if (full.length) g.say(['Sac plein : tu laisses ', ...listSegs(full, 0), '.'], 'orange', 'loot');
-  if (left.length) g.say(['Tu laisses ', ...listSegs(itemsOf(left), coinsOf(left)), '.'], 'faint', 'loot');
+  if (got.length || copper) g.say([tr('Tu ramasses '), ...listSegs(got, copper), '.'], 'faint', 'loot');
+  if (full.length) g.say([tr('Sac plein : tu laisses '), ...listSegs(full, 0), '.'], 'orange', 'loot');
+  if (left.length) g.say([tr('Tu laisses '), ...listSegs(itemsOf(left), coinsOf(left)), '.'], 'faint', 'loot');
 }
 
 /** The pile is done with: the zone walks on, the run moves on. */
@@ -140,11 +141,11 @@ export function lootRow(g: Game, i: number): boolean {
   const row = pile?.rows[i];
   if (!pile || !row || pile.held) return false;
   const out = take(g, pile, row);
-  if (row.kind === 'coins') g.say(['Tu ramasses ', money(row.copper), '.'], 'faint', 'loot');
+  if (row.kind === 'coins') g.say([tr('Tu ramasses '), money(row.copper), '.'], 'faint', 'loot');
   else if (row.won && !out) sayWon(g, row);
-  else if (!row.won && row.count - out > 0) g.say(['Tu ramasses ', ...listSegs([{ it: row.it, n: row.count - out }], 0), '.'], 'faint', 'loot');
+  else if (!row.won && row.count - out > 0) g.say([tr('Tu ramasses '), ...listSegs([{ it: row.it, n: row.count - out }], 0), '.'], 'faint', 'loot');
   if (out && row.kind === 'item') {
-    if (out === row.count) g.say('Ton sac est plein.', 'red', 'loot');
+    if (out === row.count) g.say(tr('Ton sac est plein.'), 'red', 'loot');
     row.count = out;
     row.full = true;
   } else pile.rows.splice(i, 1);

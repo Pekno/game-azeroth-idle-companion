@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import { sheetsLoading } from '../assets/sheets.ts';
 import { classColor, spellById, zoneById } from '../content/index.ts';
@@ -230,7 +231,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     closeTipsDialog(true);
     hideTip();
     const v = $('veil');
-    v.innerHTML = `<div class="prop offl" id="elsewhere"><div class="h" style="text-align:center;font-size:20px">Partie ouverte ailleurs</div><div class="osub">Ton aventure continue dans un autre onglet : celui-ci s’est arrêté pour ne pas écraser ta sauvegarde.</div><div style="display:flex;justify-content:center;margin-top:12px"><button class="btn red" id="playhere">Jouer ici</button></div></div>`;
+    v.innerHTML = `<div class="prop offl" id="elsewhere"><div class="h" style="text-align:center;font-size:20px">${tr`Partie ouverte ailleurs`}</div><div class="osub">${tr`Ton aventure continue dans un autre onglet : celui-ci s’est arrêté pour ne pas écraser ta sauvegarde.`}</div><div style="display:flex;justify-content:center;margin-top:12px"><button class="btn red" id="playhere">${tr`Jouer ici`}</button></div></div>`;
     v.hidden = false;
     veil = 'elsewhere';
     $('playhere').onclick = () => location.reload();
@@ -327,7 +328,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (busy) return null;
     flush();
     const block = catchUpBlock(game, away);
-    if (block === 'dungeon') appendChat(['Ton groupe t’a attendu : pas de rattrapage pendant un donjon ou un raid.'], 'faint');
+    if (block === 'dungeon') appendChat([tr('Ton groupe t’a attendu : pas de rattrapage pendant un donjon ou un raid.')], 'faint');
     const run = block ? null : beginCatchUp(game, away, { since: Date.now() - away, weekId: thisWeek() });
     if (!run) return null;
     const zoneWas = game.player.zone;
@@ -364,7 +365,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (!z || id === titledZone) return;
     titledZone = id;
     $('zt').textContent = z.name;
-    $('zs').textContent = `Zone · niveau ${z.minLevel}–${z.maxLevel}`;
+    $('zs').textContent = tr`Zone · niveau ${z.minLevel}–${z.maxLevel}`;
     titleCard($('zone'));
   }
 
@@ -477,7 +478,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         const card = $('zone');
         if (area && !card.getAnimations().some((a) => a.playState === 'running')) {
           $('zt').textContent = area.name;
-          $('zs').textContent = 'Zone découverte';
+          $('zs').textContent = tr('Zone découverte');
           titleCard(card);
         }
         break;
@@ -509,7 +510,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
           // The night's town's name, under it the night's rest.
           const big = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
           $('zt').textContent = big(townNameOf(game));
-          $('zs').textContent = 'Une nuit de repos';
+          $('zs').textContent = tr('Une nuit de repos');
           titleCard($('zone'));
           abilityPress(ROTATION_SLOTS, CONFIG.zone.inn.stayMs / ui.speed);
         }
@@ -525,8 +526,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
             e.repaired ? esc(`forge −${money(e.repaired)}`) : '',
             e.trained ? esc(`sorts −${money(e.trainSpent)}`) : '',
             e.short ? red('provisions manquantes') : '',
-            e.repairShort ? red('réparations impayées') : '',
-            e.trainShort ? red('sorts non appris') : '',
+            e.repairShort ? red(tr('réparations impayées')) : '',
+            e.trainShort ? red(tr('sorts non appris')) : '',
           ].filter(Boolean);
           if (parts.length) $('zs').innerHTML = [esc(big(townNameOf(game))), ...parts].join(' · ');
         }
@@ -540,7 +541,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         // A dungeon's proposal, or a raid (started at once: its run is there already).
         const d = game.queue?.final?.dungeon ?? game.run?.dungeon;
         $('zt').textContent = d?.name ?? '';
-        $('zs').textContent = d ? `${game.run?.raid ? `Raid de ${game.run.raid.size}` : (d.size ?? 5) > 5 ? `Donjon (${d.size})` : 'Donjon'} · niveau ${d.minLevel}–${d.maxLevel}` : '';
+        $('zs').textContent = d ? tr`${game.run?.raid ? tr`Raid de ${game.run.raid.size}` : (d.size ?? 5) > 5 ? tr`Donjon (${d.size})` : tr('Donjon')} · niveau ${d.minLevel}–${d.maxLevel}` : '';
         view.tp = new Teleport(e.classes.map((c) => classColor(game.content, c)));
         view.tpEntered = false;
         $('tp').hidden = false;
@@ -596,7 +597,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
           gn.focus();
           gn.select();
         }
-        appendChat(['Ta guilde est fondée : donne-lui un nom dans la fenêtre de guilde (O).'], 'guild', 'guild');
+        appendChat([tr('Ta guilde est fondée : donne-lui un nom dans la fenêtre de guilde (O).')], 'guild', 'guild');
         break;
       }
       case 'backToZone':
@@ -1095,14 +1096,14 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   renderClock(app);
   const who = `${p.name}, ${game.hero.clsName.toLowerCase()} ${game.hero.raceName.toLowerCase()}`;
   if (fresh) {
-    appendChat([`Bienvenue, ${p.name} ! Ton aventure commence ici : ${zone.name}.`], 'gold');
+    appendChat([tr`Bienvenue, ${p.name} ! Ton aventure commence ici : ${zone.name}.`], 'gold');
     zoneTitle();
-  } else appendChat([p.runs ? `Bon retour, ${p.name} ! Tu reprends tes quêtes : ${zone.name}.` : `${who}, en quête : ${zone.name}.`], 'faint');
+  } else appendChat([p.runs ? tr`Bon retour, ${p.name} ! Tu reprends tes quêtes : ${zone.name}.` : tr`${who}, en quête : ${zone.name}.`], 'faint');
   const reload = bgReloadLine(game);
   if (reload) appendChat([reload], 'gold');
   // The line names only the buttons that are there (ui/unlocks.ts).
   const menu = MICRO.filter(([id, , key]) => id !== 'menu' && key && winShown(game, id, tips)).map(([, label, key]) => `${label} (${key})`);
-  appendChat([`Le menu à droite de la barre d’action ouvre tes fenêtres : ${menu.join(', ')} ; le sac (B) est tout à droite. Le bouton Aide explique le reste.`], 'faint');
+  appendChat([tr`Le menu à droite de la barre d’action ouvre tes fenêtres : ${menu.join(', ')} ; le sac (B) est tout à droite. Le bouton Aide explique le reste.`], 'faint');
 
   // Debug hook, same surface as the prototype's plus the game object.
   (window as unknown as { __ga: unknown }).__ga = {

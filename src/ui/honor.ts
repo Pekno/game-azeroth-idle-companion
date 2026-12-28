@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { hasArt, art } from '../assets/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import { decayOf, heroRank, rankTitle, settleRp, weekResult } from '../sim/honor.ts';
@@ -46,7 +47,7 @@ export function resetText(nowMs: number): string {
   const d = new Date(nowMs);
   const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + ((8 - d.getDay()) % 7 || 7), 0, 0, 0, 0).getTime();
   const left = next - nowMs;
-  return `lundi (${left < DAY ? `dans ${Math.max(1, Math.ceil(left / HOUR))} h` : `dans ${Math.floor(left / DAY)} j`})`;
+  return `lundi (${left < DAY ? tr`dans ${Math.max(1, Math.ceil(left / HOUR))} h` : tr`dans ${Math.floor(left / DAY)} j`})`;
 }
 
 const signed = (n: number): string => `${n < 0 ? '−' : '+'}${thousands(Math.abs(n))}`;
@@ -64,46 +65,46 @@ export function honorRows(player: Pick<Player, 'honor'>, side: Side, weekId: str
   const est = weekResult(side, weekId, h.kills, h.points);
   const estRp = ranked ? settleRp(h.rp, est.earned) : settleRp(h.rp, 0);
   const week: HonorRow[] = [
-    { label: 'Victoires honorables', value: ranked ? thousands(h.kills) : `${h.kills}/${H.minKills}` },
-    { label: 'Honneur', value: thousands(h.points) },
+    { label: tr('Victoires honorables'), value: ranked ? thousands(h.kills) : `${h.kills}/${H.minKills}` },
+    { label: tr('Honneur'), value: thousands(h.points) },
     {
-      label: 'Classement estimé',
+      label: tr('Classement estimé'),
       value: ranked ? `${thousands(est.standing)}e` : `${H.minKills} victoires requises`,
-      tip: `Ta place parmi les ${thousands(H.realm.size)} joueurs classés du royaume si la semaine finissait maintenant. Estimation : le classement se règle à la fin de la semaine.`,
+      tip: tr`Ta place parmi les ${thousands(H.realm.size)} joueurs classés du royaume si la semaine finissait maintenant. Estimation : le classement se règle à la fin de la semaine.`,
     },
     {
-      label: 'Points de grade estimés',
+      label: tr('Points de grade estimés'),
       value: signed(Math.round(estRp - h.rp)),
-      tip: `Ce que la semaine ferait à tes points de grade si elle finissait maintenant : ${thousands(Math.round(est.earned))} gagnés, ${thousands(decayOf(h.rp))} perdus par l’usure.`,
+      tip: tr`Ce que la semaine ferait à tes points de grade si elle finissait maintenant : ${thousands(Math.round(est.earned))} gagnés, ${thousands(decayOf(h.rp))} perdus par l’usure.`,
     },
   ];
-  const sections: HonorModel['sections'] = [{ head: 'Cette semaine', rows: week }];
+  const sections: HonorModel['sections'] = [{ head: tr('Cette semaine'), rows: week }];
   const last = h.last;
   if (last) {
     const rows: HonorRow[] = [
-      { label: 'Victoires honorables', value: thousands(last.kills) },
-      { label: 'Honneur', value: thousands(last.points) },
-      { label: 'Classement', value: last.standing > 0 ? `${thousands(last.standing)}e` : '—' },
-      { label: 'Points de grade', value: `${signed(last.earned)} (${signed(-last.decay)})` },
+      { label: tr('Victoires honorables'), value: thousands(last.kills) },
+      { label: tr('Honneur'), value: thousands(last.points) },
+      { label: tr('Classement'), value: last.standing > 0 ? `${thousands(last.standing)}e` : '—' },
+      { label: tr('Points de grade'), value: `${signed(last.earned)} (${signed(-last.decay)})` },
     ];
-    if (last.was > rank) rows.push({ label: 'Grade perdu', value: rankTitle(side, last.was) || '—' });
-    sections.push({ head: 'Semaine dernière', rows });
+    if (last.was > rank) rows.push({ label: tr('Grade perdu'), value: rankTitle(side, last.was) || '—' });
+    sections.push({ head: tr('Semaine dernière'), rows });
   }
   sections.push({
-    head: 'À vie',
+    head: tr('À vie'),
     rows: [
-      { label: 'Victoires honorables', value: thousands(hks) },
-      { label: 'Plus haut grade', value: h.best > 0 ? rankTitle(side, h.best) : '—' },
+      { label: tr('Victoires honorables'), value: thousands(hks) },
+      { label: tr('Plus haut grade'), value: h.best > 0 ? rankTitle(side, h.best) : '—' },
     ],
   });
   return {
     rank,
-    rankLine: rank > 0 ? `${title} (Grade ${rank})` : 'Aucun grade',
+    rankLine: rank > 0 ? `${title} (Grade ${rank})` : tr('Aucun grade'),
     fill,
-    barLabel: rank >= top ? 'Grade maximum' : `${thousands(h.rp)}/${thousands(nextMin)}`,
-    next: rank >= top ? 'Grade maximum atteint' : `Prochain grade : ${rankTitle(side, rank + 1)}`,
+    barLabel: rank >= top ? tr('Grade maximum') : `${thousands(h.rp)}/${thousands(nextMin)}`,
+    next: rank >= top ? tr('Grade maximum atteint') : tr`Prochain grade : ${rankTitle(side, rank + 1)}`,
     sections,
-    reset: `Remise à zéro : ${resetText(nowMs)}`,
+    reset: tr`Remise à zéro : ${resetText(nowMs)}`,
   };
 }
 

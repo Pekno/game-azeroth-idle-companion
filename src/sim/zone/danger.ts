@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import type { QuestDef, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
@@ -52,12 +53,12 @@ export function noteOutingDeath(g: Game, zone: string = g.player.zone): boolean 
   const o = g.player.mapOrder;
   const ordered = !!o && o.zone === g.player.zone;
   if (ordered && ++o.deaths >= Z.death.outingMax) endOrder(g, 'deaths');
-  return noteSetback(g, zone, 1, 'Tu es mort trop souvent ici : tu rentres, et tu iras ailleurs.');
+  return noteSetback(g, zone, 1, tr('Tu es mort trop souvent ici : tu rentres, et tu iras ailleurs.'));
 }
 
 /** A retreat from a lost fight (#573) weighs `retreat.deathWeight` of a death toward the same cap; an order's count stays its deaths alone. */
 export function noteOutingRetreat(g: Game, zone: string = g.player.zone): boolean {
-  return noteSetback(g, zone, Z.retreat.deathWeight, 'Tu as trop souvent battu en retraite ici : tu rentres, et tu iras ailleurs.');
+  return noteSetback(g, zone, Z.retreat.deathWeight, tr('Tu as trop souvent battu en retraite ici : tu rentres, et tu iras ailleurs.'));
 }
 
 function noteSetback(g: Game, zone: string, w: number, line: string): boolean {

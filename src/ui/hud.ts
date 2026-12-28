@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { art, artTinted, im, uiIcon, uiIconSide, uiTwinCanvas, type Art } from '../assets/index.ts';
 import { ARROW_TEXTURE_PX, MINIMAP_RATIO, minimapArrowState } from '../render/minimap.ts';
 import { foeNameAt, foeSpecAt } from '../render/run-foes.ts';
@@ -106,7 +107,7 @@ export function initUnitTip(app: App): void {
     const p = g.player;
     const kind = app.view.power.of(g, heroMate(g)).kind;
     const power = kind === 'mana' ? '' : `<div style="color:${POWER_COLOR[kind]}">${POWER_NAME[kind]}</div><div>${POWER_HOW[kind]}</div>`;
-    placeTip(`<div style="color:#fff;font-weight:700;font-size:14px">${esc(p.name)}</div><div>${esc(g.hero.clsName)} de niveau ${p.level}</div>${power}${rankTip(p.rep)}`, el);
+    placeTip(`<div style="color:#fff;font-weight:700;font-size:14px">${esc(p.name)}</div><div>${tr`${esc(g.hero.clsName)} de niveau ${p.level}`}</div>${power}${rankTip(p.rep)}`, el);
   });
   el.addEventListener('pointerleave', hideTip);
 }
@@ -189,12 +190,12 @@ function markClockEvent(app: App, clock: HTMLElement): void {
   const g = app.game;
   const ev = g.clock > 0 ? g.player.calendar.events.find((e) => !e.missed && Math.floor((e.at + e.tz * 60_000) / 86_400_000) === Math.floor((g.clock + e.tz * 60_000) / 86_400_000)) : undefined;
   const raid = ev ? g.content.raids.find((r) => r.id === ev.raidId) : undefined;
-  const title = ev && raid ? `${CLOCK_TITLE} Événement aujourd’hui : ${raid.name} à ${hourText(ev.at, ev.tz)} (heure réelle)` : CLOCK_TITLE;
+  const title = ev && raid ? tr`${CLOCK_TITLE} Événement aujourd’hui : ${raid.name} à ${hourText(ev.at, ev.tz)} (heure réelle)` : CLOCK_TITLE;
   clock.classList.toggle('ev', !!ev && !!raid);
   if (clock.title !== title) clock.title = title;
 }
 
-const CLOCK_TITLE = 'Heure du jeu. Clic : calendrier de guilde';
+const CLOCK_TITLE = tr('Heure du jeu. Clic : calendrier de guilde');
 
 /** A click on the plate opens the guild window on its calendar. */
 export function initClockClick(app: App): void {
@@ -216,7 +217,7 @@ export function renderClock(app: App): void {
   todShown = night;
   const el = $<HTMLImageElement>('tod');
   el.src = night ? uiIcon('todNight') : uiIcon('todDay');
-  el.title = night ? 'Nuit' : 'Jour';
+  el.title = night ? tr('Nuit') : tr('Jour');
 }
 
 /* ---------- the durability figure ---------- */
@@ -228,11 +229,11 @@ function duraTip(app: App): string {
   const p = app.game.player;
   const out = SLOTS.map((k) => p.equipment[k]).filter((it) => broken(it));
   return (
-    `<div style="color:${TONE.red};font-weight:700">Ton équipement est abîmé : répare-le à la forge.</div>` +
-    `<div>Durabilité moyenne : ${Math.round(averageDur(p.equipment) * 100)} %</div>` +
-    (out.length ? `<div>Cassé${out.length > 1 ? 's' : ''} (ne compte${out.length > 1 ? 'nt' : ''} plus) : ${out.map((it) => link(it!)).join(', ')}</div>` : '') +
-    `<div style="color:${TONE.gold}">Réparations : ${coins(repairBill(app.game))}</div>` +
-    `<div style="color:var(--muted)">${p.autoRepair ? 'Le forgeron répare chaque nuit en ville ; tu y rentres dès que tu as de quoi payer.' : 'Coche « Réparer automatiquement » chez le forgeron, en ville.'} Clic : ta fiche de personnage.</div>`
+    `<div style="color:${TONE.red};font-weight:700">${tr`Ton équipement est abîmé : répare-le à la forge.`}</div>` +
+    `<div>${tr`Durabilité moyenne : ${Math.round(averageDur(p.equipment) * 100)} %`}</div>` +
+    (out.length ? `<div>${tr`Cassé${pl(out.length)} (ne compte${out.length > 1 ? 'nt' : ''} plus) : ${out.map((it) => link(it!)).join(', ')}`}</div>` : '') +
+    `<div style="color:${TONE.gold}">${tr`Réparations : ${coins(repairBill(app.game))}`}</div>` +
+    `<div style="color:var(--muted)">${tr`${p.autoRepair ? tr('Le forgeron répare chaque nuit en ville ; tu y rentres dès que tu as de quoi payer.') : tr('Coche « Réparer automatiquement » chez le forgeron, en ville.')} Clic : ta fiche de personnage.`}</div>`
   );
 }
 
@@ -499,13 +500,13 @@ function petTip(app: App, pet: Mate): void {
   const hp = pet.hp <= 0 ? 0 : Math.max(0, choreoOf(app).shownHp(pet) ?? pet.hp);
   app.view.hover = pet.name;
   const note = pet.hp <= 0
-    ? mine ? 'Il est à terre : tu le ranimes après le combat.' : 'Il est à terre : il est ranimé après le combat.'
-    : mine ? 'Il tient les monstres à ta place : le chasseur tire de loin.' : 'Il tient les monstres à la place de son maître, qui tire de loin.';
+    ? mine ? tr('Il est à terre : tu le ranimes après le combat.') : tr('Il est à terre : il est ranimé après le combat.')
+    : mine ? tr('Il tient les monstres à ta place : le chasseur tire de loin.') : tr('Il tient les monstres à la place de son maître, qui tire de loin.');
   placeTip(
     `<div style="color:${classColor(g.content, pet.cls)};font-weight:700;font-size:14px">${esc(pet.name)}</div><div>${esc(def.name)} (${esc(def.family)})</div>` +
-      `<div style="color:${TONE.gold}">Vie : ${thousands((hp * max) / 100)} / ${thousands(max)}</div>` +
+      `<div style="color:${TONE.gold}">${tr`Vie : ${thousands((hp * max) / 100)} / ${thousands(max)}`}</div>` +
       `<div style="color:var(--muted)">${note}</div>` +
-      (mine && g.player.cls === 'Chasseur' ? `<div style="color:${TONE.gold}">Clic : la fenêtre « Familier »${newFamilyHere(g) ? ' (une nouvelle famille s’apprivoise ici)' : ''}.</div>` : ''),
+      (mine && g.player.cls === 'Chasseur' ? `<div style="color:${TONE.gold}">${tr`Clic : la fenêtre « Familier »${newFamilyHere(g) ? tr(' (une nouvelle famille s’apprivoise ici)') : ''}.`}</div>` : ''),
     el,
   );
 }
@@ -572,27 +573,27 @@ function memberTip(app: App, m: Mate): string {
   const line = (s: string, color?: string): string => `<div${color ? ` style="color:${color}"` : ''}>${s}</div>`;
   // (The hero's own seat is « Toi » in the sim: the tooltip gives their name.)
   let h = `<div style="color:${classColor(c, m.cls)};font-weight:700;font-size:14px">${esc(m.me ? g.player.name : m.name)}</div>`;
-  h += line(`${esc(className(c, m.cls, m.gender))}${race ? ` ${esc(raceName(race, m.gender).toLowerCase())}` : ''} de niveau ${shownLevel(app, m)}`);
+  h += line(tr`${esc(className(c, m.cls, m.gender))}${race ? ` ${esc(raceName(race, m.gender).toLowerCase())}` : ''} de niveau ${shownLevel(app, m)}`);
   h += line(esc(RL[m.role].n));
   if (!m.gone) {
     const max = lifeOf(c, g.player, m, fightForm(g));
     const hp = m.hp <= 0 ? 0 : Math.max(0, choreoOf(app).shownHp(m) ?? m.hp);
-    h += line(`Vie : ${thousands((hp * max) / 100)} / ${thousands(max)}`, TONE.gold);
+    h += line(tr`Vie : ${thousands((hp * max) / 100)} / ${thousands(max)}`, TONE.gold);
   }
-  if (m.guild) h += line(g.player.guild.founded ? 'Membre de ta guilde' : 'Recrue de ta future guilde', TONE.gold);
+  if (m.guild) h += line(g.player.guild.founded ? tr('Membre de ta guilde') : tr('Recrue de ta future guilde'), TONE.gold);
   // Their mastery as far as the hero's evaluation goes (a member of the guild: the word, the range, the number), « ? » and their own words for anyone else.
   if (!m.me && !m.pet) {
     const saved = m.guild || m.comp ? g.member(m.name) : undefined;
-    h += line(saved ? `Maîtrise JcE : ${esc(masteryShown(saved, saved.insight ?? 0).text)}` : `Maîtrise JcE : ? · « ${esc(claimPhrase(c, m.name, m.traits, mateMastery(g, m)))} »`, 'var(--muted)');
-    h += line(saved ? `Maîtrise JcJ : ${esc(masteryShown(saved, saved.insightPvp ?? 0, 'pvp').text)}` : 'Maîtrise JcJ : ?', 'var(--muted)');
+    h += line(saved ? tr`Maîtrise JcE : ${esc(masteryShown(saved, saved.insight ?? 0).text)}` : tr`Maîtrise JcE : ? · « ${esc(claimPhrase(c, m.name, m.traits, mateMastery(g, m)))} »`, 'var(--muted)');
+    h += line(saved ? tr`Maîtrise JcJ : ${esc(masteryShown(saved, saved.insightPvp ?? 0, 'pvp').text)}` : tr('Maîtrise JcJ : ?'), 'var(--muted)');
   }
   const traits = traitTags(g, m.known);
   if (traits) h += line(traits);
   if (m.temp && g.mode === 'zone') {
     const left = m.questsLeft ?? 0;
-    h += line(`Encore ${left} quête${left > 1 ? 's' : ''} avec toi`, 'var(--muted)');
+    h += line(tr`Encore ${left} quête${pl(left)} avec toi`, 'var(--muted)');
   }
-  if (m.gone) h += line('A quitté le groupe', TONE.red);
+  if (m.gone) h += line(tr('A quitté le groupe'), TONE.red);
   else h += line('Clic droit : menu', 'var(--muted)');
   return h;
 }
@@ -626,7 +627,7 @@ function pfHTML(app: App, m: Mate, i: number, hp: number, mana: number, auraTop?
   const f = frameArt('partyFrame');
   const A = f.areas;
   const power = app.view.power.of(app.game, m);
-  return `<div class="pf${m.gone ? ' gone' : ''}${hp <= 0 ? ' dead' : ''}" id="pf${i}" style="width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px"><img class="por" src="${face}"${faceKey} alt="" style="${at(A.portrait)}">${frameImg(f)}<div class="pfn" style="${at(A.name)}"><span class="nm" style="color:${col}">${esc(m.name)}</span>${im(RL[m.role].ic, 10)}<span class="pfs">Esprit</span></div><span class="pfl" style="left:${A.portrait[0] * FRAME_K - 6}px;top:${(A.portrait[1] + A.portrait[3]) * FRAME_K - 9}px">${conLevel(app.game.player.level, shownLevel(app, m))}</span><div class="bar" style="${at(A.hp)}"><i id="ph${i}" style="width:${hp}%;background:#3fbf4f"></i></div><div class="bar" style="${at(A.mana)}"><i id="pm${i}" data-k="${power.kind}" style="width:${Math.max(0, power.pct ?? mana)}%;background:${POWER_COLOR[power.kind]}"></i></div><div class="pa" id="pa${i}" style="left:${Math.round(A.hp[0] * FRAME_K)}px;top:${auraTop ?? Math.round((A.mana[1] + A.mana[3]) * FRAME_K + 3)}px"></div>${medal}</div>`;
+  return `<div class="pf${m.gone ? ' gone' : ''}${hp <= 0 ? ' dead' : ''}" id="pf${i}" style="width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px"><img class="por" src="${face}"${faceKey} alt="" style="${at(A.portrait)}">${frameImg(f)}<div class="pfn" style="${at(A.name)}"><span class="nm" style="color:${col}">${esc(m.name)}</span>${im(RL[m.role].ic, 10)}<span class="pfs">${tr`Esprit`}</span></div><span class="pfl" style="left:${A.portrait[0] * FRAME_K - 6}px;top:${(A.portrait[1] + A.portrait[3]) * FRAME_K - 9}px">${conLevel(app.game.player.level, shownLevel(app, m))}</span><div class="bar" style="${at(A.hp)}"><i id="ph${i}" style="width:${hp}%;background:#3fbf4f"></i></div><div class="bar" style="${at(A.mana)}"><i id="pm${i}" data-k="${power.kind}" style="width:${Math.max(0, power.pct ?? mana)}%;background:${POWER_COLOR[power.kind]}"></i></div><div class="pa" id="pa${i}" style="left:${Math.round(A.hp[0] * FRAME_K)}px;top:${auraTop ?? Math.round((A.mana[1] + A.mana[3]) * FRAME_K + 3)}px"></div>${medal}</div>`;
 }
 
 /**
@@ -790,7 +791,7 @@ export function renderTarget(app: App): void {
       hp: own !== null && own !== front?.i ? (unit && unit.alive ? (100 * unit.hp) / unit.stats.hpMax : 0) : 100 * (front && front.i < f.foeIds.length ? front.hp : f.combat.over ? 0 : 1),
       kind: boss ? 'boss' : 'mob',
       spec: foeSpecAt(r, i),
-      label: boss ? 'Boss' : 'Élite',
+      label: boss ? tr('Boss') : tr('Élite'),
     };
   }
   if (!t) {
@@ -818,7 +819,7 @@ export function renderTarget(app: App): void {
     castShift = -1;
     placeTargetBuffs(TARGET_X, buffsAt);
     placeCombo(Math.round(TARGET_X - nx * FRAME_K), top, A.portrait);
-    T.title = [t.level === null ? (t.pvp ? 'Niveau ??' : '') : `Niveau ${t.level}`, t.label].filter(Boolean).join(' · ');
+    T.title = [t.level === null ? (t.pvp ? tr('Niveau ??') : '') : tr`Niveau ${t.level}`, t.label].filter(Boolean).join(' · ');
     T.innerHTML =
       `${nameBar('hostile', A.name)}<img class="por"${por ? ` src="${por}"` : ''} alt="" style="${at(A.portrait)}">${frameImg(f)}` +
       `<div class="urow" style="${at(A.name)}"><span>${esc(t.n)}</span></div>` +
@@ -884,7 +885,7 @@ function targetCastFrame(app: App, shownName: string): void {
   const t = $('tcastt');
   if (t.textContent !== text) t.textContent = text;
   const ready = v.readyInMs <= 0;
-  const label = ready ? `Clic : ${v.name}` : `Prêt dans ${Math.ceil(v.readyInMs / 1000)} s`;
+  const label = ready ? tr`Clic : ${v.name}` : tr`Prêt dans ${Math.ceil(v.readyInMs / 1000)} s`;
   const l = $('tcastl');
   if (l.textContent !== label) l.textContent = label;
   el.classList.toggle('wait', !ready);
@@ -897,7 +898,7 @@ function rateText(app: App): string {
   const a = g.xpLog.filter((x) => g.time - x[0] < 60000).reduce((s, x) => s + x[1], 0);
   const span = Math.min(60000, Math.max(15000, g.time));
   const rate = ((a * 100 * 60000) / span).toFixed(1).replace('.', ',');
-  return `${rate} % niv/min · ${g.group.length > 1 ? `groupe de ${g.group.length}` : 'solo'}`;
+  return tr`${rate} % niv/min · ${g.group.length > 1 ? tr`groupe de ${g.group.length}` : 'solo'}`;
 }
 
 export function renderTracker(app: App): void {
@@ -926,7 +927,7 @@ export function renderTracker(app: App): void {
   // (the outing bar's horizon: the rest is fog).
   const i = z.track.findIndex((n, j) => j >= z.outing && n.kind === 'quest' && stepSeen(z, j));
   const n = i - z.outing;
-  const giver = i < 0 ? '' : n ? `Donneur de quête dans ${n} étape${n > 1 ? 's' : ''}` : 'Un donneur de quête t’attend';
+  const giver = i < 0 ? '' : n ? tr`Donneur de quête dans ${n} étape${pl(n)}` : tr('Un donneur de quête t’attend');
   const walkNow = z.phase === 'travel' ? null : legLeft(g);
   const paint = (cap: number, compact: boolean): void => {
     const held = questsHTML(g, cap, compact);
@@ -938,13 +939,13 @@ export function renderTracker(app: App): void {
       const rep = questsOpen(g, zd).length ? null : questsWaitRep(g, zd);
       quest = giver
         ? `<div class="ti">${imWhole('roadQuest', 12)} ${esc(giver)}</div>`
-        : `<div class="ob" style="padding-left:0">${wait ? `Prochaines quêtes de la zone au niveau ${wait}.` : rep ? `Les prochaines quêtes de la zone demandent ${esc(rep)}.` : questsLeft(g, zd).length ? 'Pas de donneur de quête en vue.' : 'Toutes les quêtes de la zone sont faites.'}</div>`;
+        : `<div class="ob" style="padding-left:0">${wait ? tr`Prochaines quêtes de la zone au niveau ${wait}.` : rep ? tr`Les prochaines quêtes de la zone demandent ${esc(rep)}.` : questsLeft(g, zd).length ? tr('Pas de donneur de quête en vue.') : tr('Toutes les quêtes de la zone sont faites.')}</div>`;
     }
     // The quests put off that still wait (the quest log's « En attente »): how many, and how many of them could be done with a group.
     const waiting = questsWaiting(g);
     if (waiting.length && z.phase !== 'travel') {
       const grp = waiting.filter((w) => w.def.group).length;
-      quest += `<div class="ob" style="padding-left:0;color:#c8ccd8">En attente : ${waiting.length} quête${waiting.length > 1 ? 's' : ''}${grp ? ` (dont ${grp} de groupe)` : ''}${waiting.length === 1 ? ` : ${esc(waiting[0].why)}` : ''} · Quêtes (L), « En attente »</div>`;
+      quest += `<div class="ob" style="padding-left:0;color:#c8ccd8">${tr`En attente : ${waiting.length} quête${pl(waiting.length)}${grp ? tr` (dont ${grp} de groupe)` : ''}${waiting.length === 1 ? ` : ${esc(waiting[0].why)}` : ''} · Quêtes (L), « En attente »`}</div>`;
     }
     // The next PvP step in view, as a red line: the « see it coming » hook (the pin on the outing bar pulses the same way).
     const pj = z.track.findIndex((n, j) => j >= z.outing && n.kind === 'pvp' && !n.done && !n.failed && stepSeen(z, j));
@@ -952,32 +953,32 @@ export function renderTracker(app: App): void {
     if (pn?.pvp?.[0] && z.phase !== 'travel') {
       const side = enemySideOf(g.content, pn.pvp[0]);
       const d = pj - z.outing;
-      const who = `${pn.pvp.length > 1 ? 'Joueurs' : 'Un joueur'} ${deSide(side)}`;
-      quest += `<div class="ob pvpl" style="padding-left:0;color:${TONE.red}"><span class="pvpic pulse ${side}">${pvpIcon(side, 12)}</span> ${d <= 0 ? esc(`${pn.pvp.length > 1 ? 'Des joueurs' : 'Un joueur'} ${deSide(side)} attaque${pn.pvp.length > 1 ? 'nt' : ''}`) : esc(`${who} ${d === 1 ? 'à la prochaine étape' : `dans ${d} étapes`}`)}</div>`;
+      const who = `${pn.pvp.length > 1 ? tr('Joueurs') : tr('Un joueur')} ${deSide(side)}`;
+      quest += `<div class="ob pvpl" style="padding-left:0;color:${TONE.red}"><span class="pvpic pulse ${side}">${pvpIcon(side, 12)}</span> ${d <= 0 ? esc(`${pn.pvp.length > 1 ? tr('Des joueurs') : tr('Un joueur')} ${deSide(side)} attaque${pn.pvp.length > 1 ? 'nt' : ''}`) : esc(`${who} ${d === 1 ? tr('à la prochaine étape') : tr`dans ${d} étapes`}`)}</div>`;
     }
     // How far from the inn, and the food and drink left (in red when there is none).
     const far = distanceText(g);
     const kit = supplyKinds(g).map((k) => `<span${p.supplies[k] ? '' : ' style="color:#ff7a6e"'}>${supplyImg(g, k, 10)} ${p.supplies[k]}</span>`).join(' · ');
     T.style.width = '196px';
     T.innerHTML =
-      `<div class="h" style="font-size:14px">Quêtes</div>` +
+      `<div class="h" style="font-size:14px">${tr`Quêtes`}</div>` +
       (z.phase === 'travel' && road
         ? flightTrack(app, road)
         : quest +
-          (road ? `<div class="ob" style="color:#ffd36b">Ensuite : vol pour ${esc(road)}</div>` : nextHtml(g)) +
-          (z.hearth ? `<div class="ob" style="color:#8fd0ff">Ensuite : pierre de foyer</div>` : '')) +
+          (road ? `<div class="ob" style="color:#ffd36b">${tr`Ensuite : vol pour ${esc(road)}`}</div>` : nextHtml(g)) +
+          (z.hearth ? `<div class="ob" style="color:#8fd0ff">${tr`Ensuite : pierre de foyer`}</div>` : '')) +
       // The walk under way, in words and metres (the real walks; the outing bar says the time left too).
       (walkNow ? `<div class="ob tkwalk" style="padding-left:0;color:#ffd36b">${esc(walkLine(walkNow, false))}</div>` : '') +
       // On a trip the box keeps to the trip (its stages are long and the outing bar stands under it).
       // (Its foot comes at its level, ui/unlocks.ts: a new hero's tracker holds the quests alone.)
       (!trackerFull(g, app.tips) || (z.phase === 'travel' && road)
         ? ''
-        : `<div class="ob" style="margin-top:3px;padding-left:0">${esc(zd.name)} · ${done}/${all} quêtes ${deSide(g.hero.race.faction)}</div>` +
+        : `<div class="ob" style="margin-top:3px;padding-left:0">${tr`${esc(zd.name)} · ${done}/${all} quêtes ${deSide(g.hero.race.faction)}`}</div>` +
       factionTrack(app) +
-      (far ? `<div class="ob" style="padding-left:0">Éloignement : ${esc(far)}</div>` : '') +
+      (far ? `<div class="ob" style="padding-left:0">${tr`Éloignement : ${esc(far)}`}</div>` : '') +
       // The stone is on its hour's cooldown (Classic's): the way home will be on foot.
-      (hearthLeftMs(g) > 0 ? `<div class="ob" style="padding-left:0;color:#8fd0ff">Pierre de foyer : ${Math.max(1, Math.ceil(hearthLeftMs(g) / 60_000))} min (retour à pied)</div>` : '') +
-      `<div class="ob tkit" style="padding-left:0">Provisions : ${kit}</div>` +
+      (hearthLeftMs(g) > 0 ? `<div class="ob" style="padding-left:0;color:#8fd0ff">${tr`Pierre de foyer : ${Math.max(1, Math.ceil(hearthLeftMs(g) / 60_000))} min (retour à pied)`}</div>` : '') +
+      `<div class="ob tkit" style="padding-left:0">${tr`Provisions : ${kit}`}</div>` +
       `<div class="ob" style="padding-left:0">${rateText(app)}</div>`);
   };
   // The box may not run down over the outing bar under it: first the quests not worked shrink to their titles, then they drop out from the last
@@ -995,7 +996,7 @@ function nextHtml(g: Game): string {
   const n = nextTrip(g);
   if (!n) return '';
   const way = wayText(n);
-  return `<div class="ob tknext" style="color:#ffd36b;padding-left:12px;text-indent:-12px">${imWhole('townFlight', 12)} Ensuite : ${esc(n.to)} · ${stageTime(n.ms)}<br><span style="color:#9aa4b0">${esc(way)}${n.fare > 0 ? ` · ${esc(glue(money(n.fare)))}` : ''}${n.broke ? ' · faute d’or' : ''}</span></div>`;
+  return `<div class="ob tknext" style="color:#ffd36b;padding-left:12px;text-indent:-12px">${tr`${imWhole('townFlight', 12)} Ensuite : ${esc(n.to)} · ${stageTime(n.ms)}`}<br><span style="color:#9aa4b0">${esc(way)}${n.fare > 0 ? ` · ${esc(glue(money(n.fare)))}` : ''}${n.broke ? tr(' · faute d’or') : ''}</span></div>`;
 }
 
 /**
@@ -1005,25 +1006,25 @@ function nextHtml(g: Game): string {
 function flightTrack(app: App, to: string): string {
   const name = esc(to);
   const t = tripView(app.game);
-  if (!t) return `<div class="ti" style="color:#ffd36b">${imWhole('townFlight', 12)} En route vers ${name}…</div>`;
+  if (!t) return `<div class="ti" style="color:#ffd36b">${tr`${imWhole('townFlight', 12)} En route vers ${name}…`}</div>`;
   // The stages behind are one line (the list is long and the box may not run down over the outing bar).
   const behind = t.stages.filter((s) => s.state === 'done').length;
-  const rows = (behind > 1 ? `<div class="ob tkst done" style="color:#6f8f6a;padding-left:12px;text-indent:-12px">✓ ${behind} étapes faites</div>` : '') + t.stages
+  const rows = (behind > 1 ? `<div class="ob tkst done" style="color:#6f8f6a;padding-left:12px;text-indent:-12px">${tr`✓ ${behind} étapes faites`}</div>` : '') + t.stages
     .map((s, i) => {
       if (behind > 1 && s.state === 'done') return '';
       const left = i === t.now ? ` · ${stageTime(s.from + s.ms - app.game.zone.t)}` : ` · ${stageTime(s.ms)}`;
       const mark = s.state === 'done' ? '✓' : i === t.now ? '▶' : '·';
       const color = s.state === 'done' ? '#6f8f6a' : i === t.now ? '#ffd36b' : '#9aa4b0';
-      const learn = s.learn.length ? `<div class="ob tkst" style="color:#8fd0ff;padding-left:12px">Nouveau trajet : ${esc(s.learn.join(', '))}</div>` : '';
+      const learn = s.learn.length ? `<div class="ob tkst" style="color:#8fd0ff;padding-left:12px">${tr`Nouveau trajet : ${esc(s.learn.join(', '))}`}</div>` : '';
       return `<div class="ob tkst ${s.state}" style="color:${color};padding-left:12px;text-indent:-12px">${mark} ${esc(s.text)}${left}</div>${s.state === 'done' ? '' : learn}`;
     })
     .join('');
   const fare = fareText(t);
   return (
-    `<div class="ti" style="color:#ffd36b">${imWhole('townFlight', 12)} Voyage vers ${name} · ${stageTime(t.left)}</div>` +
+    `<div class="ti" style="color:#ffd36b">${tr`${imWhole('townFlight', 12)} Voyage vers ${name} · ${stageTime(t.left)}`}</div>` +
     rows +
     (fare ? `<div class="ob tkst" style="color:#c8ccd8;padding-left:0">${esc(fare)}</div>` : '') +
-    (t.broke ? `<div class="ob tkst" style="color:#ff9a7a;padding-left:0">Faute d’or, le groupe fait la route à pied et en bateau.</div>` : '')
+    (t.broke ? `<div class="ob tkst" style="color:#ff9a7a;padding-left:0">${tr`Faute d’or, le groupe fait la route à pied et en bateau.`}</div>` : '')
   );
 }
 
@@ -1036,7 +1037,7 @@ function factionTrack(app: App): string {
   return `<div class="ob trep" style="padding-left:0">${esc(cap(f.name))} · <b style="color:${FACTION_COLOR[reputationRank(pts).id]}">${esc(standingText(pts))}</b>${repBar(pts)}</div>`;
 }
 
-const RANK_LABEL: Record<MobRank, string> = { normal: '', rare: 'Rare', elite: 'Élite', rareElite: 'Rare élite' };
+const RANK_LABEL: Record<MobRank, string> = { normal: '', rare: tr('Rare'), elite: tr('Élite'), rareElite: tr('Rare élite') };
 
 /** A logout tears the screen down (ui/life.ts): the next game starts from a fresh page's state. */
 onLifeEnd(() => {

@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { foughtBosses } from './draws.ts';
 import type { RaidDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
@@ -215,18 +216,18 @@ export function nextRaid(g: Game, weekId: string): RaidDef | null {
 
 /** Why the raid can't be started now (null: it can), in the order the finder says them. */
 export function raidBlock(g: Game, raid: RaidDef | undefined, weekId: string): string | null {
-  if (!raid) return 'Ce raid n’existe pas.';
+  if (!raid) return tr('Ce raid n’existe pas.');
   const p = g.player;
-  if (p.level < raid.minLevel) return `Il faut être niveau ${raid.minLevel}.`;
+  if (p.level < raid.minLevel) return tr`Il faut être niveau ${raid.minLevel}.`;
   // The door (Naxxramas: the Argent Dawn's standing and the attunement bought at its emissary), said before the guild's own needs.
   const door = doorBlock(g, raid.id);
   if (door) return door;
-  if (!p.guild.founded) return 'Un raid se fait avec sa guilde : fonde-la d’abord, au registre de la ville.';
+  if (!p.guild.founded) return tr('Un raid se fait avec sa guilde : fonde-la d’abord, au registre de la ville.');
   const rd = raidReadiness(g, raid);
-  if (rd.guild < rd.min) return `Il faut au moins ${rd.min} membres de ta guilde en ligne, toi compris (${rd.guild}/${rd.min}).`;
-  if (lockedOut(g, raid, weekId)) return 'Verrouillé jusqu’à la semaine prochaine.';
-  if (g.mode === 'dungeon' || g.run) return 'Tu es déjà dans un donjon.';
-  if (g.queue) return 'Quitte d’abord la file du donjon.';
+  if (rd.guild < rd.min) return tr`Il faut au moins ${rd.min} membres de ta guilde en ligne, toi compris (${rd.guild}/${rd.min}).`;
+  if (lockedOut(g, raid, weekId)) return tr('Verrouillé jusqu’à la semaine prochaine.');
+  if (g.mode === 'dungeon' || g.run) return tr('Tu es déjà dans un donjon.');
+  if (g.queue) return tr('Quitte d’abord la file du donjon.');
   return null;
 }
 
@@ -326,7 +327,7 @@ export function startRaid(g: Game, raidId: string, weekId: string): boolean {
   const wk = typeof weekId === 'string' ? weekId.trim().slice(0, 40) : '';
   const why = wk ? raidBlock(g, raid, wk) : 'Semaine inconnue.';
   if (why || !raid) {
-    g.say(why ?? 'Ce raid n’existe pas.', 'red');
+    g.say(why ?? tr('Ce raid n’existe pas.'), 'red');
     return false;
   }
   // A guild founded before the week clock existed: its first raid's week is its founding week.
@@ -382,7 +383,7 @@ export function startRaid(g: Game, raidId: string, weekId: string): boolean {
   };
   // The zone's partners stay behind, as for a dungeon.
   const temps = g.group.filter((m) => m.temp);
-  if (temps.length) g.say(`Tu quittes le groupe de ${temps.map((m) => m.name).join(' et ')} pour le raid.`, 'faint');
+  if (temps.length) g.say(tr`Tu quittes le groupe de ${temps.map((m) => m.name).join(tr(' et '))} pour le raid.`, 'faint');
   g.zone.invite = null;
   g.zone.offer = null;
   // The members seated leave their own dungeons for the raid night (createRun clears their `busy`), and stay online.
@@ -391,10 +392,10 @@ export function startRaid(g: Game, raidId: string, weekId: string): boolean {
   g.emit({ type: 'teleport', classes: group.map((m) => m.cls) });
   g.emit({ type: 'enterDungeon' });
   const pct = Math.round(rd.score * 100);
-  g.say(`Raid : ${raid.name}. ${rd.guild} de ta guilde${rd.strangers ? `, ${rd.strangers} inconnu${rd.strangers > 1 ? 's' : ''}` : ''} : préparation ${pct} %. Butin : ${rr.rule === 'dkp' ? 'DKP' : 'maître du butin'}.`, 'gold');
+  g.say(tr`Raid : ${raid.name}. ${rd.guild} de ta guilde${rd.strangers ? `, ${rd.strangers} inconnu${pl(rd.strangers)}` : ''} : préparation ${pct} %. Butin : ${rr.rule === 'dkp' ? 'DKP' : tr('maître du butin')}.`, 'gold');
   if (rr.resumed) {
     const last = g.run.map.route[g.run.i];
-    g.say(`Reprise après ${last?.name ?? 'le dernier boss vaincu'} : ${rr.resumed}/${foughtBosses(raid)} boss déjà vaincus cette semaine.`, 'gold');
+    g.say(tr`Reprise après ${last?.name ?? tr('le dernier boss vaincu')} : ${rr.resumed}/${foughtBosses(raid)} boss déjà vaincus cette semaine.`, 'gold');
   }
   // A raid started in the night's window is that event's: done, never missed.
   if (g.night?.raidId === raid.id) {
@@ -420,7 +421,7 @@ export function raidBossDown(g: Game, node: RouteNode, pay = true): void {
   rr.killed.push(ref);
   if (pay) {
     const n = guildSeats(g, raidMates(r));
-    if (n > 0) renownEvent(g, CONFIG.guild.renown.raidBossPer, n, 'boss de raid', 'pve');
+    if (n > 0) renownEvent(g, CONFIG.guild.renown.raidBossPer, n, tr('boss de raid'), 'pve');
   }
   bossDown(g, r.dungeon.id, ref, true);
   checkAch(g, 'boss');
@@ -432,7 +433,7 @@ export function raidBossDown(g: Game, node: RouteNode, pay = true): void {
       const gm = g.member(name);
       if (gm && seatTaken(g, name)) gm.dkp += P;
     }
-    g.say(`[Raid] ${node.name ?? 'Le boss'} : +${P} DKP pour tous les membres présents (tu en as ${g.player.dkp}).`, 'guild', 'guild');
+    g.say(tr`[Raid] ${node.name ?? tr('Le boss')} : +${P} DKP pour tous les membres présents (tu en as ${g.player.dkp}).`, 'guild', 'guild');
     aimItems(g);
   }
   noteRaidNight(g);
@@ -468,7 +469,7 @@ export function raidStop(g: Game): void {
   // A hopper of the guild in a night that fails loses loyalty (guild.ts runFailed).
   runFailed(g, raidMates(r));
   changeRenown(g, CONFIG.guild.renown.raidLost, 'raid perdu');
-  g.say(`Le raid s’arrête là pour cette semaine : ${r.att} wipes sur ${r.fight?.node.name ?? 'ce boss'}. ${r.raid!.down.length}/${foughtBosses(r.raid!.def)} boss vaincus.`, 'red');
+  g.say(tr`Le raid s’arrête là pour cette semaine : ${r.att} wipes sur ${r.fight?.node.name ?? tr('ce boss')}. ${r.raid!.down.length}/${foughtBosses(r.raid!.def)} boss vaincus.`, 'red');
   r.mode = 'done';
   r.t = 0;
   noteRaidNight(g, 'wipes');
@@ -481,8 +482,8 @@ export function raidClear(g: Game): void {
   endWeek(g, 'clear');
   stat(g, 'raidsDone');
   const n = guildSeats(g, raidMates(g.run!));
-  if (n > 0) renownEvent(g, CONFIG.guild.renown.raidClearPer, n, 'raid terminé', 'pve');
-  g.say(`${rr.def.name} est nettoyé pour cette semaine (${rr.down.length}/${foughtBosses(rr.def)} boss) !`, 'gold');
+  if (n > 0) renownEvent(g, CONFIG.guild.renown.raidClearPer, n, tr('raid terminé'), 'pve');
+  g.say(tr`${rr.def.name} est nettoyé pour cette semaine (${rr.down.length}/${foughtBosses(rr.def)} boss) !`, 'gold');
   noteRaidNight(g, 'cleared');
 }
 
@@ -664,7 +665,7 @@ function give(g: Game, roll: Roll, wants: boolean, how: 'auto' | 'time' | null):
   roll.auto = how;
   roll.done = true;
   roll.fade = L.fadeMs;
-  const auto = how === 'auto' ? ' (automatique)' : how === 'time' ? ' (temps écoulé)' : '';
+  const auto = how === 'auto' ? ' (automatique)' : how === 'time' ? tr(' (temps écoulé)') : '';
   if (rl.rule === 'dkp') {
     if (take) {
       const mine = p.dkp;
@@ -686,7 +687,7 @@ function give(g: Game, roll: Roll, wants: boolean, how: 'auto' | 'time' | null):
     const cost = dkpCost(bid);
     if (gm) gm.dkp -= cost;
     roll.winner = rl.to;
-    g.say(msg`[Raid] ${rl.to} remporte ${it}${gm ? ` (${bid} DKP, il en paie ${cost})` : ' (personne de ta guilde n’enchérit)'}.`, gm ? 'guild' : 'dim', 'loot');
+    g.say(msg`[Raid] ${rl.to} remporte ${it}${gm ? tr` (${bid} DKP, il en paie ${cost})` : tr(' (personne de ta guilde n’enchérit)')}.`, gm ? 'guild' : 'dim', 'loot');
     seatGets(g, it, rl.to, gm ? `DKP ${cost}` : 'DKP');
     return;
   }
@@ -694,7 +695,7 @@ function give(g: Game, roll: Roll, wants: boolean, how: 'auto' | 'time' | null):
   if (take) {
     roll.winner = ME;
     g.say(msg`[Raid] Tu gardes ${it}${auto}.`, 'gold', 'loot');
-    heroGets(g, it, 'Maître du butin');
+    heroGets(g, it, tr('Maître du butin'));
     // Keeping what a member needed is noticed, as on a Need roll: their loyalty, and the raid's patience.
     if (rl.to) {
       const gm = rl.toMember ? g.member(rl.to) : undefined;
@@ -702,7 +703,7 @@ function give(g: Game, roll: Roll, wants: boolean, how: 'auto' | 'time' | null):
         gm.loyalty = clamp(gm.loyalty + L.loyalty.tookNeeded, 0, 100);
         g.say(`[Guilde] ${rl.to} : ${g.content.barks.guildNeeded}`, 'guild', 'guild');
       }
-      changePatience(g, R.master.keepPatience, null, 'butin gardé');
+      changePatience(g, R.master.keepPatience, null, tr('butin gardé'));
     }
     g.touch('hud', 'guild', 'save');
     return;
@@ -712,7 +713,7 @@ function give(g: Game, roll: Roll, wants: boolean, how: 'auto' | 'time' | null):
   const gm = rl.toMember ? g.member(rl.to) : undefined;
   if (gm) gm.loyalty = clamp(gm.loyalty + R.master.giveLoyalty, 0, 100);
   g.say(msg`[Raid] Tu donnes ${it} à ${rl.to}${auto}.`, gm ? 'guild' : 'dim', 'loot');
-  seatGets(g, it, rl.to, 'Maître du butin');
+  seatGets(g, it, rl.to, tr('Maître du butin'));
 }
 
 /** Nobody there needs it (or, under DKP, has the points for it): someone of the raid picks it up for the vendor. */
@@ -725,11 +726,11 @@ function nobody(g: Game, roll: Roll): void {
 export function setLootRule(g: Game, rule: LootRule): void {
   if (!LOOT_RULES.includes(rule)) return;
   if (g.run?.raid) {
-    g.say('La règle du butin ne change pas pendant un raid.', 'red', 'guild');
+    g.say(tr('La règle du butin ne change pas pendant un raid.'), 'red', 'guild');
     return;
   }
   g.player.guild.lootRule = rule;
-  g.say(rule === 'dkp' ? 'Butin de raid : DKP. Chaque boss vaincu rapporte des points aux présents ; le plus offrant l’emporte.' : 'Butin de raid : maître du butin. Tu décides qui reçoit chaque objet.', 'guild', 'guild');
+  g.say(rule === 'dkp' ? tr('Butin de raid : DKP. Chaque boss vaincu rapporte des points aux présents ; le plus offrant l’emporte.') : tr('Butin de raid : maître du butin. Tu décides qui reçoit chaque objet.'), 'guild', 'guild');
   g.touch('guild', 'save');
 }
 
@@ -758,7 +759,7 @@ export function raidTally(r: Run): RaidTally | null {
 }
 
 /** « Tanks 3/4 · Soins 8/10 · DPS 20/26 ». */
-export const seatsText = (rd: Readiness): string => `Tanks ${rd.have.tank}/${rd.need.tank} · Soins ${rd.have.heal}/${rd.need.heal} · DPS ${rd.have.dps}/${rd.need.dps}`;
+export const seatsText = (rd: Readiness): string => tr`Tanks ${rd.have.tank}/${rd.need.tank} · Soins ${rd.have.heal}/${rd.need.heal} · DPS ${rd.have.dps}/${rd.need.dps}`;
 
 /** « 1 080 / 1 166 »: the guild seats' gear against the recommended. */
 export const gsText = (rd: Readiness): string => `${thousands(rd.gs)} / ${thousands(rd.rec)}`;

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Content, TurnInDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
@@ -66,11 +67,11 @@ export const turnInAsk = (g: Game, t: TurnInDef): string => t.items.map((i) => `
 /** Why a hand-in can't be done now (null: it can), in French: the emissary, the Town, the standing, the items, the faction already Exalté. */
 export function turnInBlock(g: Game, id: string): string | null {
   const t = g.content.turnIns.find((x) => x.id === id);
-  if (!t || !usable(g, t)) return 'Cet émissaire ne prend pas cela.';
+  if (!t || !usable(g, t)) return tr('Cet émissaire ne prend pas cela.');
   const here = takingHere(g);
-  if (!here.length) return factionsHere(g).length ? 'L’émissaire d’ici ne prend aucune remise.' : 'Aucune faction n’a d’émissaire ici.';
-  if (!t.rep.some((r) => here.some((f) => f.id === r.faction))) return 'L’émissaire d’ici ne prend pas cela.';
-  if (!pageOpen(g)) return 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
+  if (!here.length) return factionsHere(g).length ? tr('L’émissaire d’ici ne prend aucune remise.') : tr('Aucune faction n’a d’émissaire ici.');
+  if (!t.rep.some((r) => here.some((f) => f.id === r.faction))) return tr('L’émissaire d’ici ne prend pas cela.');
+  if (!pageOpen(g)) return tr('L’émissaire de la faction est en ville : passe la nuit à l’auberge.');
   return turnInNeed(g, t);
 }
 
@@ -78,11 +79,11 @@ export function turnInBlock(g: Game, id: string): string | null {
 export function turnInNeed(g: Game, t: TurnInDef): string | null {
   if (t.minRep && factionPoints(g, t.minRep.faction) < t.minRep.value) {
     const fm = factionById(g, t.minRep.faction);
-    return `Il faut plus de réputation auprès ${fm ? ofName(fm.name) : 'de la faction'} (${thousands(t.minRep.value)}).`;
+    return tr`Il faut plus de réputation auprès ${fm ? ofName(fm.name) : tr('de la faction')} (${thousands(t.minRep.value)}).`;
   }
-  if (t.maxRep && factionPoints(g, t.maxRep.faction) >= t.maxRep.value) return 'Ta réputation est trop haute pour cette remise.';
-  if (turnInPays(g, t).every((p) => factionPoints(g, p.faction) >= R.max)) return 'Tu es déjà Exalté : rien à gagner ici.';
-  if (turnInHeld(g, t) < 1) return `Il te manque : ${turnInAsk(g, t)}.`;
+  if (t.maxRep && factionPoints(g, t.maxRep.faction) >= t.maxRep.value) return tr('Ta réputation est trop haute pour cette remise.');
+  if (turnInPays(g, t).every((p) => factionPoints(g, p.faction) >= R.max)) return tr('Tu es déjà Exalté : rien à gagner ici.');
+  if (turnInHeld(g, t) < 1) return tr`Il te manque : ${turnInAsk(g, t)}.`;
   return null;
 }
 
@@ -103,8 +104,8 @@ export function turnIn(g: Game, id: string, n = 1): number {
     .map((p) => ({ faction: p.faction, got: gainReputation(g, p.faction, p.points * times) }))
     .filter((x) => x.got > 0);
   const asked = t.items.map((i) => `${i.count * times} × ${itemName(g, i.item)}`).join(', ');
-  const text = got.map((x) => `+${thousands(x.got)} réputation auprès ${ofName(factionById(g, x.faction)!.name)}`).join(', ');
-  g.say(`Tu remets ${asked} à l’émissaire${text ? ` : ${text}` : ''}.`, 'gold', 'loot');
+  const text = got.map((x) => tr`+${thousands(x.got)} réputation auprès ${ofName(factionById(g, x.faction)!.name)}`).join(', ');
+  g.say(tr`Tu remets ${asked} à l’émissaire${text ? ` : ${text}` : ''}.`, 'gold', 'loot');
   g.touch('inventory', 'hud', 'save', 'shop');
   return times;
 }

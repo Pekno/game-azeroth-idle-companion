@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { buildTowns, nearestTown, townById, townPages, type Town } from '../towns.ts';
 import { TOWN_PAGES, type InnWhy, type TownPage } from './types.ts';
 import { CONFIG } from '../config.ts';
@@ -43,7 +44,7 @@ function pagesHere(g: Game): readonly TownPage[] {
 const NEEDS: Partial<Record<InnWhy, readonly TownPage[]>> = { worn: ['forge'], full: ['inn', 'merchant', 'forge'], out: ['inn', 'merchant'] };
 
 /** The hearthstones cast home, as the chat says it: the hero's alone, or the group's. */
-export const stonesText = (g: Game): string => (g.group.length > 1 ? 'le groupe utilise ses pierres de foyer' : 'tu utilises ta pierre de foyer');
+export const stonesText = (g: Game): string => (g.group.length > 1 ? tr('le groupe utilise ses pierres de foyer') : tr('tu utilises ta pierre de foyer'));
 
 /**
  * Back to the inn for the night: after the outing's last step, by the hearthstone, or with nothing
@@ -103,13 +104,13 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
     if (!trip) return;
     const s = Math.round(trip.ms / 1000);
     const time = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    const fare = trip.fare > 0 ? ` · ${trip.fare} cuivre de voyage` : '';
-    g.say(far ? `${g.group.length > 1 ? 'Le groupe part' : 'Tu pars'} pour ${trip.name} (${time})${fare}.` : `Des sorts t’attendent : ${g.group.length > 1 ? 'le groupe part' : 'tu pars'} t’entraîner à ${trip.name} (${time})${fare}.`, far ? 'dim' : 'gold');
+    const fare = trip.fare > 0 ? tr` · ${trip.fare} cuivre de voyage` : '';
+    g.say(far ? tr`${g.group.length > 1 ? tr('Le groupe part') : tr('Tu pars')} pour ${trip.name} (${time})${fare}.` : tr`Des sorts t’attendent : ${g.group.length > 1 ? tr('le groupe part') : tr('tu pars')} t’entraîner à ${trip.name} (${time})${fare}.`, far ? 'dim' : 'gold');
   };
   // (The first leg still goes home; the trip to the trainer's town is said on its own line.)
   const inn = trip && home && !far ? home.name : far ? g.zoneDef().name : townNameOf(g);
   const stones = stonesText(g);
-  const at = `étape ${z.outing}/${z.track.length}`;
+  const at = tr`étape ${z.outing}/${z.track.length}`;
   // The Hearthstone is on its hour's cooldown (Classic's): the group walks back the road it walked out, every walk between two pulls
   // (#42; shorter on a mount: homeWalkMs); a cast starts the cooldown. A long enough outing always ends on a ready stone.
   if (hearthLeftMs(g) > 0) {
@@ -117,9 +118,9 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
     goHome(g, why);
     const mins = Math.ceil(hearthLeftMs(g) / 60_000);
     const group = g.group.length > 1;
-    const lead = why === 'end' ? 'Fin de la sortie' : why === 'out' ? 'Plus de provisions' : why === 'full' ? 'Sac plein' : why === 'worn' ? 'Équipement abîmé' : 'Retour';
+    const lead = why === 'end' ? tr('Fin de la sortie') : why === 'out' ? tr('Plus de provisions') : why === 'full' ? tr('Sac plein') : why === 'worn' ? tr('Équipement abîmé') : tr('Retour');
     g.say(
-      `${lead} : la pierre de foyer n’est pas prête (${mins} min), ${group ? 'le groupe rentre' : 'tu rentres'} à pied à ${inn} (${at}${z.leg?.kind === 'home' && z.leg.yd > 0 ? ` · ${metresOf(z.leg.yd)} m` : ''}).`,
+      tr`${lead} : la pierre de foyer n’est pas prête (${mins} min), ${group ? tr('le groupe rentre') : tr('tu rentres')} à pied à ${inn} (${at}${z.leg?.kind === 'home' && z.leg.yd > 0 ? ` · ${metresOf(z.leg.yd)} m` : ''}).`,
       why === 'out' || why === 'full' || why === 'worn' ? 'orange' : 'dim',
     );
     trainSay();
@@ -132,11 +133,11 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
   goHome(g, why === 'end' ? 'end-stone' : `${why}-stone`);
   g.player.hearthCd = g.content.hearthstone.cooldownMs;
   g.say(
-    why === 'end' ? `Fin de la sortie : ${stones} pour rentrer à ${inn}.`
-    : why === 'out' ? `Plus de provisions : ${stones} pour rentrer à ${inn} (${at}).`
-    : why === 'full' ? `Sac plein : ${stones} pour rentrer à ${inn} (${at}).`
-    : why === 'worn' ? `Équipement abîmé : ${stones} pour rentrer à ${inn} et passer à la forge (${at}).`
-    : `${cap(stones)} pour rentrer à ${inn} (${at}).`,
+    why === 'end' ? tr`Fin de la sortie : ${stones} pour rentrer à ${inn}.`
+    : why === 'out' ? tr`Plus de provisions : ${stones} pour rentrer à ${inn} (${at}).`
+    : why === 'full' ? tr`Sac plein : ${stones} pour rentrer à ${inn} (${at}).`
+    : why === 'worn' ? tr`Équipement abîmé : ${stones} pour rentrer à ${inn} et passer à la forge (${at}).`
+    : tr`${cap(stones)} pour rentrer à ${inn} (${at}).`,
     why === 'out' || why === 'full' || why === 'worn' ? 'orange' : 'dim',
   );
   trainSay();
@@ -206,8 +207,8 @@ export function openShop(g: Game, always = false): void {
   const news = (open.includes('inn') || open.includes('merchant') ? supplyNews(g) : []).filter(fresh);
   const supplies = news.map((n) => n.split(':')[1] as SupplyKind);
   // (The innkeeper's food and drink, the merchant's potions: each said by its seller.)
-  for (const [who, kinds] of [['L’aubergiste', supplies.filter((k) => !isPotionKind(k))], ['Le marchand', supplies.filter(isPotionKind)]] as const) {
-    if (kinds.length) g.say(`${who} a du nouveau à ton niveau : ${kinds.map((k) => bestTier(g.content, k, g.player.level).name).join(', ')}.`, 'gold', 'loot');
+  for (const [who, kinds] of [[tr('L’aubergiste'), supplies.filter((k) => !isPotionKind(k))], [tr('Le marchand'), supplies.filter(isPotionKind)]] as const) {
+    if (kinds.length) g.say(tr`${who} a du nouveau à ton niveau : ${kinds.map((k) => bestTier(g.content, k, g.player.level).name).join(', ')}.`, 'gold', 'loot');
   }
   const { sold, short, bought, spent, fix, train } = errands(g);
   const repairShort = !!fix && fix.short;
@@ -261,7 +262,7 @@ export function innStep(g: Game, dt: number): void {
   const crossed = (at: number) => z.t >= at && z.t - dt < at;
   const group = g.group.length > 1;
   if (crossed(night)) {
-    g.say(`${group ? 'Le groupe passe' : 'Tu passes'} la nuit à ${townNameOf(g)}.`, 'faint');
+    g.say(tr`${group ? tr('Le groupe passe') : tr('Tu passes')} la nuit à ${townNameOf(g)}.`, 'faint');
     g.emit({ type: 'inn', leg: 'stay' });
   }
   // Inside: the innkeeper, before going up to sleep.
@@ -290,7 +291,7 @@ export function innStep(g: Game, dt: number): void {
       return;
     }
     newOuting(g);
-    g.say(`Bien reposé, ${group ? 'le groupe repart' : 'tu repars'} en chasse.`, 'faint');
+    g.say(tr`Bien reposé, ${group ? tr('le groupe repart') : tr('tu repars')} en chasse.`, 'faint');
     g.emit({ type: 'inn', leg: 'back' });
     g.touch('tracker');
   }

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { learnersOf } from './artisans.ts';
 import { openOf, opensInto } from './buffs.ts';
 import { DISENCHANT_ID, DISENCHANT_SPELL, plainEnchant, recipeUsable } from '../content/enchants.ts';
@@ -34,22 +35,22 @@ const D = C.disenchant;
 
 /** The crafts' French names, as the tabs and the trainer say them (the genre's). */
 export const CRAFT_NAME: Readonly<Record<CraftId, string>> = {
-  blacksmithing: 'Forge',
-  leatherworking: 'Travail du cuir',
-  tailoring: 'Couture',
-  enchanting: 'Enchantement',
-  alchemy: 'Alchimie',
-  smelting: 'Fonderie',
+  blacksmithing: tr('Forge'),
+  leatherworking: tr('Travail du cuir'),
+  tailoring: tr('Couture'),
+  enchanting: tr('Enchantement'),
+  alchemy: tr('Alchimie'),
+  smelting: tr('Fonderie'),
 };
 
 /** What each craft makes, in a few words (the trainer's line). */
 export const CRAFT_WHAT: Readonly<Record<CraftId, string>> = {
-  blacksmithing: 'Armes, armures de mailles et de plaques, pierres d’aiguisage.',
-  leatherworking: 'Armures de cuir et de mailles, sacs, renforts.',
-  tailoring: 'Armures de tissu, sacs, étoffes.',
-  enchanting: 'Enchantements et baguettes.',
-  alchemy: 'Potions, élixirs, flacons.',
-  smelting: 'Barres de métal, fondues du minerai, avec le Minage.',
+  blacksmithing: tr('Armes, armures de mailles et de plaques, pierres d’aiguisage.'),
+  leatherworking: tr('Armures de cuir et de mailles, sacs, renforts.'),
+  tailoring: tr('Armures de tissu, sacs, étoffes.'),
+  enchanting: tr('Enchantements et baguettes.'),
+  alchemy: tr('Potions, élixirs, flacons.'),
+  smelting: tr('Barres de métal, fondues du minerai, avec le Minage.'),
 };
 
 /*
@@ -86,7 +87,7 @@ function index(content: Content): Index {
       byCraft.get(r.craft)!.push(r);
     }
     // Disenchanting: an Enchanting cast of the sim's own (known with the craft, never listed among its recipes).
-    byId.set(DISENCHANT_ID, { id: DISENCHANT_ID, spell: DISENCHANT_SPELL, name: 'Disenchant', craft: 'enchanting', reagents: [], castMs: D.castMs, skill: D.skill, yellow: D.yellow, green: D.green, gray: D.gray, source: { kind: 'start' } });
+    byId.set(DISENCHANT_ID, { id: DISENCHANT_ID, spell: DISENCHANT_SPELL, name: tr('Disenchant'), craft: 'enchanting', reagents: [], castMs: D.castMs, skill: D.skill, yellow: D.yellow, green: D.green, gray: D.gray, source: { kind: 'start' } });
     for (const list of byCraft.values()) list.sort((a, b) => a.skill - b.skill || a.yellow - b.yellow || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     ix = { byId, byItem, byCraft, defs: new Map(content.crafting.professions.map((d) => [d.id, d])) };
     INDEX.set(content, ix);
@@ -145,7 +146,7 @@ export function craftNextRank(g: Game, craft: CraftSkillId): number | null {
 
 /** Why the hero can't learn (or rank up) a craft now (null: they can). */
 export function craftLearnBlock(g: Game, craft: CraftSkillId): string | null {
-  if (!craftEnabled(craft)) return 'Ce métier n’est pas encore enseigné.';
+  if (!craftEnabled(craft)) return tr('Ce métier n’est pas encore enseigné.');
   return townBlock(g) ?? craftLearnNeed(g, craft);
 }
 
@@ -153,13 +154,13 @@ export function craftLearnBlock(g: Game, craft: CraftSkillId): string | null {
 export function craftLearnNeed(g: Game, craft: CraftSkillId): string | null {
   const p = g.player;
   const have = p.crafts[craft];
-  if (!have && professionSlots(p) >= P.max) return 'Tu connais déjà deux métiers.';
+  if (!have && professionSlots(p) >= P.max) return tr('Tu connais déjà deux métiers.');
   const k = craftNextRank(g, craft);
-  if (k === null) return 'Tu es déjà Artisan.';
+  if (k === null) return tr('Tu es déjà Artisan.');
   const rank = craftDef(g.content, craft).ranks[k];
-  if ((have?.skill ?? 0) < rank.reqSkill) return `Il te faut ${rank.reqSkill} en ${craftName(craft)} pour le rang suivant.`;
-  if (p.level < rank.level) return `Dès le niveau ${rank.level}.`;
-  if (p.gold < rank.cost) return `Il te faut ${money(rank.cost)}.`;
+  if ((have?.skill ?? 0) < rank.reqSkill) return tr`Il te faut ${rank.reqSkill} en ${craftName(craft)} pour le rang suivant.`;
+  if (p.level < rank.level) return tr`Dès le niveau ${rank.level}.`;
+  if (p.gold < rank.cost) return tr`Il te faut ${money(rank.cost)}.`;
   return null;
 }
 
@@ -176,7 +177,7 @@ export function learnCraft(g: Game, craft: CraftSkillId): boolean {
   const have = p.crafts[craft];
   if (have) have.max = P.ranks[k].max;
   else p.crafts[craft] = { skill: 1, max: P.ranks[k].max, spec: null };
-  g.say(k === 0 ? `Tu apprends ${craftName(craft)} (${rankName(g.content, k)}).` : `Te voilà ${rankName(g.content, k)} en ${craftName(craft)}.`, 'gold');
+  g.say(k === 0 ? tr`Tu apprends ${craftName(craft)} (${rankName(g.content, k)}).` : tr`Te voilà ${rankName(g.content, k)} en ${craftName(craft)}.`, 'gold');
   g.touch('save', 'hud', 'inventory', 'shop');
   return true;
 }
@@ -201,7 +202,7 @@ export function unlearnCraft(g: Game, craft: CraftSkillId): boolean {
   if (!g.player.crafts[craft]) return false;
   delete g.player.crafts[craft];
   forgetCraftData(g, craft);
-  g.say(`Tu oublies ${craftName(craft)}.`, 'gold');
+  g.say(tr`Tu oublies ${craftName(craft)}.`, 'gold');
   g.touch('save', 'hud', 'shop');
   return true;
 }
@@ -209,7 +210,7 @@ export function unlearnCraft(g: Game, craft: CraftSkillId): boolean {
 /* ---------- specializations ---------- */
 
 /** A specialization's name (the world's: « Weaponsmith »). */
-export const specName = (content: Content, craft: CraftId, spell: number): string => craftDef(content, craft).specs.find((s) => s.spell === spell)?.name ?? `spécialisation ${spell}`;
+export const specName = (content: Content, craft: CraftId, spell: number): string => craftDef(content, craft).specs.find((s) => s.spell === spell)?.name ?? tr`spécialisation ${spell}`;
 
 /** The specialization satisfies a recipe's: it is none, the hero's own, or the one a master specialization comes after (a Master Swordsmith knows the Weaponsmith's recipes). */
 export function specOk(g: Game, r: RecipeDef): boolean {
@@ -223,24 +224,24 @@ export function specWhy(g: Game, r: RecipeDef): string | null {
   if (!r.spec) return null;
   const st = craftState(g, r.craft);
   if (!st || st.spec === null || specOk(g, r)) return null;
-  return `Il te faut ${specName(g.content, r.craft, r.spec)}.`;
+  return tr`Il te faut ${specName(g.content, r.craft, r.spec)}.`;
 }
 
 /** Why a specialization can't be chosen now (null: it can): the craft held, the Town, one choice, the skill and the level it asks, the price. */
 export function specBlock(g: Game, craft: CraftSkillId, spell: number): string | null {
   const def = craftDef(g.content, craft);
   const rule = C.specs[spell];
-  if (!def.specs.some((s) => s.spell === spell) || !rule) return 'Cette spécialisation n’existe pas.';
+  if (!def.specs.some((s) => s.spell === spell) || !rule) return tr('Cette spécialisation n’existe pas.');
   const st = g.player.crafts[craft];
-  if (!st || !craftEnabled(craft)) return `Il te faut ${craftName(craft)}.`;
+  if (!st || !craftEnabled(craft)) return tr`Il te faut ${craftName(craft)}.`;
   const town = townBlock(g);
   if (town) return town;
-  if (st.spec === spell) return 'Tu es déjà spécialisé ainsi.';
-  if (st.spec !== null && !(rule.needs !== undefined && st.spec === rule.needs)) return 'Tu as déjà choisi une spécialisation.';
-  if (rule.needs !== undefined && st.spec !== rule.needs) return `Il te faut d’abord ${specName(g.content, craft, rule.needs)}.`;
-  if (st.skill < rule.skill) return `Il te faut ${rule.skill} en ${craftName(craft)}.`;
-  if (g.player.level < rule.level) return `Dès le niveau ${rule.level}.`;
-  if (g.player.gold < rule.cost) return `Il te faut ${money(rule.cost)}.`;
+  if (st.spec === spell) return tr('Tu es déjà spécialisé ainsi.');
+  if (st.spec !== null && !(rule.needs !== undefined && st.spec === rule.needs)) return tr('Tu as déjà choisi une spécialisation.');
+  if (rule.needs !== undefined && st.spec !== rule.needs) return tr`Il te faut d’abord ${specName(g.content, craft, rule.needs)}.`;
+  if (st.skill < rule.skill) return tr`Il te faut ${rule.skill} en ${craftName(craft)}.`;
+  if (g.player.level < rule.level) return tr`Dès le niveau ${rule.level}.`;
+  if (g.player.gold < rule.cost) return tr`Il te faut ${money(rule.cost)}.`;
   return null;
 }
 
@@ -253,7 +254,7 @@ export function chooseSpec(g: Game, craft: CraftSkillId, spell: number): boolean
   }
   g.player.gold -= C.specs[spell].cost;
   g.player.crafts[craft]!.spec = spell;
-  g.say(`Te voilà ${specName(g.content, craft, spell)}.`, 'gold');
+  g.say(tr`Te voilà ${specName(g.content, craft, spell)}.`, 'gold');
   g.touch('save', 'hud', 'shop');
   return true;
 }
@@ -271,12 +272,12 @@ export const knownRecipes = (g: Game, craft: CraftId): RecipeDef[] => (craftActi
 
 /** Why a recipe can be learned from nobody now (null: it can): its craft held, the skill, the spec, learned already. `needSkill`: the skill it is learned at. */
 function learnWhy(g: Game, r: RecipeDef, needSkill: number): string | null {
-  if (!craftEnabled(r.craft)) return 'Ce métier n’est pas encore enseigné.';
+  if (!craftEnabled(r.craft)) return tr('Ce métier n’est pas encore enseigné.');
   const st = craftState(g, r.craft);
-  if (!st) return `Il te faut ${craftName(r.craft)}.`;
-  if (knows(g, r)) return 'Tu connais déjà cette recette.';
-  if (r.spec && !specOk(g, r)) return `Il te faut ${specName(g.content, r.craft, r.spec)}.`;
-  if (st.skill < needSkill) return `Il te faut ${needSkill} en ${craftName(r.craft)}.`;
+  if (!st) return tr`Il te faut ${craftName(r.craft)}.`;
+  if (knows(g, r)) return tr('Tu connais déjà cette recette.');
+  if (r.spec && !specOk(g, r)) return tr`Il te faut ${specName(g.content, r.craft, r.spec)}.`;
+  if (st.skill < needSkill) return tr`Il te faut ${needSkill} en ${craftName(r.craft)}.`;
   return null;
 }
 
@@ -297,13 +298,13 @@ export const trainable = (g: Game, craft: CraftId): RecipeDef[] => (craftActive(
 export function trainRecipeBlock(g: Game, id: string): string | null {
   const r = recipeById(g.content, id);
   const t = r && trainTerms(r);
-  if (!r || !t) return 'Le maître ne l’enseigne pas.';
+  if (!r || !t) return tr('Le maître ne l’enseigne pas.');
   const town = townBlock(g);
   if (town) return town;
   const why = learnWhy(g, r, t.skill);
   if (why) return why;
-  if (g.player.level < t.level) return `Dès le niveau ${t.level}.`;
-  if (g.player.gold < t.cost) return `Il te faut ${money(t.cost)}.`;
+  if (g.player.level < t.level) return tr`Dès le niveau ${t.level}.`;
+  if (g.player.gold < t.cost) return tr`Il te faut ${money(t.cost)}.`;
   return null;
 }
 
@@ -317,7 +318,7 @@ export function trainRecipe(g: Game, id: string): boolean {
   const r = recipeById(g.content, id)!;
   g.player.gold -= trainTerms(r)!.cost;
   g.player.recipes.push(r.id);
-  g.say(`Tu apprends ${r.name} (${craftName(r.craft)}).`, 'gold');
+  g.say(tr`Tu apprends ${r.name} (${craftName(r.craft)}).`, 'gold');
   g.touch('save', 'hud', 'inventory', 'shop');
   return true;
 }
@@ -325,13 +326,13 @@ export function trainRecipe(g: Game, id: string): boolean {
 /** Why a recipe item of the bags can't be learned now (null: it can): it is one, its craft and skill and spec are the hero's, the level it asks, not known. */
 export function learnRecipeBlock(g: Game, index: number): string | null {
   const it = g.player.bag[index];
-  if (!it) return 'Il n’y a rien là.';
+  if (!it) return tr('Il n’y a rien là.');
   const r = recipeOfItem(g.content, it.id);
-  if (!r) return 'Cet objet n’enseigne rien.';
+  if (!r) return tr('Cet objet n’enseigne rien.');
   const why = learnWhy(g, r, r.skill);
   if (why) return why;
   const need = g.content.items[it.id!]?.req ?? 0;
-  if (g.player.level < need) return `Dès le niveau ${need}.`;
+  if (g.player.level < need) return tr`Dès le niveau ${need}.`;
   return null;
 }
 
@@ -422,27 +423,27 @@ function roomAfter(g: Game, r: RecipeDef): boolean {
 /** Why a recipe can't be put in the queue (null: it can): known, its craft enabled, something to make (a product, or an enchantment). */
 export function queueBlock(g: Game, id: string): string | null {
   const r = recipeById(g.content, id);
-  if (!r) return 'Cette recette n’existe pas.';
-  if (!craftEnabled(r.craft)) return 'Ce métier n’est pas encore enseigné.';
-  if (!craftState(g, r.craft)) return `Il te faut ${craftName(r.craft)}.`;
-  if (!knows(g, r)) return 'Tu ne connais pas cette recette.';
-  if (!r.product && !r.enchant && r.id !== DISENCHANT_ID) return 'Cette recette ne fabrique pas encore d’objet.';
+  if (!r) return tr('Cette recette n’existe pas.');
+  if (!craftEnabled(r.craft)) return tr('Ce métier n’est pas encore enseigné.');
+  if (!craftState(g, r.craft)) return tr`Il te faut ${craftName(r.craft)}.`;
+  if (!knows(g, r)) return tr('Tu ne connais pas cette recette.');
+  if (!r.product && !r.enchant && r.id !== DISENCHANT_ID) return tr('Cette recette ne fabrique pas encore d’objet.');
   return null;
 }
 
 /** Why one cast of a recipe can't begin now (null: it can): the cooldown, the tools carried, the reagents, room in the bags; for the queue's `entry`, its target (the piece to enchant, the item to disenchant). */
 export function castBlock(g: Game, id: string, entry?: CraftEntry): string | null {
   const r = recipeById(g.content, id);
-  if (!r) return 'Cette recette n’existe pas.';
+  if (!r) return tr('Cette recette n’existe pas.');
   if (r.id === DISENCHANT_ID) return entry ? disenchantEntryBlock(g, entry) : null;
-  if (!r.product && !r.enchant) return 'Cette recette ne fabrique pas encore d’objet.';
+  if (!r.product && !r.enchant) return tr('Cette recette ne fabrique pas encore d’objet.');
   const cd = g.player.craftCds[id] ?? 0;
-  if (cd > 0) return `Elle se recharge encore ${cdText(cd)}.`;
+  if (cd > 0) return tr`Elle se recharge encore ${cdText(cd)}.`;
   const lack = missingText(g, r);
-  if (lack) return `Il te manque : ${lack}.`;
+  if (lack) return tr`Il te manque : ${lack}.`;
   if (r.enchant) return entry ? enchantBlock(g, r, entry.slot ?? null, !!entry.replace) : null;
   if (r.product && atUniqueLimit(g, r.product.item, r.product.count)) return UNIQUE_WHY;
-  if (!roomAfter(g, r)) return 'Ton sac est plein.';
+  if (!roomAfter(g, r)) return tr('Ton sac est plein.');
   return null;
 }
 
@@ -461,31 +462,31 @@ export function recipeTargets(g: Game, r: RecipeDef): Array<{ slot: SlotKey; ite
 /** Why an enchantment can't go on the piece worn in that slot (null: it can): a piece worn there, of the right slot and class, and nothing replaced without the player's word (`replace`). */
 export function enchantBlock(g: Game, r: RecipeDef, slot: SlotKey | null, replace: boolean): string | null {
   const def = enchantOfRecipe(g.content, r);
-  if (!def) return 'Cet enchantement n’existe pas dans ce jeu.';
+  if (!def) return tr('Cet enchantement n’existe pas dans ce jeu.');
   const aim = recipeAim(r);
-  if (!aim) return 'Cet enchantement n’existe pas dans ce jeu.';
-  if (!slot) return recipeTargets(g, r).length ? 'Choisis une pièce.' : noTargetWhy(g, r);
+  if (!aim) return tr('Cet enchantement n’existe pas dans ce jeu.');
+  if (!slot) return recipeTargets(g, r).length ? tr('Choisis une pièce.') : noTargetWhy(g, r);
   const it = g.player.equipment[slot];
-  if (!it) return 'Rien n’est porté à cet emplacement.';
-  if (!aimFits(aim, slot, it)) return `${r.name} ne va pas sur cette pièce.`;
+  if (!it) return tr('Rien n’est porté à cet emplacement.');
+  if (!aimFits(aim, slot, it)) return tr`${r.name} ne va pas sur cette pièce.`;
   const old = enchantOf(g.content, it);
-  if (old?.id === def.id) return 'Cette pièce porte déjà cet enchantement.';
-  if (old && !replace) return `Elle porte déjà ${old.name} : confirme pour le remplacer.`;
+  if (old?.id === def.id) return tr('Cette pièce porte déjà cet enchantement.');
+  if (old && !replace) return tr`Elle porte déjà ${old.name} : confirme pour le remplacer.`;
   return null;
 }
 
 /** Why no worn piece takes a recipe's enchantment (« Tu ne portes pas d’arme de mêlée »): what it goes on, said plainly. */
 export function noTargetWhy(g: Game, r: RecipeDef): string {
   const aim = recipeAim(r);
-  if (!aim) return 'Cet enchantement n’existe pas dans ce jeu.';
+  if (!aim) return tr('Cet enchantement n’existe pas dans ce jeu.');
   const eq = g.player.equipment;
   if (aim.slot === 'weapon') {
     const melee = (['weapon', 'offhand'] as const).some((k) => eq[k] && aimFits({ slot: 'weapon' }, k, eq[k]!));
-    if (!melee) return 'Tu ne portes pas d’arme de mêlée.';
-    return aim.weapon === 'two' ? 'Il lui faut une arme à deux mains équipée.' : 'Aucune arme équipée ne convient.';
+    if (!melee) return tr('Tu ne portes pas d’arme de mêlée.');
+    return aim.weapon === 'two' ? tr('Il lui faut une arme à deux mains équipée.') : tr('Aucune arme équipée ne convient.');
   }
-  const where: Partial<Record<SlotKey, string>> = { wrist: 'des bracelets équipés', back: 'une cape équipée', chest: 'un plastron équipé', feet: 'des bottes équipées', hands: 'des gants équipés', shoulders: 'des épaulières équipées', offhand: 'un bouclier équipé' };
-  return `Il lui faut ${where[aim.slot] ?? 'une pièce équipée'}.`;
+  const where: Partial<Record<SlotKey, string>> = { wrist: tr('des bracelets équipés'), back: tr('une cape équipée'), chest: tr('un plastron équipé'), feet: tr('des bottes équipées'), hands: tr('des gants équipés'), shoulders: tr('des épaulières équipées'), offhand: tr('un bouclier équipé') };
+  return tr`Il lui faut ${where[aim.slot] ?? tr('une pièce équipée')}.`;
 }
 
 /** « Enchanter » (the `craft` command with a slot): one cast of an Enchanting recipe on the piece worn in `slot`, queued (`replace`: the player agreed to take off what it bears). */
@@ -497,11 +498,11 @@ function enchantAdd(g: Game, r: RecipeDef, slot: SlotKey | undefined, replace: b
   }
   const p = g.player;
   if (p.craftQueue.some((e) => e.recipe === r.id && e.slot === slot)) {
-    g.say('Cet enchantement est déjà dans la file pour cette pièce.', 'red');
+    g.say(tr('Cet enchantement est déjà dans la file pour cette pièce.'), 'red');
     return false;
   }
   if (p.craftQueue.length >= C.queue.entries) {
-    g.say(`La file de fabrication est pleine (${C.queue.entries} recettes).`, 'red');
+    g.say(tr`La file de fabrication est pleine (${C.queue.entries} recettes).`, 'red');
     return false;
   }
   p.craftQueue.push({ recipe: r.id, n: 1, slot, ...(replace ? { replace: true } : {}) });
@@ -522,18 +523,18 @@ function entryItem(g: Game, e: CraftEntry): Item | undefined {
 /** Why a bag item can't be disenchanted (null: it can): Enchanting known, an item with a table, the skill it asks. */
 export function disenchantItemBlock(g: Game, it: Item): string | null {
   const st = craftState(g, 'enchanting');
-  if (!craftEnabled('enchanting') || !st) return `Il te faut ${craftName('enchanting')}.`;
+  if (!craftEnabled('enchanting') || !st) return tr`Il te faut ${craftName('enchanting')}.`;
   const d = disenchantOf(g.content, it);
-  if (!d) return 'Cet objet ne se désenchante pas.';
-  if (st.skill < d.skill) return `Il te faut ${d.skill} en ${craftName('enchanting')}.`;
+  if (!d) return tr('Cet objet ne se désenchante pas.');
+  if (st.skill < d.skill) return tr`Il te faut ${d.skill} en ${craftName('enchanting')}.`;
   return null;
 }
 
 /** What to think twice about before disenchanting a bag item: better than what is worn, part of a set. Empty: nothing in the way. */
 export function disenchantWarnings(g: Game, it: Item): string[] {
   const out: string[] = [];
-  if (isUp(g, it)) out.push('Meilleur que ce que tu portes');
-  if (it.set) out.push('Pièce d’un set');
+  if (isUp(g, it)) out.push(tr('Meilleur que ce que tu portes'));
+  if (it.set) out.push(tr('Pièce d’un set'));
   return out;
 }
 
@@ -551,14 +552,14 @@ export function disenchantRows(g: Game): Array<{ index: number; item: Item; skil
 /** Why a queue entry of Disenchanting can't be cast now (null: it can): the item is still in the bags, the skill. */
 function disenchantEntryBlock(g: Game, e: CraftEntry): string | null {
   const it = entryItem(g, e);
-  if (!it) return 'L’objet n’est plus dans ton sac.';
+  if (!it) return tr('L’objet n’est plus dans ton sac.');
   return disenchantItemBlock(g, it);
 }
 
 /** « Désenchanter » (the `disenchant` command, anywhere): the bag item is queued; the cast is at the Town. An item already queued as many times as the bags hold it is refused. */
 export function disenchantAdd(g: Game, index: number): boolean {
   const it = g.player.bag[index];
-  const why = !it ? 'Il n’y a rien là.' : (queueBlock(g, DISENCHANT_ID) ?? disenchantItemBlock(g, it));
+  const why = !it ? tr('Il n’y a rien là.') : (queueBlock(g, DISENCHANT_ID) ?? disenchantItemBlock(g, it));
   if (why) {
     g.say(why, 'red');
     return false;
@@ -568,13 +569,13 @@ export function disenchantAdd(g: Game, index: number): boolean {
   const held = p.bag.filter((x) => x.id === it.id && x.name === it.name).length;
   const queued = p.craftQueue.filter(same).reduce((n, e) => n + e.n, 0);
   if (queued >= held) {
-    g.say('Tu as déjà mis tous ces objets dans la file.', 'red');
+    g.say(tr('Tu as déjà mis tous ces objets dans la file.'), 'red');
     return false;
   }
   const last = p.craftQueue[p.craftQueue.length - 1];
   if (last && same(last)) last.n++;
   else if (p.craftQueue.length >= C.queue.entries) {
-    g.say(`La file de fabrication est pleine (${C.queue.entries} recettes).`, 'red');
+    g.say(tr`La file de fabrication est pleine (${C.queue.entries} recettes).`, 'red');
     return false;
   } else p.craftQueue.push({ recipe: DISENCHANT_ID, n: 1, item: it.id, name: it.name });
   g.touch('save', 'shop', 'inventory');
@@ -611,7 +612,7 @@ export function craftAdd(g: Game, id: string, n: number, slot?: SlotKey, replace
   const last = p.craftQueue[p.craftQueue.length - 1];
   if (last?.recipe === id) last.n = Math.min(Q.copies, last.n + add);
   else if (p.craftQueue.length >= Q.entries) {
-    g.say(`La file de fabrication est pleine (${Q.entries} recettes).`, 'red');
+    g.say(tr`La file de fabrication est pleine (${Q.entries} recettes).`, 'red');
     return false;
   } else p.craftQueue.push({ recipe: id, n: add });
   g.touch('save', 'shop', 'inventory');
@@ -677,7 +678,7 @@ function skillUp(g: Game, r: RecipeDef): boolean {
   if (chance <= 0 || g.rng.craft.int(1000) >= chance) return false;
   const mine = r.craft === 'smelting' ? g.player.professions.mining! : g.player.crafts[r.craft as CraftSkillId]!;
   mine.skill++;
-  g.say(`Ta compétence en ${r.craft === 'smelting' ? 'Minage' : craftName(r.craft)} augmente (${mine.skill}).`, 'dim');
+  g.say(tr`Ta compétence en ${r.craft === 'smelting' ? tr('Minage') : craftName(r.craft)} augmente (${mine.skill}).`, 'dim');
   checkAch(g, 'profession');
   g.touch('hud', 'save');
   return true;
@@ -717,7 +718,7 @@ function finishCast(g: Game): void {
     if (n > 1) it.count = n;
     g.say(msg`Tu fabriques ${it}${times(it)} (${r.name}).`, 'gold', 'loot');
     addBag(g, it);
-    addLoot(g, it, ME, 'Fabrication');
+    addLoot(g, it, ME, tr('Fabrication'));
   }
   skillUp(g, r);
   if (r.cooldownMs) p.craftCds[r.id] = r.cooldownMs;
@@ -733,14 +734,14 @@ function disenchantNow(g: Game, e: CraftEntry): void {
   p.bag.splice(p.bag.indexOf(it), 1);
   g.say(msg`Tu désenchantes ${it}.`, 'gold', 'loot');
   const drops = rollLoot(g.rng.craft, g.content, disenchantOf(g.content, it)!.table, heroLooter(g));
-  if (!drops.length) g.say('Il n’en reste rien.', 'dim');
+  if (!drops.length) g.say(tr('Il n’en reste rien.'), 'dim');
   for (const d of drops) {
     const m = instantiate(g.content, d.id);
     if (!m) continue;
     if (d.count > 1) m.count = d.count;
     g.say(msg`Tu obtiens ${m}${times(m)}.`, 'gold', 'loot');
     addBag(g, m);
-    addLoot(g, m, ME, 'Désenchantement');
+    addLoot(g, m, ME, tr('Désenchantement'));
   }
 }
 
@@ -761,7 +762,7 @@ export function craftStep(g: Game, dt: number): boolean {
         break;
       }
       const r = recipeById(g.content, e.recipe);
-      g.say(`${r?.name ?? 'Recette'} : ${why} Elle quitte la file.`, 'red');
+      g.say(tr`${r?.name ?? tr('Recette')} : ${why} Elle quitte la file.`, 'red');
       p.craftQueue.shift();
       g.touch('shop', 'save');
     }
@@ -889,18 +890,18 @@ export function usesOf(content: Content, itemId: string | undefined): CraftId[] 
 }
 
 /** The groups the trade window lists a craft's recipes in. */
-export const CATEGORIES = ['Armes', 'Armure', 'Sacs', 'Potions', 'Composants', 'Enchantements'] as const;
+export const CATEGORIES = [tr('Armes'), tr('Armure'), tr('Sacs'), tr('Potions'), tr('Composants'), tr('Enchantements')] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 const WEAPONS = new Set(['sword', 'axe', 'mace', 'dagger', 'fist', 'polearm', 'staff', 'bow', 'gun', 'crossbow', 'thrown', 'wand']);
 
 /** A recipe's group, by what it makes: a weapon, a piece of armor (or a shield, a trinket…), a bag, a potion (an elixir, a flask, a healing potion), else a component (bars, stones, bolts). */
 export function categoryOf(content: Content, r: RecipeDef): Category {
-  if (r.enchant) return 'Enchantements';
+  if (r.enchant) return tr('Enchantements');
   const kind = r.product ? content.items[r.product.item]?.kind : undefined;
-  if (!kind) return 'Composants';
-  if (WEAPONS.has(kind)) return 'Armes';
-  if (kind === 'bag') return 'Sacs';
-  if (kind === 'potion') return 'Potions';
-  return content.items[r.product!.item]?.slot ? 'Armure' : 'Composants';
+  if (!kind) return tr('Composants');
+  if (WEAPONS.has(kind)) return tr('Armes');
+  if (kind === 'bag') return tr('Sacs');
+  if (kind === 'potion') return tr('Potions');
+  return content.items[r.product!.item]?.slot ? tr('Armure') : tr('Composants');
 }

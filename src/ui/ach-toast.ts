@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { achievementIcon, art } from '../assets/index.ts';
 import { reduced } from '../fx/anim.ts';
 import { achIndex } from '../sim/achievements.ts';
@@ -41,7 +42,7 @@ function make(app: App, id: string): HTMLElement | null {
   el.innerHTML =
     pic('achf:alert', 'tbg', 'left:0;top:0') +
     `<span class="tic"><img class="t16" src="${achievementIcon(id)}" alt="" style="left:12px;top:12px;width:48px;height:48px">${pic('achf:iconFrame', 'tfr', 'left:0;top:0')}</span>` +
-    `<div class="tt"><small>Haut fait accompli</small><b>${esc(a.title)}</b></div>` +
+    `<div class="tt"><small>${tr`Haut fait accompli`}</small><b>${esc(a.title)}</b></div>` +
     `<span class="tp" style="width:64px;height:54px">${pic('achf:shield', 'tsh', 'left:0;top:0', 2)}<b>${a.points}</b></span>` +
     pic('achf:alertGlow', 'glow', 'left:50%;top:50%;margin:-76px 0 0 -192px') +
     `<div class="tclip">${pic('achf:shine', 'shine')}</div>`;

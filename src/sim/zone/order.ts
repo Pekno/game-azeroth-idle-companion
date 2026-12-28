@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { CONFIG } from '../config.ts';
 import { zoneById } from '../../content/index.ts';
 import type { QuestDef, Spot, ZoneDef } from '../../content/types.ts';
@@ -70,45 +71,45 @@ const listedHere = (g: Game, q: QuestDef, z: ZoneDef, zd: ZoneDef): boolean => z
 
 /** The French refusal of an ask, or null when the hero can do it (the same rules the route and the givers read). */
 export function orderBlock(g: Game, ask: MapOrderAsk): string | null {
-  if (g.mode !== 'zone') return 'Termine d’abord ton donjon.';
+  if (g.mode !== 'zone') return tr('Termine d’abord ton donjon.');
   const zd = zoneById(g.content, ask.zone);
   if (!zd) return 'Zone inconnue.';
   const own = zd.id === g.player.zone;
   // In flight the hero is still of the origin zone until he lands: an order for it would sit on no track.
-  if (own && g.zone.phase === 'travel') return 'Tu es en vol.';
-  if (!own && !tripTo(g, zd)) return `Aucun chemin connu jusqu’à ${zd.name}.`;
+  if (own && g.zone.phase === 'travel') return tr('Tu es en vol.');
+  if (!own && !tripTo(g, zd)) return tr`Aucun chemin connu jusqu’à ${zd.name}.`;
   const L = g.player.level;
   if (ask.kind === 'giver') {
     const offers = offersAt(g, zd).filter((q) => nearSpots(ask.at, placeSpots(g, q.at?.giver, (listedZone(g, q) ?? zd).id, zd.id)));
     if (offers.some((q) => !questLogged(g, questEntry(q)) && !g.zone.log.some((t) => t.plan.def === q))) return null;
     const near = giversNear(g, zd, ask.at).filter((q) => !g.player.questsDone.includes(questEntry(q)));
-    if (!near.length) return 'Rien à prendre ici.';
-    if (near.some((q) => questLogged(g, questEntry(q)) || g.zone.log.some((t) => t.plan.def === q))) return 'Déjà pris.';
+    if (!near.length) return tr('Rien à prendre ici.');
+    if (near.some((q) => questLogged(g, questEntry(q)) || g.zone.log.some((t) => t.plan.def === q))) return tr('Déjà pris.');
     const lows = near.filter((q) => L < questOpensAt(q));
-    if (lows.length) return `Niveau ${Math.min(...lows.map(questOpensAt))} requis.`;
-    if (near.some((q) => !repOpen(g, q))) return 'Réputation insuffisante.';
-    return 'Rien à prendre ici.';
+    if (lows.length) return tr`Niveau ${Math.min(...lows.map(questOpensAt))} requis.`;
+    if (near.some((q) => !repOpen(g, q))) return tr('Réputation insuffisante.');
+    return tr('Rien à prendre ici.');
   }
   if (ask.kind === 'ender') {
     const ready = g.zone.log.filter((t) => t.done && enderZones(g, t.plan.def, t.zone).includes(zd.id) && nearSpots(ask.at, placeSpots(g, t.plan.def.at?.ender, t.zone, zd.id)));
-    return ready.length ? null : 'Rien à rendre ici.';
+    return ready.length ? null : tr('Rien à rendre ici.');
   }
   if (ask.kind === 'objective') {
     const t = g.zone.log.find((x) => x.plan.quest === ask.quest);
-    return t && !t.done ? null : 'Objectif déjà rempli.';
+    return t && !t.done ? null : tr('Objectif déjà rempli.');
   }
   if (ask.kind === 'camp' || ask.kind === 'rare') {
-    if (!ask.mob) return 'Aucun monstre à cet endroit.';
+    if (!ask.mob) return tr('Aucun monstre à cet endroit.');
     if (own) {
       // The planner's ban (the pull pool) does not bind the player: any monster of the zone can be ordered.
       const ok = !!zoneMob(zd, ask.mob);
-      if (!ok) return 'Aucun monstre à cet endroit.';
+      if (!ok) return tr('Aucun monstre à cet endroit.');
     }
     return null;
   }
   if (ask.kind === 'town') {
     const t = ask.town ? townById(g.content, ask.town) : null;
-    return t && usableTown(g, t) ? null : 'Cette ville n’est pas ouverte à ton camp.';
+    return t && usableTown(g, t) ? null : tr('Cette ville n’est pas ouverte à ton camp.');
   }
   return null;
 }
@@ -121,12 +122,12 @@ export function orderLabel(g: Game, o: Pick<MapOrder, 'kind' | 'zone' | 'quest' 
   const quest = zd ? questOf(zd, o.quest)?.name : undefined;
   const mob = zd && o.mob ? zoneMob(zd, o.mob)?.name : undefined;
   switch (o.kind) {
-    case 'giver': return `Prendre les quêtes à ${town?.name ?? zname}`;
-    case 'ender': return `Rendre les quêtes à ${town?.name ?? zname}`;
-    case 'objective': return `⚔ ${zname}, « ${quest ?? 'quête'} »`;
+    case 'giver': return tr`Prendre les quêtes à ${town?.name ?? zname}`;
+    case 'ender': return tr`Rendre les quêtes à ${town?.name ?? zname}`;
+    case 'objective': return `⚔ ${zname}, « ${quest ?? tr('quête')} »`;
     case 'camp': return `⚔ ${zname}, ${mob ?? 'camp'}`;
-    case 'rare': return `Traquer ${mob ?? 'un rare'} (${zname})`;
-    case 'town': return `Aller à ${town?.name ?? zname}`;
+    case 'rare': return tr`Traquer ${mob ?? tr('un rare')} (${zname})`;
+    case 'town': return tr`Aller à ${town?.name ?? zname}`;
   }
 }
 
@@ -148,7 +149,7 @@ export function giveOrder(g: Game, ask: MapOrderAsk | null): boolean {
     return !!pending;
   }
   if (ask.zone !== p.zone && !travelTo(g, ask.zone) && g.zone.travel?.to !== ask.zone) {
-    g.say('Tu ne peux pas partir maintenant.', 'red');
+    g.say(tr('Tu ne peux pas partir maintenant.'), 'red');
     return !!pending;
   }
   // The order it replaces leaves the track first (no say: the new line follows).
@@ -156,10 +157,10 @@ export function giveOrder(g: Game, ask: MapOrderAsk | null): boolean {
   // A trip asked and not yet begun (a fight under way) gives way to an order of this zone: else the hero would fly off with the order never put on the track.
   if (ask.zone === p.zone && g.zone.travel && g.zone.phase !== 'travel') {
     g.zone.travel = null;
-    g.say('Tu restes où tu es.', 'dim');
+    g.say(tr('Tu restes où tu es.'), 'dim');
   }
   p.mapOrder = { ...ask, at: [ask.at[0], ask.at[1]], deaths: 0 };
-  g.say(`Ordre : ${orderLabel(g, p.mapOrder)}`, 'gold');
+  g.say(tr`Ordre : ${orderLabel(g, p.mapOrder)}`, 'gold');
   g.emit({ type: 'order', state: 'given' });
   g.touch('tracker', 'save');
   applyOrder(g);
@@ -268,11 +269,11 @@ export function orderDone(g: Game): boolean {
 }
 
 const WHY_LINE = {
-  done: 'Ordre terminé',
-  cancel: 'Ordre annulé',
-  deaths: `Ordre abandonné : ${CONFIG.zone.death.outingMax} morts`,
-  stuck: 'Ordre abandonné : rien ne progresse',
-  failed: 'Ordre abandonné : quête abandonnée',
+  done: tr('Ordre terminé'),
+  cancel: tr('Ordre annulé'),
+  deaths: tr`Ordre abandonné : ${CONFIG.zone.death.outingMax} morts`,
+  stuck: tr('Ordre abandonné : rien ne progresse'),
+  failed: tr('Ordre abandonné : quête abandonnée'),
 } as const;
 export type OrderEnd = keyof typeof WHY_LINE;
 

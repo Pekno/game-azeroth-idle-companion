@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { ClassSpellLine, SpellDef } from '../content/types.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
 import { conditionOf, EMERGENCY_CONDS, spellPreview, type Unit } from '../sim/combat/index.ts';
@@ -37,7 +38,7 @@ const split = (a: string, b: string): string => `<div style="display:flex;justif
 /** The cost line: « 30 mana », « 15 rage », « 10 vie »; '' for a free spell. */
 function costLine(spell: SpellDef, cost: number): string {
   if (cost <= 0) return '';
-  return spell.healthCost ? `${cost} vie` : `${cost} ${POWER_FR[spell.power]}`;
+  return spell.healthCost ? tr`${cost} vie` : `${cost} ${POWER_FR[spell.power]}`;
 }
 
 /** The tooltip of a line at the rank the hero plays it (`spell`), for their unit (built once per render by the caller). */
@@ -47,11 +48,11 @@ export function spellTipHTML(g: Game, unit: Unit, line: ClassSpellLine, spell: S
   const trainer = trainerName(p.cls);
   // The rank shown (an unlearned one: the level it is taught at and its price are its own, not the line's first rank's).
   const shown = line.ranks.find((r) => r.id === spell.id) ?? line.ranks[0];
-  let h = split(`<span style="color:#fff;font-weight:700;font-size:14px">${esc(line.fr || line.line)}</span>`, line.ranks.length > 1 ? `<span style="color:#a8b0c8">Rang ${spell.rank}</span>` : '');
-  if (!o.learned) h += `<div style="color:#ff7a6e">Niveau ${shown.level} requis</div>`;
-  h += split(esc(costLine(spell, prev.cost)), spell.range > 0 ? `Portée : ${spell.range} m` : spell.dmgClass === 'melee' ? 'Mêlée' : '');
-  const cast = spell.channelMs ? castText(spell) : prev.castMs > 0 ? seconds(prev.castMs) : 'Instantané';
-  h += split(esc(cast), prev.cooldownMs > 0 ? `Recharge : ${seconds(prev.cooldownMs)}` : '');
+  let h = split(`<span style="color:#fff;font-weight:700;font-size:14px">${esc(line.fr || line.line)}</span>`, line.ranks.length > 1 ? `<span style="color:#a8b0c8">${tr`Rang ${spell.rank}`}</span>` : '');
+  if (!o.learned) h += `<div style="color:#ff7a6e">${tr`Niveau ${shown.level} requis`}</div>`;
+  h += split(esc(costLine(spell, prev.cost)), spell.range > 0 ? tr`Portée : ${spell.range} m` : spell.dmgClass === 'melee' ? tr('Mêlée') : '');
+  const cast = spell.channelMs ? castText(spell) : prev.castMs > 0 ? seconds(prev.castMs) : tr('Instantané');
+  h += split(esc(cast), prev.cooldownMs > 0 ? tr`Recharge : ${seconds(prev.cooldownMs)}` : '');
   for (const t of describe(spell, prev, { item: (id) => g.content.items[id], useSpell: (id) => g.content.spells[id] })) h += `<div style="color:${GOLD}">${esc(t)}</div>`;
   // A totem: what its creature does (its aura on the group, Searing's Attack), at the hero's stats (a totem carries its owner's).
   const uses = usesOf(g.content, p.cls, line.line);
@@ -60,11 +61,11 @@ export function spellTipHTML(g: Game, unit: Unit, line: ClassSpellLine, spell: S
   // A poison: what its proc does, at the hero's stats (the poison itself has no damage).
   const poison = uses.has('poison') ? poisonEnchantOf(g.content, spell) : null;
   if (poison) {
-    h += `<div style="color:${GOLD}">${esc(`À chaque coup de l’arme (${poison.chance} % de chances) :`)}</div>`;
+    h += `<div style="color:${GOLD}">${esc(tr`À chaque coup de l’arme (${poison.chance} % de chances) :`)}</div>`;
     for (const t of describe(poison.proc, spellPreview(unit, poison.proc))) h += `<div style="color:${GOLD}">${esc(t)}</div>`;
   }
   // (An absorb never crits.)
-  if (prev.effects.some((x) => x.kind !== 'absorb') && prev.crit > 0) h += `<div>Critique : ${Math.round(prev.crit)} %</div>`;
+  if (prev.effects.some((x) => x.kind !== 'absorb') && prev.crit > 0) h += `<div>${tr`Critique : ${Math.round(prev.crit)} %`}</div>`;
   // When the game plays it.
   if (uses.has('rotation')) {
     const c = conditionText(conditionOf(spell), CONFIG.combat.damageShocks[`${p.cls}:${p.role}`]?.includes(spell.line) ?? false, CONFIG.combat.pullLines[`${p.cls}:${p.role}`]?.includes(spell.line) ?? false);
@@ -72,29 +73,29 @@ export function spellTipHTML(g: Game, unit: Unit, line: ClassSpellLine, spell: S
     const cond = conditionOf(spell);
     if (EMERGENCY_CONDS.includes(cond)) {
       const glowPct = Math.round(CONFIG.emergency.glowBelow * 100);
-      const when = cond === 'manaGift' ? `brille quand un soigneur passe sous ${Math.round(CONFIG.emergency.manaGlowBelow * 100)} % de mana`
-        : cond === 'protect' ? `brille quand un allié passe sous ${glowPct} % de vie` : `brille sous ${glowPct} % de vie`;
-      h += `<div style="color:#a8b0c8">${esc(`Urgence : un clic la lance tout de suite (${when})`)}</div>`;
+      const when = cond === 'manaGift' ? tr`brille quand un soigneur passe sous ${Math.round(CONFIG.emergency.manaGlowBelow * 100)} % de mana`
+        : cond === 'protect' ? tr`brille quand un allié passe sous ${glowPct} % de vie` : tr`brille sous ${glowPct} % de vie`;
+      h += `<div style="color:#a8b0c8">${esc(tr`Urgence : un clic la lance tout de suite (${when})`)}</div>`;
     }
   }
   const utility = utilityOf(spell);
-  if (uses.has('utility') && utility) h += `<div>${esc(`Hors combat : ${UTILITIES[utility].text}`)}</div>`;
+  if (uses.has('utility') && utility) h += `<div>${esc(tr`Hors combat : ${UTILITIES[utility].text}`)}</div>`;
   if (uses.has('posture')) {
     const def = postureDef(g.content, p.cls);
-    h += `<div>${esc(`${def?.label ?? 'Posture'} : lancée une fois quand tu la choisis, gardée entre les combats`)}</div>`;
+    h += `<div>${esc(tr`${def?.label ?? tr('Posture')} : lancée une fois quand tu la choisis, gardée entre les combats`)}</div>`;
   }
-  if (uses.has('poison')) h += `<div>${esc(`Poison : appliqué à une arme par une incantation de ${seconds(spell.castMs)}, gardé jusqu’au changement (onglet Poisons)`)}</div>`;
+  if (uses.has('poison')) h += `<div>${esc(tr`Poison : appliqué à une arme par une incantation de ${seconds(spell.castMs)}, gardé jusqu’au changement (onglet Poisons)`)}</div>`;
   const element = uses.has('totem') ? elementOf(g.content, p.cls, line.line) : null;
-  if (element) h += `<div>${esc(`Totem de ${ELEMENT_FR[element]} : posé au début de chaque combat, son coût payé à chaque fois (onglet Totems)`)}</div>`;
+  if (element) h += `<div>${esc(tr`Totem de ${ELEMENT_FR[element]} : posé au début de chaque combat, son coût payé à chaque fois (onglet Totems)`)}</div>`;
   const road = CONFIG.mount.roadSpells[line.line];
-  if (uses.has('road') && road) h += `<div>${esc(`Sur la route : automatique, déplacement ×${String(road).replace('.', ',')}`)}</div>`;
-  if (o.priority !== null) h += `<div style="color:#a8b0c8">Rotation : priorité ${o.priority}</div>`;
-  else if (o.learned && uses.has('rotation')) h += `<div style="color:#a8b0c8">Glisse-le sur la barre pour l’ajouter à la rotation.</div>`;
-  if (o.learned && uses.has('posture')) h += `<div style="color:#a8b0c8">Clique pour l’adopter (une incantation peut attendre la fin du combat).</div>`;
+  if (uses.has('road') && road) h += `<div>${esc(tr`Sur la route : automatique, déplacement ×${String(road).replace('.', ',')}`)}</div>`;
+  if (o.priority !== null) h += `<div style="color:#a8b0c8">${tr`Rotation : priorité ${o.priority}`}</div>`;
+  else if (o.learned && uses.has('rotation')) h += `<div style="color:#a8b0c8">${tr`Glisse-le sur la barre pour l’ajouter à la rotation.`}</div>`;
+  if (o.learned && uses.has('posture')) h += `<div style="color:#a8b0c8">${tr`Clique pour l’adopter (une incantation peut attendre la fin du combat).`}</div>`;
   const at = line.ranks.findIndex((r) => r.id === spell.id);
   const next = line.ranks[at + 1];
-  if (!o.learned) h += `<div style="color:${GOLD}">Chez le ${esc(trainer)} : ${esc(money(shown.price))}</div>`;
-  else if (next) h += `<div style="color:#a8b0c8">Rang ${next.rank} au niveau ${next.level} chez le ${esc(trainer)} (${esc(money(next.price))})</div>`;
+  if (!o.learned) h += `<div style="color:${GOLD}">${tr`Chez le ${esc(trainer)} : ${esc(money(shown.price))}`}</div>`;
+  else if (next) h += `<div style="color:#a8b0c8">${tr`Rang ${next.rank} au niveau ${next.level} chez le ${esc(trainer)} (${esc(money(next.price))})`}</div>`;
   return h;
 }
 
@@ -131,10 +132,10 @@ function auraTip(g: Game, who: AuraWho, id: number): string | null {
   const lines = [...Object.values(g.content.classSpells).flatMap((c) => c.lines), ...Object.values(g.content.petSpells).flatMap((p) => p.lines),
     ...(g.content.hunterPets ? [...g.content.hunterPets.general, ...Object.values(g.content.hunterPets.families).flatMap((f) => f.lines)] : [])];
   const ranked = s.rank > 0 && (lines.find((l) => l.line === s.line)?.ranks.length ?? 0) > 1;
-  let h = split(`<span style="color:#fff;font-weight:700;font-size:14px">${esc(spellName(g.content, s))}</span>`, ranked ? `<span style="color:#a8b0c8">Rang ${s.rank}</span>` : '');
+  let h = split(`<span style="color:#fff;font-weight:700;font-size:14px">${esc(spellName(g.content, s))}</span>`, ranked ? `<span style="color:#a8b0c8">${tr`Rang ${s.rank}`}</span>` : '');
   for (const t of describe(s, spellPreview(heroUnitOf(g), s))) h += `<div style="color:${GOLD}">${esc(t)}</div>`;
-  h += `<div>${a.left === null ? 'Permanent' : `Reste ${seconds(a.left)}`}</div>`;
-  if (a.debuff) h += `<div style="color:#a8b0c8">Lancé par ${esc(a.by)}</div>`;
+  h += `<div>${a.left === null ? tr('Permanent') : tr`Reste ${seconds(a.left)}`}</div>`;
+  if (a.debuff) h += `<div style="color:#a8b0c8">${tr`Lancé par ${esc(a.by)}`}</div>`;
   return h;
 }
 
@@ -144,8 +145,8 @@ function mountTip(g: Game): string | null {
   if (!t) return null;
   return (
     `<div style="color:#fff;font-weight:700;font-size:14px">${esc(mountName(g, t === 2 ? 2 : 1))}</div>` +
-    `<div style="color:#2fe04a">${mountBonus(CONFIG.mount.speed[t - 1] ?? 1)} de vitesse sur la route : entre deux étapes et au retour de l’auberge.</div>` +
-    `<div style="color:var(--muted)">Les combats gardent leur rythme.</div>`
+    `<div style="color:#2fe04a">${tr`${mountBonus(CONFIG.mount.speed[t - 1] ?? 1)} de vitesse sur la route : entre deux étapes et au retour de l’auberge.`}</div>` +
+    `<div style="color:var(--muted)">${tr`Les combats gardent leur rythme.`}</div>`
   );
 }
 

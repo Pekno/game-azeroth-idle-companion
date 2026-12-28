@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Content } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { fnv1a } from './rng.ts';
@@ -202,7 +203,7 @@ export function recordRaidFirst(g: Game, raidId: string, ref: number, weekId: st
     const first = prog[k].refs.every((r) => r === ref || gd.raidFirsts[`${raidId}:${r}`] === undefined);
     const rival = rivalFirstWeek(g.content, heroSide(g), k);
     if (first && (!rival || weeksSince(gd.foundedWeek, weekId) < rival.week)) {
-      g.say(`[Guilde] « ${gd.name} » : première de la faction à tomber ${prog[k].name} !`, 'gold', 'guild');
+      g.say(tr`[Guilde] « ${gd.name} » : première de la faction à tomber ${prog[k].name} !`, 'gold', 'guild');
     }
   }
   g.touch('guild', 'save');
@@ -218,7 +219,7 @@ export const courtBar = (m: Pick<GuildMember, 'traits'>): number => Math.max(P.l
 /** The member goes to the rival guild: off the roster and the zone group, with no entry among the former members. */
 function poached(g: Game, m: GuildMember, by: string, outcome: 'left'): void {
   if (!takeOff(g, m)) return;
-  g.say(`${m.name} a rejoint « ${by} ».`, 'red', 'guild');
+  g.say(tr`${m.name} a rejoint « ${by} ».`, 'red', 'guild');
   g.emit({ type: 'poach', name: m.name, guild: by, outcome });
   g.touch('guild', 'save', 'party', 'queue');
 }
@@ -250,7 +251,7 @@ export function poachStep(g: Game, dt: number): void {
     if (!m.traits.includes('loyal') && m.loyalty < courtBar(m)) {
       poached(g, m, c.by, 'left');
     } else {
-      g.say(`[Guilde] ${m.name} : je reste avec vous.`, 'guild', 'guild');
+      g.say(tr`[Guilde] ${m.name} : je reste avec vous.`, 'guild', 'guild');
       g.emit({ type: 'poach', name: m.name, guild: c.by, outcome: c.talked ? 'kept' : 'stayed' });
     }
     g.touch('guild', 'save');
@@ -268,7 +269,7 @@ export function poachStep(g: Game, dt: number): void {
   const guilds = g.content.rivalGuilds[heroSide(g)];
   if (!guilds?.length) return;
   const by = guilds[Math.floor(r.next() ** 2 * guilds.length)];
-  g.say(`${m.name} te chuchote : la guilde « ${by} » m’a fait une offre…`, 'guild', 'guild');
+  g.say(tr`${m.name} te chuchote : la guilde « ${by} » m’a fait une offre…`, 'guild', 'guild');
   if (typeof g.poachLeft === 'number') g.poachLeft -= 1;
   if (disloyal(m)) poached(g, m, by, 'left');
   else gd.courtship = { name: m.name, by, left: P.decideMs };
@@ -279,8 +280,8 @@ export function poachStep(g: Game, dt: number): void {
 export function talkBlock(g: Game): string | null {
   const c = g.player.guild.courtship;
   if (!c || !g.member(c.name)) return 'Personne ne te courtise.';
-  if (c.talked) return 'Tu lui as déjà parlé.';
-  if (g.player.gold < P.talkCost) return `Il te faut ${money(P.talkCost)}.`;
+  if (c.talked) return tr('Tu lui as déjà parlé.');
+  if (g.player.gold < P.talkCost) return tr`Il te faut ${money(P.talkCost)}.`;
   return null;
 }
 
@@ -292,7 +293,7 @@ export function talkCourted(g: Game): boolean {
   g.player.gold -= P.talkCost;
   m.loyalty = clamp(m.loyalty + P.talkLoyalty, 0, 100);
   c.talked = true;
-  g.say(`Tu parles à ${m.name} : +${P.talkLoyalty} loyauté (${money(P.talkCost)}).`, 'guild', 'guild');
+  g.say(tr`Tu parles à ${m.name} : +${P.talkLoyalty} loyauté (${money(P.talkCost)}).`, 'guild', 'guild');
   g.touch('guild', 'save', 'inventory');
   return true;
 }

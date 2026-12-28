@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { heroRank, isMark, rankAllows, rankTitle } from './honor.ts';
@@ -52,13 +53,13 @@ export function rankShop(g: Game): RankRow[] {
 /** Why a rank piece can't be bought now (null: it can): not sold, the rank, the gold, Unique, the room, the Town. */
 export function rankBlock(g: Game, itemId: string): string | null {
   const row = rankShop(g).find((r) => r.good.item === itemId);
-  if (!row) return 'L’intendant ne vend pas cela.';
+  if (!row) return tr('L’intendant ne vend pas cela.');
   const side = heroSide(g);
-  if (heroRank(g.player) < row.rank) return `Grade ${row.rank} requis (${rankTitle(side, row.rank)}).`;
-  if (g.player.gold < row.price) return `Il te faut ${money(row.price)}.`;
+  if (heroRank(g.player) < row.rank) return tr`Grade ${row.rank} requis (${rankTitle(side, row.rank)}).`;
+  if (g.player.gold < row.price) return tr`Il te faut ${money(row.price)}.`;
   if (atUniqueLimit(g, itemId)) return UNIQUE_WHY;
-  if (g.player.bag.length >= bagRoom(g)) return 'Ton sac est plein.';
-  if (!g.zone.shop) return 'L’intendant est en ville : passe la nuit à l’auberge.';
+  if (g.player.bag.length >= bagRoom(g)) return tr('Ton sac est plein.');
+  if (!g.zone.shop) return tr('L’intendant est en ville : passe la nuit à l’auberge.');
   return null;
 }
 
@@ -74,7 +75,7 @@ export function buyRank(g: Game, itemId: string): boolean {
   g.player.gold -= row.price;
   g.say(msg`Tu achètes ${it} à l’intendant (${money(row.price)}).`, 'gold', 'loot');
   addBag(g, it);
-  addLoot(g, it, ME, 'Intendant');
+  addLoot(g, it, ME, tr('Intendant'));
   g.touch('inventory', 'hud', 'save', 'shop');
   return true;
 }
@@ -122,15 +123,15 @@ export const markAsk = (g: Game, t: PvpTurnIn, times = 1): string => t.items.map
 /** Why a hand-in can't be done now (null: it can): not offered, done, the Town, the Marks, every faction already Exalté. */
 export function markBlock(g: Game, id: string): string | null {
   const t = markTurnIns(g).find((x) => x.id === id);
-  if (!t) return 'L’intendant ne prend pas cela.';
-  if (!g.zone.shop) return 'L’intendant est en ville : passe la nuit à l’auberge.';
+  if (!t) return tr('L’intendant ne prend pas cela.');
+  if (!g.zone.shop) return tr('L’intendant est en ville : passe la nuit à l’auberge.');
   const held = markHeld(g, t);
   if (held < 1) {
     const lack = Math.max(...t.items.map((i) => i.count - itemCount(g.player, i.item)));
-    return `Il te manque ${lack} marque${lack > 1 ? 's' : ''}.`;
+    return tr`Il te manque ${lack} marque${pl(lack)}.`;
   }
   const pays = markPays(g, t);
-  if (pays.length && pays.every((p) => factionPoints(g, p.faction) >= CONFIG.reputation.max)) return 'Tu es déjà Exalté : rien à gagner ici.';
+  if (pays.length && pays.every((p) => factionPoints(g, p.faction) >= CONFIG.reputation.max)) return tr('Tu es déjà Exalté : rien à gagner ici.');
   return null;
 }
 
@@ -154,8 +155,8 @@ export function markTurnIn(g: Game, id: string, n = 1): number {
     .filter((x) => x.got > 0);
   const gold = (t.money ?? 0) * times;
   g.player.gold += gold;
-  const pays = [...got.map((x) => `+${thousands(x.got)} réputation auprès ${ofName(factionById(g, x.faction)!.name)}`), ...(gold > 0 ? [money(gold)] : [])];
-  g.say(`Tu remets ${markAsk(g, t, times)} à l’intendant${pays.length ? ` : ${pays.join(', ')}` : ''}.`, 'gold', 'loot');
+  const pays = [...got.map((x) => tr`+${thousands(x.got)} réputation auprès ${ofName(factionById(g, x.faction)!.name)}`), ...(gold > 0 ? [money(gold)] : [])];
+  g.say(tr`Tu remets ${markAsk(g, t, times)} à l’intendant${pays.length ? ` : ${pays.join(', ')}` : ''}.`, 'gold', 'loot');
   g.touch('inventory', 'hud', 'save', 'shop');
   return times;
 }
@@ -218,15 +219,15 @@ export function bgGoods(g: Game, f: PvpFactionDef): BgGood[] {
 /** Why a battleground faction's good can't be bought now (null: it can): the faction here, the good, the class, the standing, the Town, the gold, Unique, the room. */
 export function bgGoodBlock(g: Game, itemId: string, n = 1): string | null {
   const f = bgFactionHere(g);
-  if (!f) return 'Aucune faction de champ de bataille n’a d’émissaire ici.';
+  if (!f) return tr('Aucune faction de champ de bataille n’a d’émissaire ici.');
   const bg = bgGoods(g, f).find((x) => x.good.item === itemId);
-  if (!bg) return 'L’émissaire ne vend pas cela.';
-  if (bg.other) return 'Ta classe ne peut pas porter cela.';
-  if (!reached(g, f.id, bg.rank)) return `Il faut être ${R.ranks.find((r) => r.id === bg.rank)!.name} auprès ${ofName(f.name)}.`;
-  if (!g.zone.shop) return 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
-  if (g.player.gold < bg.price) return `Il te faut ${money(bg.price)}.`;
+  if (!bg) return tr('L’émissaire ne vend pas cela.');
+  if (bg.other) return tr('Ta classe ne peut pas porter cela.');
+  if (!reached(g, f.id, bg.rank)) return tr`Il faut être ${R.ranks.find((r) => r.id === bg.rank)!.name} auprès ${ofName(f.name)}.`;
+  if (!g.zone.shop) return tr('L’émissaire de la faction est en ville : passe la nuit à l’auberge.');
+  if (g.player.gold < bg.price) return tr`Il te faut ${money(bg.price)}.`;
   if (atUniqueLimit(g, itemId, bg.lot * Math.max(1, n))) return UNIQUE_WHY;
-  if (lotsFit(g, itemId, bg.lot) < 1) return 'Ton sac est plein.';
+  if (lotsFit(g, itemId, bg.lot) < 1) return tr('Ton sac est plein.');
   return null;
 }
 
@@ -248,7 +249,7 @@ export function buyBgGood(g: Game, itemId: string, n = 1): boolean {
   g.player.gold -= lots * bg.price;
   g.say(msg`Tu achètes ${it}${times(it)} à l’émissaire ${ofName(f.name)} (${money(lots * bg.price)}).`, gear ? 'gold' : 'dim', 'loot');
   addBag(g, it, !gear);
-  if (gear) addLoot(g, it, ME, 'Émissaire');
+  if (gear) addLoot(g, it, ME, tr('Émissaire'));
   g.touch('inventory', 'hud', 'save', 'shop');
   return true;
 }

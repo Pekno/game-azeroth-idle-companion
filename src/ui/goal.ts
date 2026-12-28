@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { goalLines, type GoalLines } from '../sim/zone/goal.ts';
 import { closeButton } from './frame.ts';
 import { goalDraft, goalModel, type GoalContext, type GoalDraft, type GoalModel, type GoalRow } from './goal-model.ts';
@@ -45,7 +46,7 @@ const radio = (on: boolean): string => `<span class="cbx rad${on ? ' on' : ''}">
 function pickers(r: GoalRow): string {
   if (r.kind === 'quests') return '';
   const dd = ddHTML({ id: `goal-${r.kind}`, options: r.options, value: r.value, ariaLabel: r.name, cls: ' goalpick' });
-  const cnt = r.counts ? ddHTML({ id: 'goal-count', options: r.counts, value: r.count ?? '10', ariaLabel: 'Quantité', cls: ' goalcount' }) : '';
+  const cnt = r.counts ? ddHTML({ id: 'goal-count', options: r.counts, value: r.count ?? '10', ariaLabel: tr('Quantité'), cls: ' goalcount' }) : '';
   return r.off ? '' : dd + cnt;
 }
 
@@ -58,7 +59,7 @@ function rowHTML(r: GoalRow, picked: boolean): string {
 
 function boxHTML(b: GoalModel['boxes'][number]): string {
   // (The box off: the threshold it turns back on, the last one picked, as the Aventure window shows it.)
-  const dd = b.options ? ddHTML({ id: 'goal-worn', options: b.options, value: b.on ? b.value ?? '' : String(wornMemory.v), ariaLabel: 'Seuil d’usure', cls: ' goalworn' }) : '';
+  const dd = b.options ? ddHTML({ id: 'goal-worn', options: b.options, value: b.on ? b.value ?? '' : String(wornMemory.v), ariaLabel: tr('Seuil d’usure'), cls: ' goalworn' }) : '';
   return `<div class="gbox${b.off ? ' off' : ''}"><div class="dr" data-gbox="${b.act}"${b.off ? ` title="${esc(b.off)}"` : ''}>${cbx(b.on)}<span>${b.label}</span></div>${dd}` +
     `${b.off ? `<div class="gnote">${esc(b.off)}</div>` : ''}</div>`;
 }
@@ -69,7 +70,7 @@ export function goalWin(app: App): string {
   const m = goalModel(app.game, draft!, ctx, read(app));
   return `<div class="wt"><span class="wtt">${m.title}</span>${closeButton('wGoal', 'wx')}</div><div class="wb goalwin">` +
     m.rows.map((r) => rowHTML(r, r.kind === draft!.kind)).join('') +
-    `<div class="mdiv advd"></div><div class="gwhen">Rentrer quand :</div>${m.boxes.map(boxHTML).join('')}` +
+    `<div class="mdiv advd"></div><div class="gwhen">${tr`Rentrer quand :`}</div>${m.boxes.map(boxHTML).join('')}` +
     `${m.note ? `<div class="gnote gnow">${m.note}</div>` : ''}` +
     `<div class="gbtns"><button class="btn red" data-gok="1"${m.send ? '' : ' disabled'}>${m.buttons.ok}</button><button class="btn" data-gno="1">${m.buttons.cancel}</button></div></div>`;
 }

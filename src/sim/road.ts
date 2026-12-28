@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Content, SupplyTier } from '../content/types.ts';
 import { barsKey } from './bar.ts';
 import { bagCells } from './bags.ts';
@@ -270,7 +271,7 @@ export const pickedTier = (g: Game, kind: SupplyKind): SupplyTier => pickedSale(
 
 /** Who sells a kind: the innkeeper his food and drink, the Town's merchant the potions (Classic's). */
 const sellerOf = (kind: SupplyKind): { the: string; The: string; at: string; takes: string } =>
-  isPotionKind(kind) ? { the: 'le marchand', The: 'Le marchand', at: 'au marchand', takes: 'Le marchand te reprend' } : { the: 'l’aubergiste', The: 'L’aubergiste', at: 'à l’aubergiste', takes: 'L’aubergiste te reprend' };
+  isPotionKind(kind) ? { the: tr('le marchand'), The: tr('Le marchand'), at: tr('au marchand'), takes: tr('Le marchand te reprend') } : { the: tr('l’aubergiste'), The: tr('L’aubergiste'), at: tr('à l’aubergiste'), takes: tr('L’aubergiste te reprend') };
 
 /**
  * The tier of the units carried (Player.supplyLevel), else the best of the hero's level. A kind the hero conjures (the mage's
@@ -420,8 +421,8 @@ function sellBackCarried(g: Game, kind: SupplyKind): void {
   p.supplies[kind] = 0;
 }
 
-const AWAY = 'L’aubergiste n’est pas là : on lui achète ses provisions à l’auberge.';
-const AWAY_MERCHANT = 'Le marchand est en ville : passe la nuit à l’auberge.';
+const AWAY = tr('L’aubergiste n’est pas là : on lui achète ses provisions à l’auberge.');
+const AWAY_MERCHANT = tr('Le marchand est en ville : passe la nuit à l’auberge.');
 
 /**
  * Why `n` of a tier can't be bought now (null: they can): a kind the hero doesn't need, a potion the merchant doesn't sell
@@ -430,14 +431,14 @@ const AWAY_MERCHANT = 'Le marchand est en ville : passe la nuit à l’auberge.'
  */
 export function supplyBlock(g: Game, kind: SupplyKind, tier: SupplyTier, n = 1): string | null {
   const p = g.player;
-  if (!supplyKinds(g).includes(kind)) return 'Tu n’en as pas l’usage.';
-  if (conjures(g, kind)) return 'Tu l’invoques toi-même.';
-  if (isPotionKind(kind) && !tier.sold) return 'Le marchand ne vend pas cette potion.';
-  if (tier.level > p.level) return `Il faut être niveau ${tier.level}.`;
+  if (!supplyKinds(g).includes(kind)) return tr('Tu n’en as pas l’usage.');
+  if (conjures(g, kind)) return tr('Tu l’invoques toi-même.');
+  if (isPotionKind(kind) && !tier.sold) return tr('Le marchand ne vend pas cette potion.');
+  if (tier.level > p.level) return tr`Il faut être niveau ${tier.level}.`;
   if (!g.zone.shop) return isPotionKind(kind) ? AWAY_MERCHANT : AWAY;
   const same = tier.level === carriedTier(g, kind).level || !p.supplies[kind];
-  if (S.max - (same ? p.supplies[kind] : 0) < n) return `Tu ne peux pas porter plus de ${S.max} × ${tier.name}.`;
-  if (p.gold + (same ? 0 : buyBackValue(g, kind)) < n * supplyCost(g, kind, tier)) return 'Tu n’as pas assez d’argent.';
+  if (S.max - (same ? p.supplies[kind] : 0) < n) return tr`Tu ne peux pas porter plus de ${S.max} × ${tier.name}.`;
+  if (p.gold + (same ? 0 : buyBackValue(g, kind)) < n * supplyCost(g, kind, tier)) return tr('Tu n’as pas assez d’argent.');
   return null;
 }
 
@@ -458,7 +459,7 @@ export function supplyBlock(g: Game, kind: SupplyKind, tier: SupplyTier, n = 1):
  * by default; the night's errands buy the potions apart, after the Forge: zone.ts errands); `keep`: copper it leaves in
  * the purse (potionReserve). One chat line per seller (the innkeeper's, the merchant's).
  */
-export function restock(g: Game, kinds: readonly SupplyKind[] = supplyKinds(g), keep = 0, innWho = 'à l’aubergiste'): { spent: number; short: boolean; bought: SupplyBought } {
+export function restock(g: Game, kinds: readonly SupplyKind[] = supplyKinds(g), keep = 0, innWho = tr('à l’aubergiste')): { spent: number; short: boolean; bought: SupplyBought } {
   const p = g.player;
   const lines: { inn: Seg[][]; shop: Seg[][] } = { inn: [], shop: [] };
   // What the purse could not pay, as « 3 × Pain » (named in the chat line, so a short night says what stayed unbought).
@@ -510,8 +511,8 @@ export function restock(g: Game, kinds: readonly SupplyKind[] = supplyKinds(g), 
   g.zone.spent += spent;
   stat(g, 'goldSupplies', spent);
   for (const at of ['inn', 'shop'] as const) {
-    if (lines[at].length) g.say([`${shortBy[at] ? 'Pas assez d’argent pour tout : tu n’achètes que' : `Tu achètes ${at === 'inn' ? innWho : 'au marchand'} :`} `, ...commaSegs(lines[at]), ` (${money(spentBy[at])}).`, ...(shortBy[at] ? [' Il manque : ', ...commaSegs(missing[at]), '.'] : [])], shortBy[at] ? 'orange' : 'dim', 'loot');
-    else if (shortBy[at]) g.say(`Pas assez d’argent pour ${at === 'inn' ? 'tes provisions' : 'tes potions'}.`, 'red', 'loot');
+    if (lines[at].length) g.say([`${shortBy[at] ? tr('Pas assez d’argent pour tout : tu n’achètes que') : tr`Tu achètes ${at === 'inn' ? innWho : tr('au marchand')} :`} `, ...commaSegs(lines[at]), ` (${money(spentBy[at])}).`, ...(shortBy[at] ? [tr(' Il manque : '), ...commaSegs(missing[at]), '.'] : [])], shortBy[at] ? 'orange' : 'dim', 'loot');
+    else if (shortBy[at]) g.say(tr`Pas assez d’argent pour ${at === 'inn' ? tr('tes provisions') : tr('tes potions')}.`, 'red', 'loot');
   }
   if (spent) g.touch('inventory', 'hud', 'save', 'tracker', 'shop');
   return { spent, short, bought };
@@ -579,7 +580,7 @@ export function buySupply(g: Game, kind: SupplyKind, n: number, level?: number):
   const keep = p.supplyPick[kind] === 0 && tier.level === bestTier(g.content, kind, p.level).level ? 0 : tier.level;
   const repick = keep !== p.supplyPick[kind];
   p.supplyPick[kind] = keep;
-  g.say(msg`Tu achètes ${k} × ${tierRef(g.content, tier)} (${money(k * price)}).${repick ? ` ${sellerOf(kind).The} t’en gardera désormais chaque nuit.` : ''}`, 'dim', 'loot');
+  g.say(msg`Tu achètes ${k} × ${tierRef(g.content, tier)} (${money(k * price)}).${repick ? tr` ${sellerOf(kind).The} t’en gardera désormais chaque nuit.` : ''}`, 'dim', 'loot');
   g.touch('inventory', 'hud', 'save', 'tracker', 'shop');
   return true;
 }
@@ -597,11 +598,11 @@ export function pickSupply(g: Game, kind: SupplyKind, level: number): boolean {
     if (!t) return false;
     // (The merchant keeps only the tiers he sells.)
     if (isPotionKind(kind) && !t.sold) {
-      g.say('Le marchand ne vend pas cette potion.', 'red', 'loot');
+      g.say(tr('Le marchand ne vend pas cette potion.'), 'red', 'loot');
       return false;
     }
     if (t.level > p.level) {
-      g.say(`Il faut être niveau ${t.level}.`, 'red', 'loot');
+      g.say(tr`Il faut être niveau ${t.level}.`, 'red', 'loot');
       return false;
     }
   }
@@ -609,7 +610,7 @@ export function pickSupply(g: Game, kind: SupplyKind, level: number): boolean {
   p.supplyPick[kind] = lv;
   const t = pickedSale(g, kind);
   const who = sellerOf(kind).The;
-  if (!t) g.say(`${who} n’a encore rien pour ton niveau.`, 'faint', 'loot');
+  if (!t) g.say(tr`${who} n’a encore rien pour ton niveau.`, 'faint', 'loot');
   else {
     const ti = tierRef(g.content, t);
     g.say(lv ? msg`${who} te gardera chaque nuit : ${ti}.` : msg`${who} te gardera chaque nuit la meilleure de ton niveau (${ti}).`, 'faint', 'loot');
@@ -708,7 +709,7 @@ export function stackPotion(g: Game, it: Item, count: number): number {
   if (n <= 0) return 0;
   p.supplyLevel[kind] = tier.level;
   p.supplies[kind] += n;
-  g.say(msg`${it}${n > 1 ? ` ×${n}` : ''} rejoint tes potions${kind === 'mana' ? ' de mana' : ''} (encore ${p.supplies[kind]}).`, 'faint', 'loot');
+  g.say(msg`${it}${n > 1 ? ` ×${n}` : ''} rejoint tes potions${kind === 'mana' ? tr(' de mana') : ''} (encore ${p.supplies[kind]}).`, 'faint', 'loot');
   g.touch('inventory', 'hud', 'save', 'tracker');
   return n;
 }
@@ -743,7 +744,7 @@ export function adoptPotions(g: Game): void {
     removeItems(p, id, n);
     p.supplyLevel[kind] = best.level;
     p.supplies[kind] = n;
-    g.say(msg`${it}${n > 1 ? ` ×${n}` : ''} rejoint tes potions${kind === 'mana' ? ' de mana' : ''} (encore ${n}).`, 'faint', 'loot');
+    g.say(msg`${it}${n > 1 ? ` ×${n}` : ''} rejoint tes potions${kind === 'mana' ? tr(' de mana') : ''} (encore ${n}).`, 'faint', 'loot');
     g.touch('inventory', 'hud', 'save', 'tracker');
   }
 }

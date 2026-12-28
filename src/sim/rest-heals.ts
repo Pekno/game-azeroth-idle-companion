@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { mateId } from './combat-party.ts';
 import { pushRecord } from './combat-log.ts';
 import { CONFIG } from './config.ts';
@@ -72,8 +73,8 @@ function startRezzes(g: Game): void {
     r.mends.push({ by: m, to, spell, t: 0, ms, amount: 0, rez: true });
     pushRecord(g.combat, { t: r.t, kind: 'cast', by: mateId(m), to: mateId(to), spell: spell.id, school: spell.school });
     if (namesRezzes(g)) {
-      const what = `${rezName(g, m, spell)} sur ${to.me ? 'toi' : to.name} (${Math.round(ms / 1000)} s)`;
-      g.say(m.me ? `Tu lances ${what}.` : `${m.name} lance ${what}.`, 'faint');
+      const what = tr`${rezName(g, m, spell)} sur ${to.me ? 'toi' : to.name} (${Math.round(ms / 1000)} s)`;
+      g.say(m.me ? tr`Tu lances ${what}.` : `${m.name} lance ${what}.`, 'faint');
     }
   }
   if (!unclaimed.length) return;
@@ -86,7 +87,7 @@ function startRezzes(g: Game): void {
       g.touch('inventory', 'save');
     } else if (!m.meal || m.meal.drink.left <= 0) mateEats(g, m, 101);
     // (Said only when something is drunk: an empty bag leaves the break's natural regeneration alone.)
-    if (namesRezzes(g) && ((m.me ? r.meal : m.meal)?.drink.left ?? 0) > 0) g.say(m.me ? `Tu bois avant de lancer ${rezName(g, m, spell)}.` : `${m.name} boit avant de lancer ${rezName(g, m, spell)}.`, 'faint');
+    if (namesRezzes(g) && ((m.me ? r.meal : m.meal)?.drink.left ?? 0) > 0) g.say(m.me ? tr`Tu bois avant de lancer ${rezName(g, m, spell)}.` : tr`${m.name} boit avant de lancer ${rezName(g, m, spell)}.`, 'faint');
   }
 }
 
@@ -130,7 +131,7 @@ export function stepMends(g: Game, dt: number): Mate[] {
       x.to.hp = rise.hp;
       x.to.mana = rise.mana;
       risen.push(x.to);
-      if (namesRezzes(g)) g.say(x.to.me ? 'Tu te relèves.' : `${x.to.name} se relève.`, 'faint');
+      if (namesRezzes(g)) g.say(x.to.me ? tr('Tu te relèves.') : tr`${x.to.name} se relève.`, 'faint');
       g.touch('party');
       continue;
     }
@@ -147,7 +148,7 @@ export function stepMends(g: Game, dt: number): Mate[] {
     if (r.mends.some((x) => x.rez && x.to === m) || (unitOf(g, m) && seats.some((s) => raiserSpell(g, s)))) continue;
     m.hp = CONFIG.dungeon.rezAt;
     risen.push(m);
-    if (namesRezzes(g)) g.say(m.me ? 'Tu reviens de l’entrée.' : `${m.name} revient de l’entrée.`, 'faint');
+    if (namesRezzes(g)) g.say(m.me ? tr('Tu reviens de l’entrée.') : tr`${m.name} revient de l’entrée.`, 'faint');
     g.touch('party');
   }
   startRezzes(g);

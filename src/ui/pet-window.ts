@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Art } from '../assets/index.ts';
 import type { CreatureDef } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -58,24 +59,24 @@ function listHTML(app: App, list: CreatureDef[], sel: string): string {
   const held = heldFamilies(g);
   const slot = (i: number) => {
     const kept = st.pets[i];
-    if (i >= st.slots) return `<div class="prow pslot"><span class="pn">Emplacement verrouillé</span></div>`;
+    if (i >= st.slots) return `<div class="prow pslot"><span class="pn">${tr`Emplacement verrouillé`}</span></div>`;
     const c = kept ? g.content.creatures[kept.creature] : undefined;
-    return `<div class="prow pslot"><span class="pn"${c ? ` data-stip="${esc(c.name)}"` : ''}>${c ? `${esc(familyOf(g.content, c.id)?.fr ?? '')} · ${esc(c.name)} (${kept!.level})` : 'Emplacement libre'}</span></div>`;
+    return `<div class="prow pslot"><span class="pn"${c ? ` data-stip="${esc(c.name)}"` : ''}>${c ? `${esc(familyOf(g.content, c.id)?.fr ?? '')} · ${esc(c.name)} (${kept!.level})` : tr('Emplacement libre')}</span></div>`;
   };
-  let h = `<div class="psec">Actif</div>`;
+  let h = `<div class="psec">${tr`Actif`}</div>`;
   h += active
     ? `<button class="trow prow${sel === ACTIVE ? ' on' : ''}" data-psel="${ACTIVE}" data-stip="${esc(active.name)}"><span class="pn">${esc(activeFam?.fr ?? '')} · ${esc(active.name)}</span><span class="pc">${hb!.level}</span></button>`
-    : '<div class="pnone">Aucun familier.</div>';
-  h += `<div class="psec">Écurie</div>${slot(0)}${slot(1)}<div class="pnone">Échanger à l’Écurie de la ville.</div>`;
-  h += `<div class="psec">Apprivoisables ici</div>`;
-  if (!list.length) h += '<div class="pnone">Aucune bête apprivoisable ici à ton niveau.</div>';
+    : '<div class="pnone">' + tr('Aucun familier.') + '</div>';
+  h += `<div class="psec">${tr`Écurie`}</div>${slot(0)}${slot(1)}<div class="pnone">${tr`Échanger à l’Écurie de la ville.`}</div>`;
+  h += `<div class="psec">${tr`Apprivoisables ici`}</div>`;
+  if (!list.length) h += '<div class="pnone">' + tr('Aucune bête apprivoisable ici à ton niveau.') + '</div>';
   let fam = -1;
   for (const c of list) {
     const f = familyOf(g.content, c.id);
     if (c.tame!.family !== fam) {
       fam = c.tame!.family;
       const fresh = !held.has(c.tame!.family);
-      h += `<div class="pfam">${esc(f?.fr ?? '')}${fresh ? ' <i class="pnew">Nouvelle famille ici</i>' : ''}</div>`;
+      h += `<div class="pfam">${esc(f?.fr ?? '')}${fresh ? ' <i class="pnew">' + tr('Nouvelle famille ici') + '</i>' : ''}</div>`;
     }
     h += `<button class="trow prow${sel === c.id ? ' on' : ''}" data-psel="${c.id}" data-stip="${esc(c.name)}"><span class="pn">${esc(c.name)}</span><span class="pc">${levels(g, c)}</span></button>`;
   }
@@ -83,8 +84,8 @@ function listHTML(app: App, list: CreatureDef[], sel: string): string {
   const elsewhere = [...lowestLevels(g)]
     .filter(([id]) => !here.has(id))
     .sort((a, b) => a[1] - b[1])
-    .map(([id, lv]) => `${g.content.hunterPets?.families[String(id)]?.fr ?? id} (niv. ${lv})`);
-  if (elsewhere.length) h += `<div class="pnone">Les autres familles s’apprivoisent dans d’autres zones : ${esc(elsewhere.join(', '))}.</div>`;
+    .map(([id, lv]) => tr`${g.content.hunterPets?.families[String(id)]?.fr ?? id} (niv. ${lv})`);
+  if (elsewhere.length) h += `<div class="pnone">${tr`Les autres familles s’apprivoisent dans d’autres zones : ${esc(elsewhere.join(', '))}.`}</div>`;
   return h;
 }
 
@@ -100,22 +101,22 @@ export function petFramed(app: App, f: Art): string {
   let body: string;
   let button = '';
   if (sel === ACTIVE) {
-    body = hb ? petPaneHTML(g, { creature: hb.creature, level: hb.level, tag: 'Actif' }) : '<div class="ppnone">Aucun familier.</div>';
-    button = wellButton(A.button3, 'Apprivoiser', 'data-act="petTame"', 'Choisis une bête de la liste.');
+    body = hb ? petPaneHTML(g, { creature: hb.creature, level: hb.level, tag: tr('Actif') }) : '<div class="ppnone">' + tr('Aucun familier.') + '</div>';
+    button = wellButton(A.button3, tr('Apprivoiser'), 'data-act="petTame"', tr('Choisis une bête de la liste.'));
   } else {
     const c = g.content.creatures[sel];
     const top = Math.max(...(g.content.zones.find((z) => z.id === g.player.zone)?.mobs ?? []).filter((m) => m.id.replace(/@.*$/, '') === sel).map((m) => m.level[1]));
     const level = Math.min(top, g.player.level);
-    const why = casting ? 'Apprivoisement en cours…' : (tameBlock(g, sel) ?? (hb?.creature === sel ? 'C’est déjà ton familier.' : ''));
-    const note = why ? `<div class="ppwhy">${esc(why)}</div>` : `<div class="ppnote">Hors combat seulement : le canal dure ${CONFIG.pet.tame.ms / 1000} s. Ton familier actuel part.</div>`;
+    const why = casting ? tr('Apprivoisement en cours…') : (tameBlock(g, sel) ?? (hb?.creature === sel ? tr('C’est déjà ton familier.') : ''));
+    const note = why ? `<div class="ppwhy">${esc(why)}</div>` : `<div class="ppnote">${tr`Hors combat seulement : le canal dure ${CONFIG.pet.tame.ms / 1000} s. Ton familier actuel part.`}</div>`;
     body = petPaneHTML(g, { creature: c.id, level }, note);
-    button = wellButton(A.button3, 'Apprivoiser', `data-act="petTame" data-creature="${c.id}"`, why);
+    button = wellButton(A.button3, tr('Apprivoiser'), `data-act="petTame" data-creature="${c.id}"`, why);
   }
   const face = hb ? foePortrait({ display: g.content.creatures[hb.creature].display }) : null;
   return (
     (face ? ringImg(face, A.portrait) : '') +
     frameImg(f) +
-    frameTitle(A.title, 'Familier') +
+    frameTitle(A.title, tr('Familier')) +
     frameClose('wPet', A.close) +
     scrollPart('plist', A.list, A.listBar, `<div class="plistin">${listHTML(app, list, sel)}</div>`) +
     `<div class="qscroll ppane" style="${at(pane)}">${body}</div>` +

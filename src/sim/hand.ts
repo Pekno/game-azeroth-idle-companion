@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { EMERGENCY_CONDS, pickTarget } from './combat/index.ts';
 import { CONFIG } from './config.ts';
 import type { SpellDef } from '../content/types.ts';
@@ -12,12 +13,12 @@ import { fightNow } from './potion.ts';
 /** What the hero's refused click says, in one French red line (spell names stay English, as the game's do). */
 function refusal(why: Exclude<HandResult, 'ok'>, name: string, leftMs: number): string | null {
   switch (why) {
-    case 'dead': return 'Tu ne peux pas : tu es mort.';
-    case 'stunned': return 'Tu ne peux pas : tu es étourdi.';
-    case 'busy': return 'Tu incantes déjà.';
+    case 'dead': return tr('Tu ne peux pas : tu es mort.');
+    case 'stunned': return tr('Tu ne peux pas : tu es étourdi.');
+    case 'busy': return tr('Tu incantes déjà.');
     case 'none': return null;
-    case 'cooldown': return `${name} n’est pas prêt : encore ${Math.max(1, Math.ceil(leftMs / 1000))} s.`;
-    case 'blocked': return `Tu ne peux pas lancer ${name} maintenant.`;
+    case 'cooldown': return tr`${name} n’est pas prêt : encore ${Math.max(1, Math.ceil(leftMs / 1000))} s.`;
+    case 'blocked': return tr`Tu ne peux pas lancer ${name} maintenant.`;
     case 'noTarget': return null;
   }
 }
@@ -35,7 +36,7 @@ function byHand(g: Game, what: { kind: 'interrupt' } | { kind: 'emergency'; line
   const r = fight.castByHand(what);
   if (r === 'ok') return;
   // (An interrupt with no cast to cut says nothing: the cast ended in the same tick. An emergency with nobody to protect says so.)
-  if (r === 'noTarget') return void (what.kind === 'emergency' ? g.say('Personne à protéger.', 'red') : undefined);
+  if (r === 'noTarget') return void (what.kind === 'emergency' ? g.say(tr('Personne à protéger.'), 'red') : undefined);
   const { u, r: e } = entryOf(g, what);
   const left = u && e ? readyAt(u, e.spell, fight.now) - fight.now : 0;
   const line = refusal(r, e?.spell.name ?? '', left);

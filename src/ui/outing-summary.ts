@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { SimEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import { durationText, money, thousands } from '../sim/text.ts';
@@ -15,17 +16,17 @@ export type OutingEndEvent = Extract<SimEvent, { type: 'outingEnd' }>;
 
 export const SUMMARY_MS = 8000;
 
-const GOAL_NAME: Record<OutingGoal['kind'], string> = { quests: 'Quêtes', hunt: 'Chasser', gather: 'Récolter', track: 'Traquer' };
+const GOAL_NAME: Record<OutingGoal['kind'], string> = { quests: tr('Quêtes'), hunt: tr('Chasser'), gather: tr('Récolter'), track: tr('Traquer') };
 
 /** The reason line: why the outing ended, in the player's words. */
 export const REASON_LINE: Record<OutingEnd, string> = {
-  goal: 'Objectif atteint',
-  full: 'Sacs pleins',
-  out: 'Provisions épuisées',
-  worn: 'Équipement usé',
-  hearth: 'Pierre de foyer',
-  stuck: 'Itinéraire bloqué',
-  dry: 'Rien à faire au journal',
+  goal: tr('Objectif atteint'),
+  full: tr('Sacs pleins'),
+  out: tr('Provisions épuisées'),
+  worn: tr('Équipement usé'),
+  hearth: tr('Pierre de foyer'),
+  stuck: tr('Itinéraire bloqué'),
+  dry: tr('Rien à faire au journal'),
 };
 
 const plural = (n: number, one: string, many: string): string => `${thousands(n)} ${n > 1 ? many : one}`;
@@ -34,18 +35,18 @@ const plural = (n: number, one: string, many: string): string => `${thousands(n)
 export function metText(e: OutingEndEvent): string {
   const m = e.met;
   const bits: string[] = [];
-  if (e.goal.kind === 'quests') bits.push(`${thousands(m.handedIn)} ${m.handedIn > 1 ? 'rendues' : 'rendue'} · ${m.inLog} en cours`);
-  if (m.gathers) bits.push(plural(m.gathers, 'récolte', 'récoltes'));
+  if (e.goal.kind === 'quests') bits.push(tr`${thousands(m.handedIn)} ${m.handedIn > 1 ? 'rendues' : 'rendue'} · ${m.inLog} en cours`);
+  if (m.gathers) bits.push(plural(m.gathers, tr('récolte'), tr('récoltes')));
   if (m.rares) bits.push(plural(m.rares, 'rare', 'rares'));
-  if (m.fights && e.goal.kind !== 'quests') bits.push(plural(m.fights, 'combat en chemin', 'combats en chemin'));
+  if (m.fights && e.goal.kind !== 'quests') bits.push(plural(m.fights, tr('combat en chemin'), tr('combats en chemin')));
   return bits.join(' · ');
 }
 
 /** The road moments' line (« Choix sur la route : 4 (2 bons détours, +600 XP) »), null when none was made. */
 export function roadsLine(r: OutingEndEvent['roads']): string | null {
   if (!r.n) return null;
-  const good = r.good ? ` (${r.good} ${r.good > 1 ? 'bons détours' : 'bon détour'}, +${thousands(r.xp)} XP)` : '';
-  return `Choix sur la route : ${r.n}${good}`;
+  const good = r.good ? ` (${r.good} ${r.good > 1 ? tr('bons détours') : tr('bon détour')}, +${thousands(r.xp)} XP)` : '';
+  return tr`Choix sur la route : ${r.n}${good}`;
 }
 
 /** The card's lines, pure: the title's place, the goal, the reason, the time, XP and gold, and the loot ids grouped with their counts. */
@@ -53,12 +54,12 @@ export function outingSummaryModel(e: OutingEndEvent, place: string): { title: s
   const counts = new Map<string, number>();
   for (const id of e.loot) counts.set(id, (counts.get(id) ?? 0) + 1);
   const loot = [...counts].map(([id, n]) => ({ id, n }));
-  const goal = `Objectif : ${GOAL_NAME[e.goal.kind]}${metText(e) ? ` · ${metText(e)}` : ''}`;
+  const goal = tr`Objectif : ${GOAL_NAME[e.goal.kind]}${metText(e) ? ` · ${metText(e)}` : ''}`;
   return {
-    title: `Retour à ${place}`,
+    title: tr`Retour à ${place}`,
     goal,
-    reason: `Fin : ${REASON_LINE[e.why].toLowerCase()}${e.fell === 'dry' && e.why !== 'dry' ? ' (chasse faute de quête)' : ''}`,
-    stats: `Temps : ${durationText(Math.max(60_000, Math.round(e.ms / 60_000) * 60_000))} · XP : ${thousands(e.xp)} · Or : ${money(e.gold)}`,
+    reason: tr`Fin : ${REASON_LINE[e.why].toLowerCase()}${e.fell === 'dry' && e.why !== 'dry' ? tr(' (chasse faute de quête)') : ''}`,
+    stats: tr`Temps : ${durationText(Math.max(60_000, Math.round(e.ms / 60_000) * 60_000))} · XP : ${thousands(e.xp)} · Or : ${money(e.gold)}`,
     roads: roadsLine(e.roads),
     loot,
   };
@@ -100,7 +101,7 @@ export function showOutingSummary(g: Game, e: OutingEndEvent): void {
   const more = m.loot.length > LOOT_SHOWN ? ` +${m.loot.length - LOOT_SHOWN}` : '';
   el.innerHTML = `<div class="ostitle">${esc(m.title)}</div><div class="osline">${esc(m.goal)}</div><div class="osline">${esc(m.reason)}</div><div class="osline">${esc(m.stats)}</div>` +
     `${m.roads ? `<div class="osline">${esc(m.roads)}</div>` : ''}` +
-    `${items.length ? `<div class="osline osloot">Butin : ${items.join(' ')}${more}</div>` : ''}<div class="osbtn"><button class="btn" data-osok="1" tabindex="-1">D’accord</button></div>`;
+    `${items.length ? `<div class="osline osloot">${tr`Butin : ${items.join(' ')}${more}`}</div>` : ''}<div class="osbtn"><button class="btn" data-osok="1" tabindex="-1">${tr`D’accord`}</button></div>`;
   el.hidden = false;
   el.querySelector('[data-osok]')?.addEventListener('mousedown', (ev) => ev.preventDefault());
   el.querySelector('[data-osok]')?.addEventListener('click', () => closeOutingSummary());

@@ -1,3 +1,4 @@
+import { pl, tr } from '../i18n/index.ts';
 import { BASE } from '../content/index.ts';
 import { fnv1a } from '../sim/rng.ts';
 import { TALENT_ART_IDS } from './talents.ts';
@@ -24,7 +25,7 @@ import { LIQUID_KINDS, REST_ICON, SCENE_DECOR, SCENE_PROPS, type ArtPicture, typ
  * (QuestTitleFont), Arial Narrow for the chat and the numbers (ChatFontNormal, NumberFontNormal, the bars' text),
  * Skurri for the fights' numbers floating off the struck (DAMAGE_TEXT_FONT).
  */
-export const FONTS = { friz: 'Friz Quadrata', morpheus: 'Morpheus', arialn: 'Arial Narrow', skurri: 'Skurri' } as const;
+export const FONTS = { friz: 'Friz Quadrata', morpheus: tr('Morpheus'), arialn: 'Arial Narrow', skurri: tr('Skurri') } as const;
 export type FontId = keyof typeof FONTS;
 
 /** A font file in base64: a TrueType or OpenType file's first bytes ("\0\1\0\0", "OTTO" or "true"). */
@@ -123,7 +124,7 @@ export function clientErrors(data: unknown): string[] {
     if (section === 'kinds') {
       for (const [k, pool] of Object.entries(map)) {
         if (!ITEM_KINDS.includes(k as ItemKind)) err(`kinds.${k}`, 'unknown item kind');
-        else if (!Array.isArray(pool) || !pool.length) err(`kinds.${k}`, 'expected a non-empty list of icon names');
+        else if (!Array.isArray(pool) || !pool.length) err(`kinds.${k}`, tr('expected a non-empty list of icon names'));
         else pool.forEach((name, i) => iconName(name, `kinds.${k}[${i}]`));
       }
       const missing = ITEM_KINDS.filter((k) => !(k in map));
@@ -151,10 +152,10 @@ export function clientErrors(data: unknown): string[] {
     if (section === 'fonts') {
       for (const [id, data] of Object.entries(map)) {
         if (!Object.hasOwn(FONTS, id)) err(`fonts.${id}`, 'unknown font');
-        else if (typeof data !== 'string' || data.length % 4 || !FONT_DATA.test(data)) err(`fonts.${id}`, 'expected a TrueType or OpenType file in base64');
+        else if (typeof data !== 'string' || data.length % 4 || !FONT_DATA.test(data)) err(`fonts.${id}`, tr('expected a TrueType or OpenType file in base64'));
       }
       const missing = Object.keys(FONTS).filter((id) => !(id in map));
-      if (missing.length) err('fonts', `no file for the font${missing.length > 1 ? 's' : ''} ${missing.join(', ')}`);
+      if (missing.length) err('fonts', `no file for the font${pl(missing.length)} ${missing.join(', ')}`);
       continue;
     }
     for (const [id, icon] of Object.entries(map)) {
@@ -167,7 +168,7 @@ export function clientErrors(data: unknown): string[] {
     }
     const need = REQUIRED[section];
     const missing = need?.ids.filter((id) => !(id in map)) ?? [];
-    if (need && missing.length) err(section, `no picture for the ${need.what}${missing.length > 1 ? 's' : ''} ${missing.join(', ')}`);
+    if (need && missing.length) err(section, `no picture for the ${need.what}${pl(missing.length)} ${missing.join(', ')}`);
   }
   if (isObj(data.atlas)) checkTwins(data, errors);
   return errors;
@@ -197,7 +198,7 @@ function checkScene(sc: unknown, at: string, err: (at: string, msg: string) => v
 function checkLiquid(l: unknown, at: string, err: (at: string, msg: string) => void): void {
   if (!isObj(l) || !Number.isInteger(l.levels) || (l.levels as number) < 2 || (l.levels as number) > 10) return err(at, 'expected { levels: 2 to 10, frames }');
   const frames = l.frames;
-  if (!Array.isArray(frames) || !frames.length) return err(`${at}.frames`, 'expected a non-empty list of bitmaps');
+  if (!Array.isArray(frames) || !frames.length) return err(`${at}.frames`, tr('expected a non-empty list of bitmaps'));
   const n = frames[0]?.length;
   const row = new RegExp(`^[0-${(l.levels as number) - 1}]{${n}}$`);
   frames.forEach((f, i) => {
@@ -273,7 +274,7 @@ function checkIcon(icon: unknown, at: string, err: (at: string, msg: string) => 
   }
   const bm = icon.bitmap;
   if (!Array.isArray(bm) || !bm.length || !bm.every((r) => typeof r === 'string' && r.length)) {
-    return err(`${at}.bitmap`, 'expected a non-empty list of rows');
+    return err(`${at}.bitmap`, tr('expected a non-empty list of rows'));
   }
   if (new Set(bm.map((r: string) => r.length)).size !== 1) err(`${at}.bitmap`, 'rows must all have the same length');
   const missing = new Set([...bm.join('')].filter((ch) => ch !== '.' && !(ch in pal)));

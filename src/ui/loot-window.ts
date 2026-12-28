@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { art, itemIcon, itemIconSide, type Art } from '../assets/index.ts';
 import type { Rect } from '../assets/types.ts';
 import { lootSpotAt } from '../render/zone-scene.ts';
@@ -45,13 +46,13 @@ function rowIcon(r: LootRow, px: number): string {
 /** A row's name: the coins as the money frame shows them, an item in its quality's color, « Sac plein » when the bag can't take it. */
 function rowName(r: LootRow): string {
   if (r.kind === 'coins') return `<span class="lnm">${coins(r.copper)}</span>`;
-  return `<span class="lnm" style="color:${QC[r.it.quality]}">${esc(r.it.name)}</span>` + (r.full ? '<span class="lful">Sac plein</span>' : '');
+  return `<span class="lnm" style="color:${QC[r.it.quality]}">${esc(r.it.name)}</span>` + (r.full ? '<span class="lful">' + tr('Sac plein') + '</span>' : '');
 }
 
 /** A row: its icon in its well (a stack's count on its corner, as the client's loot buttons show it), its name; a click takes it. */
 const rowHTML = (r: LootRow, i: number, style: string): string => {
   const q = r.kind === 'item' && r.it.quality !== 'white' && r.it.quality !== 'gray' ? `;--q:${QC[r.it.quality]}` : '';
-  const label = r.kind === 'coins' ? 'Ramasser l’argent' : `Ramasser ${r.it.name}${r.count > 1 ? ` ×${r.count}` : ''}`;
+  const label = r.kind === 'coins' ? tr('Ramasser l’argent') : tr`Ramasser ${r.it.name}${r.count > 1 ? ` ×${r.count}` : ''}`;
   const cnt = r.kind === 'item' && r.count > 1 ? `<b class="cnt">${r.count}</b>` : '';
   return `<button class="lrow${r.kind === 'item' && r.full ? ' full' : ''}${q ? ' q' : ''}" data-lr="${i}" style="${style}${q}" aria-label="${esc(label)}"><span class="lic">${rowIcon(r, 32)}${cnt}</span>${rowName(r)}</button>`;
 };
@@ -72,12 +73,12 @@ function framed(f: Art, pile: LootPile): string {
   return (
     frameImg(f) +
     ringImg(art('lootSkull').url, A.portrait) +
-    frameTitle(A.title, 'Butin') +
+    frameTitle(A.title, tr('Butin')) +
     `<div class="lsub" style="${at(sub)}">${esc(pile.name)}${more > 0 ? ` <span class="lmore">(+${more})</span>` : ''}</div>` +
     frameX('data-lootx="1" aria-label="Fermer"', A.close) +
     rows +
     timer(at(A.nav)) +
-    wellButton([nx, ny + nh + 4, nw, 7], 'Tout ramasser', 'data-lootall="1"')
+    wellButton([nx, ny + nh + 4, nw, 7], tr('Tout ramasser'), 'data-lootall="1"')
   );
 }
 

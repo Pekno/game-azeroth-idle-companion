@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import { CAMP_RADIUS, MAX_CAMPS, campsOf } from '../../content/camps.ts';
 import { PROFESSIONS, isEliteRank, type MobDef, type Spot } from '../../content/types.ts';
 import { isRareRank } from '../rares.ts';
@@ -313,7 +314,7 @@ export function checkStuck(g: Game): boolean {
   z.task = null;
   z.track.splice(z.outing, z.track.length - z.outing, ...(camp ? grindStops(camp).map((n): OutingNode => ({ ...n, fresh: true })) : []));
   z.leg = null;
-  g.say(camp ? `Itinéraire bloqué (${z.stuck}) : tu chasses ${camp.mob.name} en attendant.` : `Itinéraire bloqué (${z.stuck}) : tu rentres.`, 'faint');
+  g.say(camp ? tr`Itinéraire bloqué (${z.stuck}) : tu chasses ${camp.mob.name} en attendant.` : tr`Itinéraire bloqué (${z.stuck}) : tu rentres.`, 'faint');
   g.touch('tracker', 'save');
   return true;
 }

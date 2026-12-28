@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { reduced } from '../fx/anim.ts';
 import { spellIcon } from '../assets/index.ts';
 import type { LevelGains } from '../sim/events.ts';
@@ -22,7 +23,7 @@ let playing: Animation[] = [];
 /** The gains in short: « Vie +15 · Mana +20 · Force +1 ». */
 function gainsHtml(x: LevelGains): string {
   const part = (name: string, n: number) => `${esc(name)} <i>+${n}</i>`;
-  return [part('Vie', x.life), x.mana ? part('Mana', x.mana) : '', ...x.stats.map(([k, n]) => part(STAT_NAME[k], n))].filter(Boolean).join(' · ');
+  return [part(tr('Vie'), x.life), x.mana ? part(tr('Mana'), x.mana) : '', ...x.stats.map(([k, n]) => part(STAT_NAME[k], n))].filter(Boolean).join(' · ');
 }
 
 /**
@@ -32,15 +33,15 @@ function gainsHtml(x: LevelGains): string {
 function teachesHtml(cls: string, spells: Learnable[]): string {
   if (!spells.length) return '';
   const row = (l: Learnable) =>
-    `<span class="dsp" data-spell="${esc(l.line.line)}" data-rank="${l.rank.id}" tabindex="0"><img class="px" src="${spellIcon(l.spell)}" alt=""><span class="dsn">${esc(rankText(l))}</span><em>nouveau</em></span>`;
-  return `<span class="dt"><small>Nouveaux sorts chez le ${esc(trainerName(cls))}</small>${spells.map(row).join('')}</span>`;
+    `<span class="dsp" data-spell="${esc(l.line.line)}" data-rank="${l.rank.id}" tabindex="0"><img class="px" src="${spellIcon(l.spell)}" alt=""><span class="dsn">${esc(rankText(l))}</span><em>${tr`nouveau`}</em></span>`;
+  return `<span class="dt"><small>${tr`Nouveaux sorts chez le ${esc(trainerName(cls))}`}</small>${spells.map(row).join('')}</span>`;
 }
 
 /** The hero reached `level`: the banner and the XP bar's flash. `teaches`: the ranks the trainer has from this level (sim/trainer.ts ranksAt). */
 export function showDing(level: number, gains: LevelGains, cls = '', teaches: Learnable[] = []): void {
   const el = $('ding');
   const hold = teaches.length ? HOLD_SPELLS_MS : HOLD_MS;
-  el.innerHTML = `<small>Tu as atteint le</small><i class="dr"></i><b>Niveau ${level}</b><i class="dr"></i><span class="dg">${gainsHtml(gains)}</span>${teachesHtml(cls, teaches)}`;
+  el.innerHTML = `<small>${tr`Tu as atteint le`}</small><i class="dr"></i><b>${tr`Niveau ${level}`}</b><i class="dr"></i><span class="dg">${gainsHtml(gains)}</span>${teachesHtml(cls, teaches)}`;
   for (const a of playing) a.cancel();
   playing = [];
   if (reduced()) {

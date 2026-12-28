@@ -1,3 +1,4 @@
+import { pl, tr } from '../../i18n/index.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { xpToLevel } from '../scale.ts';
@@ -36,8 +37,8 @@ export function beginSum(g: Game): void {
   };
 }
 
-const GOAL_NAME = { quests: 'Quêtes', hunt: 'Chasser', gather: 'Récolter', track: 'Traquer' } as const;
-const REASON = { goal: 'objectif atteint', full: 'sacs pleins', out: 'provisions épuisées', worn: 'équipement usé', hearth: 'pierre de foyer', stuck: 'itinéraire bloqué', dry: 'rien à faire au journal' } as const;
+const GOAL_NAME = { quests: tr('Quêtes'), hunt: tr('Chasser'), gather: tr('Récolter'), track: tr('Traquer') } as const;
+const REASON = { goal: 'objectif atteint', full: 'sacs pleins', out: tr('provisions épuisées'), worn: tr('équipement usé'), hearth: tr('pierre de foyer'), stuck: tr('itinéraire bloqué'), dry: tr('rien à faire au journal') } as const;
 export const outingEndText = (why: OutingEnd): string => REASON[why];
 
 /** The outing ends (called as the way home is chosen, once an outing): the reason from how it was called, the facts against the goal said and emitted. */
@@ -61,15 +62,15 @@ export function endSum(g: Game, how: InnWhy): void {
   const xp = Math.max(0, Math.round(xpTotal(p.level, p.xp) - s.xp));
   const gold = Math.max(0, p.gold - s.gold);
   const bits = [
-    s.goal.kind === 'quests' ? `${met.handedIn} quête${met.handedIn > 1 ? 's' : ''} rendue${met.handedIn > 1 ? 's' : ''}, ${met.inLog} en cours` : '',
-    met.fights ? `${met.fights} combat${met.fights > 1 ? 's' : ''} en chemin` : '',
-    met.gathers ? `${met.gathers} récolte${met.gathers > 1 ? 's' : ''}` : '',
-    met.rares ? `${met.rares} rare${met.rares > 1 ? 's' : ''}` : '',
-    s.roads.n ? `${s.roads.n} choix sur la route` : '',
+    s.goal.kind === 'quests' ? tr`${met.handedIn} quête${pl(met.handedIn)} rendue${pl(met.handedIn)}, ${met.inLog} en cours` : '',
+    met.fights ? tr`${met.fights} combat${pl(met.fights)} en chemin` : '',
+    met.gathers ? tr`${met.gathers} récolte${pl(met.gathers)}` : '',
+    met.rares ? `${met.rares} rare${pl(met.rares)}` : '',
+    s.roads.n ? tr`${s.roads.n} choix sur la route` : '',
     `${Math.round(ms / 60_000)} min`,
     `${xp} XP`,
     money(gold),
   ].filter(Boolean);
-  g.say(`Sortie « ${GOAL_NAME[s.goal.kind]} » finie (${REASON[why]}) : ${bits.join(' · ')}.`, 'faint');
+  g.say(tr`Sortie « ${GOAL_NAME[s.goal.kind]} » finie (${REASON[why]}) : ${bits.join(' · ')}.`, 'faint');
   g.emit({ type: 'outingEnd', goal: s.goal, why, fell, met, ms, xp, gold, loot: s.loot, roads: { ...s.roads } });
 }

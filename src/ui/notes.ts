@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { CHANGELOG, hasNotes, NOTES_MAX, type Release } from './changelog.ts';
 import { esc } from './kit.ts';
 import { frenchDate, versionLine } from './version.ts';
@@ -30,8 +31,8 @@ export function showNotes(host: HTMLElement, releases: readonly Release[] = CHAN
   const veil = document.createElement('div');
   veil.className = 'nveil';
   veil.id = 'notesVeil';
-  const newer = releases.length > 1 ? `Les ${releases.length} dernières versions` : '';
-  veil.innerHTML = `<div class="pop ndlg" id="notesDialog" role="dialog" aria-modal="true" aria-label="Nouveautés"><div class="wt"><span class="wtt">Nouveautés</span></div>${newer ? `<div class="nsub">${newer}</div>` : ''}<div class="nbody">${releases.map(releaseHtml).join('')}</div><div class="nfoot"><span class="nver">${esc(versionLine())}</span><button class="btn" id="notesOk">Fermer</button></div></div>`;
+  const newer = releases.length > 1 ? tr`Les ${releases.length} dernières versions` : '';
+  veil.innerHTML = `<div class="pop ndlg" id="notesDialog" role="dialog" aria-modal="true" aria-label="${tr`Nouveautés`}"><div class="wt"><span class="wtt">${tr`Nouveautés`}</span></div>${newer ? `<div class="nsub">${newer}</div>` : ''}<div class="nbody">${releases.map(releaseHtml).join('')}</div><div class="nfoot"><span class="nver">${esc(versionLine())}</span><button class="btn" id="notesOk">${tr`Fermer`}</button></div></div>`;
   host.appendChild(veil);
   const ok = veil.querySelector<HTMLButtonElement>('#notesOk')!;
   const close = (): void => {

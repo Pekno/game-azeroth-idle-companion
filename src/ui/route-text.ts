@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import { zoneById } from '../content/index.ts';
 import type { ZoneDef } from '../content/types.ts';
 import { nodeById } from '../sim/flights.ts';
@@ -23,10 +24,10 @@ export function routeLine(g: Game): string | null {
   if (!r) return null;
   const { leg, into } = r;
   const left = leg.ms - into;
-  if (leg.kind === 'fly') return `En vol : ${leg.from} → ${leg.to} (${secs(left)})`;
-  if (leg.kind === 'wait') return `Au quai de ${leg.from} : ${leg.by === 'zeppelin' ? 'zeppelin' : 'bateau'} pour ${leg.to} dans ${secs(left)}`;
-  if (leg.kind === 'ride') return `${leg.by === 'zeppelin' ? 'En zeppelin' : 'En bateau'} : ${leg.from} → ${leg.to} (${secs(left)})`;
-  return `À pied : ${leg.from} → ${leg.to} (${secs(left)})`;
+  if (leg.kind === 'fly') return tr`En vol : ${leg.from} → ${leg.to} (${secs(left)})`;
+  if (leg.kind === 'wait') return tr`Au quai de ${leg.from} : ${leg.by === 'zeppelin' ? 'zeppelin' : 'bateau'} pour ${leg.to} dans ${secs(left)}`;
+  if (leg.kind === 'ride') return `${leg.by === 'zeppelin' ? tr('En zeppelin') : tr('En bateau')} : ${leg.from} → ${leg.to} (${secs(left)})`;
+  return tr`À pied : ${leg.from} → ${leg.to} (${secs(left)})`;
 }
 
 /** A short state for the map's button line: « En vol… », « Au quai… », « En mer… », « À pied… »; null when the route has no say. */
@@ -35,7 +36,7 @@ export function routeState(g: Game): string | null {
   const r = routeNow(g);
   if (!r) return null;
   const k = r.leg.kind;
-  return k === 'fly' ? 'En vol…' : k === 'wait' ? 'Au quai…' : k === 'ride' ? (r.leg.by === 'zeppelin' ? 'En zeppelin…' : 'En mer…') : 'À pied…';
+  return k === 'fly' ? tr('En vol…') : k === 'wait' ? tr('Au quai…') : k === 'ride' ? (r.leg.by === 'zeppelin' ? tr('En zeppelin…') : tr('En mer…')) : tr('À pied…');
 }
 
 /* ---------- the whole trip, stage by stage (issue #339, step 4) ---------- */
@@ -65,17 +66,17 @@ export function stagesOfLegs(legs: readonly RouteLeg[]): Omit<Stage, 'state' | '
     if (l.kind === 'fly' && prev?.kind === 'fly') {
       const stops = prev.text.replace(/^Vol : /, '').split(' → ');
       stops.push(l.to);
-      prev.text = `Vol : ${stops.join(' → ')}`;
+      prev.text = tr`Vol : ${stops.join(' → ')}`;
       prev.ms += l.ms;
       prev.learn.push(...learn);
       continue;
     }
     const boat = l.by === 'zeppelin' ? 'zeppelin' : 'bateau';
     switch (l.kind) {
-      case 'fly': out.push({ kind: 'fly', text: `Vol : ${l.from} → ${l.to}`, label: 'Vol', ms: l.ms, learn }); break;
-      case 'wait': out.push({ kind: 'wait', text: `Au quai de ${l.from} : ${boat} pour ${l.to}`, label: 'Quai', ms: l.ms, learn }); break;
-      case 'ride': out.push({ kind: 'ride', text: `En ${boat} : ${l.from} → ${l.to}`, label: l.by === 'zeppelin' ? 'Zeppelin' : 'Bateau', ms: l.ms, learn }); break;
-      default: out.push({ kind: 'walk', text: `À pied : ${l.from} → ${l.to}`, label: 'À pied', ms: l.ms, learn });
+      case 'fly': out.push({ kind: 'fly', text: tr`Vol : ${l.from} → ${l.to}`, label: tr('Vol'), ms: l.ms, learn }); break;
+      case 'wait': out.push({ kind: 'wait', text: tr`Au quai de ${l.from} : ${boat} pour ${l.to}`, label: tr('Quai'), ms: l.ms, learn }); break;
+      case 'ride': out.push({ kind: 'ride', text: tr`En ${boat} : ${l.from} → ${l.to}`, label: l.by === 'zeppelin' ? tr('Zeppelin') : tr('Bateau'), ms: l.ms, learn }); break;
+      default: out.push({ kind: 'walk', text: tr`À pied : ${l.from} → ${l.to}`, label: tr('À pied'), ms: l.ms, learn });
     }
   }
   return out;
@@ -104,10 +105,10 @@ export function tripView(g: Game): TripView | null {
   const M = flightMarksOf(g);
   const route = travelRoute(g);
   const raw: Omit<Stage, 'state' | 'from'>[] = [
-    { kind: 'lead', text: z.walk > 0 ? 'Retour à pied jusqu’à la ville' : 'Pierre de foyer : retour en ville', label: z.walk > 0 ? 'À pied' : 'Foyer', ms: M.town, learn: [] },
-    ...(M.fly > M.town ? [{ kind: 'lead' as const, text: 'Au maître de vol', label: 'Départ', ms: M.fly - M.town, learn: [] }] : []),
-    ...(route ? stagesOfLegs(route.legs).map((s) => ({ ...s, learn: s.learn.map((id) => nodeById(g.content, id)?.name ?? id) })) : [{ kind: 'fly' as const, text: `Vol : ${g.zoneDef().name} → ${to.name}`, label: 'Vol', ms: M.land - M.fly, learn: [] }]),
-    { kind: 'arrive', text: `Arrivée à ${to.name}`, label: 'Arrivée', ms: M.end - M.land, learn: [] },
+    { kind: 'lead', text: z.walk > 0 ? tr('Retour à pied jusqu’à la ville') : tr('Pierre de foyer : retour en ville'), label: z.walk > 0 ? tr('À pied') : tr('Foyer'), ms: M.town, learn: [] },
+    ...(M.fly > M.town ? [{ kind: 'lead' as const, text: tr('Au maître de vol'), label: tr('Départ'), ms: M.fly - M.town, learn: [] }] : []),
+    ...(route ? stagesOfLegs(route.legs).map((s) => ({ ...s, learn: s.learn.map((id) => nodeById(g.content, id)?.name ?? id) })) : [{ kind: 'fly' as const, text: tr`Vol : ${g.zoneDef().name} → ${to.name}`, label: tr('Vol'), ms: M.land - M.fly, learn: [] }]),
+    { kind: 'arrive', text: tr`Arrivée à ${to.name}`, label: tr('Arrivée'), ms: M.end - M.land, learn: [] },
   ];
   let at = 0;
   const stages = raw.map((s): Stage => {
@@ -120,7 +121,7 @@ export function tripView(g: Game): TripView | null {
 }
 
 /** The fare in words, or '' when the trip is free. */
-export const fareText = (t: Pick<TripView, 'fare' | 'paid'>): string => (t.fare > 0 ? `${t.paid ? 'Payé' : 'Tarif'} : ${glue(money(t.fare))}` : '');
+export const fareText = (t: Pick<TripView, 'fare' | 'paid'>): string => (t.fare > 0 ? `${t.paid ? tr('Payé') : tr('Tarif')} : ${glue(money(t.fare))}` : '');
 
 /** « 3 min 10 s » for a stage's length (the same wording as the live line). */
 export const stageTime = (ms: number): string => secs(ms);
@@ -145,12 +146,12 @@ export function tripSummary(g: Game, zone: ZoneDef): NextTrip | null {
     fare: trip.fare,
     hearth: trip.hearth,
     broke: trip.walkedFor === 'money',
-    stages: stagesOfLegs(trip.legs).map((s) => (s.label === 'À pied' ? 'à pied' : s.label.toLowerCase())),
+    stages: stagesOfLegs(trip.legs).map((s) => (s.label === 'À pied' ? tr('à pied') : s.label.toLowerCase())),
   };
 }
 
 /** « foyer → vol → bateau » / « à pied → vol »: the way, from the lead (a walk that follows the lead's is said once, not « à pied → à pied »). */
-export const wayText = (n: NextTrip): string => [n.hearth ? 'foyer' : 'à pied', ...n.stages].filter((s, i, all) => s !== all[i - 1]).join(' → ');
+export const wayText = (n: NextTrip): string => [n.hearth ? 'foyer' : tr('à pied'), ...n.stages].filter((s, i, all) => s !== all[i - 1]).join(' → ');
 
 const nextMemo = new WeakMap<Game, { plan: unknown; bucket: number; v: NextTrip | null }>();
 

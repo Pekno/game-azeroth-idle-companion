@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import base from './base.json' with { type: 'json' };
 import { withCamps } from './camps.ts';
 import type { Base, ClassSpellLine, Content, CreatureDef, DungeonDef, RacialDef, SpellDef, WalkGrids, ZoneDef } from './types.ts';
@@ -113,7 +114,7 @@ export const startZoneFor = (content: Content, race: string): string => content.
 export const startAtFor = (content: Content, race: string, cls: string): [number, number] | null => content.hero.startAtClass?.[race]?.[cls] ?? content.hero.startAt?.[race] ?? null;
 
 /** The zone's inn, as it reads after « à » (« l’auberge du Moulin »). */
-export const innOf = (zone: ZoneDef): string => zone.inn ?? 'l’auberge';
+export const innOf = (zone: ZoneDef): string => zone.inn ?? tr('l’auberge');
 
 /** The zone's Town, where its inn and its forge are (« Comté-de-l’Or »); without a name, its inn's (« l’auberge du Moulin »). */
 export const townOf = (zone: ZoneDef): string => zone.town ?? innOf(zone);

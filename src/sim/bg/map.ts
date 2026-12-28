@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index.ts';
 import type { BattlegroundDef, PvpSide } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { BgPlace } from './types.ts';
@@ -24,7 +25,7 @@ export function placesOf(def: BattlegroundDef): BgPlace[] {
 
 /** The two starts of `def`, the alliance's first. */
 export const startsOf = (def: BattlegroundDef): BgPlace[] =>
-  (['alliance', 'horde'] as const).map((s): BgPlace => ({ id: startId(s), name: s === 'alliance' ? 'Alliance start' : 'Horde start', at: def.start[s].at, kind: 'start', graveyard: null, map: def.start[s].map }));
+  (['alliance', 'horde'] as const).map((s): BgPlace => ({ id: startId(s), name: s === 'alliance' ? tr('Alliance start') : tr('Horde start'), at: def.start[s].at, kind: 'start', graveyard: null, map: def.start[s].map }));
 
 /** Puts every graveyard of `def` on the nearest of `places` (a place keeps only the nearest of two); returns `places`. */
 export function withGraveyards(places: BgPlace[], def: BattlegroundDef): BgPlace[] {

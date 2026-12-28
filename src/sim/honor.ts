@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts';
 import type { Content } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
@@ -169,13 +170,13 @@ export function settleWeek(g: Game, weekId: string): string[] {
   const now = heroRank(g.player);
   h.best = Math.max(h.best, now);
   if (res.standing > 0) {
-    say(`Semaine terminée : ${thousands(h.points)} honneur, ${thousands(res.standing)}e du royaume.`);
+    say(tr`Semaine terminée : ${thousands(h.points)} honneur, ${thousands(res.standing)}e du royaume.`);
   } else if (h.kills > 0) {
-    say(`Pas assez de victoires honorables (${h.kills}/${H.minKills}) : aucun classement.`);
+    say(tr`Pas assez de victoires honorables (${h.kills}/${H.minKills}) : aucun classement.`);
   }
-  if (now > was) say(`Tu es maintenant ${rankTitle(side, now)}.`);
-  else if (now < was) say(now > 0 ? `Tu redescends : ${rankTitle(side, now)}.` : 'Tu redescends : tu perds ton grade.');
-  else if (now > 0 && res.standing > 0) say(`Tu restes ${rankTitle(side, now)}.`);
+  if (now > was) say(tr`Tu es maintenant ${rankTitle(side, now)}.`);
+  else if (now < was) say(now > 0 ? tr`Tu redescends : ${rankTitle(side, now)}.` : tr('Tu redescends : tu perds ton grade.'));
+  else if (now > 0 && res.standing > 0) say(tr`Tu restes ${rankTitle(side, now)}.`);
   let lost = 0;
   for (let k = 1; k < n && h.rp > 0; k++) {
     const next = settleRp(h.rp, 0);
@@ -183,9 +184,9 @@ export function settleWeek(g: Game, weekId: string): string[] {
     h.rp = next;
   }
   if (n > 1 && lost > 0) {
-    say(`${n - 1} semaine${n > 2 ? 's' : ''} sans combattre : −${thousands(lost)} points de grade.`);
+    say(tr`${n - 1} semaine${n > 2 ? 's' : ''} sans combattre : −${thousands(lost)} points de grade.`);
     const after = heroRank(g.player);
-    if (after < now) say(after > 0 ? `Tu redescends : ${rankTitle(side, after)}.` : 'Tu redescends : tu perds ton grade.');
+    if (after < now) say(after > 0 ? tr`Tu redescends : ${rankTitle(side, after)}.` : tr('Tu redescends : tu perds ton grade.'));
   }
   h.kills = 0;
   h.points = 0;
