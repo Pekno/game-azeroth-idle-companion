@@ -1,4 +1,4 @@
-import { decimal, nth, tr } from '../i18n/index.ts';
+import { decimal, nth, percent, tr } from '../i18n/index.ts';
 import { art, artTinted, im, itemIcon, itemIconSide, type Art } from '../assets/index.ts';
 import type { Rect } from '../assets/types.ts';
 import { zoneById } from '../content/index.ts';
@@ -152,7 +152,7 @@ function picked(app: App, list: Row[]): Row | null {
 
 /** A number the French way (2,4), and a fraction as a percentage (4,3 %). */
 const num = (x: number) => String(Math.round(x * 100) / 100).replace('.', decimal());
-const pct = (x: number) => `${num(Math.round(x * 1000) / 10)} %`;
+const pct = (x: number) => `${num(Math.round(x * 1000) / 10)}${percent()}`;
 
 /* ---------- the list ---------- */
 

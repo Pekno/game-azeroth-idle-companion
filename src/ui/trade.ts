@@ -1,4 +1,4 @@
-import { decimal, tr } from '../i18n/index.ts';
+import { decimal, percent, tr } from '../i18n/index.ts';
 import { itemIcon, professionIcon, type Art } from '../assets/index.ts';
 import type { CraftId, RecipeDef } from '../content/types.ts';
 import { buffOf, buffText } from '../sim/buffs.ts';
@@ -9,6 +9,7 @@ import type { SlotKey } from '../sim/types.ts';
 import type { Game } from '../sim/game.ts';
 import { itemCount } from '../sim/player.ts';
 import { rankIndex, rankName } from '../sim/professions.ts';
+import { span } from './aura-text.ts';
 import { frameClose, frameTitle, ringImg, scrollPart, wellButton } from './frame.ts';
 import { at, cbx, esc, frameImg, FRAME_K, QC, SLOT_LABEL, slotLine } from './kit.ts';
 import { itemFit, bindTip } from './tooltip.ts';
@@ -114,7 +115,7 @@ export function stackLine(g: Game, item: string, need: number, mark?: string): s
 export function itemBox(g: Game, r: RecipeDef): string {
   const it = g.content.items[r.product!.item];
   const n = r.product!.count;
-  const range = r.product!.max && r.product!.max > n ? `${n} à ${r.product!.max}` : `${n}`;
+  const range = r.product!.max && r.product!.max > n ? span(n, r.product!.max) : `${n}`;
   const lines: string[] = [];
   if (it.slot) lines.push(`${esc(slotLine(it))}${it.type ? ` · ${esc(tr(it.type))}` : ''}`);
   if (it.dmg) lines.push(tr`${it.dmg.min} - ${it.dmg.max} Dégâts · Vitesse ${it.dmg.speed.toFixed(2).replace('.', decimal())}`);
@@ -172,7 +173,7 @@ function reagentsBox(app: App, r: RecipeDef): string {
   const chance = skillUpChance(shade) / 10;
   const color = SHADE_COLOR[shade];
   let h = `<div class="tline tnote">${g.zone.shop ? tr('En ville : la file joue tant que la fenêtre de la ville reste ouverte.') : tr('Hors de la ville : la file joue à ta prochaine nuit à l’auberge.')}</div>`;
-  h += `<div class="tline">${tr`Progression :`} <b style="color:${color}">${chance} %</b> ${tr`(${SHADE_WORD[shade]}) · orange sous ${r.yellow}, jaune ${r.yellow}, vert ${r.green}, gris ${r.gray}`}</div>`;
+  h += `<div class="tline">${tr`Progression :`} <b style="color:${color}">${chance}${percent()}</b> ${tr`(${SHADE_WORD[shade]}) · orange sous ${r.yellow}, jaune ${r.yellow}, vert ${r.green}, gris ${r.gray}`}</div>`;
   h += `<div class="tsub">${tr`Réactifs`}</div>${r.reagents.map((x) => stackLine(g, x.item, x.count)).join('')}`;
   if (r.tools?.length) h += `<div class="tsub">${tr`Outils`}</div>${r.tools.map((t) => stackLine(g, t, 1, itemCount(p, t) >= 1 ? '✓' : '✗')).join('')}`;
   const cd = p.craftCds[r.id] ?? 0;

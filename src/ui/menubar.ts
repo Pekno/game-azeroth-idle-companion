@@ -460,7 +460,7 @@ export function revealNext(app: App, named: (() => void) | null): boolean {
   renderMicro(app);
   const el = $('micro').querySelector(`[data-w="${id}"]`);
   // (A small bubble over the button, gone at the next click, went unseen by a tester: this one waits to be read.)
-  const text = `*${label}*${key ? ` (${key})` : ''}${REVEAL[id] ? ` : ${REVEAL[id]}.` : ''}`;
+  const text = `*${label}*${key ? ` (${key})` : ''}${REVEAL[id] ? tr` : ${REVEAL[id]}.` : ''}`;
   if (named && !(el && playTour($('screen'), { title: tr('Nouveau'), steps: [{ lit: [() => el], text }] }, named))) named();
   return true;
 }
@@ -565,7 +565,7 @@ function slotsHTML(app: App, bar: Art): string {
     }
     if (i === REST_SLOT) {
       const a = app.game.content.restAbility;
-      return `<div class="slot" title="${esc(`${a.name} : ${a.desc}`)}" style="${at(r)}"><img class="px" src="${restIcon()}" alt=""><i class="cd" id="cd${i}"></i><span class="k">${key}</span>${restCount(i)}</div>`;
+      return `<div class="slot" title="${esc(tr`${a.name} : ${a.desc}`)}" style="${at(r)}"><img class="px" src="${restIcon()}" alt=""><i class="cd" id="cd${i}"></i><span class="k">${key}</span>${restCount(i)}</div>`;
     }
     return `<div class="slot" style="${at(r)}"><span class="k">${key}</span></div>`;
   }).join('');

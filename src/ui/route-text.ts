@@ -26,7 +26,7 @@ export function routeLine(g: Game): string | null {
   const left = leg.ms - into;
   if (leg.kind === 'fly') return tr`En vol : ${leg.from} → ${leg.to} (${secs(left)})`;
   if (leg.kind === 'wait') return tr`Au quai de ${leg.from} : ${leg.by === 'zeppelin' ? tr('zeppelin') : tr('bateau')} pour ${leg.to} dans ${secs(left)}`;
-  if (leg.kind === 'ride') return `${leg.by === 'zeppelin' ? tr('En zeppelin') : tr('En bateau')} : ${leg.from} → ${leg.to} (${secs(left)})`;
+  if (leg.kind === 'ride') return tr`${leg.by === 'zeppelin' ? tr('En zeppelin') : tr('En bateau')} : ${leg.from} → ${leg.to} (${secs(left)})`;
   return tr`À pied : ${leg.from} → ${leg.to} (${secs(left)})`;
 }
 
@@ -121,7 +121,7 @@ export function tripView(g: Game): TripView | null {
 }
 
 /** The fare in words, or '' when the trip is free. */
-export const fareText = (t: Pick<TripView, 'fare' | 'paid'>): string => (t.fare > 0 ? `${t.paid ? tr('Payé') : tr('Tarif')} : ${glue(money(t.fare))}` : '');
+export const fareText = (t: Pick<TripView, 'fare' | 'paid'>): string => (t.fare > 0 ? tr`${t.paid ? tr('Payé') : tr('Tarif')} : ${glue(money(t.fare))}` : '');
 
 /** « 3 min 10 s » for a stage's length (the same wording as the live line). */
 export const stageTime = (ms: number): string => secs(ms);
@@ -146,7 +146,7 @@ export function tripSummary(g: Game, zone: ZoneDef): NextTrip | null {
     fare: trip.fare,
     hearth: trip.hearth,
     broke: trip.walkedFor === 'money',
-    stages: stagesOfLegs(trip.legs).map((s) => (s.label === 'À pied' ? tr('à pied') : s.label.toLowerCase())),
+    stages: stagesOfLegs(trip.legs).map((s) => (s.label === tr('À pied') ? tr('à pied') : s.label.toLowerCase())),
   };
 }
 

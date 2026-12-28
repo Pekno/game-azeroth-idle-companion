@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { lang, low, tr } from '../i18n/index.ts';
 import type { Content, FactionDef, HeroClassDef, RaceDef, ZoneDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { fnv1a, Rng } from './rng.ts';
@@ -38,6 +38,9 @@ export const className = (content: Content, cls: ClassId, gender: Gender): strin
   (gender === 'f' && content.classes[cls]?.hero?.nameF) || tr(cls);
 
 export const raceName = (race: RaceDef, gender: Gender): string => (gender === 'f' && race.nameF) || race.name;
+
+/** « Guerrier humain », « Human Warrior »; `cls` may be HTML. */
+export const classAndRace = (cls: string, race: string): string => (lang() === 'fr' ? `${cls} ${low(race)}` : `${race} ${cls}`);
 
 /** « un » or « une », to agree with the hero. */
 export const article = (gender: Gender): string => (gender === 'f' ? tr('une') : tr('un'));

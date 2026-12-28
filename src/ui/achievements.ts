@@ -26,7 +26,7 @@ const VIEWS: ReadonlyArray<readonly [AchView, string]> = [
   ['ek', tr('Exploration')],
   ['dungeons', tr('Donjons & raids')],
   ['reputation', tr('Réputation')],
-  ['pvp', 'JcJ'],
+  ['pvp', tr('JcJ')],
 ];
 const SUBS: ReadonlyArray<readonly [AchView, string]> = [
   ['ek', tr('Royaumes de l’Est')],
@@ -115,7 +115,7 @@ function summary(app: App): string {
     [tr('Exploration'), achCounts(g, 'exploration')],
     [tr('Donjons & raids'), achCounts(g, 'dungeons')],
     [tr('Réputation'), achCounts(g, 'reputation')],
-    ['JcJ', achCounts(g, 'pvp')],
+    [tr('JcJ'), achCounts(g, 'pvp')],
   ];
   const pb = (name: string, c: { earned: number; total: number }) =>
     `<div class="achpb">${bar(c.total ? c.earned / c.total : 0, name, `${c.earned} / ${c.total}`)}</div>`;

@@ -371,7 +371,7 @@ export function useItem(g: Game, index: number, replace = false): boolean {
   if (!isFoodOnly(def)) addBuff(g, def);
   const ate = (food.food > 0 || food.drink > 0) && eat(g, def);
   const left = itemCount(p, id);
-  const tail = ate ? ' Il se restaure.' : food.food > 0 || food.drink > 0 ? tr(' (Il ne se restaure qu’à la pause du camp.)') : '';
+  const tail = ate ? tr(' Il se restaure.') : food.food > 0 || food.drink > 0 ? tr(' (Il ne se restaure qu’à la pause du camp.)') : '';
   const gives = [food.food ? tr`rend ${food.food} points de vie` : '', food.drink ? tr`${food.food ? tr('et ') : tr('rend ')}${food.drink} mana` : ''].filter(Boolean).join(' ');
   g.say(msg`Tu utilises ${g.content.items[id]} : ${isFoodOnly(def) ? gives : buffText(g.content, def)}${left > 0 ? tr` (encore ${left})` : ''}.${tail}`, 'green');
   g.touch('inventory', 'hud', 'save');

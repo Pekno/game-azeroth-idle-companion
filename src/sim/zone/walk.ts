@@ -1,4 +1,4 @@
-import { tr } from '../../i18n/index.ts';
+import { lang, tr } from '../../i18n/index.ts';
 import type { Landmark, MobDef, Place, QuestGoal, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import { learnAlong } from './discover.ts';
@@ -685,7 +685,7 @@ export function provisionsOut(g: Game): void {
 /** The hero reached the vendor: the food and the drink are restocked at the hero's price, then the outing goes on. */
 export function vendorStop(g: Game): void {
   const leg = g.zone.leg;
-  restock(g, mealKinds(g), 0, `à ${leg?.vendor ?? tr('le marchand')}`);
+  restock(g, mealKinds(g), 0, `${lang() === 'fr' ? 'à' : 'from'} ${leg?.vendor ?? tr('le marchand')}`);
   g.touch('inventory', 'save', 'tracker');
   restOrWait(g, 0);
 }

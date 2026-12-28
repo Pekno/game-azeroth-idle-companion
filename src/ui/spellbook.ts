@@ -60,7 +60,7 @@ function cellHTML(app: App, c: BookCell, i: number): string {
   }
   // A racial passive has no spell to hover: its name and text are its tooltip, and it is neither dragged nor picked.
   const inert = c.racial && c.kind === 'passive';
-  const spellAttr = inert ? ` data-stip="${esc(`${c.line.fr} : ${c.racial!.text}`)}"` : ` data-spell="${esc(c.line.line)}"`;
+  const spellAttr = inert ? ` data-stip="${esc(tr`${c.line.fr} : ${c.racial!.text}`)}"` : ` data-spell="${esc(c.line.line)}"`;
   const chk = c.slot !== null ? `<i class="bchk">${c.slot + 1}</i>` : '';
   return (
     `<div class="bcell ${c.kind}${c.slot !== null ? ' onbar' : ''}${picked ? ' picked' : ''}" style="${atPx(cellRect(i))}"${spellAttr}${attrs} tabindex="0">` +
@@ -159,7 +159,7 @@ function professionsHTML(g: Game): string {
     return `<div class="bcell empty" style="${atPx(cellRect(0))}"><span class="bname">${tr`Aucun métier : l’entraîneur des métiers, en ville.`}</span></div>`;
   }
   const nextText = (nk: number | null, k: number, req: (n: number) => number, cost: (n: number) => number): string =>
-    nk === null ? tr`${rankName(g.content, k)} : dernier rang` : `${rankName(g.content, nk)} : à ${req(nk)}, ${money(cost(nk))}`;
+    nk === null ? tr`${rankName(g.content, k)} : dernier rang` : tr`${rankName(g.content, nk)} : à ${req(nk)}, ${money(cost(nk))}`;
   let i = 0;
   const cells = mine.map((id) => {
     const have = g.player.professions[id]!;

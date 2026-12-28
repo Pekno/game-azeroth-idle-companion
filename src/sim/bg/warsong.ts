@@ -21,7 +21,7 @@ const roomId = (s: PvpSide): string => `room:${s}`;
 /** The line of the map, from one start to the other. */
 const LINE = ['start:alliance', 'room:alliance', 'mid', 'room:horde', 'start:horde'];
 
-const ROOMS: Record<PvpSide, string> = { alliance: 'Silverwing Hold', horde: 'Warsong Lumber Mill' };
+const ROOMS: Record<PvpSide, string> = { alliance: tr('Fort d’Aile-argent'), horde: tr('Scierie des Chanteguerres') };
 
 function places(def: BattlegroundDef): BgPlace[] {
   if (!def.flags) throw new Error(`bg: ${def.id} has no flags`);

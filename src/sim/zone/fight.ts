@@ -533,7 +533,7 @@ export function goAround(g: Game, f: ZoneFight, when: string): void {
   if (!met?.met || met.kind !== 'fight') return;
   if (held(g)) (z.travel!.passed ??= new Set()).add(met.point!);
   else met.failed = true;
-  g.say(`${when} contourneras ${f.pack ? packNames(f.pack) : f.name}.`, 'faint');
+  g.say(tr`${when} contourneras ${f.pack ? packNames(f.pack) : f.name}.`, 'faint');
   g.touch('tracker');
 }
 

@@ -368,7 +368,7 @@ function splitNote(g: Game, mates: readonly Mate[], dungeon: DungeonDef): void {
   const gray = all ? tr`, puis divisée par deux : ses monstres sont gris pour ${all.name}` : some ? tr`, et divisée par deux sur les monstres gris pour ${some.name}` : '';
   const cut = tr`l’XP du donjon est partagée par niveau${gray} (−${Math.round((1 - cutK) * 100)} %)`;
   const who = over.length === 1 ? tr`${over[0].name} est niveau ${over[0].level}` : tr`${over.map((m) => `${m.name} (${m.level})`).join(', ')} sont au-dessus de ton niveau`;
-  g.say(`${who} : ${cut}.`, 'orange');
+  g.say(tr`${who} : ${cut}.`, 'orange');
 }
 
 const isFight = (n: RouteNode | undefined): boolean => n?.t === 'pack' || n?.t === 'boss';
@@ -1010,7 +1010,7 @@ export function inspect(g: Game, r: Run, A: readonly Mate[]): void {
   r.inspected = true;
   const line = fill(r.blame.pick(g.content.barks.offSpec), offSpecVars(g, r));
   g.say(tr`${who.name} t’inspecte.`, 'dim');
-  changePatience(g, CONFIG.offSpec.patience, `${who.name} : ${line}`, tr('mauvais rôle'));
+  changePatience(g, CONFIG.offSpec.patience, tr`${who.name} : ${line}`, tr('mauvais rôle'));
 }
 
 /** A wipe off-spec: a stranger blames the hero for the seat they took, at CONFIG.offSpec.wipePatience. */
@@ -1019,7 +1019,7 @@ function blameWipe(g: Game, r: Run): void {
   if (!r.blame || !S.length) return;
   const who = r.blame.pick(S);
   const line = fill(r.blame.pick(g.content.barks.offSpecWipe), offSpecVars(g, r));
-  changePatience(g, CONFIG.offSpec.wipePatience, `${who.name} : ${line}`, tr('mauvais rôle'));
+  changePatience(g, CONFIG.offSpec.wipePatience, tr`${who.name} : ${line}`, tr('mauvais rôle'));
 }
 
 /** Where the group's bonus's procedural item comes from (primeItem): the top of the dungeon's band, named after it. */
@@ -1456,7 +1456,7 @@ function toxicWipe(g: Game, r: Run): void {
   const seats = r.raid ? raidMates(r) : active(r);
   for (const t of seats.filter((m) => !m.me && m.traits.includes('toxic'))) {
     learnTag(g, t, 'toxic');
-    const line = `${t.name} : ${r.rng.pick(g.content.barks.toxicWipe)}`;
+    const line = tr`${t.name} : ${r.rng.pick(g.content.barks.toxicWipe)}`;
     if (r.raid) g.say(tr`[Groupe] ${line}`, 'party');
     else changePatience(g, T.wipePatience ?? 0, line, 'ambiance toxique');
     for (const m of seats) {
@@ -1486,7 +1486,7 @@ function heroSits(g: Game, between: boolean, lead: string): void {
   const thirsty = drinks && (!between || at.drink < CONFIG.zone.rest.eatBelow);
   const { meal, eaten } = eatSupplies(g, { food: hungry && p.supplies.food > 0, drink: thirsty && p.supplies.drink > 0 }, at);
   r.meal = meal;
-  g.say(eaten.length ? [`${lead} : `, ...commaSegs(eaten), '.'] : `${lead}.`, 'faint');
+  g.say(eaten.length ? [tr`${lead} : `, ...commaSegs(eaten), '.'] : `${lead}.`, 'faint');
   const noFood = hungry && meal.food.left <= 0;
   if (noFood) {
     const healer = restNamed(seats);

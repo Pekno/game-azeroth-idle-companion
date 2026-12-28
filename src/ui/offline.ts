@@ -54,7 +54,7 @@ export function hm(ms: number): string {
 /** « Soirée JcJ : Arathi Basin (2/3) » or « Soirée de raid : Molten Core (1/2) » during the nights phase, the road's clock before. */
 export const progressText = (run: CatchUpRun): string =>
   run.phase === 'nights' && run.nightNow
-    ? `${run.nightNow.kind === 'raid' ? tr('Soirée de raid') : tr('Soirée JcJ')} : ${run.nightNow.name} (${run.nightNow.i}/${run.nightNow.n})`
+    ? tr`${run.nightNow.kind === 'raid' ? tr('Soirée de raid') : tr('Soirée JcJ')} : ${run.nightNow.name} (${run.nightNow.i}/${run.nightNow.n})`
     : tr`Rattrapage : ${hm(run.played)} / ${hm(run.total)}`;
 export const progressPct = (run: CatchUpRun): string => (run.phase === 'nights' ? '100%' : `${((run.played / Math.max(1, run.total)) * 100).toFixed(1)}%`);
 
@@ -99,8 +99,8 @@ export async function bootCatchUp(save: SaveV4, content: Content, seed: number, 
 
 const QUALITY_WORDS: Record<Quality, [string, string]> = {
   gray: [tr('gris'), tr('gris')],
-  white: ['blanc', 'blancs'],
-  green: [tr('vert'), 'verts'],
+  white: [tr('blanc'), tr('blancs')],
+  green: [tr('vert'), tr('verts')],
   blue: [tr('bleu'), tr('bleus')],
   purple: [tr('épique'), tr('épiques')],
 };
@@ -153,7 +153,7 @@ export function pvpText(r: OfflineReport): string {
   const parts = [plural(r.pvp.fights, tr('combat'), tr('combats')), r.pvp.hks ? plural(r.pvp.hks, tr('victoire honorable'), tr('victoires honorables')) : tr('aucune victoire honorable')];
   if (r.pvp.honor) parts.push(tr`${thousands(r.pvp.honor)} honneur`);
   if (r.pvp.deaths) parts.push(plural(r.pvp.deaths, tr('mort'), tr('morts')));
-  return `JcJ : ${parts.join(' · ')}`;
+  return tr`JcJ : ${parts.join(' · ')}`;
 }
 
 /** « 14 terminés, 1 abandonné · 3 wipes » then the dungeons by name: the runs of the absence. */
@@ -278,7 +278,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   if (r.members.length) {
     const who = g.player.guild.founded ? tr('Ta guilde') : tr('Ta future guilde');
     const shown = r.members.slice(0, 6).map((m) => `${esc(m.name)} ${m.from} → ${m.to}`).join(', ');
-    lines.push(`<div>${who} : +${plural(r.memberLevels, tr('niveau'), tr('niveaux'))} (${shown}${r.members.length > 6 ? '…' : ''})</div>`);
+    lines.push(tr`<div>${who} : +${plural(r.memberLevels, tr('niveau'), tr('niveaux'))} (${shown}${r.members.length > 6 ? '…' : ''})</div>`);
   }
   for (const x of r.poached) lines.push(`<div>${x.outcome === 'left' ? tr`${esc(x.name)} a rejoint « ${esc(x.guild)} ».` : tr`${esc(x.name)} a reçu une offre de « ${esc(x.guild)} » et reste.`}</div>`);
   for (const m of r.missed) {

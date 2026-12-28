@@ -11,7 +11,7 @@ import type { BattlegroundDef } from '../content/types.ts';
 import type { CalendarEvent } from '../sim/types.ts';
 import { cbx, esc } from './kit.ts';
 import { dropdown, type DdOption } from './dropdown.ts';
-import { cameRows, cellMark, cellOf, countdown, dateLine, dayKey, dayState, dayTitle, defaultDay, formAt, hours, initials, missReason, monthGrid, monthTitle, nightReportLines, raidMissReason, raidReportLines, thousands, type DayState } from './calendar-model.ts';
+import { cameRows, cellMark, cellOf, countdown, timeLeft, dateLine, dayKey, dayState, dayTitle, defaultDay, formAt, hours, initials, missReason, monthGrid, monthTitle, nightReportLines, raidMissReason, raidReportLines, thousands, type DayState } from './calendar-model.ts';
 import { doorLines, dkpPane, lockLine, lootRuleSelect, readinessLines, thisWeek } from './raid.ts';
 import type { App } from './types.ts';
 
@@ -64,7 +64,7 @@ export function calendarList(app: App): string {
       const cls = ['calc', `t${i % 4}`, st, c.inMonth ? '' : 'out', c.key === today ? 'today' : '', c.key === day ? 'sel' : '', name ? 'ev' : ''].filter(Boolean).join(' ');
       const picId = raid ? `cal:raid:${raid.id.split(':')[1]}` : bg ? `zoneMap:${bg.area}` : '';
       const pic = picId ? ` style="--calraid:url(&quot;${art(picId).url}&quot;)"` : '';
-      const label = `${dayTitle(c.key)} ${c.y}${name ? ` : ${name}` : ''}`;
+      const label = `${dayTitle(c.key)} ${c.y}${name ? tr` : ${name}` : ''}`;
       return (
         `<button class="${cls}" data-calday="${c.key}" title="${esc(label)}"${pic}${c.key === today ? ' aria-current="date"' : ''}>` +
         `<i class="cd">${c.d}</i>${name ? `<b class="ci">${esc(initials(name))}</b>` : ''}${mark ? `<s class="cm">${mark}</s>` : ''}</button>`
@@ -116,7 +116,7 @@ function bgPane(app: App, ev: CalendarEvent, st: DayState): string {
   }
   const cancel = `<div class="rgo"><button class="btn" data-calcancel="${ev.id}">${tr`Annuler`}</button></div>`;
   return (
-    `${head}<div class="rline">${night ? tr`Commence dans ${countdown(ev.at, now).slice(5)}` : countdown(ev.at, now)}</div>` +
+    `${head}<div class="rline">${night ? tr`Commence dans ${timeLeft(ev.at, now)}` : countdown(ev.at, now)}</div>` +
     `<div class="rline">${tr`Inscrits :`} <b>${night ? '' : '≈ '}${n}/${max}</b></div>` +
     '<div class="rline">' + tr('Les matchs s’enchaînent tout seuls, même en ton absence.') + '</div>' +
     `<div class="rline">${tr`Chaque semaine : ${ev.repeat ? tr('oui') : tr('non')}`}</div>${pin(`${cancel}${foot(app)}`)}`
@@ -143,7 +143,7 @@ function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
   if (st === 'past-missed') return `${head}<div class="rline calko">${tr`Manquée : ${esc(raidMissReason(ev.result?.block))}.`}</div>${pin(foot(app))}`;
   const night = st === 'night';
   const n = signCount(g, ev);
-  const state = night ? (now < ev.at ? tr`Commence dans ${countdown(ev.at, now).slice(5)}` : tr`En cours jusqu’à ${hourText(end, ev.tz)}`) : countdown(ev.at, now);
+  const state = night ? (now < ev.at ? tr`Commence dans ${timeLeft(ev.at, now)}` : tr`En cours jusqu’à ${hourText(end, ev.tz)}`) : countdown(ev.at, now);
   const signs = `<div class="rline">${tr`Inscrits :`} <b>${night ? '' : '≈ '}${n}/${raid.size}</b></div>`;
   const why = night ? raidBlock(g, raid, thisWeek()) : null;
   const go = night

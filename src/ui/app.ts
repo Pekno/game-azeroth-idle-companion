@@ -1,4 +1,5 @@
-import { tr } from '../i18n/index.ts';
+import { classAndRace } from '../sim/hero.ts';
+import { low, tr } from '../i18n/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import { sheetsLoading } from '../assets/sheets.ts';
 import { classColor, spellById, zoneById } from '../content/index.ts';
@@ -1094,7 +1095,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   drawMinimap(mm, game, null);
   syncMinimapArrow();
   renderClock(app);
-  const who = `${p.name}, ${game.hero.clsName.toLowerCase()} ${game.hero.raceName.toLowerCase()}`;
+  const who = `${p.name}, ${classAndRace(low(game.hero.clsName), game.hero.raceName)}`;
   if (fresh) {
     appendChat([tr`Bienvenue, ${p.name} ! Ton aventure commence ici : ${zone.name}.`], 'gold');
     zoneTitle();

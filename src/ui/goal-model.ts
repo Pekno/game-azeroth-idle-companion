@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { percent, tr } from '../i18n/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import { goalLines, type GoalLines } from '../sim/zone/goal.ts';
@@ -124,7 +124,7 @@ export function goalModel(g: Game, d: GoalDraft, ctx: GoalContext, lines: GoalLi
     line: tp ? `${ago(tp.seenMin)}${tp.up ? '' : tr(' · pas encore revenu')}` : `— ${lines.trackNone ?? tr('aucun rare vu dans la zone')} —`,
   });
 
-  const wornOpts = R.wornOptions.filter((v) => v > 0).map((v) => ({ value: String(v), label: `${Math.round(v * 100)} %` }));
+  const wornOpts = R.wornOptions.filter((v) => v > 0).map((v) => ({ value: String(v), label: `${Math.round(v * 100)}${percent()}` }));
   const boxes: GoalBox[] = [
     { act: 'hearthFull', label: tr('sacs pleins'), on: p.hearthWhenFull },
     { act: 'hearthOut', label: tr('provisions épuisées'), on: p.hearthWhenOut },

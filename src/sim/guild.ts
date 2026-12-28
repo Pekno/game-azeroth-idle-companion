@@ -803,7 +803,7 @@ export function changeRenown(g: Game, points: number, why: string, kind?: Renown
   const now = rankIndex(g);
   if (now !== was) {
     const name = RANKS[now].name;
-    const who = gd.founded ? `« ${gd.name} »` : tr('Ta future guilde');
+    const who = gd.founded ? tr`« ${gd.name} »` : tr('Ta future guilde');
     g.say(now > was ? tr`${who} est maintenant ${name}.` : tr`${who} n’est plus que ${name}.`, now > was ? 'gold' : 'red', 'guild');
   }
   g.touch('guild', 'save');
@@ -1035,7 +1035,7 @@ const masteryOfMember = (m: Pick<GuildMember, 'name' | 'traits' | 'mastery' | 'p
   kind === 'pvp' ? m.pvpMastery ?? pvpMasteryOf(m.name) : m.mastery ?? masteryOf(m.name, m.traits);
 
 /** The French name of a Maîtrise, for the lines. */
-const kindWord = (kind: MasteryKind): string => (kind === 'pvp' ? 'JcJ' : 'JcE');
+const kindWord = (kind: MasteryKind): string => (kind === 'pvp' ? tr('JcJ') : tr('JcE'));
 
 /**
  * The mastery the hero reckons a member at (training's price and gain): the true one once known, else the middle of the range they

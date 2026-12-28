@@ -61,7 +61,7 @@ function doorGoal(g: Game): Goal | null {
     if (left.length && (!best || left.length < best.left.length)) best = { name: raid.name, left };
   }
   if (!best) return null;
-  const what = best.left.map((x) => `${x.name} à ${x.dungeon}`).join(', ');
+  const what = best.left.map((x) => tr`${x.name} à ${x.dungeon}`).join(', ');
   return { id: 'door', text: tr`Harmonisation : ${best.name}, il te reste ${what}.`, label: tr('Ouvrir la recherche'), to: { kind: 'finder' } };
 }
 

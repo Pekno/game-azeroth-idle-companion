@@ -1,4 +1,4 @@
-import { decimal, lang, locale, pl, tr } from '../i18n/index.ts';
+import { decimal, lang, locale, percent, pl, tr } from '../i18n/index.ts';
 import { im, itemIcon } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import { classColor } from '../content/index.ts';
@@ -6,7 +6,7 @@ import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import { craftName, specName } from '../sim/crafting.ts';
 import { charterPrice, contactChance, guildKind, guildLean, inTraining, nextRank, paceOf, recruitBlock, renownPoints, renownRank, renownFactor, renownRefusal, rosterSize, trainBlock, trainGain, trainMs, trainPrice, trainSlots } from '../sim/guild.ts';
-import { className, mateLook, raceById, raceName } from '../sim/hero.ts';
+import { classAndRace, className, mateLook, raceById, raceName } from '../sim/hero.ts';
 import { recommendedGs } from '../sim/levels.ts';
 import { masteryKnown, masteryMind, masteryOf, pvpMasteryOf, type MasteryKind } from '../sim/mastery.ts';
 import { averageItemLevel, gearScoreOf, peekGear } from '../sim/mate-gear.ts';
@@ -103,7 +103,7 @@ export function identity(g: Game, o: { name: string; cls: ContactSave['cls']; ra
   return (
     `<div class="pid"><img class="por" src="${heroFace(g.content, o)}" alt="" style="width:24px;height:24px">` +
     `<div class="pidt"><div class="pname"><b style="color:${col}">${esc(o.name)}</b>${o.star}</div>` +
-    `<div class="pdim">${classMedal(g.content, o.cls, o.gender, 11)} ${esc(className(g.content, o.cls, o.gender))}${race ? ` ${esc(raceName(race, o.gender).toLowerCase())}` : ''}</div>` +
+    `<div class="pdim">${classMedal(g.content, o.cls, o.gender, 11)} ${race ? classAndRace(esc(className(g.content, o.cls, o.gender)), esc(raceName(race, o.gender))) : esc(className(g.content, o.cls, o.gender))}</div>` +
     `<div><span title="${esc(levelTip(g, o))}">${tr`Niveau ${o.level}`}</span> · ${im(RL[o.role].ic, 11)} ${RL[o.role].n === 'Soins' ? tr('Soigneur') : RL[o.role].n}</div></div></div>`
   );
 }
@@ -183,10 +183,9 @@ function sinceText(g: Game, at: number): string {
 /** « À l’essai · depuis 2 h »: what the trial is and what the full membership changes. */
 export function trialText(g: Game, m: GuildMember): string {
   const since = sinceText(g, m.since ?? 0);
-  const [le, il] = m.gender === 'f' ? [tr('la'), tr('elle')] : [tr('le'), tr('il')];
   return (
     `<div class="ph">${tr`À l’essai${since ? ` · ${since}` : ''}`}</div>` +
-    `<div class="pdim">${tr`Titularise-${le} pour qu’${il} compte dans la renommée de guilde ; ${le} rejeter ne coûte rien.`}</div>`
+    `<div class="pdim">${m.gender === 'f' ? tr('Titularise-la pour qu’elle compte dans la renommée de guilde ; la rejeter ne coûte rien.') : tr('Titularise-le pour qu’il compte dans la renommée de guilde ; le rejeter ne coûte rien.')}</div>`
   );
 }
 
@@ -241,9 +240,9 @@ export function masteryRows(g: Game, m: GuildMember, ms: ReturnType<typeof maste
   const knownPvp = masteryKnown(m, 'pvp');
   const evalTip = tr('L’évaluation : tu apprends la maîtrise de quelqu’un en jouant avec lui, sur la route, en donjon et en raid.');
   const evalTipPvp = tr('L’évaluation JcJ : tu apprends sa maîtrise JcJ en combattant des joueurs avec lui sur la route.');
-  const evalRow = stat(tr('Évaluation'), `${insight} %`, insight, known ? '#4cc75a' : EVAL_COLOR, evalTip, evalWord(known, !!m.audit));
+  const evalRow = stat(tr('Évaluation'), `${insight}${percent()}`, insight, known ? '#4cc75a' : EVAL_COLOR, evalTip, evalWord(known, !!m.audit));
   const runsPvp = !!m.audit || known;
-  const evalPvp = stat(tr('Évaluation'), `${insightPvp} %`, insightPvp, knownPvp ? '#4cc75a' : EVAL_COLOR, evalTipPvp, evalWord(knownPvp, runsPvp));
+  const evalPvp = stat(tr('Évaluation'), `${insightPvp}${percent()}`, insightPvp, knownPvp ? '#4cc75a' : EVAL_COLOR, evalTipPvp, evalWord(knownPvp, runsPvp));
   const rates = m.audit
     ? dim(tr`route ${comma(A.roadPerMin)} %/min · boss +${A.dungeonBoss} % · raid +${A.raidBoss} % · combat JcJ +${A.pvpFight} %`)
     : runsPvp && !knownPvp ? dim(tr`combat JcJ +${A.pvpFight} %`) : '';
@@ -263,9 +262,9 @@ export function mindBlock(m: GuildMember): string {
 
 /** One training line: its price, time and gain, or the refusal in red (prefixed by its kind); `tail` (the pane's button) ends the line when it can go. */
 export function trainText(g: Game, m: GuildMember, kind: MasteryKind, tail = ''): string {
-  const label = kind === 'pvp' ? 'JcJ' : 'JcE';
+  const label = kind === 'pvp' ? tr('JcJ') : tr('JcE');
   const why = trainBlock(g, m.name, kind);
-  if (why) return `<div class="pbad">${label} : ${esc(why)}</div>`;
+  if (why) return tr`<div class="pbad">${label} : ${esc(why)}</div>`;
   // From the range on the price and the gain are read off the range's middle: « environ ».
   const about = masteryKnown(m, kind) ? '' : tr('environ ');
   return `<div>${tr`${label} : ${about}${coins(trainPrice(g, m, kind))} · ${Math.round(trainMs(m) / 60000)} min · ${about}+${comma(trainGain(m, kind))}${tail}`}</div>`;
@@ -374,7 +373,7 @@ const leanBar = (pctPvp: number): string =>
 function orientation(g: Game): string {
   const s = guildLean(g);
   const pj = Math.round(s * 100);
-  const word = { pve: 'JcE', hybrid: tr('hybride'), pvp: 'JcJ' }[guildKind(s)];
+  const word = { pve: tr('JcE'), hybrid: tr('hybride'), pvp: tr('JcJ') }[guildKind(s)];
   const pc = (f: number): string => `${Math.round(f * 100)}\u00a0%`;
   return (
     `<div class="pblock"><div>${tr`Orientation :`} <b>${word}</b></div>` +

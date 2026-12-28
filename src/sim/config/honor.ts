@@ -39,7 +39,7 @@
  * Invented here (no Classic source): `diffHonor` (a victim's rank points are not known: 1, an equal footing), `realm`, `people`
  * and the level cap on it, `minKills`'s use as a gate on the week, the live estimate of the week (UI), the realm's weekly jitter.
  */
-import { tr } from '../../i18n/index.ts';
+import { lang, tr } from '../../i18n/index.ts';
 export const honor = {
   kill: { fresh: 10, perFactor: 0.25, rankStep: 5, flat: 1, rankRatioStep: 0.05, diffHonor: 1, cap: 400 },
   minKills: 15,
@@ -61,20 +61,20 @@ export const honor = {
   ],
   decay: { share: 0.2, loss: 0.5, floor: 2_500 },
   ranks: [
-    { min: 1, alliance: tr('Private'), horde: tr('Scout') },
-    { min: 2_000, alliance: tr('Corporal'), horde: tr('Grunt') },
-    { min: 5_000, alliance: tr('Sergeant'), horde: tr('Sergeant') },
-    { min: 10_000, alliance: 'Master Sergeant', horde: 'Senior Sergeant' },
-    { min: 15_000, alliance: 'Sergeant Major', horde: 'First Sergeant' },
-    { min: 20_000, alliance: tr('Knight'), horde: 'Stone Guard' },
-    { min: 25_000, alliance: 'Knight-Lieutenant', horde: 'Blood Guard' },
-    { min: 30_000, alliance: 'Knight-Captain', horde: tr('Legionnaire') },
-    { min: 35_000, alliance: 'Knight-Champion', horde: tr('Centurion') },
-    { min: 40_000, alliance: 'Lieutenant Commander', horde: 'Champion' },
-    { min: 45_000, alliance: tr('Commander'), horde: 'Lieutenant General' },
-    { min: 50_000, alliance: tr('Marshal'), horde: tr('General') },
-    { min: 55_000, alliance: 'Field Marshal', horde: tr('Warlord') },
-    { min: 60_000, alliance: 'Grand Marshal', horde: 'High Warlord' },
+    { min: 1, alliance: tr('Soldat'), horde: tr('Éclaireur') },
+    { min: 2_000, alliance: tr('Caporal'), horde: tr('Grunt') },
+    { min: 5_000, alliance: tr('Sergent'), horde: tr('Sergent') },
+    { min: 10_000, alliance: tr('Sergent-chef'), horde: lang() === 'fr' ? 'Sergent-chef' : 'Senior Sergeant' },
+    { min: 15_000, alliance: tr('Sergent-major'), horde: tr('Adjudant') },
+    { min: 20_000, alliance: tr('Chevalier'), horde: tr('Garde de pierre') },
+    { min: 25_000, alliance: tr('Chevalier-lieutenant'), horde: tr('Garde de sang') },
+    { min: 30_000, alliance: tr('Chevalier-capitaine'), horde: tr('Légionnaire') },
+    { min: 35_000, alliance: tr('Chevalier-champion'), horde: tr('Centurion') },
+    { min: 40_000, alliance: tr('Lieutenant-commandant'), horde: tr('Champion') },
+    { min: 45_000, alliance: tr('Commandant'), horde: tr('Lieutenant-général') },
+    { min: 50_000, alliance: tr('Maréchal'), horde: tr('Général') },
+    { min: 55_000, alliance: tr('Grand maréchal'), horde: tr('Seigneur de guerre') },
+    { min: 60_000, alliance: tr('Connétable'), horde: tr('Grand seigneur de guerre') },
   ],
   realm: {
     size: 1_000,

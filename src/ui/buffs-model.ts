@@ -1,3 +1,4 @@
+import { percent } from '../i18n/index.ts';
 import type { AuraView } from '../sim/auras.ts';
 
 /* The buff frame's pure parts (ui/buffs.ts draws them): the timer text, the order, the signature that says when to redraw. */
@@ -70,4 +71,4 @@ export function mountIconName(race: string, tier: number): string {
 }
 
 /** The speed the mount's tooltip says, « +60 % » (CONFIG.mount.speed's factor). */
-export const mountBonus = (k: number): string => `+${Math.round((k - 1) * 100)} %`;
+export const mountBonus = (k: number): string => `+${Math.round((k - 1) * 100)}${percent()}`;

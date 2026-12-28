@@ -67,9 +67,9 @@ export function coinParts(copper: number): [number, number, number] {
 export function money(copper: number): string {
   const [po, pa, pc] = coinParts(copper);
   const out: string[] = [];
-  if (po) out.push(`${po} po`);
-  if (pa) out.push(`${pa} pa`);
-  if (pc || !out.length) out.push(`${pc} pc`);
+  if (po) out.push(tr`${po} po`);
+  if (pa) out.push(tr`${pa} pa`);
+  if (pc || !out.length) out.push(tr`${pc} pc`);
   return out.join(' ');
 }
 
@@ -114,9 +114,9 @@ export function durationText(ms: number): string {
   const step = Math.round(min / 5) * 5;
   const h = Math.floor(step / 60);
   const m = step % 60;
-  if (h >= 24) return `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ''}`;
+  if (h >= 24) return tr`${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ''}`;
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
 
 /** « de X », or « d’X » before a vowel (Classic's elision, the typographic apostrophe like the barks'). */
-export const ofOwner = (owner: string): string => (/^[aeiouyàâäéèêëîïôöùûüÿœæ]/i.test(owner) ? `d’${owner}` : tr`de ${owner}`);
+export const ofOwner = (owner: string): string => (/^[aeiouyàâäéèêëîïôöùûüÿœæ]/i.test(owner) ? tr`d’${owner}` : tr`de ${owner}`);

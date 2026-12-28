@@ -156,7 +156,7 @@ export function markTurnIn(g: Game, id: string, n = 1): number {
   const gold = (t.money ?? 0) * times;
   g.player.gold += gold;
   const pays = [...got.map((x) => tr`+${thousands(x.got)} réputation auprès ${ofName(factionById(g, x.faction)!.name)}`), ...(gold > 0 ? [money(gold)] : [])];
-  g.say(tr`Tu remets ${markAsk(g, t, times)} à l’intendant${pays.length ? ` : ${pays.join(', ')}` : ''}.`, 'gold', 'loot');
+  g.say(tr`Tu remets ${markAsk(g, t, times)} à l’intendant${pays.length ? tr` : ${pays.join(', ')}` : ''}.`, 'gold', 'loot');
   g.touch('inventory', 'hud', 'save', 'shop');
   return times;
 }

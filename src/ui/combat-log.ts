@@ -119,13 +119,13 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
       // The attacker's side: « Ta Boule de feu », « Tu », « Bouclidur », « Frostbolt de Defias Rogue Wizard ».
       const sub = sp ? (byYou ? mine(sp) : tr`${sp} de ${name(by)}`) : byYou ? tr('Tu') : name(by);
       if (crit) {
-        const victim = toYou ? tr('te') : `à ${name(to)}`;
+        const victim = toYou ? tr('te') : tr`à ${name(to)}`;
         if (sp) return { text: tr`${sub} inflige un coup critique ${victim} : ${amount}${school}.`, tone: dealt, gold: tr('critique') };
         return { text: tr`${byYou ? tr('Tu infliges') : `${name(by)} ${toYou ? tr('t’inflige') : tr('inflige')}`} un coup critique${toYou ? '' : tr` à ${name(to)}`} : ${amount}${school}.`, tone: dealt, gold: tr('critique') };
       }
-      if (sp) return { text: `${sub} ${toYou ? tr('te touche') : tr`touche ${name(to)}`} : ${amount}${end}.`, tone: dealt };
+      if (sp) return { text: tr`${sub} ${toYou ? tr('te touche') : tr`touche ${name(to)}`} : ${amount}${end}.`, tone: dealt };
       if (byYou) return { text: tr`Tu touches ${name(to)} : ${amount}${end}.`, tone: dealt };
-      return { text: `${name(by)} ${toYou ? tr('te touche') : tr`touche ${name(to)}`} : ${amount}${end}.`, tone: dealt };
+      return { text: tr`${name(by)} ${toYou ? tr('te touche') : tr`touche ${name(to)}`} : ${amount}${end}.`, tone: dealt };
     }
     case 'miss': {
       if (sp) return { text: byYou ? tr`${mine(sp)} rate ${name(to)}.` : tr`${sp} de ${name(by)} ${toYou ? tr('te rate') : tr`rate ${name(to)}`}.`, tone: dealt };
@@ -159,10 +159,10 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
     case 'heal': {
       const over = r.over ? tr` (+${r.over} en trop)` : '';
       // A healing potion drunk (a negative spell id): « Tu bois Minor Healing Potion : 83. »
-      if (r.spell < 0) return { text: `${byYou ? tr('Tu bois') : tr`${name(by)} boit`} ${potionName(ctx.content, r.spell)} : ${amount}${over}.`, tone: 'heal' };
+      if (r.spell < 0) return { text: tr`${byYou ? tr('Tu bois') : tr`${name(by)} boit`} ${potionName(ctx.content, r.spell)} : ${amount}${over}.`, tone: 'heal' };
       const verb = /^Soins\b/i.test(sp) ? tr('soignent') : tr('soigne');
-      if (byYou) return { text: sp ? `${mine(sp)} ${toYou ? tr`te ${verb}` : `${verb} ${name(to)}`} : ${amount}${over}.` : tr`Tu ${toYou ? tr('te soignes') : tr`soignes ${name(to)}`} : ${amount}${over}.`, tone: 'heal' };
-      return { text: `${name(by)} ${toYou ? tr('te soigne') : by === to ? tr('se soigne') : tr`soigne ${name(to)}`} : ${amount}${over}.`, tone: 'heal' };
+      if (byYou) return { text: sp ? tr`${mine(sp)} ${toYou ? tr`te ${verb}` : `${verb} ${name(to)}`} : ${amount}${over}.` : tr`Tu ${toYou ? tr('te soignes') : tr`soignes ${name(to)}`} : ${amount}${over}.`, tone: 'heal' };
+      return { text: tr`${name(by)} ${toYou ? tr('te soigne') : by === to ? tr('se soigne') : tr`soigne ${name(to)}`} : ${amount}${over}.`, tone: 'heal' };
     }
     case 'kill':
       return { text: `${name(to)} meurt.`, tone: 'kill' };

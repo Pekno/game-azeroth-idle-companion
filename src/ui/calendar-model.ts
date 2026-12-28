@@ -83,13 +83,16 @@ export function dayState(events: readonly CalendarEvent[], key: string, now: num
 export const dateLine = (ms: number, tz: number): string => `${dateText(ms, tz)} · ${hourText(ms, tz)}`;
 
 /** « Dans 2 j 3 h », « Dans 5 h 10 », « Dans 25 min »: the time left before `ms`. */
-export function countdown(ms: number, now: number): string {
+export const countdown = (ms: number, now: number): string => tr`Dans ${timeLeft(ms, now)}`;
+
+/** « 2 j 3 h », « 5 h 10 », « 25 min ». */
+export function timeLeft(ms: number, now: number): string {
   const min = Math.max(0, Math.ceil((ms - now) / 60_000));
   const d = Math.floor(min / 1440);
   const h = Math.floor((min % 1440) / 60);
-  if (d > 0) return h ? tr`Dans ${d} j ${h} h` : tr`Dans ${d} j`;
-  if (h > 0) return tr`Dans ${h} h${min % 60 ? ` ${two(min % 60)}` : ''}`;
-  return tr`Dans ${min} min`;
+  if (d > 0) return h ? tr`${d} j ${h} h` : tr`${d} j`;
+  if (h > 0) return tr`${h} h${min % 60 ? ` ${two(min % 60)}` : ''}`;
+  return tr`${min} min`;
 }
 
 /** The day the tab opens on: today when it has an event, else the next one still to come, else today. */
@@ -148,7 +151,7 @@ export function nightReportLines(result: NightResult, opts: { heroName: string; 
     tr`Marques : ${thousands(result.marks)}`,
     tr`Renommée : ${result.renown > 0 ? '+' : ''}${thousands(result.renown)}`,
     tr`Coups fatals : ${top(tops.kills)}`,
-    `${nightFeatWords(opts.bg)[0]} : ${top(tops.bases)}`,
+    tr`${nightFeatWords(opts.bg)[0]} : ${top(tops.bases)}`,
   ];
 }
 

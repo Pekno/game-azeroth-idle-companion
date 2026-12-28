@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { low, tr } from '../i18n/index.ts';
 import { spellById } from '../content/index.ts';
 import type { ClassSpellLine, ClassSpellRank, SpellDef } from '../content/types.ts';
 import { ROTATION_SLOTS, isHeal, isStrike } from './bar.ts';
@@ -39,7 +39,7 @@ function trainerBlock(g: Game, what: string): string | null {
 export function roleBlock(g: Game, role: Role): string | null {
   const away = trainerBlock(g, tr('changer de spécialisation'));
   if (away) return away;
-  if (!g.hero.roles.includes(role)) return tr`${g.hero.gender === 'f' ? tr('Une') : tr('Un')} ${g.hero.clsName.toLowerCase()} ne peut pas tenir ce rôle.`;
+  if (!g.hero.roles.includes(role)) return tr`${g.hero.gender === 'f' ? tr('Une') : tr('Un')} ${low(g.hero.clsName)} ne peut pas tenir ce rôle.`;
   if (role === g.player.role) return tr('C’est déjà ta spécialisation.');
   return null;
 }
@@ -58,10 +58,10 @@ export function resetBlock(g: Game): string | null {
 
 /** The class's trainer, as the chat names him (« le maître des mages »). */
 const TRAINER: Record<string, string> = {
-  Guerrier: tr('guerriers'), Paladin: tr('paladins'), Chasseur: tr('chasseurs'), Voleur: tr('voleurs'), 'Prêtre': tr('prêtres'), Chaman: 'chamans',
-  Mage: 'mages', 'Démoniste': tr('démonistes'), Druide: tr('druides'),
+  Guerrier: tr('guerriers'), Paladin: tr('paladins'), Chasseur: tr('chasseurs'), Voleur: tr('voleurs'), 'Prêtre': tr('prêtres'), Chaman: tr('chamans'),
+  Mage: tr('mages'), 'Démoniste': tr('démonistes'), Druide: tr('druides'),
 };
-export const trainerName = (cls: ClassId): string => tr`maître des ${TRAINER[cls] ?? cls.toLowerCase()}`;
+export const trainerName = (cls: ClassId): string => tr`maître des ${TRAINER[cls] ?? low(cls)}`;
 
 /** The class's lines (the world's `classSpells`). */
 const linesOf = (g: Game): ClassSpellLine[] => (g.content.classSpells[g.player.cls]?.lines ?? []).filter((l) => !l.races || l.races.includes(g.player.race));
@@ -375,7 +375,7 @@ export function trainerNews(g: Game): void {
     : trainWaits(g)
       ? tr('ton héros les apprend à son prochain passage en ville (pour l’y envoyer : un clic sur une auberge de la carte).')
       : tr`il te faut ${money(Math.min(...open.map((l) => l.price)))} ; ton héros les apprend en ville dès que l’or suffit.`;
-  g.say(`${at} : ${then}`, 'gold');
+  g.say(tr`${at} : ${then}`, 'gold');
 }
 
 export function setAutoTrain(g: Game, on: boolean): void {

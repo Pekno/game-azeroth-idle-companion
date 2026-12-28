@@ -1,4 +1,4 @@
-import { decimal, pl, tr } from '../i18n/index.ts';
+import { decimal, percent, pl, tr } from '../i18n/index.ts';
 import { art, artTinted, im, uiIcon, uiIconSide, uiTwinCanvas, type Art } from '../assets/index.ts';
 import { ARROW_TEXTURE_PX, MINIMAP_RATIO, minimapArrowState } from '../render/minimap.ts';
 import { foeNameAt, foeSpecAt } from '../render/run-foes.ts';
@@ -14,7 +14,7 @@ import { classColor, zoneById } from '../content/index.ts';
 import type { MobRank, PowerKind } from '../content/types.ts';
 import { frameMates, isSpirit } from '../sim/auras.ts';
 import { CONFIG } from '../sim/config.ts';
-import { className, raceById, raceName } from '../sim/hero.ts';
+import { classAndRace, className, raceById, raceName } from '../sim/hero.ts';
 import { deSide, isSkull } from '../sim/pvp.ts';
 import { conOf } from '../sim/levels.ts';
 import { supplyKinds } from '../sim/road.ts';
@@ -573,7 +573,7 @@ function memberTip(app: App, m: Mate): string {
   const line = (s: string, color?: string): string => `<div${color ? ` style="color:${color}"` : ''}>${s}</div>`;
   // (The hero's own seat is « Toi » in the sim: the tooltip gives their name.)
   let h = `<div style="color:${classColor(c, m.cls)};font-weight:700;font-size:14px">${esc(m.me ? g.player.name : m.name)}</div>`;
-  h += line(tr`${esc(className(c, m.cls, m.gender))}${race ? ` ${esc(raceName(race, m.gender).toLowerCase())}` : ''} de niveau ${shownLevel(app, m)}`);
+  h += line(tr`${race ? classAndRace(esc(className(c, m.cls, m.gender)), esc(raceName(race, m.gender))) : esc(className(c, m.cls, m.gender))} de niveau ${shownLevel(app, m)}`);
   h += line(esc(RL[m.role].n));
   if (!m.gone) {
     const max = lifeOf(c, g.player, m, fightForm(g));
@@ -832,7 +832,7 @@ export function renderTarget(app: App): void {
   }
   const hp = Math.max(0, t.hp);
   $('thp').style.width = `${hp}%`;
-  $('thpt').textContent = `${Math.round(hp)} %`;
+  $('thpt').textContent = `${Math.round(hp)}${percent()}`;
   targetCastFrame(app, t.n);
 }
 
@@ -881,7 +881,7 @@ function targetCastFrame(app: App, shownName: string): void {
   $('tcastf').style.width = `${(p * 100).toFixed(1)}%`;
   const left = Math.max(0, v.until - now) / 1000;
   const spell = spellName(app.game.content, v.spell);
-  const text = `${v.foeName === shownName ? '' : `${v.foeName} : `}${spell} · ${left.toFixed(1).replace('.', decimal())} s`;
+  const text = `${v.foeName === shownName ? '' : tr`${v.foeName} : `}${spell} · ${left.toFixed(1).replace('.', decimal())} s`;
   const t = $('tcastt');
   if (t.textContent !== text) t.textContent = text;
   const ready = v.readyInMs <= 0;
@@ -945,7 +945,7 @@ export function renderTracker(app: App): void {
     const waiting = questsWaiting(g);
     if (waiting.length && z.phase !== 'travel') {
       const grp = waiting.filter((w) => w.def.group).length;
-      quest += `<div class="ob" style="padding-left:0;color:#c8ccd8">${tr`En attente : ${waiting.length} quête${pl(waiting.length)}${grp ? tr` (dont ${grp} de groupe)` : ''}${waiting.length === 1 ? ` : ${esc(waiting[0].why)}` : ''} · Quêtes (L), « En attente »`}</div>`;
+      quest += `<div class="ob" style="padding-left:0;color:#c8ccd8">${tr`En attente : ${waiting.length} quête${pl(waiting.length)}${grp ? tr` (dont ${grp} de groupe)` : ''}${waiting.length === 1 ? tr` : ${esc(waiting[0].why)}` : ''} · Quêtes (L), « En attente »`}</div>`;
     }
     // The next PvP step in view, as a red line: the « see it coming » hook (the pin on the outing bar pulses the same way).
     const pj = z.track.findIndex((n, j) => j >= z.outing && n.kind === 'pvp' && !n.done && !n.failed && stepSeen(z, j));
@@ -953,8 +953,8 @@ export function renderTracker(app: App): void {
     if (pn?.pvp?.[0] && z.phase !== 'travel') {
       const side = enemySideOf(g.content, pn.pvp[0]);
       const d = pj - z.outing;
-      const who = `${pn.pvp.length > 1 ? tr('Joueurs') : tr('Un joueur')} ${deSide(side)}`;
-      quest += `<div class="ob pvpl" style="padding-left:0;color:${TONE.red}"><span class="pvpic pulse ${side}">${pvpIcon(side, 12)}</span> ${d <= 0 ? esc(tr`${pn.pvp.length > 1 ? tr('Des joueurs') : tr('Un joueur')} ${deSide(side)} attaque${pn.pvp.length > 1 ? 'nt' : ''}`) : esc(`${who} ${d === 1 ? tr('à la prochaine étape') : tr`dans ${d} étapes`}`)}</div>`;
+      const who = pn.pvp.length > 1 ? tr`Joueurs ${deSide(side)}` : tr`Un joueur ${deSide(side)}`;
+      quest += `<div class="ob pvpl" style="padding-left:0;color:${TONE.red}"><span class="pvpic pulse ${side}">${pvpIcon(side, 12)}</span> ${d <= 0 ? esc(pn.pvp.length > 1 ? tr`Des joueurs ${deSide(side)} attaquent` : tr`Un joueur ${deSide(side)} attaque`) : esc(`${who} ${d === 1 ? tr('à la prochaine étape') : tr`dans ${d} étapes`}`)}</div>`;
     }
     // How far from the inn, and the food and drink left (in red when there is none).
     const far = distanceText(g);

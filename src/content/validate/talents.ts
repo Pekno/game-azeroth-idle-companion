@@ -1,3 +1,4 @@
+import { enOf } from '../names.ts';
 import { AURA_KINDS, NO_MECHANICS, PROC_EVENTS, SPELL_MOD_OPS } from '../types.ts';
 import { HANDS, ITEM_KINDS } from '../../sim/types.ts';
 import { talentGate } from '../talent-rules.ts';
@@ -198,8 +199,8 @@ export const validateTalents: Validator = (ctx) => {
     const byName = new Map<string, TalentDef>();
     for (const t of Object.values(talents)) {
       if (!isObj(t) || !isStr(t.name) || clsOfTab(t.tab) !== cls) continue;
-      if (byName.has(t.name)) err(`talents.${String(t.id)}.name`, `the class ${cls} has two talents named "${t.name}" (a build names a talent by its name)`);
-      byName.set(t.name, t as unknown as TalentDef);
+      if (byName.has(enOf(t as never))) err(`talents.${String(t.id)}.name`, `the class ${cls} has two talents named "${t.name}" (a build names a talent by its name)`);
+      byName.set(enOf(t as never), t as unknown as TalentDef);
     }
     const roles: string[] = Array.isArray(c.hero.roles) ? (c.hero.roles as string[]) : [];
     for (const [role, variants] of Object.entries(builds)) {

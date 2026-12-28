@@ -111,7 +111,7 @@ export function planLines(g: Game, plan: QuestPlan, task: ZoneTask | null = null
     const n = plan.names[i];
     let text: string;
     switch (goal.kind) {
-      case 'kill': case 'loot': case 'gather': text = `${n} : ${got}/${need}`; break;
+      case 'kill': case 'loot': case 'gather': text = tr`${n} : ${got}/${need}`; break;
       case 'use': text = tr`Utiliser : ${n} ${got}/${need}`; break;
       default: text = goalLine(g, t, i);
     }

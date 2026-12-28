@@ -180,7 +180,7 @@ export function queuePostureCast(g: Game, line: string, why: 'pick' | 'resummon'
   const ms = holdMsOf(castMsOf(holderOf(talentSetOf(g.content, g.player.cls, g.player.talents)), spell), spell);
   g.zone.cast = { line, spell: spell.id, ms, why, from: 0 };
   const when = whenText(g);
-  if (why === 'pick' && when && !quiet) g.say(`${lineOf(g.content, g.player.cls, line).fr} : ${when}.`, 'faint');
+  if (why === 'pick' && when && !quiet) g.say(tr`${lineOf(g.content, g.player.cls, line).fr} : ${when}.`, 'faint');
   g.touch('hud', 'party');
   return true;
 }

@@ -1,4 +1,4 @@
-import { pl, tr } from '../i18n/index.ts';
+import { low, pl, tr } from '../i18n/index.ts';
 import type { DungeonDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
@@ -154,7 +154,7 @@ export function startQueue(g: Game, req: QueueRequest): boolean {
   // plays off-spec (run.ts), which the finder allows.
   const roles = [...ROLES].filter((x) => req.roles.includes(x) && g.hero.roles.includes(x)).sort((a, b) => Number(b === g.hero.role) - Number(a === g.hero.role));
   if (!roles.length) {
-    g.say(req.roles.length ? tr`${g.hero.gender === 'f' ? tr('Une') : tr('Un')} ${g.hero.clsName.toLowerCase()} ne peut pas tenir ce rôle.` : tr('Coche au moins un rôle.'), 'red');
+    g.say(req.roles.length ? tr`${g.hero.gender === 'f' ? tr('Une') : tr('Un')} ${low(g.hero.clsName)} ne peut pas tenir ce rôle.` : tr('Coche au moins un rôle.'), 'red');
     return false;
   }
   let label: string;

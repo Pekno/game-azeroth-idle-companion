@@ -1,3 +1,4 @@
+import { enOf } from '../content/names.ts';
 import { racialsOf } from '../content/index.ts';
 import type { Content } from '../content/types.ts';
 import { raceById } from '../sim/hero.ts';
@@ -19,7 +20,7 @@ export interface RacialRow {
 export function racialRows(content: Content, race: string): RacialRow[] {
   const defs = racialsOf(content, race);
   return (raceById(content, race)?.racials ?? []).flatMap((t) => {
-    const r = defs.find((x) => x.name === t.spell);
+    const r = defs.find((x) => enOf(x) === t.spell);
     return r ? [{ name: r.name, short: t.short, text: t.text, icon: r.icon, active: r.kind === 'active' }] : [];
   });
 }

@@ -1,14 +1,14 @@
-import { pl, tr } from '../i18n/index.ts';
+import { lang, percent, pl, tr } from '../i18n/index.ts';
 import type { ClassSpellLine, School, ShapeshiftForm, SpellDef, SpellEffectDef } from '../content/types.ts';
 import { categoryCooldownMs, ownCooldownMs } from '../sim/combat/spells.ts';
 import type { ConditionKind } from '../sim/combat/types.ts';
 import type { ModHolder } from '../sim/combat/mods.ts';
 import type { PreviewEffect, SpellPreview } from '../sim/combat/preview.ts';
 import { CONFIG } from '../sim/config.ts';
-import { absorbSentence, absorbWords, auraPhrase, type ModScope, num, POWER_FR, SCHOOL_OF, seconds, spellPhrases } from './aura-text.ts';
+import { absorbSentence, absorbWords, auraPhrase, type ModScope, num, POWER_FR, SCHOOL_OF, seconds, span, spellPhrases } from './aura-text.ts';
 
 /** « de mana », « de rage », « d’énergie »: a power after « points ». */
-const ofPower = (p: keyof typeof POWER_FR): string => (p === 'energy' ? `d’${POWER_FR[p]}` : tr`de ${POWER_FR[p]}`);
+const ofPower = (p: keyof typeof POWER_FR): string => (p === 'energy' ? tr`d’${POWER_FR[p]}` : tr`de ${POWER_FR[p]}`);
 
 export { POWER_FR, seconds };
 
@@ -79,11 +79,11 @@ export function effectText(s: SpellDef, e: SpellEffectDef, level?: number): stri
       if (e.aura === 'manaLeech') return tr`Draine ${range(s, e.min, e.max, e.perLevel, level)} mana${e.periodMs ? tr` toutes les ${seconds(e.periodMs)}` : ''}${during}`;
       if (e.aura === 'dot' || (e.aura === 'hot' && !e.pct)) {
         const every = e.periodMs ? tr` toutes les ${seconds(e.periodMs)}` : '';
-        return `${e.aura === 'dot' ? tr('Sur la durée') : tr('Soins sur la durée')} : ${range(s, e.min, e.max, e.perLevel, level)}${every}${during}`;
+        return tr`${e.aura === 'dot' ? tr('Sur la durée') : tr('Soins sur la durée')} : ${range(s, e.min, e.max, e.perLevel, level)}${every}${during}`;
       }
       // (What the game plays of the rest: an immunity on a foe and a proc's damage are not.)
       if (e.aura === 'procDamage' || (e.aura.startsWith('immune') && (e.target === 'enemy' || e.target === 'enemies'))) return '';
-      if (e.aura === 'absorb') return tr`Absorbe ${absorbWords(e, range(s, e.min, e.max, e.perLevel, level).replace('-', ' à '))}${during}`;
+      if (e.aura === 'absorb') return tr`Absorbe ${absorbWords(e, range(s, e.min, e.max, e.perLevel, level).replace(/^(.*?)-(.*)$/, (_, a: string, b: string) => span(a, b)))}${during}`;
       const phrase = auraPhrase(s, e);
       if (phrase) return phrase.pres;
       if (e.aura === 'soulstone') return tr`Relève son porteur s’il tombe en combat (${e.min} vie, ${e.misc ?? 0} mana)`;
@@ -161,11 +161,11 @@ export function spellLines(line: ClassSpellLine, s: SpellDef, opts: { level?: nu
 
 /* ---------- the tooltip's sentences (ui/spell-tip.ts) ---------- */
 
-const pts = (min: number, max: number): string => (min === max ? String(min) : `${min} à ${max}`);
+const pts = (min: number, max: number): string => (min === max ? String(min) : span(min, max));
 
 /** The sentence of an effect that has points, from its preview: « Inflige 14 à 22 points de dégâts de Feu. », « 4 points de dégâts de Feu toutes les 3 s pendant 15 s. ». */
 function pointsSentence(s: SpellDef, e: SpellEffectDef, p: PreviewEffect): string {
-  const school = p.school && p.school !== 'physical' ? tr` de ${SCHOOL_FR[p.school]}` : '';
+  const school = p.school && p.school !== 'physical' ? (lang() === 'fr' ? ` de ${SCHOOL_FR[p.school]}` : ` ${SCHOOL_FR[p.school]}`) : '';
   if (p.periodic) {
     const every = p.periodMs ? tr` toutes les ${seconds(p.periodMs)}` : '';
     const during = s.durationMs > 0 || s.channelMs ? tr` pendant ${seconds((s.channelMs ?? s.durationMs) as number)}` : '';
@@ -213,7 +213,7 @@ export function describe(s: SpellDef, preview: SpellPreview, scope: ModScope = {
       }
       case 'lifeTap': t = tr`Convertit ${e.amount} points de vie en mana.`; break;
       case 'resurrect': t = tr`Ramène un allié mort à la vie en plein combat, avec ${e.hp} points de vie et ${e.mana} points de mana.`; break;
-      case 'shapeshift': t = `${FORM_FR[e.form]} : ${e.form === 'stealth' || e.form === 'prowl' ? tr('te fond dans l’ombre ; le combat commence par une attaque de l’ombre.') : e.form === 'travel' ? tr('accélère la route.') : tr('tu gardes cette forme jusqu’à ce que tu en changes.')}`; break;
+      case 'shapeshift': t = tr`${FORM_FR[e.form]} : ${e.form === 'stealth' || e.form === 'prowl' ? tr('te fond dans l’ombre ; le combat commence par une attaque de l’ombre.') : e.form === 'travel' ? tr('accélère la route.') : tr('tu gardes cette forme jusqu’à ce que tu en changes.')}`; break;
       case 'summon': {
         t = e.what === 'pet' ? tr('Invoque un démon qui combat à tes côtés.') : e.what === 'totem' ? tr`Invoque un totem${s.durationMs > 0 ? tr` pendant ${seconds(s.durationMs)}` : ''}.` : tr('Invoque un serviteur.');
         const own = e.what === 'totem' && e.totemSpell ? scope.spell?.(e.totemSpell) : undefined;
@@ -309,7 +309,7 @@ export function describe(s: SpellDef, preview: SpellPreview, scope: ModScope = {
 }
 
 const C = CONFIG.combat.conditions;
-const pct = (x: number): string => `${Math.round(x * 100)} %`;
+const pct = (x: number): string => `${Math.round(x * 100)}${percent()}`;
 
 /** When the fight plays a spell by its built-in condition (rotation.ts `conditionOf`), as the tooltip's « En combat : … » reads; null when it is never played that way. */
 export function conditionText(cond: ConditionKind, damageShock = false, pull = false): string | null {

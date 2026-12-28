@@ -1,4 +1,4 @@
-import { tr } from '../../i18n/index.ts';
+import { percent, tr } from '../../i18n/index.ts';
 import type { ROAD_TIPS } from '../../save/sanitize/tips.ts';
 import { CONFIG } from '../../sim/config.ts';
 import { bagFull } from '../../sim/player.ts';
@@ -29,7 +29,7 @@ const LOOT_KILLS = 2;
 const OUTING_KILLS = 5;
 
 /** A percentage of a share (a tenth is « 10 % »). */
-const pct = (share: number): string => `${Math.round(share * 100)} %`;
+const pct = (share: number): string => `${Math.round(share * 100)}${percent()}`;
 
 export const ROAD: Record<(typeof ROAD_TIPS)[number], Lesson> = {
   combat: {

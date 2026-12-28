@@ -110,12 +110,12 @@ export function nodeTitle(n: OutingNode, content?: Content, mode: { ahead?: bool
   const p = (n.kind === 'objective' && mode.worked) || n.plan;
   const what =
     n.kind === 'quest' ? (mode.ahead || !p ? tr('Un donneur de quête') : tr`Quête « ${p.name} »`)
-      : n.kind === 'objective' ? (mode.ahead || !p ? tr('Un objectif de ton journal') : `${objOf(p).n} : ${objectiveText(p)}`)
+      : n.kind === 'objective' ? (mode.ahead || !p ? tr('Un objectif de ton journal') : tr`${objOf(p).n} : ${objectiveText(p)}`)
         : n.kind === 'chest' ? (n.chest ? tr`Un coffre : ${n.chest.name}` : tr('Un coffre au bord du chemin'))
           : n.kind === 'adventurer' ? tr('Un aventurier sur la route')
-            : n.kind === 'rare' ? tr`Un monstre rare${n.mob ? ` : ${n.mob.name}` : ''}`
+            : n.kind === 'rare' ? tr`Un monstre rare${n.mob ? tr` : ${n.mob.name}` : ''}`
               : n.kind === 'pvp' ? pvpTitle(n, content)
-                : n.kind === 'node' ? (n.node ? `${n.node.prof === 'mining' ? tr('Un filon') : tr('Une plante')} : ${n.node.name}` : tr('Une ressource'))
+                : n.kind === 'node' ? (n.node ? tr`${n.node.prof === 'mining' ? tr('Un filon') : tr('Une plante')} : ${n.node.name}` : tr('Une ressource'))
                   : tr('Combat');
   return n.failed ? (n.kind === 'pvp' ? tr`${what} (perdu)` : tr`${what} (abandonnée)`) : what;
 }
@@ -296,7 +296,7 @@ export function stepTip(g: Game, i: number): string {
   const worked = workedAt(z, i);
   let h = head(tr`Étape ${i + 1}/${N} · ${nodeTitle(node, g.content, { ahead, worked })}`);
   const p = (node.kind === 'objective' && worked) || node.plan;
-  if (node.kind === 'fight') h += line(node.met ? tr`Un combat sur le chemin : ${node.mob ? esc(node.mob.name) : tr('un monstre')} te voit passer.` : node.grind ? tr`Chasse${node.mob ? ` : ${esc(node.mob.name)}` : ''}.` : tr('Un combat ordinaire contre les monstres de la zone.'));
+  if (node.kind === 'fight') h += line(node.met ? tr`Un combat sur le chemin : ${node.mob ? esc(node.mob.name) : tr('un monstre')} te voit passer.` : node.grind ? tr`Chasse${node.mob ? tr` : ${esc(node.mob.name)}` : ''}.` : tr('Un combat ordinaire contre les monstres de la zone.'));
   else if (node.kind === 'quest') {
     // The giver hands in the quests met and offers the ones the log lacks (several of each); the objective after it works one quest of the log.
     h += line(tr`Un donneur de quête : il prend les quêtes terminées de la zone et te propose celles qui te manquent (journal : ${z.log.length}/${Z.quest.logMax}), tu acceptes ou refuses chacune. L’objectif vient juste après.`);
@@ -318,7 +318,7 @@ export function stepTip(g: Game, i: number): string {
   else if (node.kind === 'adventurer') h += line(tr('Il peut te proposer de faire équipe (selon tes règles d’invitation).'));
   else if (node.kind === 'pvp' && node.pvp) h += pvpTip(g, node);
   else if (node.kind === 'rare') {
-    h += line(tr`${node.mob ? `${esc(node.mob.name)} : ` : ''}plus coriace ; le groupe mange avant s’il le faut.`);
+    h += line(tr`${node.mob ? tr`${esc(node.mob.name)} : ` : ''}plus coriace ; le groupe mange avant s’il le faut.`);
   }
   const now = (i === z.outing || last === z.outing) && z.phase !== 'inn' && z.phase !== 'travel';
   if (lastNode.failed) h += line(tr('Abandonnée.'), TONE.red);
@@ -335,7 +335,7 @@ function pvpTip(g: Game, node: OutingNode): string {
     const skull = isSkull(L, e.level);
     const lv = skull ? '??' : String(e.level);
     const col = skull ? TONE.red : CON_COLOR[conOf(L, e.level)];
-    h += line(`${esc(e.name)} (${esc(enemyWho(g.content, e))} <span style="color:${col}">${lv}</span>)${skull ? ` : <span style="color:${TONE.red}">${tr`bien plus fort que toi`}</span>` : ''}`);
+    h += line(`${esc(e.name)} (${esc(enemyWho(g.content, e))} <span style="color:${col}">${lv}</span>)${skull ? tr` : <span style="color:${TONE.red}">${tr`bien plus fort que toi`}</span>` : ''}`);
   }
   if (node.failed) return h + line(tr('Perdu : les joueurs sont repartis.'), TONE.red);
   return h + line(tr('Ni XP ni butin : de l’honneur.')) + line(tr('Une mort ici n’use pas ton équipement.')) + line(tr('Ta pierre de foyer te ramène à l’auberge avant.'), TONE.dim);
@@ -345,7 +345,7 @@ function pvpTip(g: Game, node: OutingNode): string {
 function nodeTip(g: Game, def: NonNullable<OutingNode['node']>): string {
   const mining = def.prof === 'mining';
   const name = profName(g.content, def.prof);
-  let h = line(`${esc(name)} (${def.skill}) : ${mining ? tr('minerai, pierre, gemmes') : tr('des herbes')}.`);
+  let h = line(tr`${esc(name)} (${def.skill}) : ${mining ? tr('minerai, pierre, gemmes') : tr('des herbes')}.`);
   const sure = g.content.lootTables[def.loot]?.rows?.find((r) => r.item && r.chance >= 100 && !r.quest);
   const item = sure?.item ? g.content.items[sure.item] : null;
   if (item) h += line(tr`Toujours : ${esc(item.name)}.`, TONE.dim);
@@ -626,13 +626,13 @@ export function renderOuting(app: App, time: number): void {
     const dist = distanceText(g);
     const meals = mealCount(z);
     const label = trip
-      ? trip.leg === 'hearth' ? tr`Pierre de foyer : retour à ${inn}` : trip.leg === 'walk' ? tr`${walkText(g)} jusqu’à ${inn}` : trip.leg === 'train' ? `${inn === night ? tr('Trajet') : tr('Entraînement')} : ${night}` : trip.leg === 'stay' ? (z.shop ? tr`En ville, à ${night}` : tr`Une nuit à ${night}`) : tr('Retour à la chasse')
+      ? trip.leg === 'hearth' ? tr`Pierre de foyer : retour à ${inn}` : trip.leg === 'walk' ? tr`${walkText(g)} jusqu’à ${inn}` : trip.leg === 'train' ? tr`${inn === night ? tr('Trajet') : tr('Entraînement')} : ${night}` : trip.leg === 'stay' ? (z.shop ? tr`En ville, à ${night}` : tr`Une nuit à ${night}`) : tr('Retour à la chasse')
       : dead ? tr`Ton fantôme revient de ${inn}`
         : mourn ? tr`${mourn}. Libère ton esprit pour partir en fantôme`
         : tr`${fallen ? `${rezzer(g) ? tr('Résurrection en cours') : tr('Le groupe attend un fantôme')}. ` : ''}Encore ${left} étape${pl(left)} avant ${inn}. Maintenant : ${z.track[k] ? nodeTitle(z.track[k], g.content, { worked: workedAt(z, k) }) : ''}` +
-        (dist ? tr`. Éloignement : ${dist}` : '') + (meals ? `. Pauses : ${meals}` : '') + (z.hearth ? '. Pierre de foyer : retour après ce combat' : '');
+        (dist ? tr`. Éloignement : ${dist}` : '') + (meals ? tr`. Pauses : ${meals}` : '') + (z.hearth ? tr('. Pierre de foyer : retour après ce combat') : '');
     const now = trip
-      ? trip.leg === 'hearth' ? tr('Pierre de foyer') : trip.leg === 'walk' ? walkText(g) : trip.leg === 'train' ? `${inn === night ? tr('Trajet') : tr('Entraînement')} : ${night}` : trip.leg === 'stay' ? (z.shop ? tr('En ville') : tr`Une nuit à ${night}`) : tr('Retour à la chasse')
+      ? trip.leg === 'hearth' ? tr('Pierre de foyer') : trip.leg === 'walk' ? walkText(g) : trip.leg === 'train' ? tr`${inn === night ? tr('Trajet') : tr('Entraînement')} : ${night}` : trip.leg === 'stay' ? (z.shop ? tr('En ville') : tr`Une nuit à ${night}`) : tr('Retour à la chasse')
       : dead ? tr('Ton fantôme revient')
         : mourn ? mourn
         : fallen ? fallen

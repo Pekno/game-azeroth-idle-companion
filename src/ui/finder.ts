@@ -1,4 +1,4 @@
-import { pl, tr } from '../i18n/index.ts';
+import { low, pl, tr } from '../i18n/index.ts';
 import { dropdown, onPick } from './dropdown.ts';
 import { foughtBosses } from '../sim/draws.ts';
 import { art, im, type Art } from '../assets/index.ts';
@@ -129,7 +129,7 @@ function panel(app: App): string {
 function roleButtons(app: App): string {
   const g = app.game;
   const ui = app.ui;
-  const who = esc(`${article(g.hero.gender)} ${g.hero.clsName.toLowerCase()}`);
+  const who = esc(`${article(g.hero.gender)} ${low(g.hero.clsName)}`);
   const rs = 32;
   return ROLES.map((r) => {
     if (!g.hero.roles.includes(r)) {
@@ -265,7 +265,7 @@ export function bindLfg(app: App): void {
       const b = (e.target as Element).closest<HTMLElement>('[data-r]');
       if (!b) return;
       const r = b.dataset.r as (typeof ROLES)[number];
-      if (!g.hero.roles.includes(r)) return uiSay(tr`${cap(article(g.hero.gender))} ${g.hero.clsName.toLowerCase()} ne peut pas être ${RL[r].n.toLowerCase()}.`);
+      if (!g.hero.roles.includes(r)) return uiSay(tr`${cap(article(g.hero.gender))} ${low(g.hero.clsName)} ne peut pas être ${RL[r].n.toLowerCase()}.`);
       if (inQueue(g)) return uiSay(tr('Quitte la file pour changer de rôle.'));
       if (ui.roles.has(r)) ui.roles.delete(r);
       else ui.roles.add(r);

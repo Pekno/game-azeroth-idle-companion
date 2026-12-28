@@ -126,7 +126,7 @@ export function goalLine(g: Game, t: ZoneTask, i: number): string {
   const n = t.plan.names[i];
   const got = goalGot(g, t, i);
   switch (goal.kind) {
-    case 'kill': case 'loot': case 'gather': return `${n} : ${got}/${goal.count}`;
+    case 'kill': case 'loot': case 'gather': return tr`${n} : ${got}/${goal.count}`;
     case 'use': return tr`Utiliser : ${n} ${got}/${goal.count}`;
     case 'bring': return tr`Porter [${n}] à ${t.plan.ender}`;
     case 'explore': return tr`Explorer : ${n}`;
@@ -304,7 +304,7 @@ export function questKills(g: Game, t: ZoneTask, mobId: string, n: number): bool
     t.got[i] = Math.min(goal.count, before + n);
     if (t.got[i] === before) return;
     moved = true;
-    g.say(`${t.plan.names[i]} : ${t.got[i]}/${goal.count}`, 'dim', 'loot');
+    g.say(tr`${t.plan.names[i]} : ${t.got[i]}/${goal.count}`, 'dim', 'loot');
     g.emit({ type: 'questItem', by: 'kill' });
     g.touch('tracker');
   });
@@ -327,7 +327,7 @@ export function questItemsSaid(g: Game, t: ZoneTask): void {
     const now = goalGot(g, t, i);
     if (now <= (t.got[i] ?? 0)) return t.got[i] = now;
     t.got[i] = now;
-    g.say(`${t.plan.names[i]} : ${now}/${goal.count}`, 'dim', 'loot');
+    g.say(tr`${t.plan.names[i]} : ${now}/${goal.count}`, 'dim', 'loot');
     g.emit({ type: 'questItem', by: goal.kind === 'gather' ? 'object' : 'kill' });
     g.touch('tracker');
   });

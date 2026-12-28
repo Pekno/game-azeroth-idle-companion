@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { percent, tr } from '../i18n/index.ts';
 import { highestRankOf } from '../sim/combat/spells.ts';
 import { familyOf } from '../sim/hunter-pet.ts';
 import { foePortrait } from '../render/monsters.ts';
@@ -20,7 +20,7 @@ export interface PetEntry {
 }
 
 /** « +10 % » or « −2 % » (the minus sign is the typographic one). */
-export const pctText = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n)} %`;
+export const pctText = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n)}${percent()}`;
 
 /** The ability lines of a family at a level: the general ones, then its own, each at the rank the level gives (none for a rank not yet learned). */
 export function petLines(g: Game, creature: string, level: number): Array<{ fr: string; rank: number; ranked: boolean }> {

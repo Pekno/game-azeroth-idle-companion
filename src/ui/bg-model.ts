@@ -1,4 +1,4 @@
-import { pl, tr } from '../i18n/index.ts';
+import { lang, percent, pl, tr } from '../i18n/index.ts';
 import type { Game } from '../sim/game.ts';
 import { CONFIG } from '../sim/config.ts';
 import { bgQueueBlock, guildCandidates } from '../sim/bg/queue.ts';
@@ -263,7 +263,7 @@ const placeNameOf = (view: MatchView, id: string): string => {
 const isMid = (view: MatchView, id: string): boolean => view.places.find((q) => q.id === id)?.kind === 'mid';
 
 /** « à Silverwing Hold », « au milieu »: a place with its preposition. */
-const placeAt = (view: MatchView, id: string): string => (isMid(view, id) ? tr('au milieu') : `à ${placeNameOf(view, id)}`);
+const placeAt = (view: MatchView, id: string): string => (isMid(view, id) ? tr('au milieu') : `${lang() === 'fr' ? 'à' : 'at'} ${placeNameOf(view, id)}`);
 
 const foeOf = (s: PvpSide): PvpSide => (s === 'alliance' ? 'horde' : 'alliance');
 
@@ -579,7 +579,7 @@ export function bgAvModel(view: MatchView): {
     const subs: BgAvSub[] = [];
     const many = pl.objectives.length > 1;
     pl.objectives.forEach((o, i) => {
-      if (many) subs.push({ text: `${o.name} : ${avMark(o)}`, dim: false, bar: null });
+      if (many) subs.push({ text: tr`${o.name} : ${avMark(o)}`, dim: false, bar: null });
       if (o.guards.total > 0 && !o.destroyed) {
         subs.push({ text: tr`Gardes : ${o.guards.alive}/${o.guards.total}`, dim: false, bar: null });
         if (o.guards.alive > 0 && o.holder && pl.here[foeOf(o.holder)] > 0) subs.push({ text: tr('imprenable tant que les gardes vivent'), dim: true, bar: null });
@@ -589,7 +589,7 @@ export function bgAvModel(view: MatchView): {
       icons.push({ id: o.id, place: pl.place, icon: avIcon(o), x: Math.round(x + (i - (pl.objectives.length - 1) / 2) * 16), y, ordered: view.order?.place === pl.place });
     });
     for (const n of pl.npcs) {
-      if (n.kind === 'captain') subs.push({ text: `${npcShort(n.name)} : ${n.alive ? tr`en vie${n.hp < 100 ? ` · ${n.hp} %` : ''}` : tr('mort')}`, dim: false, bar: null });
+      if (n.kind === 'captain') subs.push({ text: tr`${npcShort(n.name)} : ${n.alive ? tr`en vie${n.hp < 100 ? ` · ${n.hp}${percent()}` : ''}` : tr('mort')}`, dim: false, bar: null });
       else subs.push({ text: n.alive ? tr`Général · ${marshalsText(n.side, av.sides[n.side].marshals)}` : tr`Général : mort`, dim: false, bar: null });
     }
     const mine = pl.seated?.[view.hero];

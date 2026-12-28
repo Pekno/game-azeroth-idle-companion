@@ -29,6 +29,8 @@
  * member loot.loyalty.tookNeeded and the raid `master.keepPatience`, giving raises their loyalty by `master.giveLoyalty`.
  * A member who wins one wears it when it is an upgrade (the raid is where the epics come from). The week is the UI's (an ISO week, `startRaid { weekId }`); headless, the game time over `weekMs`.
  */
+import { tr } from '../../i18n/index.ts';
+
 export const raid = {
   roles: { 40: { tank: 6, heal: 10, dps: 24 }, 20: { tank: 3, heal: 5, dps: 12 } },
   /**
@@ -98,9 +100,9 @@ export const raid = {
    * tanks for it, the missing ones taken from the damage seats (raid.ts `encounterTanks`); the raid's other seats are as the roster has them.
    */
   encounters: [
-    { name: 'Twin Emperors', bosses: ['npc:15276', 'npc:15275'], script: 'twins', loot: 'each' },
-    { name: 'Silithid Royalty', bosses: ['npc:15543', 'npc:15511', 'npc:15544'], script: 'trio', loot: 'last' },
-    { name: 'The Four Horsemen', bosses: ['npc:16065', 'npc:16064', 'npc:16062', 'npc:16063'], script: 'horsemen', loot: 'each', tanks: 8 },
+    { name: tr('Empereurs jumeaux'), bosses: ['npc:15276', 'npc:15275'], script: 'twins', loot: 'each' },
+    { name: tr('Famille royale silithide'), bosses: ['npc:15543', 'npc:15511', 'npc:15544'], script: 'trio', loot: 'last' },
+    { name: tr('Les quatre cavaliers'), bosses: ['npc:16065', 'npc:16064', 'npc:16062', 'npc:16063'], script: 'horsemen', loot: 'each', tanks: 8 },
     { name: 'Garr', bosses: ['npc:12057'], script: 'garr', loot: 'each' },
     { name: 'Majordomo Executus', bosses: ['npc:12018'], script: 'majordomo', loot: 'each' },
     { name: 'Onyxia', bosses: ['npc:10184'], script: 'onyxia', loot: 'each' },

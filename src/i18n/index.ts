@@ -74,5 +74,11 @@ export function nth(n: number): string {
 /** The decimal mark, for a number written by hand: « 2,5 », « 2.5 ». */
 export const decimal = (): string => (current === 'fr' ? ',' : '.');
 
+/** The percent sign after a number: « 5 % », « 5% ». */
+export const percent = (): string => (current === 'fr' ? ' %' : '%');
+
+/** A name in the middle of a sentence: French writes a class, a race or a stance small, English keeps its capital. */
+export const low = (s: string): string => (current === 'fr' ? s.toLowerCase() : s);
+
 /** The locale the browser's own formats take (dates, numbers). */
 export const locale = (): string => (current === 'fr' ? 'fr-FR' : 'en-GB');

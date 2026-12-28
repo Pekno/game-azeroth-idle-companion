@@ -1,4 +1,4 @@
-import { nth, pl, tr } from '../i18n/index.ts';
+import { nth, percent, pl, tr } from '../i18n/index.ts';
 import { art, im, itemIcon, itemIconSide, professionIcon, spellIcon, uiIcon, uiIconSide, type Art } from '../assets/index.ts';
 import { thisWeek } from './raid.ts';
 import { heroFace } from '../render/monsters.ts';
@@ -985,7 +985,7 @@ function emissaryBody(app: App): string {
         : '')
     );
   };
-  return `<div class="shopq">« ${esc(quartermasterNames(g))} ${quartermastersHere(g).length > 1 ? tr('te saluent') : tr('te salue')}. »</div>` + here.map(part).join('') + (bgf ? bgSectionHtml(g, bgf) : '');
+  return tr`<div class="shopq">« ${esc(quartermasterNames(g))} ${quartermastersHere(g).length > 1 ? tr('te saluent') : tr('te salue')}. »</div>` + here.map(part).join('') + (bgf ? bgSectionHtml(g, bgf) : '');
 }
 
 /* ---------- the goods vendor: the bags ---------- */
@@ -1005,7 +1005,7 @@ function potionRow(g: Game, v: GoodView): string {
   const icon =
     `<span class="pslot" data-mtip="${v.tier.item}" style="width:${slot.width * K}px;height:${slot.height * K}px">${artImg(slot, 'mwell')}<img class="mic" src="${pic.src}" alt="" style="width:${side}px;height:${side}px">${slotGlows()}` +
     `${v.isCarried ? `<b class="cnt${v.carried ? '' : ' none'}">${v.carried}</b>` : ''}</span>`;
-  const keep = `<div class="rline pkeep" title="${esc(`${KIND_NAME[v.kind]} : ${keepTip(g, v.kind)}`)}">${tr`garder ${stepper('restock', p.restock[v.kind], 0, S.max, 1, ` data-kind="${v.kind}"`)} chaque nuit`}</div>`;
+  const keep = `<div class="rline pkeep" title="${esc(tr`${KIND_NAME[v.kind]} : ${keepTip(g, v.kind)}`)}">${tr`garder ${stepper('restock', p.restock[v.kind], 0, S.max, 1, ` data-kind="${v.kind}"`)} chaque nuit`}</div>`;
   return townRow({
     icon,
     title: `<span${linkAttr(tierItem(g.content, v.tier))}>${esc(v.tier.name)}</span>`,
@@ -1418,7 +1418,7 @@ function rankPrice(g: Game): { say: string; tag: string; color: string } | null 
   const pc = Math.round(Math.abs(1 - r.price) * 100);
   return {
     say: off ? tr`Ta réputation (${r.name}) : −${pc} % sur nos prix.` : tr`Ta réputation (${r.name}) : on te compte ${pc} % de plus.`,
-    tag: `${r.name} : ${off ? '−' : '+'}${pc} %`,
+    tag: tr`${r.name} : ${off ? '−' : '+'}${pc}${percent()}`,
     color: off ? RANK_COLOR[r.id] : TONE.red,
   };
 }

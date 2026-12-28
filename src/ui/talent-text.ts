@@ -1,5 +1,5 @@
 import { enOf } from '../content/names.ts';
-import { lang, pl, tr } from '../i18n/index.ts';
+import { lang, percent, pl, tr } from '../i18n/index.ts';
 import { matches } from '../sim/combat/mods.ts';
 import { FORM_BITS } from '../sim/combat/spells.ts';
 import type { ClassSpellLine, Content, NoMechanic, ProcEvent, School, SpellDef, SpellModOp, TalentDef, TalentFx } from '../content/types.ts';
@@ -94,7 +94,7 @@ function petize(s: string): string {
     .replace(/\bton\b/g, 'son')
     .replace(/\bta\b/g, 'sa')
     .replace(/\btu\b/g, 'il');
-  return `Ton familier : ${out.charAt(0).toLowerCase()}${out.slice(1)}`;
+  return tr`Ton familier : ${out.charAt(0).toLowerCase()}${out.slice(1)}`;
 }
 
 /** The same in English: « you deal » reads « it deals », « your » « its ». */
@@ -136,7 +136,7 @@ const CTYPE_FR: Readonly<Record<number, string>> = { 1: tr('aux bêtes'), 2: tr(
 function statText(fx: Extract<TalentFx, { k: 'stat' }>, v: number): string {
   const words = schoolWords(fx.misc);
   const abs = num(Math.abs(v));
-  const pct = `${abs} %`;
+  const pct = `${abs}${percent()}`;
   const dir = v < 0 ? tr('Réduit') : tr('Augmente');
   const more = (what: string): string => tr`${dir} ${what} de ${pct}`;
   const points = (what: string): string => tr`${dir} ${what} de ${abs}`;
@@ -149,7 +149,7 @@ function statText(fx: Extract<TalentFx, { k: 'stat' }>, v: number): string {
     case 'dodge': return sentence(fx, more(tr('tes chances d’esquiver')));
     case 'block': return sentence(fx, more(tr('tes chances de bloquer')));
     case 'damageDonePct': return sentence(fx, more(words ? tr`les dégâts ${words} que tu infliges` : tr('tous les dégâts que tu infliges')));
-    case 'damageTakenPct': return sentence(fx, tr`${dir} ${words ? tr`les dégâts ${words}` : tr('tous les dégâts')} que tu subis de ${pct}`);
+    case 'damageTakenPct': return sentence(fx, words ? tr`${dir} les dégâts ${words} que tu subis de ${pct}` : tr`${dir} tous les dégâts que tu subis de ${pct}`);
     case 'healingTakenPct': return sentence(fx, more(tr('les soins que tu reçois')));
     case 'threatPct': return sentence(fx, tr`${dir} la menace que tu génères${words ? tr` avec les dégâts ${words}` : ''} de ${pct}`);
     case 'armorPct': case 'armorBasePct': return sentence(fx, more(tr('la valeur d’armure de tes objets')));
@@ -254,7 +254,7 @@ function lineSchool(content: Content, l: ClassSpellLine): School | null {
 }
 
 /** « d’étourdir », « de ralentir »: the preposition before an infinitive. */
-const deInf = (inf: string): string => (/^[aeiouyéèêàâîôûh]/.test(inf) ? `d’${inf}` : tr`de ${inf}`);
+const deInf = (inf: string): string => (lang() !== 'fr' ? `to ${inf}` : /^[aeiouyéèêàâîôûh]/.test(inf) ? `d’${inf}` : `de ${inf}`);
 
 /** The spells a modifier matches: the class lines, then the others (a totem's, a pet's) when the lines are none. */
 interface Matched {
@@ -378,24 +378,24 @@ function modText(content: Content, def: TalentDef, fx: Extract<TalentFx, { k: 'm
   const power = powers.size === 1 ? POWER_FR[[...powers][0] as keyof typeof POWER_FR] : tr('ressource');
   switch (op) {
     case 'castTime':
-      return sentence(fx, tr`${dir} le temps d’incantation ${de(L)} de ${pct ? `${num(abs)} %` : seconds(abs)}`);
+      return sentence(fx, tr`${dir} le temps d’incantation ${de(L)} de ${pct ? `${num(abs)}${percent()}` : seconds(abs)}`);
     case 'cooldown':
-      return sentence(fx, tr`${dir} le temps de recharge ${de(L)} de ${pct ? `${num(abs)} %` : seconds(abs)}`);
+      return sentence(fx, tr`${dir} le temps de recharge ${de(L)} de ${pct ? `${num(abs)}${percent()}` : seconds(abs)}`);
     case 'critChance': return sentence(fx, tr`${dir} les chances de coup critique ${de(L)} de ${num(abs)} %`);
-    case 'damage': return sentence(fx, tr`${dir} ${heals ? tr('les soins') : tr('les dégâts')} ${de(L)} de ${num(abs)}${pct ? ' %' : ''}`);
+    case 'damage': return sentence(fx, tr`${dir} ${heals ? tr('les soins') : tr('les dégâts')} ${de(L)} de ${num(abs)}${pct ? percent() : ''}`);
     case 'dot': return sentence(fx, tr`${dir} ${heals ? tr('les soins') : tr('les dégâts')} périodiques ${de(L)} de ${num(abs)} %`);
-    case 'duration': return sentence(fx, tr`${dir} la durée ${de(L)} de ${pct ? `${num(abs)} %` : seconds(abs)}`);
-    case 'cost': return sentence(fx, tr`${dir === 'Augmente' ? tr('Augmente') : tr('Réduit')} le coût en ${power} ${de(L)} de ${num(abs)}${pct ? ' %' : ''}`);
+    case 'duration': return sentence(fx, tr`${dir} la durée ${de(L)} de ${pct ? `${num(abs)}${percent()}` : seconds(abs)}`);
+    case 'cost': return sentence(fx, tr`${dir === tr('Augmente') ? tr('Augmente') : tr('Réduit')} le coût en ${power} ${de(L)} de ${num(abs)}${pct ? percent() : ''}`);
     case 'allEffects': {
       const noun = effectsNoun(content, spells);
       const forced = TALENT_NOUN[enOf(def)];
-      return sentence(fx, tr`${dir} ${forced ?? noun.say(L)} de ${num(abs)}${pct || noun.pct || forced ? ' %' : ''}`);
+      return sentence(fx, tr`${dir} ${forced ?? noun.say(L)} de ${num(abs)}${pct || noun.pct || forced ? percent() : ''}`);
     }
     case 'critDamage': return sentence(fx, tr`${dir} le bonus de dégâts des coups critiques ${de(L)} de ${num(abs)} %`);
     case 'hit': return sentence(fx, tr`${dir} les chances de toucher ${de(L)} de ${num(abs)} %`);
     case 'procChance': return sentence(fx, tr`${dir} les chances de déclenchement ${de(L)} de ${num(abs)} %`);
     case 'threat': return sentence(fx, tr`${dir} la menace générée par ${L} de ${num(abs)} %`);
-    case 'auraValue': return sentence(fx, tr`${dir} la valeur de l’effet ${de(L)} de ${num(abs)}${pct ? ' %' : ''}`);
+    case 'auraValue': return sentence(fx, tr`${dir} la valeur de l’effet ${de(L)} de ${num(abs)}${pct ? percent() : ''}`);
     case 'coef': return sentence(fx, tr`${dir} la part de ta puissance que ${L} ajoute de ${num(abs)} %`);
     case 'multipleValue': return sentence(fx, tr`${dir} le mana perdu par point de dégâts absorbé ${de(L)} de ${num(abs)} %`);
     case 'pushbackResist': return sentence(fx, tr`Te donne ${num(abs)} % de chances que les dégâts subis ne retardent pas l’incantation ${de(L)}`);
@@ -452,7 +452,7 @@ function outcome(content: Content, def: TalentDef, spell: SpellDef | undefined):
 /** « d’étourdir la cible et de la ralentir »: the infinitives of a proc joined, the duration the phrases share said once, at the end. */
 function joinInf(phrases: readonly Phrase[]): string {
   const infs = phrases.map((p) => p.inf);
-  const tail = (x: string): string => / pendant (\d+(?:,\d+)? (?:s|min))$/.exec(x)?.[0] ?? '';
+  const tail = (x: string): string => / (?:pendant|for) (\d+(?:[.,]\d+)? (?:s|min))$/.exec(x)?.[0] ?? '';
   const t = infs.length > 1 ? tail(infs[0]) : '';
   const cut = t && infs.every((x) => tail(x) === t) ? infs.map((x, i) => (i < infs.length - 1 ? x.slice(0, -t.length) : x)) : infs;
   return and([cut[0], ...cut.slice(1).map(deInf)]);

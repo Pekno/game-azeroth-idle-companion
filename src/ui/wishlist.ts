@@ -1,4 +1,4 @@
-import { decimal, pl, tr } from '../i18n/index.ts';
+import { decimal, percent, pl, tr } from '../i18n/index.ts';
 import { itemIcon } from '../assets/index.ts';
 import type { DungeonDef, ItemSetDef } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -20,7 +20,7 @@ import { esc, linkAttr, QC, SLOT_LABEL } from './kit.ts';
 export function pctText(x: number): string {
   const v = x * 100;
   const d = v >= 10 ? 0 : v >= 1 ? 1 : 2;
-  return `${v.toFixed(d).replace('.', decimal()).replace(/[.,]0+$/, '')} %`;
+  return `${v.toFixed(d).replace('.', decimal()).replace(/[.,]0+$/, '')}${percent()}`;
 }
 
 /** A content item (its template, with its id) as the views show it. */
@@ -157,7 +157,7 @@ export function tipSetLines(g: Game, it: Item): string {
   if (s) {
     const mine = gameSet(g)?.id === s.id;
     const n = ownedOf(g.player, s.pieces.map((x) => x.item)).size;
-    h += `<div style="color:#ffd100">${mine ? tr('Tenue de donjon') : tr('Ensemble')} : ${esc(s.name)} (${n}/${s.pieces.length})</div>`;
+    h += tr`<div style="color:#ffd100">${mine ? tr('Tenue de donjon') : tr('Ensemble')} : ${esc(s.name)} (${n}/${s.pieces.length})</div>`;
   } else if (it.id && gameWish(g).extras.some((x) => x.item === it.id)) {
     h += `<div style="color:#ffd100">${tr`Complément de ta tenue de donjon`}</div>`;
   }

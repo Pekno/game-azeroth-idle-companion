@@ -167,7 +167,7 @@ export function updateProposal(app: App): void {
   }
   // The ready status: each seat's role, the ready check's mark on it.
   foot.innerHTML = q.slots
-    .map((s, i) => `<span class="lfgdmate" title="${ROLE_NAME[s.role]} : ${ready[i] ? tr('prêt') : tr('en attente')}">${artImg(art(`lfgd:mark:${s.role}`))}${artImg(art(ready[i] ? 'readyYes' : 'readyWait'), 'lfgdok')}</span>`)
+    .map((s, i) => tr`<span class="lfgdmate" title="${ROLE_NAME[s.role]} : ${ready[i] ? tr('prêt') : tr('en attente')}">${artImg(art(`lfgd:mark:${s.role}`))}${artImg(art(ready[i] ? 'readyYes' : 'readyWait'), 'lfgdok')}</span>`)
     .join('');
 }
 

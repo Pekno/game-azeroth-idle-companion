@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Table } from '../../src/i18n/index.ts';
-import { allKeys } from './scan.ts';
+import { allKeys, strangers } from './scan.ts';
 
 /*
  * The English table (src/i18n/en.json) against the French the game writes (scan.ts):
@@ -15,9 +15,6 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const FILE = join(ROOT, 'src/i18n/en.json');
 const table: Table = JSON.parse(readFileSync(FILE, 'utf8'));
 const keys = allKeys(ROOT);
-
-/** The values a translation uses that its French doesn't give. */
-export const strangers = (key: string, to: string): string[] => (to.match(/\{\d+\}/g) ?? []).filter((p) => !key.includes(p));
 
 const [cmd, ...rest] = process.argv.slice(2);
 const missing = [...keys].filter(([k]) => !(k in table));

@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { percent, tr } from '../i18n/index.ts';
 import { im } from '../assets/index.ts';
 import { classColor } from '../content/index.ts';
 import type { PowerKind } from '../content/types.ts';
@@ -35,7 +35,7 @@ function cell(app: App, m: Mate, seat: number, id: number | null): string {
     `<div class="rfc${m.me ? ' me' : ''}${down ? ' dead' : ''}${m.gone ? ' gone' : ''}" data-seat="${seat}"${id !== null ? ` id="pf${id}"` : ''}>` +
     `<i class="rfh" style="background-color:${col};width:${down ? 0 : m.hp}%"></i>` +
     `<span class="rfn">${im(RL[m.role].ic, 8)}<b>${esc(m.me ? g.player.name : m.name)}</b></span>` +
-    `<span class="rfp">${m.gone ? tr('Parti') : down ? tr('Mort') : `${Math.round(m.hp)} %`}</span>` +
+    `<span class="rfp">${m.gone ? tr('Parti') : down ? tr('Mort') : `${Math.round(m.hp)}${percent()}`}</span>` +
     `<i class="rfm"></i></div>`
   );
 }

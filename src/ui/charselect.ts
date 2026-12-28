@@ -128,7 +128,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
         veil.remove();
         $('csDelete').focus();
       };
-      const ok = () => input.value.trim().toLowerCase() === 'supprimer';
+      const ok = () => input.value.trim().toLowerCase() === tr('supprimer');
       input.addEventListener('input', () => (go.disabled = !ok()));
       input.addEventListener('keydown', (e) => {
         e.stopPropagation();
@@ -187,7 +187,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
         veil.remove();
         openMenu();
       };
-      const ok = () => input.value.trim().toLowerCase() === 'supprimer';
+      const ok = () => input.value.trim().toLowerCase() === tr('supprimer');
       input.addEventListener('input', () => (go.disabled = !ok()));
       input.addEventListener('keydown', (e) => {
         e.stopPropagation();

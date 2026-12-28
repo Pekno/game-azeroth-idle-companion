@@ -49,20 +49,20 @@ export const reputation = {
    */
   questDoors: {
     'raid:409': {
-      alliance: { quest: 'Attunement to the Core', steps: [{ inst: 'dungeon:230', boss: 'npc:9156' }] },
-      horde: { quest: 'Attunement to the Core', steps: [{ inst: 'dungeon:230', boss: 'npc:9156' }] },
+      alliance: { quest: tr('Harmonisation avec le Cœur du Magma'), steps: [{ inst: 'dungeon:230', boss: 'npc:9156' }] },
+      horde: { quest: tr('Harmonisation avec le Cœur du Magma'), steps: [{ inst: 'dungeon:230', boss: 'npc:9156' }] },
     },
     'raid:469': {
-      alliance: { quest: tr('Blackhand’s Command'), steps: [{ inst: 'dungeon:229:2', boss: 'npc:10363' }] },
-      horde: { quest: tr('Blackhand’s Command'), steps: [{ inst: 'dungeon:229:2', boss: 'npc:10363' }] },
+      alliance: { quest: tr('Les instructions de Main-noire'), steps: [{ inst: 'dungeon:229:2', boss: 'npc:10363' }] },
+      horde: { quest: tr('Les instructions de Main-noire'), steps: [{ inst: 'dungeon:229:2', boss: 'npc:10363' }] },
     },
     'raid:249': {
       alliance: {
-        quest: 'Drakefire Amulet',
+        quest: tr('Amulette drakefeu'),
         steps: [{ inst: 'dungeon:230', boss: 'npc:9033' }, { inst: 'dungeon:230', boss: 'npc:8983' }, { inst: 'dungeon:229:2', boss: 'npc:10363' }],
       },
       horde: {
-        quest: 'Blood of the Black Dragon Champion',
+        quest: tr('Le sang du champion des dragons noirs'),
         steps: [
           { inst: 'dungeon:229:1', boss: 'npc:9196' },
           { inst: 'dungeon:229:1', boss: 'npc:9237' },

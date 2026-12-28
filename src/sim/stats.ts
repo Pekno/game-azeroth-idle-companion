@@ -16,7 +16,7 @@ export const STAT_CATS = [
   { id: 'instances', label: tr('Donjons & raids') },
   { id: 'social', label: tr('Social') },
   { id: 'professions', label: tr('Métiers') },
-  { id: 'pvp', label: 'JcJ' },
+  { id: 'pvp', label: tr('JcJ') },
 ] as const;
 
 export type StatCat = (typeof STAT_CATS)[number]['id'];

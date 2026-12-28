@@ -6,7 +6,7 @@ import { STAT_KEYS } from '../content/types.ts';
 import { mateSpec, actorSprite } from '../render/actor.ts';
 import { POWER_MAX } from '../render/power.ts';
 import type { Game } from '../sim/game.ts';
-import { className, raceById, raceName } from '../sim/hero.ts';
+import { classAndRace, className, raceById, raceName } from '../sim/hero.ts';
 import { guildTagOf } from '../sim/guild.ts';
 import { mateMastery, matePvpMastery } from '../sim/mastery.ts';
 import { recommendedGs, underRecommended } from '../sim/levels.ts';
@@ -167,7 +167,7 @@ function inspectFramed(app: App, p: Person, build: Build): string {
     frameImg(f) +
     frameTitle(A.title, esc(p.title ? `${p.title} ${p.name}` : p.name)) +
     frameX('data-inspect-close aria-label="Fermer"', A.close) +
-    `<div class="clevel" style="${at(A.level)}"><span style="color:${col}">${esc(className(g.content, p.cls, p.gender))}</span>${tr`&nbsp;${race ? esc(raceName(race, p.gender).toLowerCase()) : ''} de niveau ${p.level}`}</div>` +
+    `<div class="clevel" style="${at(A.level)}">${tr`${race ? classAndRace(`<span style="color:${col}">${esc(className(g.content, p.cls, p.gender))}</span>`, esc(raceName(race, p.gender))) : `<span style="color:${col}">${esc(className(g.content, p.cls, p.gender))}</span>`} de niveau ${p.level}`}</div>` +
     slots +
     `<div class="cmodel" style="${at(A.model)}"><div class="xtitle">${p.guild ? `<div style="color:${p.guildOwn ? '#40fb40' : '#fff'}">${esc(`<${p.guild}>`)}</div>` : ''}${p.tag ? `<div style="color:#ffd100">${esc(p.tag)}</div>` : ''}${p.known.length ? `<div class="ctags">${traitTags(g, p.known)}</div>` : ''}<div class="csrole">${im(RL[p.role].ic, 11)} ${esc([RL[p.role].n, buildLine(build)].filter(Boolean).join(' · '))}</div></div>${img}</div>` +
     `<div class="cstats" style="${at(A.stats)}">${sheetBlock(g, p, who)}</div>` +

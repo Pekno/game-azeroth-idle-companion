@@ -93,7 +93,7 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab, opts?: { mapZone?: 
   }
   // A window that is not unlocked yet keeps its key shut too (ui/unlocks.ts).
   if (ui.win !== id && !winShown(app.game, id, app.tips)) {
-    uiSay(`${id === 'wAch' ? tr('Hauts faits') : id === 'wGuild' ? tr('Guilde') : tr('Recherche de groupe')} : ${winWhy(app.game, id).toLowerCase()}.`);
+    uiSay(tr`${id === 'wAch' ? tr('Hauts faits') : id === 'wGuild' ? tr('Guilde') : tr('Recherche de groupe')} : ${winWhy(app.game, id).toLowerCase()}.`);
     return;
   }
   const was = ui.win;

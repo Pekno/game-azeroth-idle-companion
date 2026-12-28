@@ -1,4 +1,4 @@
-import { tr } from '../../i18n/index.ts';
+import { low, tr } from '../../i18n/index.ts';
 import { lineOf, spellById } from '../../content/index.ts';
 import { type SpellDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
@@ -32,7 +32,7 @@ import { gatherPoint } from './spawns.ts';
 const Z = CONFIG.zone;
 
 /** « posture défensive » from « Posture défensive »: a French name as it reads inside a sentence. */
-const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
+const lower = (s: string): string => low(s.charAt(0)) + s.slice(1);
 
 /**
  * How much of the walk to the next step a group that stood `stood` game ms at a loot window skips: that much of it,
@@ -113,7 +113,7 @@ export function matePostureLine(g: Game, m: Mate, spell: SpellDef): string {
     case 'stance': return tr`${m.name} passe en ${lower(fr)}.`;
     case 'form': return formOfSpell(spell) === 'prowl' ? tr`${m.name} rôdera avant chaque combat.` : tr`${m.name} prend la ${lower(fr)}.`;
     case 'stealth': return tr`${m.name} se camouflera avant chaque combat.`;
-    default: return `${m.name} : ${fr}.`;
+    default: return tr`${m.name} : ${fr}.`;
   }
 }
 
@@ -294,7 +294,7 @@ export function startNode(g: Game, node: OutingNode): void {
   if (!def) return stepDone(g);
   const who = gathererFor(g, def.prof, def.skill);
   if (!who) {
-    if (heroShort(g, def.prof, def.skill)) g.say(`${def.prof === 'mining' ? tr('Un filon') : tr('Une plante')} : ${def.name}. Il te faudrait ${profName(g.content, def.prof)} (${def.skill}).`, 'faint');
+    if (heroShort(g, def.prof, def.skill)) g.say(tr`${def.prof === 'mining' ? tr('Un filon') : tr('Une plante')} : ${def.name}. Il te faudrait ${profName(g.content, def.prof)} (${def.skill}).`, 'faint');
     stepDone(g);
     // Passed without stopping: the next step comes at the next tick (the walk to this one was the walk).
     if (z.phase === 'wait') z.t = stepWaitMs(g);
@@ -394,7 +394,7 @@ export function startMeal(g: Game, below: number, lead: string, only?: MealKind)
   const node = z.track[z.outing];
   if (node) node.meals = (node.meals ?? 0) + 1;
   const more = missing ? tr`. Plus rien ${want.food && !has.food ? tr('à manger') : tr('à boire')} : tu récupères lentement` : '';
-  g.say(eaten.length ? [`${lead} : `, ...commaSegs(eaten), `${more}.`] : missing ? tr`${lead} sans provisions : tu récupères lentement.` : `${lead}.`, missing ? 'orange' : 'faint');
+  g.say(eaten.length ? [tr`${lead} : `, ...commaSegs(eaten), `${more}.`] : missing ? tr`${lead} sans provisions : tu récupères lentement.` : `${lead}.`, missing ? 'orange' : 'faint');
   g.emit({ type: 'rest' });
   if (eaten.length) g.touch('inventory', 'save', 'tracker');
 }

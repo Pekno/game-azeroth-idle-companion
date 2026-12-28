@@ -26,13 +26,13 @@ export interface Town {
   people: Person[];
 }
 
-/** Classic's names of the capitals. */
+/** The capitals' names: the client's French ones, as the world's names have them (tools/names). */
 export const CITY_NAMES: Record<CityId, string> = {
   orgrimmar: tr('Orgrimmar'),
-  undercity: tr('Undercity'),
-  thunderbluff: 'Thunder Bluff',
-  stormwind: 'Stormwind City',
-  ironforge: tr('Ironforge'),
+  undercity: tr('Fossoyeuse'),
+  thunderbluff: tr('Les Pitons-du-Tonnerre'),
+  stormwind: tr('Hurlevent'),
+  ironforge: tr('Forgefer'),
   darnassus: tr('Darnassus'),
 };
 

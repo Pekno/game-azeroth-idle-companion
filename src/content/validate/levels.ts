@@ -1,3 +1,4 @@
+import { enOf } from '../names.ts';
 import { STAT_KEYS } from '../types.ts';
 import { isObj, isStr, nonNeg } from './context.ts';
 import type { Obj, Validator } from './context.ts';
@@ -24,7 +25,7 @@ export const levelTables: Validator = (ctx) => {
   const ps: Obj = isObj(p.petStats) ? p.petStats : (err('petStats', 'expected { creature: [60 × { hp, mana, armor, stats }] }'), {});
   const needPets = new Set<string>();
   for (const { race, name, display } of racePets) {
-    const hit = Object.values(creatures).filter((c) => isObj(c) && c.name === name && c.display === display);
+    const hit = Object.values(creatures).filter((c) => isObj(c) && enOf(c as never) === name && c.display === display);
     if (hit.length !== 1) err(`creatures`, `the ${race} pet "${name}" must be one creature of the world (found ${hit.length})`);
     else needPets.add((hit[0] as Obj).id as string);
   }

@@ -124,7 +124,7 @@ export function orderLabel(g: Game, o: Pick<MapOrder, 'kind' | 'zone' | 'quest' 
   switch (o.kind) {
     case 'giver': return tr`Prendre les quêtes à ${town?.name ?? zname}`;
     case 'ender': return tr`Rendre les quêtes à ${town?.name ?? zname}`;
-    case 'objective': return `⚔ ${zname}, « ${quest ?? tr('quête')} »`;
+    case 'objective': return tr`⚔ ${zname}, « ${quest ?? tr('quête')} »`;
     case 'camp': return `⚔ ${zname}, ${mob ?? 'camp'}`;
     case 'rare': return tr`Traquer ${mob ?? tr('un rare')} (${zname})`;
     case 'town': return tr`Aller à ${town?.name ?? zname}`;
@@ -288,7 +288,7 @@ export function endOrder(g: Game, why: OrderEnd): void {
     refreshRoute(g);
   }
   const head = WHY_LINE[why];
-  g.say(why === 'done' || why === 'cancel' ? `${head} : ${label}.` : `${head} (${label}).`, why === 'done' ? 'gold' : 'dim');
+  g.say(why === 'done' || why === 'cancel' ? tr`${head} : ${label}.` : `${head} (${label}).`, why === 'done' ? 'gold' : 'dim');
   g.emit({ type: 'order', state: why });
   g.touch('tracker', 'save');
 }

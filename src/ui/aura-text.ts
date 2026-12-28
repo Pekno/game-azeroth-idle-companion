@@ -1,4 +1,4 @@
-import { decimal, pl, tr } from '../i18n/index.ts';
+import { decimal, lang, percent, pl, tr } from '../i18n/index.ts';
 import type { School, SpellDef, SpellEffectDef } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Item } from '../sim/types.ts';
@@ -20,6 +20,9 @@ export function seconds(ms: number): string {
 export const POWER_FR = { mana: tr('mana'), rage: tr('rage'), energy: tr('énergie'), focus: tr('focalisation') } as const;
 
 /** « 3 », « 0,5 »: the French write a decimal comma. */
+/** « 12 à 14 », « 12 to 14 ». */
+export const span = (lo: number | string, hi: number | string): string => (lang() === 'fr' ? `${lo} à ${hi}` : `${lo} to ${hi}`);
+
 export const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', decimal());
 
 /** « A », « A et B », « A, B et C ». */
@@ -50,9 +53,10 @@ export const SCHOOL_OF: Readonly<Record<School, string>> = { physical: tr('physi
 
 /** « de Frappe héroïque », « d’Éclair », « des sorts de Feu »: the preposition before a name. */
 export function de(list: string): string {
-  if (list.startsWith(tr('les '))) return tr`des ${list.slice(4)}`;
-  if (list.startsWith(tr('le '))) return tr`du ${list.slice(3)}`;
-  return /^[AEIOUYÉÈÊÀÂÎÔÛH]/.test(list) ? `d’${list}` : tr`de ${list}`;
+  if (lang() !== 'fr') return `of ${list}`;
+  if (list.startsWith('les ')) return `des ${list.slice(4)}`;
+  if (list.startsWith('le ')) return `du ${list.slice(3)}`;
+  return /^[AEIOUYÉÈÊÀÂÎÔÛH]/.test(list) ? `d’${list}` : `de ${list}`;
 }
 
 /** The stats by the dump's order (strength, agility, stamina, intellect, spirit): the name, and with the owner's possessive. */
@@ -91,8 +95,8 @@ export interface ModScope {
 
 const VERBS = {
   augmenter: [tr('augmenter'), tr('Augmente')], reduire: [tr('réduire'), tr('Réduit')], etourdir: [tr('étourdir'), tr('Étourdit')], silence: [tr('réduire au silence'), tr('Réduit au silence')],
-  ralentir: ['ralentir', tr('Ralentit')], immobiliser: [tr('immobiliser'), tr('Immobilise')], terrifier: ['terrifier', tr('Terrifie')], desarmer: [tr('désarmer'), tr('Désarme')],
-  provoquer: ['provoquer', tr('Provoque')], rendre: [tr('te rendre'), tr('Te rend')], accorder: [tr('t’accorder'), tr('T’accorde')], donner: [tr('te donner'), tr('Te donne')],
+  ralentir: [tr('ralentir'), tr('Ralentit')], immobiliser: [tr('immobiliser'), tr('Immobilise')], terrifier: [tr('terrifier'), tr('Terrifie')], desarmer: [tr('désarmer'), tr('Désarme')],
+  provoquer: [tr('provoquer'), tr('Provoque')], rendre: [tr('te rendre'), tr('Te rend')], accorder: [tr('t’accorder'), tr('T’accorde')], donner: [tr('te donner'), tr('Te donne')],
   immuniser: [tr('immuniser'), tr('Immunise')], soigner: [tr('te soigner de'), tr('Te soigne de')], infliger: [tr('infliger'), tr('Inflige')],
 } as const;
 type Verb = keyof typeof VERBS;
@@ -186,16 +190,16 @@ function modParts(e: AuraEffect, many: boolean, subj: boolean): string[] {
   const costs = many ? tr('coûtent') : tr('coûte');
   switch (m.op) {
     case 'cost':
-      if (m.pct) return v <= -100 ? [tr`ne ${costs} rien`] : [`${costs} ${abs} % ${v < 0 ? tr('de moins') : tr('de plus')}`];
+      if (m.pct) return v <= -100 ? [tr`ne ${costs} rien`] : [`${costs} ${abs}${percent()} ${v < 0 ? tr('de moins') : tr('de plus')}`];
       return [`${costs} ${abs} ${v < 0 ? tr('de moins') : tr('de plus')}`];
     case 'castTime':
       if (m.pct && v <= -100) return [tr`${subj ? (many ? tr('soient') : tr('soit')) : many ? tr('sont') : tr('est')} lancé${many ? 's' : ''} instantanément`];
-      return [tr`${subj ? (many ? tr('soient') : tr('soit')) : many ? tr('sont') : tr('est')} lancé${many ? 's' : ''} ${m.pct ? `${abs} %` : seconds(Math.abs(v))} ${v < 0 ? tr('plus vite') : tr('plus lentement')}`];
+      return [tr`${subj ? (many ? tr('soient') : tr('soit')) : many ? tr('sont') : tr('est')} lancé${many ? 's' : ''} ${m.pct ? `${abs}${percent()}` : seconds(Math.abs(v))} ${v < 0 ? tr('plus vite') : tr('plus lentement')}`];
     case 'critChance':
-      return v >= 100 ? [tr`${many ? tr('infligent') : tr('inflige')} un coup critique à coup sûr`] : [tr`${subj ? (many ? tr('aient') : tr('ait')) : many ? tr('ont') : 'a'} ${abs} % de chances de coup critique en plus`];
+      return v >= 100 ? [tr`${many ? tr('infligent') : tr('inflige')} un coup critique à coup sûr`] : [tr`${subj ? (many ? tr('aient') : tr('ait')) : many ? tr('ont') : tr('a')} ${abs} % de chances de coup critique en plus`];
     case 'damage': return [tr`${many ? tr('infligent') : tr('inflige')} ${abs} % de dégâts ${v < 0 ? tr('de moins') : tr('en plus')}`];
     case 'dot': return [tr`${many ? tr('infligent') : tr('inflige')} ${abs} % de dégâts périodiques ${v < 0 ? tr('de moins') : tr('en plus')}`];
-    case 'allEffects': return [tr`${many ? tr('voient') : tr('voit')} ${many ? tr('leurs') : tr('ses')} effets ${v < 0 ? tr('réduits') : tr('augmentés')} de ${abs}${m.pct ? ' %' : ''}`];
+    case 'allEffects': return [tr`${many ? tr('voient') : tr('voit')} ${many ? tr('leurs') : tr('ses')} effets ${v < 0 ? tr('réduits') : tr('augmentés')} de ${abs}${m.pct ? percent() : ''}`];
     default: return [];
   }
 }
@@ -243,7 +247,7 @@ export function auraPhrase(s: SpellDef, e: AuraEffect, scope: ModScope = {}): Ph
     case 'absorb': {
       const lo = Math.max(0, Math.round(e.min));
       const hi = Math.max(lo, Math.round(e.max));
-      const pts = lo === hi ? String(lo) : `${lo} à ${hi}`;
+      const pts = lo === hi ? String(lo) : span(lo, hi);
       return { inf: tr`absorber ${absorbWords(e, pts)}${d}`, pres: absorbSentence(s, e, pts) };
     }
     case 'silence': return vb('silence', tr`la cible${d}`);

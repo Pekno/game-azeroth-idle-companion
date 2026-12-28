@@ -1,4 +1,4 @@
-import { decimal, tr } from '../i18n/index.ts';
+import { decimal, percent, tr } from '../i18n/index.ts';
 import { spellIcon } from '../assets/index.ts';
 import { classColor } from '../content/index.ts';
 import type { Game } from '../sim/game.ts';
@@ -24,7 +24,7 @@ import { onLifeEnd } from './life.ts';
 const AUTO_ICON = 'ability_meleedamage';
 
 /** A percent with its decimal when it is small: « 29 % », « 4,2 % ». */
-const pct = (x: number): string => `${x < 10 && x > 0 ? x.toFixed(1).replace('.', decimal()) : Math.round(x)} %`;
+const pct = (x: number): string => `${x < 10 && x > 0 ? x.toFixed(1).replace('.', decimal()) : Math.round(x)}${percent()}`;
 
 /** A spell's icon, or nothing for one the client has no icon for (a proc, a pet's ability). */
 const iconOf = (g: Game, id: number): string => {

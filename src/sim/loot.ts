@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { low, tr } from '../i18n/index.ts';
 import { fill } from '../content/index.ts';
 import { CONFIG } from './config.ts';
 import { stat } from './stats.ts';
@@ -188,7 +188,7 @@ export function choose(g: Game, rollId: number, c: RollChoice, auto: 'auto' | 't
   const who = R.rng.pickOr(active(R).filter((m) => !m.me), null)?.name ?? tr('Quelqu’un');
   if (!usable(g, it) && !wanted(g, it)) {
     reason = 'ninja';
-    text = itemInLine(fill(R.rng.pick(b.needUnusable), { who, cls: g.hero.clsName.toLowerCase() }), it);
+    text = itemInLine(fill(R.rng.pick(b.needUnusable), { who, cls: low(g.hero.clsName) }), it);
   } else if (!wanted(g, it)) {
     text = fill(R.rng.pick(b.needNotUpgrade), { who });
   }
@@ -259,7 +259,7 @@ function resolve(g: Game, roll: Roll): void {
       g.after(L.reactMs.ninja, () => {
         if (g.run !== R) return;
         if (others.length) {
-          const line = itemInLine(fill(rng.pick(b.ninjaReactions), { cls: wm.cls.toLowerCase(), ninja: wm.name }), it);
+          const line = itemInLine(fill(rng.pick(b.ninjaReactions), { cls: low(tr(wm.cls)), ninja: wm.name }), it);
           g.say([tr`[Groupe] ${rng.pick(others).name} : `, ...line], 'party');
         }
         g.say(tr`[Groupe] ${wm.name} : ${b.ninjaBrag}`, 'party');
@@ -280,7 +280,7 @@ function resolve(g: Game, roll: Roll): void {
       if (gm) gm.loyalty = clamp(gm.loyalty + L.loyalty.leftNeeded, 0, 100);
     }
     const thanker = rng.chance(0.6) ? rng.pickOr(active(R).filter((m) => !m.me), null) : null;
-    const thanks = thanker ? `${thanker.name} : ${rng.pick(b.thanks)}` : null;
+    const thanks = thanker ? tr`${thanker.name} : ${rng.pick(b.thanks)}` : null;
     changePatience(g, mine === 'pass' ? PAT.leaveToPass : PAT.leaveToGreed, thanks);
   }
   // The winner has it now (after the checks above, which ask whether they wanted it): they won't Need another.

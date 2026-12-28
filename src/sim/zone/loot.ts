@@ -71,7 +71,7 @@ function groupRoll(g: Game, it: Item, pickup: Pickup, leavers: Set<Mate>): void 
     addLoot(g, it, nin.name, tr('Besoin (ninja)'));
     mateGot(g, nin, it);
     const others = g.group.filter((m) => !m.me && m !== nin);
-    g.say(tr`[Groupe] ${others.length ? `${r.pick(others).name} : ${g.content.barks.zoneNinjaComplaint}` : `${nin.name} : ${g.content.barks.ninjaBrag}`}`, 'party');
+    g.say(tr`[Groupe] ${others.length ? tr`${r.pick(others).name} : ${g.content.barks.zoneNinjaComplaint}` : tr`${nin.name} : ${g.content.barks.ninjaBrag}`}`, 'party');
     nin.affinity = (nin.affinity ?? Z.affinity.start) + Z.affinity.ninja;
     return;
   }

@@ -156,7 +156,7 @@ export function bootPoisons(g: Game): { main: number | null; off: number | null 
 function queuePoisonCast(g: Game, hand: PoisonHand, spell: SpellDef): void {
   g.zone.cast = { line: spell.line, spell: spell.id, ms: spell.castMs, why: 'poison', from: 0, hand };
   const when = whenText(g);
-  if (when) g.say(`${lineOf(g.content, g.player.cls, spell.line).fr} (${HAND_FR[hand].toLowerCase()}) : ${when}.`, 'faint');
+  if (when) g.say(tr`${lineOf(g.content, g.player.cls, spell.line).fr} (${HAND_FR[hand].toLowerCase()}) : ${when}.`, 'faint');
   g.touch('hud', 'party');
 }
 

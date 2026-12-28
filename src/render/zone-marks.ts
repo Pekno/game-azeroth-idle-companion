@@ -269,9 +269,9 @@ function build(g: Game, zoneId: string = g.player.zone): MapMark[] {
   landmark('graveyard', zd.places?.graveyards);
   for (const q of questMarks(g)) {
     if (q.kind === 'objective') {
-      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: `« ${q.name} » : ${q.text}`, quest: q.quest });
+      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: tr`« ${q.name} » : ${q.text}`, quest: q.quest });
     } else {
-      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: `« ${q.name} » : ${q.text}`, quest: q.quest });
+      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: tr`« ${q.name} » : ${q.text}`, quest: q.quest });
     }
   }
   // The grey « ? » first: drawn first, it stays under a yellow « ! » or « ? » at the same NPC (the world map layers its marks in this order).
@@ -283,9 +283,9 @@ function buildOther(g: Game, zd: ZoneDef): MapMark[] {
   const raws: Raw[] = [];
   for (const q of questMarks(g, zd.id)) {
     if (q.kind === 'objective') {
-      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: `« ${q.name} » : ${q.text}`, quest: q.quest });
+      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: tr`« ${q.name} » : ${q.text}`, quest: q.quest });
     } else {
-      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: `« ${q.name} » : ${q.text}`, quest: q.quest });
+      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: tr`« ${q.name} » : ${q.text}`, quest: q.quest });
     }
   }
   return merge(raws);

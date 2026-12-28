@@ -1,4 +1,4 @@
-import { decimal, tr } from '../i18n/index.ts';
+import { decimal, percent, tr } from '../i18n/index.ts';
 import { art, crest, im, itemIcon, itemIconSide, slotIcon, spellIcon, type Art } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import type { Rect } from '../assets/types.ts';
@@ -7,7 +7,7 @@ import { STAT_KEYS, type ZoneDef } from '../content/types.ts';
 import { actorSprite, heroSpec, outfitOf } from '../render/actor.ts';
 import { FORM_POWER, POWER_MAX } from '../render/power.ts';
 import type { Game } from '../sim/game.ts';
-import { factionOf } from '../sim/hero.ts';
+import { classAndRace, factionOf } from '../sim/hero.ts';
 import { recommendedGs, underRecommended } from '../sim/levels.ts';
 import { heroSheet, intellectMana, powerOf, STAT_NAME, staminaLife } from '../sim/scale.ts';
 import { thousands } from '../sim/text.ts';
@@ -100,7 +100,7 @@ function collectionLine(g: Game): string {
   const done = rows.filter((x) => x.c.done).length;
   const first = rows[0];
   const head = first ? `<b class="${first.c.done ? 'done' : ''}">${esc(first.z.name)} ${first.c.got}/${first.c.total}</b> · ` : '';
-  const tip = rows.length ? rows.map(({ z, c }) => `${z.name} : ${c.got}/${c.total}${c.done ? tr(' (complète)') : ''}`).join('\n') : tr('Aucun rare abattu encore : les étapes lointaines d’une sortie en cachent un de temps en temps.');
+  const tip = rows.length ? rows.map(({ z, c }) => tr`${z.name} : ${c.got}/${c.total}${c.done ? tr(' (complète)') : ''}`).join('\n') : tr('Aucun rare abattu encore : les étapes lointaines d’une sortie en cachent un de temps en temps.');
   return `<div class="ccol1" title="${esc(tr`Chaque zone a ses rares : abats-les tous pour compléter sa collection.\n${tip}`)}">${tr`Collection : ${head}zones complètes ${done}/${all}`}</div>`;
 }
 
@@ -177,7 +177,7 @@ function roleLine(g: Game): string {
 function combatBlock(g: Game): string {
   // (The stats, not the base: a talent's passives are in them, Cruelty's crit as the fight rolls it.)
   const st = heroUnitOf(g).stats;
-  const pc = (v: number) => `${comma(Math.round(v * 100) / 100)} %`;
+  const pc = (v: number) => `${comma(Math.round(v * 100) / 100)}${percent()}`;
   const row = (name: string, v: string, tip: string) => `<div class="cs" title="${esc(tip)}"><span>${name}</span><b>${v}</b></div>`;
   const heals = g.hero.role === 'heal';
   const rows = [
@@ -295,7 +295,7 @@ const MODEL_TEXT = 81;
 function racialsBlock(g: Game): string {
   const rows = racialRows(g.content, g.hero.race.id);
   if (!rows.length) return '';
-  return `<div class="cracials">${rows.map((r) => `<span class="cracial1" data-ctip="${esc(`${r.name} : ${r.text}`)}"><img class="px" src="${spellIcon(r)}" width="16" height="16" alt=""><span>${esc(r.short)}</span></span>`).join('')}</div>`;
+  return `<div class="cracials">${rows.map((r) => `<span class="cracial1" data-ctip="${esc(tr`${r.name} : ${r.text}`)}"><img class="px" src="${spellIcon(r)}" width="16" height="16" alt=""><span>${esc(r.short)}</span></span>`).join('')}</div>`;
 }
 
 export function charFramed(app: App, f: Art): string {
@@ -309,7 +309,7 @@ export function charFramed(app: App, f: Art): string {
     frameImg(f) +
     frameTitle(A.title, esc(titled(heroSide(g), heroRank(p), p.name))) +
     frameClose('wChar', A.close) +
-    `<div class="clevel" style="${at(A.level)}"><span style="color:${col}">${esc(g.hero.clsName)}</span>${tr`&nbsp;${esc(g.hero.raceName.toLowerCase())} de niveau ${p.level}`}</div>`;
+    `<div class="clevel" style="${at(A.level)}">${tr`${classAndRace(`<span style="color:${col}">${esc(g.hero.clsName)}</span>`, esc(g.hero.raceName))} de niveau ${p.level}`}</div>`;
   // The combat numbers, the Dungeon Set (from 60, `showsSet`) and the consumables beside the sheet, in the dialog's border: the frame has no room for them.
   const side = `<div class="csidep" style="left:${f.width * FRAME_K + 8}px">${combatBlock(g)}${setBlock(g)}${buffsBlock(g)}</div>`;
   // « Honneur » and « Réputation »: their panel in place of the slots, the model and the stats; the rest of the window stays as it is.

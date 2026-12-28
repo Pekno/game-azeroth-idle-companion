@@ -585,7 +585,7 @@ export function disenchantAdd(g: Game, index: number): boolean {
 /** A cooldown in words: « 3 j 4 h », « 2 h 10 min », « 40 s ». */
 export function cdText(ms: number): string {
   const s = Math.ceil(ms / 1000);
-  if (s >= 86400) return `${Math.floor(s / 86400)} j ${Math.floor((s % 86400) / 3600)} h`;
+  if (s >= 86400) return tr`${Math.floor(s / 86400)} j ${Math.floor((s % 86400) / 3600)} h`;
   if (s >= 3600) return tr`${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
   if (s >= 60) return tr`${Math.floor(s / 60)} min`;
   return `${s} s`;
@@ -698,7 +698,7 @@ function finishCast(g: Game): void {
   const e = entryOf(g, r.id);
   const why = castBlock(g, r.id, e);
   if (why) {
-    g.say(`${r.name} : ${why}`, 'red');
+    g.say(tr`${r.name} : ${why}`, 'red');
     dropEntry(g, r.id);
     g.touch('shop', 'save');
     return;

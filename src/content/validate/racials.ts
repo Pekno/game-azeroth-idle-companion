@@ -32,7 +32,7 @@ export const racialDefs: Validator = (ctx) => {
     if (!Array.isArray(list)) return err(`racials.${id}`, 'expected the race to have an entry');
     const defs = list.filter(isObj);
     for (const [name, n] of names) {
-      const hits = defs.filter((d) => d.name === name).length;
+      const hits = defs.filter((d) => enOf(d as never) === name).length;
       if (n > 1) err(at, `"${name}" is listed ${n} times`);
       else if (hits !== 1) err(at, `"${name}" matches ${hits} racials of the world's ${id} (expected exactly one)`);
     }

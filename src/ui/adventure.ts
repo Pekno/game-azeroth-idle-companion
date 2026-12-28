@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { percent, tr } from '../i18n/index.ts';
 import { itemIcon } from '../assets/index.ts';
 import { zoneById } from '../content/index.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -67,7 +67,7 @@ const section = (title: string, body: string, hint = '', hintTip = ''): string =
 function wornBox(app: App): string {
   const p = app.game.player;
   if (p.wornBelow > 0) wornMemory.v = p.wornBelow;
-  const opts = CONFIG.zone.route.wornOptions.filter((v) => v > 0).map((v) => ({ value: String(v), label: `${Math.round(v * 100)} %` }));
+  const opts = CONFIG.zone.route.wornOptions.filter((v) => v > 0).map((v) => ({ value: String(v), label: `${Math.round(v * 100)}${percent()}` }));
   const tip = tr('Quand une pièce d’équipement est usée sous ce seuil et que « Réparer automatiquement » est activé : la pierre de foyer, pour que le forgeron la répare.');
   // (One line, the threshold beside its box: a row more and the left column no longer holds without scrolling.)
   return `<div class="advl in"><div class="dr advworn" title="${esc(tip)}" data-act="wornOff">${cbx(p.wornBelow > 0)}<span>${tr`Rentrer si l’équipement &lt;`}</span></div>` +
@@ -124,7 +124,7 @@ function supplyRows(app: App, kinds: SupplyKind[]): string[] {
     // The dropdown takes the column's whole width: « Toujours la meilleure (…) » reads whole.
     return (
       `<div class="advk"><span class="advki" data-rtip="${k}">${supplyIcon(app, k, 16)}</span>` +
-      `<div class="rline advr" title="${esc(`${KIND_NAME[k]} : ${keepTip(g, k)}`)}">${tr`garder ${stepper('restock', p.restock[k], 0, S.max, 1, ` data-kind="${k}"`)} à l’auberge`}</div></div>` +
+      `<div class="rline advr" title="${esc(tr`${KIND_NAME[k]} : ${keepTip(g, k)}`)}">${tr`garder ${stepper('restock', p.restock[k], 0, S.max, 1, ` data-kind="${k}"`)} à l’auberge`}</div></div>` +
       ddHTML({ id: `advPick-${k}`, options: opts, value: String(pick), cls: ' advpick', data: { kind: k }, ariaLabel: tr`${KIND_NAME[k]} : ce que l’aubergiste te garde`, title: PICK_TIP }) +
       `<div class="snote advn" title="${esc(isPotionKind(k) ? potionText(t, k) : `${cap(healText(k, t))} · ${pauseText(g, k, t)}`)}">${p.supplies[k]} × <span${linkAttr(tierItem(g.content, t))}>${esc(t.name)}</span></div>`
     );
@@ -157,7 +157,7 @@ function potionRows(app: App): string {
     .filter(isPotionKind)
     .map(
       (k) =>
-        `<div class="advk"><span class="advki" data-rtip="${k}">${supplyIcon(app, k, 16)}</span><div class="rline advr" title="${esc(`${KIND_NAME[k]} : ${keepTip(g, k)}`)}">${tr`garder ${stepper('restock', g.player.restock[k], 0, S.max, 1, ` data-kind="${k}"`)} au marchand`}</div></div>`,
+        `<div class="advk"><span class="advki" data-rtip="${k}">${supplyIcon(app, k, 16)}</span><div class="rline advr" title="${esc(tr`${KIND_NAME[k]} : ${keepTip(g, k)}`)}">${tr`garder ${stepper('restock', g.player.restock[k], 0, S.max, 1, ` data-kind="${k}"`)} au marchand`}</div></div>`,
     )
     .join('');
 }

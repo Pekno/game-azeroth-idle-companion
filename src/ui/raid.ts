@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { percent, tr } from '../i18n/index.ts';
 import { foughtBosses } from '../sim/draws.ts';
 import { classColor, zoneById } from '../content/index.ts';
 import type { RaidDef } from '../content/types.ts';
@@ -64,7 +64,7 @@ export function readinessLines(g: Game, raid: RaidDef): string {
     (rd.strangers > 0 && fill.length ? `<div class="rline rcomp">${tr`Inconnus : ${compLine(g.content, fill)}`}</div>` : '') +
     `<div class="rline">${tr`Équipement moyen :`} <b style="color:${gsColor(rd.gs, rd.rec)}">${gsText(rd)}</b> ${tr`conseillé`}</div>` +
     `<div class="rline">${tr`De ta guilde :`} <b style="color:${okCol}">${rd.guild}/${rd.size}</b> ${tr`(au moins ${rd.min}) · inconnus : ${rd.strangers}`}</div>` +
-    `<div class="rline">${tr`Préparation :`} <b>${Math.round(rd.score * 100)} %</b></div>`
+    `<div class="rline">${tr`Préparation :`} <b>${Math.round(rd.score * 100)}${percent()}</b></div>`
   );
 }
 

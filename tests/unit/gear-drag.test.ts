@@ -23,9 +23,10 @@ const heroGame = (seed = 5) => {
   return g;
 };
 
-/** A ring of the world any class wears, under the test's own name (three names: three different rings). */
+/** A ring of the world any class wears, its template under the test's own name (a loaded bag reads its items' names from the world). */
 const RINGS = Object.values(CONTENT.items).filter((t) => t.slot === 'ring' && !t.only && (t.req ?? 0) <= 60 && !t.set);
-const ring = (name: string): Item => ({ ...structuredClone(RINGS[['Anneau un', 'Anneau deux', 'Anneau trois'].indexOf(name)]), name });
+['Anneau un', 'Anneau deux', 'Anneau trois'].forEach((name, i) => (RINGS[i].name = name));
+const ring = (name: string): Item => structuredClone(RINGS.find((t) => t.name === name)!);
 const trash = (name: string): Item => ({ name, quality: 'gray', kind: 'ring', use: [], level: 1, price: 1, stats: [] });
 
 /** The names in the cells, '.' for an empty one, over the first `n` cells. */

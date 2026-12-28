@@ -105,7 +105,7 @@ export function turnIn(g: Game, id: string, n = 1): number {
     .filter((x) => x.got > 0);
   const asked = t.items.map((i) => `${i.count * times} × ${itemName(g, i.item)}`).join(', ');
   const text = got.map((x) => tr`+${thousands(x.got)} réputation auprès ${ofName(factionById(g, x.faction)!.name)}`).join(', ');
-  g.say(tr`Tu remets ${asked} à l’émissaire${text ? ` : ${text}` : ''}.`, 'gold', 'loot');
+  g.say(tr`Tu remets ${asked} à l’émissaire${text ? tr` : ${text}` : ''}.`, 'gold', 'loot');
   g.touch('inventory', 'hud', 'save', 'shop');
   return times;
 }

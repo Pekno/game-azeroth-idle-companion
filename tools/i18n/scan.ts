@@ -84,3 +84,6 @@ export function allKeys(root: string): Map<string, string[]> {
   for (const [where, keys] of [['index.html', pageKeys(root)], ['world.json', worldKeys(root)], ['words', WORDS]] as const) for (const k of keys) if (!out.has(k)) out.set(k, [where]);
   return out;
 }
+
+/** The values a translation uses that its French doesn't give. */
+export const strangers = (key: string, to: string): string[] => (to.match(/\{\d+\}/g) ?? []).filter((p) => !key.includes(p));
