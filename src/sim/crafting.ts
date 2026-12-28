@@ -586,8 +586,8 @@ export function disenchantAdd(g: Game, index: number): boolean {
 export function cdText(ms: number): string {
   const s = Math.ceil(ms / 1000);
   if (s >= 86400) return `${Math.floor(s / 86400)} j ${Math.floor((s % 86400) / 3600)} h`;
-  if (s >= 3600) return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
-  if (s >= 60) return `${Math.floor(s / 60)} min`;
+  if (s >= 3600) return tr`${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+  if (s >= 60) return tr`${Math.floor(s / 60)} min`;
   return `${s} s`;
 }
 

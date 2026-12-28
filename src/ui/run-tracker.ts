@@ -28,7 +28,7 @@ function line(cls: string, html: string, tip?: string, style?: string): string {
 function runTrackerTips(g: Game, r: Run) {
   const rr = r.raid;
   const P = CONFIG.loot;
-  const who = rr ? 'raid' : 'groupe';
+  const who = rr ? 'raid' : tr('groupe');
   const n = rr?.strangers ?? 0;
   const unknown = n ? tr` Les inconnus prennent les places vides, moins bien équipés, et tous les ${CONFIG.raid.incidentsPer} inconnus un incident de plus peut survenir.` : '';
   const rk = repRank(g.player.rep);

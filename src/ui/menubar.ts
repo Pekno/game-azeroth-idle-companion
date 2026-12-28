@@ -323,7 +323,7 @@ export function renderXp(app: App): void {
   const p = app.game.player;
   $('xpb').style.width = `${p.xp * 100}%`;
   // As the genre writes it: the points in the level, out of what the level costs.
-  $('xpt').textContent = p.level >= CONFIG.levels.max ? tr`Niveau ${p.level}` : `XP : ${thousands(xpPoints(p))} / ${thousands(xpToLevel(p.level))}`;
+  $('xpt').textContent = p.level >= CONFIG.levels.max ? tr`Niveau ${p.level}` : tr`XP : ${thousands(xpPoints(p))} / ${thousands(xpToLevel(p.level))}`;
   // Kills and quests give Classic's XP, with no share: nothing to say on the bar.
   $('xpbar').title = '';
 }
@@ -377,7 +377,7 @@ function talentBadge(app: App): void {
   let d = b.querySelector<HTMLElement>('.mbadge');
   if (!n) {
     d?.remove();
-    b.title = 'Talents (N)';
+    b.title = tr('Talents (N)');
     return;
   }
   if (!d) {

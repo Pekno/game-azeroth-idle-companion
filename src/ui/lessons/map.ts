@@ -281,7 +281,7 @@ export const MAP: Record<(typeof MAP_TIPS)[number], Lesson> = {
     }),
   },
   wTrade: {
-    title: 'Fabrication (T)',
+    title: tr('Fabrication (T)'),
     about: tr('Fabrication met des recettes en file : elle se joue en ville, la nuit, avec les matériaux de tes sacs. Les couleurs disent ce qui fait monter ta compétence.'),
     on: onWin('wTrade'),
     tour: (_app, stage) => ({

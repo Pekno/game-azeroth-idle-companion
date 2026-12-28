@@ -166,7 +166,7 @@ export const RL: Record<Role, { n: string; ic: string; off: string; c: string }>
 /** What a zone partner brings, by role (invitation popup). */
 export const ROLE_BENEFIT: Record<Role, string> = {
   tank: tr('encaisse les coups, permet de pull 2 monstres et rend les quêtes élites sûres'),
-  heal: 'soigne : beaucoup moins de pauses pour manger et boire',
+  heal: tr('soigne : beaucoup moins de pauses pour manger et boire'),
   dps: tr('tue plus vite : les combats s’enchaînent'),
 };
 
@@ -208,7 +208,7 @@ export function rankPerks(r: RepRank): string[] {
   if (r.price !== 1) out.push(tr`Tous les prix de la ville ${r.price < 1 ? '−' : '+'}${pcOf(r.price)} % (provisions, réparations, sacs, montures, entraînements, charte)`);
   if (r.needK !== 1) out.push(tr`Les inconnus te laissent plus souvent l’objet quand tu fais Besoin (${Math.round(N * r.needK * 100)} % de Besoin au lieu de ${Math.round(N * 100)} %)`);
   if (r.needIfUsable !== null) out.push(tr`Les inconnus font Besoin sur ${Math.round(r.needIfUsable * 100)} % de ce qu’ils peuvent porter (${Math.round(N * 100)} % d’habitude)`);
-  if (r.incidents) out.push(tr`${r.incidents > 1 ? `${r.incidents} incidents` : tr('Un incident')} de plus possible${pl(r.incidents)} par donjon`);
+  if (r.incidents) out.push(tr`${r.incidents > 1 ? tr`${r.incidents} incidents` : tr('Un incident')} de plus possible${pl(r.incidents)} par donjon`);
   if (r.patience !== null) out.push(tr`Le groupe commence à ${r.patience} de patience`);
   return out.length ? out : [tr('Rien de particulier : ni faveur, ni méfiance')];
 }
@@ -229,7 +229,7 @@ export const plural = (n: number, word: string): string => `${n} ${word}${pl(n)}
 export const POWER_COLOR: Record<PowerKind, string> = { mana: '#4a7fe0', rage: '#d8302c', energy: '#e3c62e', focus: '#d98a3a' };
 
 /** Each power's name, as the French client writes it. */
-export const POWER_NAME: Record<PowerKind, string> = { mana: tr('Mana'), rage: 'Rage', energy: tr('Énergie'), focus: tr('Focalisation') };
+export const POWER_NAME: Record<PowerKind, string> = { mana: tr('Mana'), rage: tr('Rage'), energy: tr('Énergie'), focus: tr('Focalisation') };
 
 /** How rage and energy come and go (render/power.ts), for the tooltips. */
 export const POWER_HOW: Record<Exclude<PowerKind, 'mana'>, string> = {
@@ -293,7 +293,7 @@ export function mindLine(mind: 'pve' | 'pvp' | 'hybrid'): string {
 
 /** A contact's mastery in a word, once a boss was fought together (« débutant » … « excellent »). */
 export const masteryWord = (v: number): string => MASTERY_WORDS[masteryBand(v)];
-const MASTERY_WORDS = [tr('débutant'), 'moyen', 'correct', 'bon', 'excellent'] as const;
+const MASTERY_WORDS = [tr('débutant'), tr('moyen'), tr('correct'), tr('bon'), 'excellent'] as const;
 
 /** Where the bands begin (CONFIG.mastery.bands, from 0): what a stage that shows only the word sorts by. */
 const BAND_FLOOR = [0, ...CONFIG.mastery.bands];

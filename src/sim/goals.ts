@@ -78,7 +78,7 @@ function spellsGoal(g: Game): Goal | null {
   const all = learnable(g);
   if (!all.length || all[0].price > g.player.gold) return null;
   const n = all.length;
-  return town('spells', tr`Sorts : ${n} ${n > 1 ? 'rangs' : 'rang'} à apprendre, le prochain coûte ${money(all[0].price)}.`, tr('Aller au maître'), 'trainer');
+  return town('spells', tr`Sorts : ${n} ${n > 1 ? tr('rangs') : tr('rang')} à apprendre, le prochain coûte ${money(all[0].price)}.`, tr('Aller au maître'), 'trainer');
 }
 
 function registrarGoal(g: Game): Goal | null {
@@ -129,7 +129,7 @@ function emissaryGoal(g: Game): Goal | null {
   for (const raid of g.content.raids) {
     if (doorOf(raid.id)?.faction !== f.id || attuneNeed(g, raid.id)) continue;
     const price = attunePrice(g, raid.id) ?? 0;
-    return line(tr`Émissaire : l’harmonisation de ${raid.name} est à ta portée (${price > 0 ? money(price) : 'gratuite'}).`, 'any');
+    return line(tr`Émissaire : l’harmonisation de ${raid.name} est à ta portée (${price > 0 ? money(price) : tr('gratuite')}).`, 'any');
   }
   // Materials only: a turn-in of food or drink (Refreshing Spring Water, Thunder Ale) is met by what the hero carries to eat, and is no goal.
   const turnIn = turnInsOf(g, f.id).find((t) => !turnInNeed(g, t) && t.items.every((i) => g.content.items[i.item]?.kind !== 'potion'));

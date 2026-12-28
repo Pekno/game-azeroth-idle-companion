@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { decimal, tr } from '../i18n/index.ts';
 import { spellIcon } from '../assets/index.ts';
 import { classColor } from '../content/index.ts';
 import type { Game } from '../sim/game.ts';
@@ -24,7 +24,7 @@ import { onLifeEnd } from './life.ts';
 const AUTO_ICON = 'ability_meleedamage';
 
 /** A percent with its decimal when it is small: « 29 % », « 4,2 % ». */
-const pct = (x: number): string => `${x < 10 && x > 0 ? x.toFixed(1).replace('.', ',') : Math.round(x)} %`;
+const pct = (x: number): string => `${x < 10 && x > 0 ? x.toFixed(1).replace('.', decimal()) : Math.round(x)} %`;
 
 /** A spell's icon, or nothing for one the client has no icon for (a proc, a pet's ability). */
 const iconOf = (g: Game, id: number): string => {
@@ -126,9 +126,9 @@ export function dummyBody(app: App): string {
 
 /** What the tab's door says: « 142,3 DPS » while it runs (gold), « Prêt » otherwise. */
 export function dummyDoor(g: Game): { lines: string[]; tone: 'gold' | '' } {
-  if (dummyRunning(g)) return { lines: [`${rateText(dummyDps(g))} DPS`], tone: 'gold' };
+  if (dummyRunning(g)) return { lines: [tr`${rateText(dummyDps(g))} DPS`], tone: 'gold' };
   const dps = dummyDps(g);
-  return { lines: [dps > 0 ? `${rateText(dps)} DPS` : tr('Prêt')], tone: '' };
+  return { lines: [dps > 0 ? tr`${rateText(dps)} DPS` : tr('Prêt')], tone: '' };
 }
 
 let shown = '';

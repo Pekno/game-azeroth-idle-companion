@@ -16,7 +16,7 @@ export const glue = (text: string): string => text.replace(/ /g, ' ');
 
 const secs = (ms: number): string => {
   const s = Math.max(0, Math.ceil(ms / 1000));
-  return glue(s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`);
+  return glue(s >= 60 ? tr`${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`);
 };
 
 export function routeLine(g: Game): string | null {
@@ -25,7 +25,7 @@ export function routeLine(g: Game): string | null {
   const { leg, into } = r;
   const left = leg.ms - into;
   if (leg.kind === 'fly') return tr`En vol : ${leg.from} → ${leg.to} (${secs(left)})`;
-  if (leg.kind === 'wait') return tr`Au quai de ${leg.from} : ${leg.by === 'zeppelin' ? 'zeppelin' : 'bateau'} pour ${leg.to} dans ${secs(left)}`;
+  if (leg.kind === 'wait') return tr`Au quai de ${leg.from} : ${leg.by === 'zeppelin' ? tr('zeppelin') : tr('bateau')} pour ${leg.to} dans ${secs(left)}`;
   if (leg.kind === 'ride') return `${leg.by === 'zeppelin' ? tr('En zeppelin') : tr('En bateau')} : ${leg.from} → ${leg.to} (${secs(left)})`;
   return tr`À pied : ${leg.from} → ${leg.to} (${secs(left)})`;
 }
@@ -71,7 +71,7 @@ export function stagesOfLegs(legs: readonly RouteLeg[]): Omit<Stage, 'state' | '
       prev.learn.push(...learn);
       continue;
     }
-    const boat = l.by === 'zeppelin' ? 'zeppelin' : 'bateau';
+    const boat = l.by === 'zeppelin' ? tr('zeppelin') : tr('bateau');
     switch (l.kind) {
       case 'fly': out.push({ kind: 'fly', text: tr`Vol : ${l.from} → ${l.to}`, label: tr('Vol'), ms: l.ms, learn }); break;
       case 'wait': out.push({ kind: 'wait', text: tr`Au quai de ${l.from} : ${boat} pour ${l.to}`, label: tr('Quai'), ms: l.ms, learn }); break;
@@ -151,7 +151,7 @@ export function tripSummary(g: Game, zone: ZoneDef): NextTrip | null {
 }
 
 /** « foyer → vol → bateau » / « à pied → vol »: the way, from the lead (a walk that follows the lead's is said once, not « à pied → à pied »). */
-export const wayText = (n: NextTrip): string => [n.hearth ? 'foyer' : tr('à pied'), ...n.stages].filter((s, i, all) => s !== all[i - 1]).join(' → ');
+export const wayText = (n: NextTrip): string => [n.hearth ? tr('foyer') : tr('à pied'), ...n.stages].filter((s, i, all) => s !== all[i - 1]).join(' → ');
 
 const nextMemo = new WeakMap<Game, { plan: unknown; bucket: number; v: NextTrip | null }>();
 

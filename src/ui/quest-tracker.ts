@@ -35,7 +35,7 @@ function questHTML(g: Game, t: ZoneTask, worked: boolean, compact: boolean): str
   const zone = zoneById(g.content, t.zone);
   const level = t.plan.level ?? t.plan.def.level ?? (zone ? zoneLevel(p.level, zone) : p.level);
   const away = !w.here;
-  const title = `<div class="ti">${imWhole(objOf(t.plan).ic, 12)} [${conLevel(p.level, level)}] ${esc(t.plan.name)}${t.plan.def.group ? ' (Groupe)' : ''}</div>`;
+  const title = `<div class="ti">${imWhole(objOf(t.plan).ic, 12)} [${conLevel(p.level, level)}] ${esc(t.plan.name)}${t.plan.def.group ? tr(' (Groupe)') : ''}</div>`;
   const mark = worked ? ' cur' : '';
   if (compact && !worked) return `<div class="tkq${mark}">${away ? title : title.replace('class="ti"', `class="ti"${t.done ? ' style="color:#4cc75a"' : ''}`)}</div>`;
   if (away) return `<div class="tkq${mark}" data-tq="away">${title}<div class="ob" style="color:#9aa4b0">${esc(whereText(w))}</div></div>`;

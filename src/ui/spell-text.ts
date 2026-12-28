@@ -22,7 +22,7 @@ const SCHOOL_FR: Readonly<Record<School, string>> = {
 };
 
 /** A `stat` aura's stat by its misc (the dump's order: strength, agility, stamina, intellect, spirit). */
-const STAT_FR = ['Force', 'Agilité', 'Endurance', 'Intelligence', 'Esprit'] as const;
+const STAT_FR = [tr('Force'), tr('Agilité'), tr('Endurance'), tr('Intelligence'), tr('Esprit')] as const;
 
 export const FORM_FR: Readonly<Record<ShapeshiftForm, string>> = {
   bear: tr('Forme d’ours'), cat: tr('Forme de félin'), travel: tr('Forme de voyage'), battle: tr('Posture de combat'), defensive: tr('Posture défensive'), berserker: tr('Posture berserker'), stealth: tr('Camouflage'), prowl: tr('Rôder'), moonkin: tr('Forme de sélénien'),

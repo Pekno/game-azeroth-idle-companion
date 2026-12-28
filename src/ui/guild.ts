@@ -1,4 +1,4 @@
-import { pl, tr } from '../i18n/index.ts';
+import { nth, pl, tr } from '../i18n/index.ts';
 import { art, type Art } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import { classColor } from '../content/index.ts';
@@ -99,7 +99,7 @@ export function guildRenownHead(g: Game): string {
 /** « 4 tanks, 5 soigneurs, 14 DPS ». */
 function rolesText(M: readonly GuildMember[]): string {
   const rc = (r: string): number => M.filter((m) => m.role === r).length;
-  return `${plural(rc('tank'), 'tank')}, ${plural(rc('heal'), 'soigneur')}, ${rc('dps')} DPS`;
+  return tr`${plural(rc('tank'), 'tank')}, ${plural(rc('heal'), tr('soigneur'))}, ${rc('dps')} DPS`;
 }
 
 /** « Masquer hors ligne (3 masqués) »: Classic's « Show Offline Members » turned round, at the start of the info box's second line (the roster tab only: `hidden` is -1 elsewhere). */
@@ -133,7 +133,7 @@ function infoBox(app: App, M: readonly GuildMember[], hidden = -1, byProf = 0): 
 function kickCostText(g: Game, k: { points: number; free: Trait | null }): string {
   if (k.free) return tr`Sans coût : ${g.content.traits[k.free].toLowerCase()} vu`;
   const heat = Math.ceil((g.player.guild.kickHeat ?? 0) - 1e-9);
-  return tr`−${k.points} de Renommée : ${heat > 0 ? tr`${plural(heat, 'exclusion')} récente${pl(heat)}` : tr('exclure un membre')}`;
+  return tr`−${k.points} de Renommée : ${heat > 0 ? tr`${plural(heat, tr('exclusion'))} récente${pl(heat)}` : tr('exclure un membre')}`;
 }
 
 /* ---------- the roster tab ---------- */
@@ -227,7 +227,7 @@ function rankBody(app: App, f: Art): { body: string; foot: string } {
     .join('');
   const { tiers, firsts } = guildTiers(g, sel.name, wk);
   const pane =
-    `<div class="ph">${esc(sel.name)}${sel.hero ? tr(' (ta guilde)') : ''}</div><div class="pdim">${tr`${sel.rank === 1 ? "1re" : sel.rank + "e"} de la faction · ${sel.bosses}/${total} boss`}</div>` +
+    `<div class="ph">${esc(sel.name)}${sel.hero ? tr(' (ta guilde)') : ''}</div><div class="pdim">${tr`${nth(sel.rank)} de la faction · ${sel.bosses}/${total} boss`}</div>` +
     tiers
       .map((t) => `<div class="ktier"><span>${esc(t.raid)} ${t.down}/${t.of}</span><span class="bar"><i style="width:${t.of ? (t.down / t.of) * 100 : 0}%;background:#e6a23c"></i></span></div>`)
       .join('') +

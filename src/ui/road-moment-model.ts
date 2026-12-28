@@ -7,7 +7,7 @@ import type { RoadMoment, RoadOption, RoadPick } from '../sim/zone/types.ts';
  * time added, risk and reward, the bar's fill and the countdown. Pure, so a unit test reads it (issue #482).
  */
 
-export const RISK_WORDS = ['aucun', 'faible', 'moyen', tr('élevé')] as const;
+export const RISK_WORDS = [tr('aucun'), 'faible', tr('moyen'), tr('élevé')] as const;
 
 export interface RoadOptionView {
   pick: RoadPick;
@@ -50,13 +50,13 @@ function lineOf(m: RoadMoment, metres: number | null, hero: HeroShares | null): 
   if (m.kind === 'help') return tr`Un aventurier se bat contre ${m.name}.`;
   if (m.kind === 'giver') return tr`${m.name} a une quête pour toi.`;
   if (m.kind === 'hurt') {
-    const mana = m.name === 'à court de mana';
+    const mana = m.name === tr('à court de mana');
     if (!hero) return mana ? tr('Tu arrives à court de mana.') : tr('Tu arrives blessé.');
     return mana ? tr`Tu arrives à court de mana (${Math.round(hero.mana)} %).` : tr`Tu arrives blessé (${Math.round(hero.hp)} % de vie).`;
   }
   if (m.kind === 'camp') return tr('Des joueurs ennemis campent sur ta route.');
   // (A pack's name lists its monsters, « 2 × Bloodsail Raider, Bloodsail Mage »: several bar the way.)
-  if (m.kind === 'pack') return tr`${m.name} ${/ × |, /.test(m.name) ? 'barrent' : 'barre'} le chemin.`;
+  if (m.kind === 'pack') return tr`${m.name} ${/ × |, /.test(m.name) ? tr('barrent') : tr('barre')} le chemin.`;
   const near = metres !== null ? tr`à ${metres} m de ta route` : tr('près de ta route');
   return tr`${m.name} est ${near}.`;
 }

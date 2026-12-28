@@ -63,7 +63,7 @@ export function attuneTerms(raidId: string): string {
   const d = doorOf(raidId);
   if (!d) return '';
   const name = (id: FactionRankId) => R.ranks[rankIndex(id)].name;
-  const p = (n: number) => (n > 0 ? money(n) : 'gratuit');
+  const p = (n: number) => (n > 0 ? money(n) : tr('gratuit'));
   return `${p(d.price.honore)} à ${name('honore')}, ${p(d.price.revere)} à ${name('revere')}, ${p(d.price.exalte)} à ${name('exalte')}`;
 }
 

@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { decimal, nth, tr } from '../i18n/index.ts';
 import { art, artTinted, im, itemIcon, itemIconSide, type Art } from '../assets/index.ts';
 import type { Rect } from '../assets/types.ts';
 import { zoneById } from '../content/index.ts';
@@ -135,7 +135,7 @@ const flat = (l: Listing): Row[] => [...l.zones.flatMap((b) => b.rows), ...l.wai
 /** A waiting quest's tag in the list: « Groupe » for a group quest too strong alone, else the reason in a word. */
 function waitTag(g: Game, r: Row): string {
   if (r.def && r.why === skullBlock(g, r.def)) return r.def.group ? tr('Groupe') : tr('Trop fort');
-  return r.why?.startsWith('Ton sac') ? tr('Sac plein') : tr('Or');
+  return r.why?.startsWith(tr('Ton sac')) ? tr('Sac plein') : tr('Or');
 }
 
 /** The quest picked in the list, else the one in hand, else the first one handed in the log, else the first of the log. */
@@ -151,7 +151,7 @@ function picked(app: App, list: Row[]): Row | null {
 }
 
 /** A number the French way (2,4), and a fraction as a percentage (4,3 %). */
-const num = (x: number) => String(Math.round(x * 100) / 100).replace('.', ',');
+const num = (x: number) => String(Math.round(x * 100) / 100).replace('.', decimal());
 const pct = (x: number) => `${num(Math.round(x * 1000) / 10)} %`;
 
 /* ---------- the list ---------- */
@@ -307,7 +307,7 @@ function groupLine(g: Game, def: QuestDef | null, state: QuestState): string {
   const entry = questEntry(def);
   const why = seekBlock(g, entry);
   const { members, contacts } = seekCandidates(g, entry);
-  const who = [members.length ? plural(members.length, 'membre') + tr(' de ta guilde en ligne') : '', contacts.length ? plural(contacts.length, 'contact') + tr(' à ton niveau') : ''].filter(Boolean).join(tr(' et '));
+  const who = [members.length ? plural(members.length, tr('membre')) + tr(' de ta guilde en ligne') : '', contacts.length ? plural(contacts.length, 'contact') + tr(' à ton niveau') : ''].filter(Boolean).join(tr(' et '));
   const call = why ? why : tr`« Chercher un groupe » appelle ${who} (jusqu’à ${CONFIG.zone.party.max} dans le groupe) : ils font cette quête avec toi, puis le groupe se sépare.`;
   return `<p class="qgrp">${tr`Quête de groupe`}</p><p class="qseek">${esc(call)}</p>`;
 }
@@ -352,7 +352,7 @@ function detailHTML(g: Game, r: Row | null): string {
     `<div class="qhd">${tr`Description`}</div>` +
     textHTML(g, text?.details) +
     `<p class="qhow"><b>${tr`Comment ça se joue :`}</b> ${esc(p.goals.length ? [...new Set(p.goals.map((x, i) => HOW[x.kind](p, i)))].join(' ') : tr`Il n’y a rien à faire qu’aller voir ${p.ender} : il vient à ta rencontre sur la route.`)} ` +
-    `${tr`On mange à fond avant de s’y mettre (avec tes provisions), et on recommence après une mort. À la ${Z.quest.maxTries}e mort, la quête est abandonnée.`}</p>` +
+    `${tr`On mange à fond avant de s’y mettre (avec tes provisions), et on recommence après une mort. À la ${nth(Z.quest.maxTries)} mort, la quête est abandonnée.`}</p>` +
     `<p class="qst ${r.state}">${esc(stateLine(g, r))}</p>` +
     rewardsHTML(g, p, g.zone.outing + 1)
   );

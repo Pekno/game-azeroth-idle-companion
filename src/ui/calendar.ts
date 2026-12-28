@@ -95,7 +95,7 @@ function bgPane(app: App, ev: CalendarEvent, st: DayState): string {
   if (st === 'past-done') {
     const r = ev.result;
     if (!r) return `${head}<div class="rline calok">${tr`Soirée jouée.`}</div>${pin(foot(app))}`;
-    const lines = nightReportLines(r, { heroName: g.player.name, bg: ev.bg }).map((l) => `<div class="rline${l === 'Jouée en ton absence' ? ' calok' : ''}">${esc(l)}</div>`).join('');
+    const lines = nightReportLines(r, { heroName: g.player.name, bg: ev.bg }).map((l) => `<div class="rline${l === tr('Jouée en ton absence') ? ' calok' : ''}">${esc(l)}</div>`).join('');
     const rows = cameRows(r, ev.bg);
     const came = `<div class="rline"><b>${tr`Présents (${rows.length})`}</b></div><div class="calcame">${rows.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
     return `${head}${lines}${came}${pin(foot(app))}`;
@@ -119,7 +119,7 @@ function bgPane(app: App, ev: CalendarEvent, st: DayState): string {
     `${head}<div class="rline">${night ? tr`Commence dans ${countdown(ev.at, now).slice(5)}` : countdown(ev.at, now)}</div>` +
     `<div class="rline">${tr`Inscrits :`} <b>${night ? '' : '≈ '}${n}/${max}</b></div>` +
     '<div class="rline">' + tr('Les matchs s’enchaînent tout seuls, même en ton absence.') + '</div>' +
-    `<div class="rline">${tr`Chaque semaine : ${ev.repeat ? 'oui' : 'non'}`}</div>${pin(`${cancel}${foot(app)}`)}`
+    `<div class="rline">${tr`Chaque semaine : ${ev.repeat ? tr('oui') : tr('non')}`}</div>${pin(`${cancel}${foot(app)}`)}`
   );
 }
 
@@ -135,7 +135,7 @@ function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
   if (st === 'past-done') {
     const r = ev.result;
     if (!r?.raid) return `${head}<div class="rline calok">${tr`Fait : raid lancé pendant l’événement.`}</div>${pin(foot(app))}`;
-    const lines = raidReportLines(r, { repair: money(r.raid.repair) }).map((l) => `<div class="rline${l === 'Jouée en ton absence' ? ' calok' : ''}">${esc(l)}</div>`).join('');
+    const lines = raidReportLines(r, { repair: money(r.raid.repair) }).map((l) => `<div class="rline${l === tr('Jouée en ton absence') ? ' calok' : ''}">${esc(l)}</div>`).join('');
     const came = `<div class="rline"><b>${tr`Présents (${r.raid.came.length})`}</b></div><div class="calcame">${r.raid.came.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
     const strangers = `<div class="rline">${tr`Inconnus : ${r.raid.strangers}`}</div>`;
     return `${head}${lines}${came}${strangers}${pin(foot(app))}`;
@@ -154,7 +154,7 @@ function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
     `${head}<div class="rline">${state}</div>${signs}` +
     (night ? readinessLines(g, raid) : '<div class="rline">' + tr('En ton absence, le raid se joue tout seul : verrou, usure et butin comme en direct.') + '</div>') +
     `<div class="rline">${lockLine(g, raid, ev.weekId)}</div>${doorLines(g, raid)}` +
-    `<div class="rline">${tr`Chaque semaine : ${ev.repeat ? 'oui' : 'non'}`}</div>${pin(`${go}${cancel}${foot(app)}`)}`
+    `<div class="rline">${tr`Chaque semaine : ${ev.repeat ? tr('oui') : tr('non')}`}</div>${pin(`${go}${cancel}${foot(app)}`)}`
   );
 }
 

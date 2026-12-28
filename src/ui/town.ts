@@ -1,4 +1,4 @@
-import { pl, tr } from '../i18n/index.ts';
+import { nth, pl, tr } from '../i18n/index.ts';
 import { art, im, itemIcon, itemIconSide, professionIcon, spellIcon, uiIcon, uiIconSide, type Art } from '../assets/index.ts';
 import { thisWeek } from './raid.ts';
 import { heroFace } from '../render/monsters.ts';
@@ -90,7 +90,7 @@ export const KIND_NAME: Record<SupplyKind, string> = { food: tr('Nourriture'), d
 const POINTS: Record<MealKind, string> = { food: tr('points de vie'), drink: tr('points de mana') };
 
 /** A cooldown in words: « 2 min » (« 90 s » when it is not a whole number of minutes). */
-const coolText = (ms: number): string => (ms % 60000 === 0 ? `${ms / 60000} min` : `${Math.round(ms / 1000)} s`);
+const coolText = (ms: number): string => (ms % 60000 === 0 ? tr`${ms / 60000} min` : `${Math.round(ms / 1000)} s`);
 
 /**
  * What a tier restores, as its tooltip says it: « rend 552 points de vie en 24 s »; a healing potion's is instant, and rolls
@@ -98,7 +98,7 @@ const coolText = (ms: number): string => (ms % 60000 === 0 ? `${ms / 60000} min`
  */
 export const healText = (kind: SupplyKind, t: SupplyTier): string =>
   kind === 'potion' || kind === 'mana'
-    ? tr`rend ${thousands(tierHeal(kind, t))} à ${thousands(t.healMax ?? tierHeal(kind, t))} points de ${kind === 'potion' ? 'vie' : 'mana'}`
+    ? tr`rend ${thousands(tierHeal(kind, t))} à ${thousands(t.healMax ?? tierHeal(kind, t))} points de ${kind === 'potion' ? tr('vie') : tr('mana')}`
     : tr`rend ${thousands(tierHeal(kind, t))} ${POINTS[kind]} en ${Math.round(tierSeconds(t))} s`;
 
 /**
@@ -269,7 +269,7 @@ export function roadDetail(app: App, c: RoadCell): string {
   const state = g.zone.hearth ? `<div style="color:${TONE.gold}">${tr`En route dès la fin du combat.`}</div>` : no ? `<div style="color:${TONE.red}">${esc(no)}</div>` : far ? `<div>${tr`Éloignement : ${esc(far)}`}</div>` : '';
   return (
     `<div class="rdet">${tipName(tr('Pierre de foyer'))}<div style="color:#2fe04a">${tr`Te ramène à ${esc(homeNameOf(g))} après le combat en cours.`}</div>${state}` +
-    `<div class="row"><button class="btn" data-act="hearth"${no ? ` disabled title="${esc(no)}"` : ''}>${g.zone.hearth ? 'Ranger' : tr('Utiliser')}</button></div>${ADV_LINK}</div>`
+    `<div class="row"><button class="btn" data-act="hearth"${no ? ` disabled title="${esc(no)}"` : ''}>${g.zone.hearth ? tr('Ranger') : tr('Utiliser')}</button></div>${ADV_LINK}</div>`
   );
 }
 
@@ -392,7 +392,7 @@ export function doorStatus(g: Game, tab: TownTab): DoorStatus {
         const n = CONFIG.guild.charter.signatures;
         return { lines: [tr`Charte : ${Math.min(g.members.length, n)}/${n} signatures`], tone: charterBlock(g) ? '' : 'gold' };
       }
-      return { lines: [`${g.members.length}/${rosterSize(g)} membres`, `${p.guild.places}/${MAX_PLACES} places`], tone: tierBlock(g) && placeBlock(g) ? '' : 'gold' };
+      return { lines: [tr`${g.members.length}/${rosterSize(g)} membres`, tr`${p.guild.places}/${MAX_PLACES} places`], tone: tierBlock(g) && placeBlock(g) ? '' : 'gold' };
     }
     case 'emissary': {
       const here = factionsHere(g);
@@ -401,18 +401,18 @@ export function doorStatus(g: Game, tab: TownTab): DoorStatus {
       if (!here.length) return { lines: [tr('Pas d’émissaire ici')], tone: 'dim' };
       const buy = here.some((f) => !goodBlock(g, 'tabard', f.id) || takingHere(g).some((x) => x.id === f.id && turnInsOf(g, f.id).some((t) => turnInOffered(g, t) && turnInHeld(g, t) > 0 && !turnInBlock(g, t.id))) || (sellingHere(g).some((x) => x.id === f.id) && emissaryRecipes(g, f.id).some((x) => !emissaryRecipeBlock(g, x.good.item))));
       const f = here[0]!;
-      return { lines: [here.length > 1 ? here.map((x) => bareName(x.name)).join(' · ') : bareName(f.name), here.length > 1 ? `${here.length} factions` : reputationRank(factionPoints(g, f.id)).name], tone: buy ? 'gold' : '' };
+      return { lines: [here.length > 1 ? here.map((x) => bareName(x.name)).join(' · ') : bareName(f.name), here.length > 1 ? tr`${here.length} factions` : reputationRank(factionPoints(g, f.id)).name], tone: buy ? 'gold' : '' };
     }
     case 'quartermaster': {
       const rank = heroRank(p);
       const marks = marksHeld(g);
-      return { lines: [rank ? `${rankTitle(heroSide(g), rank)} (${rank})` : tr('Aucun grade'), `${marks} marque${pl(marks)}`], tone: quartermasterNews(g) ? 'gold' : '' };
+      return { lines: [rank ? `${rankTitle(heroSide(g), rank)} (${rank})` : tr('Aucun grade'), tr`${marks} marque${pl(marks)}`], tone: quartermasterNews(g) ? 'gold' : '' };
     }
     case 'trainer': {
       const lessons = learnable(g);
       const total = lessons.reduce((n, l) => n + l.price, 0);
       const affordable = lessons.some((l) => l.price <= p.gold);
-      const spec = `${specLabel(g)} · Oublier : ${money(respecPrice(g))}`;
+      const spec = tr`${specLabel(g)} · Oublier : ${money(respecPrice(g))}`;
       if (lessons.length) return { lines: [tr`${lessons.length} sort${pl(lessons.length)} à apprendre · ${money(total)}`, spec], tone: affordable ? 'gold' : '' };
       return { lines: [specLabel(g), tr`Oublier : ${money(respecPrice(g))}`], tone: '' };
     }
@@ -687,7 +687,7 @@ function registrarBody(app: App): string {
       townRow({
         icon: im('townRegistrar', 18),
         title: tr('Charte de guilde'),
-        pill: `${S} signatures`,
+        pill: tr`${S} signatures`,
         pillOk: n >= S,
         what: tr`${signed} Tes recrues fondent « ${esc(p.guild.name)} », et ses membres prennent tes places de groupe en donjon.`,
         price: charterPrice(g),
@@ -719,7 +719,7 @@ function registrarBody(app: App): string {
       price: place,
       act: 'buyPlace',
       block: placeBlock(g),
-      label: `${p.guild.places + 1}e place`,
+      label: tr`${nth(p.guild.places + 1)} place`,
     })
   );
 }
@@ -783,7 +783,7 @@ function foodRows(g: Game, factionId: string): string {
       const ok = reached(g, factionId, x.rank);
       const def = buffOf(g.content, x.good.item);
       const back = def ? restoration(g, def) : { food: 0, drink: 0 };
-      const gives = [back.food ? tr`${thousands(back.food)} points de vie` : '', back.drink ? `${thousands(back.drink)} mana` : ''].filter(Boolean).join(tr(' et '));
+      const gives = [back.food ? tr`${thousands(back.food)} points de vie` : '', back.drink ? tr`${thousands(back.drink)} mana` : ''].filter(Boolean).join(tr(' et '));
       const has = itemCount(g.player, x.good.item);
       const effect = def && !isFoodOnly(def) ? `${esc(buffText(g.content, def))}` : '';
       return townRow({
@@ -857,7 +857,7 @@ function turnInRows(g: Game, factionId: string): string {
   const keep = g.player.keepFor.includes(factionId);
   const head =
     `<div class="tsec">${tr`Remises de matériaux`}</div>` +
-    `<div class="rrow"><div class="srow"><div class="sname">${tr`Mettre de côté : ${keep ? 'oui' : 'non'}`}</div>` +
+    `<div class="rrow"><div class="srow"><div class="sname">${tr`Mettre de côté : ${keep ? tr('oui') : tr('non')}`}</div>` +
     `<button class="btn" data-act="keepFor" data-id="${factionId}" data-on="${keep ? 0 : 1}">${keep ? tr('Ne plus garder') : tr`Garder pour ${esc(factionById(g, factionId)?.name ?? '')}`}</button></div>` +
     `<div class="snote">${tr`Au niveau ${CONFIG.levels.max}, garde les matériaux de ces remises au lieu de les vendre à l’aubergiste.`}</div></div>`;
   return `${head}${rows.join('')}`;
@@ -985,7 +985,7 @@ function emissaryBody(app: App): string {
         : '')
     );
   };
-  return `<div class="shopq">« ${esc(quartermasterNames(g))} ${quartermastersHere(g).length > 1 ? 'te saluent' : 'te salue'}. »</div>` + here.map(part).join('') + (bgf ? bgSectionHtml(g, bgf) : '');
+  return `<div class="shopq">« ${esc(quartermasterNames(g))} ${quartermastersHere(g).length > 1 ? tr('te saluent') : tr('te salue')}. »</div>` + here.map(part).join('') + (bgf ? bgSectionHtml(g, bgf) : '');
 }
 
 /* ---------- the goods vendor: the bags ---------- */
@@ -1390,7 +1390,7 @@ function trainerBody(app: App): string {
   const forget = townRow({
     icon: im(RL[g.hero.role].ic, 18),
     title: tr('Oublier tes talents'),
-    pill: back ? `${back} point${pl(back)}` : undefined,
+    pill: back ? tr`${back} point${pl(back)}` : undefined,
     pillOk: back > 0,
     what: tr`Tu retrouves tes points de talent, à dépenser de nouveau (fenêtre Talents, N), et tu oublies les sorts que tes talents t’avaient donnés.${back ? '' : tr(' Tu n’as dépensé aucun point.')}`,
     price: respecPrice(g),

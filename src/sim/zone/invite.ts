@@ -62,7 +62,7 @@ export function acceptInvite(g: Game): void {
   // The partner takes their posture, a real cast, when the group next walks (pet.ts queueMateCast).
   g.unposed.add(v.mate.name);
   stat(g, 'groups');
-  g.say(tr`Tu rejoins le groupe de ${v.mate.name} (${v.mate.cls}, ${ROLE_NOUN[v.mate.role]}) pour « ${v.quest} ».`, 'gold');
+  g.say(tr`Tu rejoins le groupe de ${v.mate.name} (${tr(v.mate.cls)}, ${ROLE_NOUN[v.mate.role]}) pour « ${v.quest} ».`, 'gold');
   // A carry shows at once: their level says it all.
   if (v.mate.traits.includes('carry')) {
     know(g, v.mate, 'carry');

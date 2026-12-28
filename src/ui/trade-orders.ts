@@ -61,7 +61,7 @@ function crafterOf(app: App, list: GuildMember[]): GuildMember | null {
 function standing(m: GuildMember, r: RecipeDef): string {
   const cd = m.craftCds?.[r.id] ?? 0;
   if (cd > 0) return tr`recharge ${cdText(cd)}`;
-  if (!m.online) return 'hors ligne';
+  if (!m.online) return tr('hors ligne');
   if (m.busy) return tr('en donjon');
   if (m.train) return tr('à l’entraînement');
   return tr('en ligne');
@@ -168,7 +168,7 @@ function ordersHTML(app: App): string {
           ? `<button class="tx" data-act="orderCancel" data-seq="${o.seq}" aria-label="${tr`Retirer de la liste`}">×</button>`
           : '';
     h +=
-      `<div class="tq tgo"><span class="tn">${esc(r?.name ?? o.recipe)} · ${esc(o.member)} · <b class="tgs ${o.state}">${st.state}</b>${st.note ? ` <span class="tgnote">(${esc(st.note)})</span>` : ''}</span>${btn}</div>`;
+      `<div class="tq tgo"><span class="tn">${esc(r?.name ?? o.recipe)} · ${esc(o.member)} · <b class="tgs ${o.state}">${tr(st.state)}</b>${st.note ? ` <span class="tgnote">(${esc(st.note)})</span>` : ''}</span>${btn}</div>`;
   }
   return h;
 }
@@ -215,7 +215,7 @@ export function guildFramed(app: App, f: Art): string {
   return (
     ringImg(professionIcon(craft), A.portrait) +
     frameImg(f) +
-    frameTitle(A.title, 'Fabrication : guilde') +
+    frameTitle(A.title, tr('Fabrication : guilde')) +
     frameClose('wTrade', A.close) +
     `<div class="thead" style="${at(A.head)}">${headHTML(app, craft)}</div>` +
     scrollPart('tlist', A.list, A.listBar, `<div class="tlistin">${listHTML(app, rows, sel)}</div>`) +

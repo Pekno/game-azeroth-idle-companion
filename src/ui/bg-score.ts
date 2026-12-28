@@ -15,7 +15,7 @@ import type { MatchView } from '../sim/bg/types.ts';
 const cols = (view: MatchView): ReadonlyArray<[string, string]> => {
   return [[tr('Nom'), 'name'], [tr('Coups fatals'), 'kills'], [tr('Morts'), 'deaths'], ...bgScoreHeads(view).map((h, i): [string, string] => [h, `feat${i}`])];
 };
-const TABS: ReadonlyArray<[BgScoreTab, string]> = [['all', tr('Tous')], ['alliance', 'Alliance'], ['horde', 'Horde']];
+const TABS: ReadonlyArray<[BgScoreTab, string]> = [['all', tr('Tous')], ['alliance', tr('Alliance')], ['horde', tr('Horde')]];
 
 let shown: { name: string; final: boolean; view: MatchView | null } | null = null;
 let tab: BgScoreTab = 'all';

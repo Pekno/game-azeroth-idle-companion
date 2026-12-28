@@ -533,7 +533,7 @@ export function zoneStep(g: Game, dt: number): void {
       }
       // (The cast's first tick.)
       if (rez && z.t <= dt) {
-        const what = tr`${rezName(g, rez.by, rez.spell)} sur ${rez.body.me ? 'toi' : rez.body.name} (${Math.round(rez.ms / 1000)} s)`;
+        const what = tr`${rezName(g, rez.by, rez.spell)} sur ${rez.body.me ? tr('toi') : rez.body.name} (${Math.round(rez.ms / 1000)} s)`;
         g.say(rez.by.me ? tr`Tu lances ${what}.` : tr`${rez.by.name} lance ${what}.`, 'faint');
       }
       if (z.t > fallenMs(g)) {

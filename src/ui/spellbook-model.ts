@@ -257,7 +257,7 @@ export function totemRows(g: Game): TotemRow[] {
   const rows: TotemRow[] = [];
   for (const element of totemElements(g.content, cls)) {
     const auto = resolveTotem(g.content, cls, g.hero.role, element, knownSet(g.player), g.player.level, g.mode !== 'zone' || g.group.length > 1);
-    const autoName = auto ? lineOf(g.content, cls, auto).fr : 'aucun';
+    const autoName = auto ? lineOf(g.content, cls, auto).fr : tr('aucun');
     const pick = g.player.totems[element];
     const isAuto = totemIsAuto(g, element);
     // (A reserve line is no pick of its element: its row sits after the lines, with no button.)
@@ -324,7 +324,7 @@ export function poisonRows(g: Game): PoisonRow[] {
   for (const hand of poisonHands(g)) {
     // (Each hand has its own automatic pick: Deadly Poison on the off hand, Instant Poison on the main hand.)
     const auto = resolvePoison(g.content, cls, g.hero.role, knownSet(g.player), g.player.level, undefined, hand);
-    const autoName = auto ? lineOf(g.content, cls, auto).fr : 'aucun';
+    const autoName = auto ? lineOf(g.content, cls, auto).fr : tr('aucun');
     const pick = g.player.poisons[hand];
     const isAuto = poisonIsAuto(g, hand);
     const casting = z.cast?.why === 'poison' && z.cast.hand === hand ? (z.phase === 'cast' ? 'casting' : 'waiting') : 'none';

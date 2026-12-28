@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { lang, pl, tr } from '../i18n/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import { nightTops } from '../sim/bg/night.ts';
 import { RULES } from '../sim/bg/rules.ts';
@@ -122,16 +122,16 @@ export function formAt(day: string, hhmm: string): { at: number; tz: number } {
 }
 
 /** A whole number with a no-break space between the thousands: « 1 840 ». */
-export const thousands = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+export const thousands = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, lang() === 'fr' ? '\u00a0' : ',');
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
+const plural = (n: number, one: string, many: string): string => `${n} ${pl(n) ? many : one}`;
 
 /**
  * What a night's second count is called (the head, one, many): the battleground's two counters added up, bases assaulted and defended
  * at Arathi Basin, flags captured and returned where the rules count captures (Warsong Gulch).
  */
 export const nightFeatWords = (bg?: string): readonly [string, string, string] =>
-  RULES[bg ?? '']?.feats[0] === 'captures' ? [tr('Drapeaux'), 'drapeau', 'drapeaux'] : [tr('Bases'), 'base', 'bases'];
+  RULES[bg ?? '']?.feats[0] === 'captures' ? [tr('Drapeaux'), tr('drapeau'), tr('drapeaux')] : [tr('Bases'), 'base', 'bases'];
 
 /**
  * The lines of a played night's report (plain text, French): « Jouée en ton absence » only when the catch-up played it, the matches
@@ -143,7 +143,7 @@ export function nightReportLines(result: NightResult, opts: { heroName: string; 
   const lost = result.matches - result.wins;
   return [
     ...(result.away ? [tr('Jouée en ton absence')] : []),
-    tr`Matchs : ${result.matches} · ${plural(result.wins, 'victoire', 'victoires')}, ${plural(lost, tr('défaite'), tr('défaites'))}`,
+    tr`Matchs : ${result.matches} · ${plural(result.wins, tr('victoire'), tr('victoires'))}, ${plural(lost, tr('défaite'), tr('défaites'))}`,
     tr`Honneur : ${thousands(result.honor)} · Victoires honorables : ${thousands(result.hks)}`,
     tr`Marques : ${thousands(result.marks)}`,
     tr`Renommée : ${result.renown > 0 ? '+' : ''}${thousands(result.renown)}`,
@@ -155,7 +155,7 @@ export function nightReportLines(result: NightResult, opts: { heroName: string; 
 /** The « Présents » list: one row a member who came, « Ysolde · 21 coups fatals · 4 bases ». */
 export const cameRows = (result: NightResult, bg?: string): string[] => {
   const [, one, many] = nightFeatWords(bg);
-  return result.came.map((c) => `${c.name} · ${plural(c.kills, tr('coup fatal'), 'coups fatals')} · ${plural(c.bases, one, many)}`);
+  return result.came.map((c) => `${c.name} · ${plural(c.kills, tr('coup fatal'), tr('coups fatals'))} · ${plural(c.bases, one, many)}`);
 };
 
 /** Why a battleground night that passed has no match (one reason, lower case, after « Manquée : »). `minLevel` is the battleground's. */
@@ -215,7 +215,7 @@ export function raidMissReason(block?: string): string {
     case 'guild':
       return tr('pas de guilde');
     case 'roster':
-      return 'effectif insuffisant';
+      return tr('effectif insuffisant');
     case 'locked':
       return tr('raid verrouillé cette semaine');
     case 'busy':

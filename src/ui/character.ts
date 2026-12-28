@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { decimal, tr } from '../i18n/index.ts';
 import { art, crest, im, itemIcon, itemIconSide, slotIcon, spellIcon, type Art } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import type { Rect } from '../assets/types.ts';
@@ -106,7 +106,7 @@ function collectionLine(g: Game): string {
 
 const SCORE_HINT = tr('Plus ton score est haut, plus les combats sont courts et moins tu prends de dégâts, en zone comme en donjon.');
 
-const comma = (n: number) => n.toFixed(2).replace('.', ',');
+const comma = (n: number) => n.toFixed(2).replace('.', decimal());
 
 /**
  * The gear score against what the hero's level asks for (what a hero wears by then), gold once reached; red far under it

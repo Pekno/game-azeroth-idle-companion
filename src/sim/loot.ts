@@ -120,7 +120,7 @@ export function changePatience(g: Game, delta: number, text: string | readonly S
   if (!r) return;
   r.patience = clamp(r.patience + delta, 0, 100);
   g.touch('tracker');
-  if (text) g.after(L.reactMs.patience, () => g.run === r && g.say(['[Groupe] ', ...(typeof text === 'string' ? [text] : text)], 'party'));
+  if (text) g.after(L.reactMs.patience, () => g.run === r && g.say([tr('[Groupe] '), ...(typeof text === 'string' ? [text] : text)], 'party'));
   if (r.patience < PAT.voteBelow && !r.voting) startVote(g, reason);
 }
 
@@ -178,7 +178,7 @@ export function choose(g: Game, rollId: number, c: RollChoice, auto: 'auto' | 't
       ? msg`Temps écoulé : tu as passé pour : ${it}`
       : c === 'pass'
         ? msg`Tu as passé pour : ${it}`
-        : msg`Tu as choisi ${c === 'need' ? tr('Besoin') : tr('Cupidité')} pour : ${it}${auto ? ' (automatique)' : ''}`,
+        : msg`Tu as choisi ${c === 'need' ? tr('Besoin') : tr('Cupidité')} pour : ${it}${auto ? tr(' (automatique)') : ''}`,
     'dim',
     'loot',
   );
@@ -226,7 +226,7 @@ function resolve(g: Game, roll: Roll): void {
   const against = pool.some(([n]) => n !== ME && !seatOf(R, n)?.guild);
   const bonus = rank.roll && against && pool.some(([n]) => n === ME) ? rank.roll : 0;
   const results = pool.map(([n]) => ({ n, v: 1 + rng.int(100) + (n === ME ? bonus : 0) }));
-  results.forEach((x) => g.say(msg`Jet de ${type} : ${x.v} pour ${it} par ${x.n === ME ? 'toi' : x.n}${x.n === ME && bonus ? ` (+${bonus} ${rank.name})` : ''}`, 'roll', 'loot'));
+  results.forEach((x) => g.say(msg`Jet de ${type} : ${x.v} pour ${it} par ${x.n === ME ? tr('toi') : x.n}${x.n === ME && bonus ? ` (+${bonus} ${rank.name})` : ''}`, 'roll', 'loot'));
   const w = results.reduce((a, c) => (c.v > a.v ? c : a));
   roll.winner = w.n;
   addLoot(g, it, w.n, `${type} ${w.v}`);
@@ -243,7 +243,7 @@ function resolve(g: Game, roll: Roll): void {
       const gm = m?.guild && mateNeeds(g, m, it) ? g.member(n) : undefined;
       if (gm) {
         gm.loyalty = clamp(gm.loyalty + L.loyalty.tookNeeded, 0, 100);
-        g.say(`[Guilde] ${n} : ${b.guildNeeded}`, 'guild', 'guild');
+        g.say(tr`[Guilde] ${n} : ${b.guildNeeded}`, 'guild', 'guild');
         g.touch('guild');
       }
     }
@@ -260,9 +260,9 @@ function resolve(g: Game, roll: Roll): void {
         if (g.run !== R) return;
         if (others.length) {
           const line = itemInLine(fill(rng.pick(b.ninjaReactions), { cls: wm.cls.toLowerCase(), ninja: wm.name }), it);
-          g.say([`[Groupe] ${rng.pick(others).name} : `, ...line], 'party');
+          g.say([tr`[Groupe] ${rng.pick(others).name} : `, ...line], 'party');
         }
-        g.say(`[Groupe] ${wm.name} : ${b.ninjaBrag}`, 'party');
+        g.say(tr`[Groupe] ${wm.name} : ${b.ninjaBrag}`, 'party');
         offerKick(g, wm, it);
       });
     }
@@ -396,7 +396,7 @@ function kicked(g: Game, t: Tally): void {
   for (const gm of saw) gm.loyalty = clamp(gm.loyalty + L.loyalty.kicked, 0, 100);
   if (saw.length) {
     const e = g.hero.gender === 'f' ? 'e' : '';
-    g.say(tr`[Guilde] ${saw.map((m) => m.name).join(', ')} : −${Math.abs(L.loyalty.kicked)} de loyauté (exclu${e} sous ${saw.length > 1 ? 'leurs' : 'ses'} yeux).`, 'guild', 'guild');
+    g.say(tr`[Guilde] ${saw.map((m) => m.name).join(', ')} : −${Math.abs(L.loyalty.kicked)} de loyauté (exclu${e} sous ${saw.length > 1 ? tr('leurs') : tr('ses')} yeux).`, 'guild', 'guild');
     g.touch('guild');
   }
   R.summary = 'kick';

@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { lang, tr } from '../i18n/index.ts';
 import type { Landmark, QuestGoalKind, ZoneDef } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
 import { sideNodes } from '../sim/flights.ts';
@@ -26,7 +26,7 @@ const YARD_M = 0.9144;
 /** A distance in yards, as the French client writes it: « 273 m », « 1 230 m » (a no-break space between the thousands). */
 export function metresText(yd: number): string {
   const m = Math.max(0, Math.round(yd * YARD_M));
-  return `${String(m).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} m`;
+  return `${String(m).replace(/\B(?=(\d{3})+(?!\d))/g, lang() === 'fr' ? '\u00a0' : ',')} m`;
 }
 
 /** A point of the world on its zone's picture, as fractions of its width and height (0 to 1 inside the box: the extent's formula, docs/content/quest-places.md). */
@@ -367,7 +367,7 @@ export function walkWords(w: DestWalk): string {
   }
   // On a boat or a zeppelin (a trip's crossing, or a same-zone ferry's, issue #24), whatever the walk is for.
   // The wait at the dock, then the crossing (#307).
-  if (w.ride) return w.ride.boarding ? tr`En attente du ${w.ride.kind === 'ship' ? 'bateau' : 'zeppelin'} pour ${w.ride.dock}` : tr`${w.ride.kind === 'ship' ? tr('En bateau') : tr('En zeppelin')} vers ${w.ride.dock}`;
+  if (w.ride) return w.ride.boarding ? tr`En attente du ${w.ride.kind === 'ship' ? tr('bateau') : tr('zeppelin')} pour ${w.ride.dock}` : tr`${w.ride.kind === 'ship' ? tr('En bateau') : tr('En zeppelin')} vers ${w.ride.dock}`;
   switch (w.kind) {
     case 'giver': return tr('En route vers le donneur de quête');
     case 'objective': return tr('En route vers l’objectif');
@@ -382,7 +382,7 @@ export function walkWords(w: DestWalk): string {
 export function walkLine(w: DestWalk, withTime = true): string {
   // On a boat or at its dock the time left is the wait's or the crossing's, and there are no yards to walk.
   const s = Math.ceil((w.ride ? w.ride.leftMs : w.ms) / 1000);
-  const t = s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`;
+  const t = s >= 60 ? tr`${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`;
   if (w.ride) return `${walkWords(w)}${withTime ? ` · ${t}` : ''}`;
   return `${walkWords(w)} · ${metresText(w.yd)}${withTime ? ` · ${t}` : ''}${w.seg === 'water' ? tr(' · à la nage') : w.seg === 'ride' ? tr(' · dans l’ascenseur') : ''}`;
 }

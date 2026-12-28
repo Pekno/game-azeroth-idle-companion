@@ -1,5 +1,5 @@
 import { enOf } from '../content/names.ts';
-import { pl, tr } from '../i18n/index.ts';
+import { lang, pl, tr } from '../i18n/index.ts';
 import { matches } from '../sim/combat/mods.ts';
 import { FORM_BITS } from '../sim/combat/spells.ts';
 import type { ClassSpellLine, Content, NoMechanic, ProcEvent, School, SpellDef, SpellModOp, TalentDef, TalentFx } from '../content/types.ts';
@@ -84,15 +84,26 @@ const scopeTail = (fx: TalentFx, skipMelee = false, skipWeapons = false): string
 
 /** What a sentence about the owner says of the hunter's pet instead: « Ton familier : … » with his own pronouns and possessives. */
 function petize(s: string): string {
+  if (lang() !== 'fr') return petizeEn(s);
   const out = s
-    .replace(/\bque tu (infliges|subis|génères)\b/g, (_, v: string) => tr`qu’il ${v.slice(0, -1)}`)
+    .replace(/\bque tu (infliges|subis|génères)\b/g, (_, v: string) => `qu’il ${v.slice(0, -1)}`)
     .replace(/\bte soigner\b/g, 'se soigner')
     .replace(/\bt’(\w)/g, 'lui $1')
     .replace(/\bte (?=\w)/g, 'lui ')
-    .replace(/\b[Tt]es\b/g, (m) => (m === 'Tes' ? tr('Ses') : 'ses'))
+    .replace(/\b[Tt]es\b/g, (m) => (m === 'Tes' ? 'Ses' : 'ses'))
     .replace(/\bton\b/g, 'son')
     .replace(/\bta\b/g, 'sa')
     .replace(/\btu\b/g, 'il');
+  return `Ton familier : ${out.charAt(0).toLowerCase()}${out.slice(1)}`;
+}
+
+/** The same in English: « you deal » reads « it deals », « your » « its ». */
+function petizeEn(s: string): string {
+  const out = s
+    .replace(/\b([Yy])ou (deal|take|generate|do)\b/g, (_, y: string, v: string) => `${y === 'Y' ? 'It' : 'it'} ${v}${v === 'do' ? 'es' : 's'}`)
+    .replace(/\bYour\b/g, 'Its')
+    .replace(/\byour\b/g, 'its')
+    .replace(/\byou\b/g, 'it');
   return tr`Ton familier : ${out.charAt(0).toLowerCase()}${out.slice(1)}`;
 }
 
@@ -266,7 +277,7 @@ function matched(content: Content, def: TalentDef, fam: number, mask: string, wh
   const names = [...lines.map((l) => l.fr), ...extra.map((s) => spellName(content, s))];
   const make = (parts: string[], more: number): Matched => ({
     parts, more, spells, count: names.length,
-    say: (joiner = 'and') => (more ? tr`${parts.join(', ')} ${joiner === 'or' ? 'ou' : 'et'} ${more} autre${pl(more)} sort${pl(more)}` : joiner === 'or' ? or(parts) : and(parts)),
+    say: (joiner = 'and') => (more ? tr`${parts.join(', ')} ${joiner === 'or' ? tr('ou') : tr('et')} ${more} autre${pl(more)} sort${pl(more)}` : joiner === 'or' ? or(parts) : and(parts)),
   });
   if (!names.length) return { ...make([tr('certains de tes sorts')], 0), count: 0 };
   // (A modifier over a dozen totems says « tes totems ».)
@@ -364,7 +375,7 @@ function modText(content: Content, def: TalentDef, fx: Extract<TalentFx, { k: 'm
   const op: SpellModOp = fx.op;
   const pct = !!fx.pct;
   const powers = new Set(spells.map((s) => s.power));
-  const power = powers.size === 1 ? POWER_FR[[...powers][0] as keyof typeof POWER_FR] : 'ressource';
+  const power = powers.size === 1 ? POWER_FR[[...powers][0] as keyof typeof POWER_FR] : tr('ressource');
   switch (op) {
     case 'castTime':
       return sentence(fx, tr`${dir} le temps d’incantation ${de(L)} de ${pct ? `${num(abs)} %` : seconds(abs)}`);
@@ -407,9 +418,9 @@ const PROC_WHEN: Partial<Record<ProcEvent, string>> = {
 function procWhenLines(on: ProcEvent, m: Matched): string {
   const names = m.say();
   // (« Quand l’un de tes sorts de Feu touche », « Quand Éclair de givre ou Cône de froid touche ».)
-  const one = (clause: string): string => (m.parts.length === 1 && m.parts[0].startsWith('les sorts ') ? tr`Quand l’un de tes sorts ${m.parts[0].slice(10)} ${clause}` : tr`Quand ${m.say('or')} ${clause}`);
+  const one = (clause: string): string => (m.parts.length === 1 && m.parts[0].startsWith(tr('les sorts ')) ? tr`Quand l’un de tes sorts ${m.parts[0].slice(10)} ${clause}` : tr`Quand ${m.say('or')} ${clause}`);
   switch (on) {
-    case 'spellHit': return one('touche');
+    case 'spellHit': return one(tr('touche'));
     case 'spellCrit': return one(tr('inflige un coup critique'));
     case 'healCrit': return one(tr('est un soin critique'));
     case 'cast': return tr`Quand tu lances ${names}`;
@@ -429,7 +440,7 @@ function outcome(content: Content, def: TalentDef, spell: SpellDef | undefined):
   const scope: ModScope = { names: (fam, mask) => matched(content, def, fam, mask, false).say() };
   const out = spellPhrases(spell, scope);
   for (const e of spell.effects) {
-    if (e.kind === 'damage') out.push({ inf: tr`infliger des dégâts ${e.school === 'physical' ? 'physiques' : SCHOOL_OF[e.school]}`, pres: tr`Inflige des dégâts ${e.school === 'physical' ? 'physiques' : SCHOOL_OF[e.school]}` });
+    if (e.kind === 'damage') out.push({ inf: tr`infliger des dégâts ${e.school === 'physical' ? tr('physiques') : SCHOOL_OF[e.school]}`, pres: tr`Inflige des dégâts ${e.school === 'physical' ? tr('physiques') : SCHOOL_OF[e.school]}` });
     if (e.kind === 'aura' && e.aura === 'dot') {
       const d = tr`${e.school && e.school !== 'physical' ? `${SCHOOL_OF[e.school]} ` : ''}périodiques${spell.durationMs > 0 ? tr` pendant ${seconds(spell.durationMs)}` : ''}`;
       out.push({ inf: tr`infliger des dégâts ${d}`, pres: tr`Inflige des dégâts ${d}` });
@@ -478,16 +489,16 @@ function procText(content: Content, def: TalentDef, fx: Extract<TalentFx, { k: '
     head = PROC_WHEN[fx.on] ?? tr('Parfois');
     tu = true;
   }
-  const weapon = fx.weapon?.length ? (tu && !lines ? weaponPhrase(fx.weapon).replace(/^avec/, 'en maniant') : weaponPhrase(fx.weapon, melee)) : '';
+  const weapon = fx.weapon?.length ? (tu && !lines ? weaponPhrase(fx.weapon).replace(/^avec/, tr('en maniant')) : weaponPhrase(fx.weapon, melee)) : '';
   head = `${head}${weapon ? ` ${weapon}` : ''}`;
   const cd = fx.cdMs ? tr` (au plus une fois toutes les ${seconds(fx.cdMs)})` : '';
   let out: string;
-  if (ppm > 0) out = tr`${head}${tu ? tr(', tu as') : ' ont'} une chance ${deInf(action)}, en moyenne ${num(ppm)} fois par minute${cd}.`;
+  if (ppm > 0) out = tr`${head}${tu ? tr(', tu as') : tr(' ont')} une chance ${deInf(action)}, en moyenne ${num(ppm)} fois par minute${cd}.`;
   else if (chance >= 100 && acts.length) {
     // A sure proc says what happens: « Chacun de tes coups critiques te rend 5 rage », « Quand tu subis un coup critique, cela étourdit la cible ».
     const j = joinPres(acts);
-    out = tu ? `${head}, ${j.full ? '' : 'cela '}${j.text}${cd}.` : j.full ? tr`Après chacun de ${lower(head)}, ${j.text}${cd}.` : tr`Chacun de ${lower(head)} ${j.text}${cd}.`;
-  } else out = tr`${head}${tu ? tr(', tu as') : ' ont'} ${num(Math.min(chance, 100))} % de chances ${deInf(action)}${cd}.`;
+    out = tu ? `${head}, ${j.full ? '' : tr('cela ')}${j.text}${cd}.` : j.full ? tr`Après chacun de ${lower(head)}, ${j.text}${cd}.` : tr`Chacun de ${lower(head)} ${j.text}${cd}.`;
+  } else out = tr`${head}${tu ? tr(', tu as') : tr(' ont')} ${num(Math.min(chance, 100))} % de chances ${deInf(action)}${cd}.`;
   if (fx.to === 'pet') out = petize(out);
   return [out];
 }
@@ -503,7 +514,7 @@ const at = (a: readonly number[], rank: number): number => a[Math.min(Math.max(r
 
 /** The weapons a `wear` talent lets its owner wield, in the plural (« des haches et des masses à deux mains »). */
 const WEAR_KINDS: Readonly<Record<string, string>> = {
-  sword: tr('épées'), axe: 'haches', mace: 'masses', dagger: 'dagues', fist: tr('armes de pugilat'), polearm: tr('armes d’hast'), staff: tr('bâtons'), bow: 'arcs', gun: tr('armes à feu'), crossbow: tr('arbalètes'), thrown: tr('armes de jet'), wand: 'baguettes',
+  sword: tr('épées'), axe: tr('haches'), mace: tr('masses'), dagger: tr('dagues'), fist: tr('armes de pugilat'), polearm: tr('armes d’hast'), staff: tr('bâtons'), bow: tr('arcs'), gun: tr('armes à feu'), crossbow: tr('arbalètes'), thrown: tr('armes de jet'), wand: tr('baguettes'),
 };
 const WEAR_HANDS: Readonly<Record<string, string>> = { one: tr(' à une main'), two: tr(' à deux mains'), main: tr(' en main droite'), off: tr(' en main gauche') };
 

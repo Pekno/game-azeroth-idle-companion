@@ -99,7 +99,7 @@ export function honorRows(player: Pick<Player, 'honor'>, side: Side, weekId: str
   });
   return {
     rank,
-    rankLine: rank > 0 ? `${title} (Grade ${rank})` : tr('Aucun grade'),
+    rankLine: rank > 0 ? tr`${title} (Grade ${rank})` : tr('Aucun grade'),
     fill,
     barLabel: rank >= top ? tr('Grade maximum') : `${thousands(h.rp)}/${thousands(nextMin)}`,
     next: rank >= top ? tr('Grade maximum atteint') : tr`Prochain grade : ${rankTitle(side, rank + 1)}`,

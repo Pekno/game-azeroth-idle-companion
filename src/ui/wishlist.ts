@@ -1,4 +1,4 @@
-import { pl, tr } from '../i18n/index.ts';
+import { decimal, pl, tr } from '../i18n/index.ts';
 import { itemIcon } from '../assets/index.ts';
 import type { DungeonDef, ItemSetDef } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -20,7 +20,7 @@ import { esc, linkAttr, QC, SLOT_LABEL } from './kit.ts';
 export function pctText(x: number): string {
   const v = x * 100;
   const d = v >= 10 ? 0 : v >= 1 ? 1 : 2;
-  return `${v.toFixed(d).replace('.', ',').replace(/,0+$/, '')} %`;
+  return `${v.toFixed(d).replace('.', decimal()).replace(/[.,]0+$/, '')} %`;
 }
 
 /** A content item (its template, with its id) as the views show it. */
@@ -46,7 +46,7 @@ export function wishButton(g: Game, id: string, short = false): string {
   const on = g.player.wishlist.includes(id);
   const full = !on && g.player.wishlist.length >= CONFIG.wishlist.max;
   const title = on ? tr('Retirer de ta liste de souhaits') : full ? tr`Ta liste de souhaits est pleine (${CONFIG.wishlist.max} objets)` : tr('Ajouter à ta liste de souhaits : le donjon qui le fait tomber aura son étoile');
-  const label = short ? '★' : on ? tr('Retirer de la liste') : '★ Souhaiter';
+  const label = short ? '★' : on ? tr('Retirer de la liste') : tr('★ Souhaiter');
   return `<button class="${short ? 'wstar' : 'btn'}${on ? ' on' : ''}" data-wish="${esc(id)}" title="${esc(title)}" aria-pressed="${on}"${full ? ' disabled' : ''}>${label}</button>`;
 }
 

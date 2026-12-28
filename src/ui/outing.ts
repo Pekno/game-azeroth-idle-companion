@@ -650,7 +650,7 @@ export function renderOuting(app: App, time: number): void {
       const stops = routed(g) ? z.track.filter((n) => !n.met).length : N;
       const done = routed(g) ? z.track.slice(0, k).filter((n) => !n.met).length : k;
       const why = trip || dead || fallen || mourn ? null : routeCaption(g);
-      const ordered = !!why && !!p.mapOrder && why.startsWith('Prochain : ');
+      const ordered = !!why && !!p.mapOrder && why.startsWith(tr('Prochain : '));
       P.caption.innerHTML = ordered
         ? `<b class="tn">${done}/${stops}</b><span class="tcw">${esc(why)}</span><span class="tcm"></span><button class="btn red tcno" data-order-cancel>${tr`Annuler`}</button>`
         : `<b class="tn">${done}/${stops}</b> ${trip ? '· ' : ''}${esc(why ?? now)}<span class="tcm"></span>`;

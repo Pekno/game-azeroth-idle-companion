@@ -4,8 +4,8 @@
  * window's text (ui/talent-text.ts) reads this table.
  */
 
-import { tr } from '../../i18n/index.ts';
-const pct = (n: number): string => `${Math.round(n * 100) / 100} %`.replace('.', ',');
+import { decimal, tr } from '../../i18n/index.ts';
+const pct = (n: number): string => `${Math.round(n * 100) / 100} %`.replace('.', decimal());
 
 export const TEXT: Record<string, (v: number, v2: number) => string> = {
   'druid.feralInstinct': (v) => tr`Augmente de ${pct(v)} la menace que tu génères en forme d’ours.`,

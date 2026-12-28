@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { locale, tr } from '../i18n/index.ts';
 import { achievementIcon, art } from '../assets/index.ts';
 import type { AchCat, AchievementDef, AchSub } from '../content/types.ts';
 import { achCounts, achPoints, earnedAt, isEarned, progress, recentAch, seriesShown, visibleAch } from '../sim/achievements.ts';
@@ -24,7 +24,7 @@ const VIEWS: ReadonlyArray<readonly [AchView, string]> = [
   ['general', tr('Général')],
   ['quests', tr('Quêtes')],
   ['ek', tr('Exploration')],
-  ['dungeons', 'Donjons & raids'],
+  ['dungeons', tr('Donjons & raids')],
   ['reputation', tr('Réputation')],
   ['pvp', 'JcJ'],
 ];
@@ -43,7 +43,7 @@ const catOf = (v: AchView): [AchCat | undefined, AchSub | undefined] =>
 
 /** « 28/10/26 », the stamp's day; « — » for an unknown one (0: earned in a headless or an old save). */
 export const dateText = (ms: number | undefined): string =>
-  ms ? new Date(ms).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—';
+  ms ? new Date(ms).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—';
 
 const img = (id: string, cls = '', style = ''): string => artImg(art(id), cls, style);
 /** A piece at `k` screen pixels per pixel (the shield, the summary's rows). */
@@ -113,7 +113,7 @@ function summary(app: App): string {
     [tr('Général'), achCounts(g, 'general')],
     [tr('Quêtes'), achCounts(g, 'quests')],
     [tr('Exploration'), achCounts(g, 'exploration')],
-    ['Donjons & raids', achCounts(g, 'dungeons')],
+    [tr('Donjons & raids'), achCounts(g, 'dungeons')],
     [tr('Réputation'), achCounts(g, 'reputation')],
     ['JcJ', achCounts(g, 'pvp')],
   ];

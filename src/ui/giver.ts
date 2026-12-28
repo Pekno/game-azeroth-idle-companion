@@ -57,7 +57,7 @@ function body(g: Game, kind: GiverKind, plan: QuestPlan, at: number): string {
   const seek = kind === 'offer' ? seekOf(g, plan, block) : null;
   const def = questDef(g.zoneDef(), plan) ?? plan.def;
   const chain = chainOf(g, def);
-  const head = `<div class="qt">${esc(plan.name)}${def.group ? ' (Groupe)' : ''}</div>`;
+  const head = `<div class="qt">${esc(plan.name)}${def.group ? tr(' (Groupe)') : ''}</div>`;
   if (kind === 'turnin') {
     // Who it is handed in to, and the item the giver gave for it (Classic's SrcItemId).
     const gave = def.give ? g.content.items[def.give.item]?.name : undefined;

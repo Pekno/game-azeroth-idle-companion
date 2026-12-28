@@ -173,7 +173,7 @@ export function startQueue(g: Game, req: QueueRequest): boolean {
       g.say(tr('Sélectionne au moins un donjon.'), 'red');
       return false;
     }
-    label = list.length === 1 ? list[0].name : `${list.length} donjons`;
+    label = list.length === 1 ? list[0].name : tr`${list.length} donjons`;
     dest = { random: false, list };
   }
 
@@ -322,7 +322,7 @@ function refuse(g: Game, plan: ProposalPlan): void {
   const q = g.queue!;
   if (plan.gs) {
     const d = q.final!.dungeon;
-    g.say(`[Groupe] ${plan.slot.who!.name} : ${g.rng.queue.pick(g.content.barks.gsRefusal)}`, 'party');
+    g.say(tr`[Groupe] ${plan.slot.who!.name} : ${g.rng.queue.pick(g.content.barks.gsRefusal)}`, 'party');
     g.say(tr`Un ${ROLE_NOUN[plan.slot.role]} a refusé la proposition : ton équipement (${g.seatGearScore(q.myRole)}) est loin des ${bandGs(d)} conseillés pour ${d.name}. Retour en file, ta priorité est conservée.`, 'red');
   } else g.say(tr`Un ${ROLE_NOUN[plan.slot.role]} a refusé la proposition. Retour en file, ta priorité est conservée.`, 'red');
   q.declined = true;

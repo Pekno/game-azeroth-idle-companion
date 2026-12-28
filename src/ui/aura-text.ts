@@ -1,4 +1,4 @@
-import { pl, tr } from '../i18n/index.ts';
+import { decimal, pl, tr } from '../i18n/index.ts';
 import type { School, SpellDef, SpellEffectDef } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Item } from '../sim/types.ts';
@@ -12,15 +12,15 @@ import type { Item } from '../sim/types.ts';
 
 /** Seconds as the French write them: « 3 s », « 1,5 s », « 5 min ». */
 export function seconds(ms: number): string {
-  if (ms >= 120_000 && ms % 60_000 === 0) return `${ms / 60_000} min`;
+  if (ms >= 120_000 && ms % 60_000 === 0) return tr`${ms / 60_000} min`;
   const s = Math.round(ms / 100) / 10;
-  return `${String(s).replace('.', ',')} s`;
+  return `${String(s).replace('.', decimal())} s`;
 }
 
-export const POWER_FR = { mana: 'mana', rage: 'rage', energy: tr('énergie'), focus: 'focalisation' } as const;
+export const POWER_FR = { mana: tr('mana'), rage: tr('rage'), energy: tr('énergie'), focus: tr('focalisation') } as const;
 
 /** « 3 », « 0,5 »: the French write a decimal comma. */
-export const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
+export const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', decimal());
 
 /** « A », « A et B », « A, B et C ». */
 export function and(list: readonly string[]): string {
@@ -33,25 +33,25 @@ export function or(list: readonly string[]): string {
 }
 
 const SCHOOL_BITS: ReadonlyArray<readonly [bit: number, name: string, of: string]> = [
-  [1, 'physique', 'physiques'], [2, tr('Sacré'), tr('du Sacré')], [4, tr('Feu'), tr('de Feu')], [8, tr('Nature'), tr('de Nature')], [16, tr('Givre'), tr('de Givre')], [32, tr('Ombre'), tr('d’Ombre')], [64, tr('Arcanes'), tr('des Arcanes')],
+  [1, tr('physique'), tr('physiques')], [2, tr('Sacré'), tr('du Sacré')], [4, tr('Feu'), tr('de Feu')], [8, tr('Nature'), tr('de Nature')], [16, tr('Givre'), tr('de Givre')], [32, tr('Ombre'), tr('d’Ombre')], [64, tr('Arcanes'), tr('des Arcanes')],
 ];
 
 /** « physiques », « de Feu », « magiques » for a school mask (an aura's miscvalue); '' for all of them. */
 export function schoolWords(mask: number | undefined): string {
   if (mask === undefined || (mask & 127) === 127) return '';
-  if ((mask & 126) === 126) return 'magiques';
+  if ((mask & 126) === 126) return tr('magiques');
   const hit = SCHOOL_BITS.filter(([b]) => (mask & b) !== 0);
   if (hit.length === 1) return hit[0][2];
   return and(hit.map(([, , of]) => of));
 }
 
 /** « de Feu », « physiques »: the words after « les dégâts » for a school of the data. */
-export const SCHOOL_OF: Readonly<Record<School, string>> = { physical: 'physiques', holy: tr('du Sacré'), fire: tr('de Feu'), nature: tr('de Nature'), frost: tr('de Givre'), shadow: tr('d’Ombre'), arcane: tr('des Arcanes') };
+export const SCHOOL_OF: Readonly<Record<School, string>> = { physical: tr('physiques'), holy: tr('du Sacré'), fire: tr('de Feu'), nature: tr('de Nature'), frost: tr('de Givre'), shadow: tr('d’Ombre'), arcane: tr('des Arcanes') };
 
 /** « de Frappe héroïque », « d’Éclair », « des sorts de Feu »: the preposition before a name. */
 export function de(list: string): string {
-  if (list.startsWith('les ')) return tr`des ${list.slice(4)}`;
-  if (list.startsWith('le ')) return tr`du ${list.slice(3)}`;
+  if (list.startsWith(tr('les '))) return tr`des ${list.slice(4)}`;
+  if (list.startsWith(tr('le '))) return tr`du ${list.slice(3)}`;
   return /^[AEIOUYÉÈÊÀÂÎÔÛH]/.test(list) ? `d’${list}` : tr`de ${list}`;
 }
 
@@ -90,10 +90,10 @@ export interface ModScope {
 }
 
 const VERBS = {
-  augmenter: ['augmenter', tr('Augmente')], reduire: [tr('réduire'), tr('Réduit')], etourdir: [tr('étourdir'), tr('Étourdit')], silence: [tr('réduire au silence'), tr('Réduit au silence')],
-  ralentir: ['ralentir', tr('Ralentit')], immobiliser: ['immobiliser', tr('Immobilise')], terrifier: ['terrifier', tr('Terrifie')], desarmer: [tr('désarmer'), tr('Désarme')],
-  provoquer: ['provoquer', tr('Provoque')], rendre: ['te rendre', tr('Te rend')], accorder: [tr('t’accorder'), tr('T’accorde')], donner: ['te donner', tr('Te donne')],
-  immuniser: ['immuniser', tr('Immunise')], soigner: [tr('te soigner de'), tr('Te soigne de')], infliger: ['infliger', tr('Inflige')],
+  augmenter: [tr('augmenter'), tr('Augmente')], reduire: [tr('réduire'), tr('Réduit')], etourdir: [tr('étourdir'), tr('Étourdit')], silence: [tr('réduire au silence'), tr('Réduit au silence')],
+  ralentir: ['ralentir', tr('Ralentit')], immobiliser: [tr('immobiliser'), tr('Immobilise')], terrifier: ['terrifier', tr('Terrifie')], desarmer: [tr('désarmer'), tr('Désarme')],
+  provoquer: ['provoquer', tr('Provoque')], rendre: [tr('te rendre'), tr('Te rend')], accorder: [tr('t’accorder'), tr('T’accorde')], donner: [tr('te donner'), tr('Te donne')],
+  immuniser: [tr('immuniser'), tr('Immunise')], soigner: [tr('te soigner de'), tr('Te soigne de')], infliger: [tr('infliger'), tr('Inflige')],
 } as const;
 type Verb = keyof typeof VERBS;
 
@@ -132,7 +132,7 @@ const foe = (e: AuraEffect): boolean => e.target === 'enemy' || e.target === 'en
 
 /** Who an aura is on, for the sentence's words: « tu », « le groupe », « ton familier », « la cible ». */
 function holder(e: AuraEffect): { you: boolean; who: string; whose: string } {
-  if (e.target === 'self') return { you: true, who: 'tu', whose: tr('de ton personnage') };
+  if (e.target === 'self') return { you: true, who: tr('tu'), whose: tr('de ton personnage') };
   if (e.target === 'party') return { you: false, who: tr('le groupe'), whose: tr('du groupe') };
   if (e.target === 'pet') return { you: false, who: tr('ton familier'), whose: tr('de ton familier') };
   // (A demon's spell on its master: Sacrifice's absorb.)
@@ -141,7 +141,7 @@ function holder(e: AuraEffect): { you: boolean; who: string; whose: string } {
 }
 
 /** The power a regeneration aura is on, by its misc (the dump's power type). */
-const REGEN_OF: Readonly<Record<number, string>> = { 0: 'mana', 1: 'rage', 3: tr('énergie') };
+const REGEN_OF: Readonly<Record<number, string>> = { 0: tr('mana'), 1: tr('rage'), 3: tr('énergie') };
 
 /** What a mechanic immunity (the dump's SpellMechanic id) and a state immunity (its aura id) name, for « contre … »: only the ones the game's spells hold. */
 export const MECHANIC_WORDS: Readonly<Record<number, string>> = {
@@ -173,7 +173,7 @@ function immuneWords(effects: readonly AuraEffect[], next = false): string | nul
 
 /** « te rendre invulnérable », « immuniser ton familier contre la peur ». */
 function immunePhrase(h: { you: boolean; who: string }, words: string, d: string): Phrase {
-  if (words === 'invulnérable') return h.you ? { inf: tr`te rendre invulnérable${d}`, pres: tr`Te rend invulnérable${d}` } : { inf: tr`rendre ${h.who} invulnérable${d}`, pres: tr`Rend ${h.who} invulnérable${d}` };
+  if (words === tr('invulnérable')) return h.you ? { inf: tr`te rendre invulnérable${d}`, pres: tr`Te rend invulnérable${d}` } : { inf: tr`rendre ${h.who} invulnérable${d}`, pres: tr`Rend ${h.who} invulnérable${d}` };
   return h.you ? { inf: tr`t’immuniser ${words}${d}`, pres: tr`T’immunise ${words}${d}` } : { inf: tr`immuniser ${h.who} ${words}${d}`, pres: tr`Immunise ${h.who} ${words}${d}` };
 }
 
@@ -186,16 +186,16 @@ function modParts(e: AuraEffect, many: boolean, subj: boolean): string[] {
   const costs = many ? tr('coûtent') : tr('coûte');
   switch (m.op) {
     case 'cost':
-      if (m.pct) return v <= -100 ? [`ne ${costs} rien`] : [`${costs} ${abs} % ${v < 0 ? tr('de moins') : tr('de plus')}`];
+      if (m.pct) return v <= -100 ? [tr`ne ${costs} rien`] : [`${costs} ${abs} % ${v < 0 ? tr('de moins') : tr('de plus')}`];
       return [`${costs} ${abs} ${v < 0 ? tr('de moins') : tr('de plus')}`];
     case 'castTime':
-      if (m.pct && v <= -100) return [tr`${subj ? (many ? 'soient' : 'soit') : many ? 'sont' : 'est'} lancé${many ? 's' : ''} instantanément`];
-      return [tr`${subj ? (many ? 'soient' : 'soit') : many ? 'sont' : 'est'} lancé${many ? 's' : ''} ${m.pct ? `${abs} %` : seconds(Math.abs(v))} ${v < 0 ? tr('plus vite') : tr('plus lentement')}`];
+      if (m.pct && v <= -100) return [tr`${subj ? (many ? tr('soient') : tr('soit')) : many ? tr('sont') : tr('est')} lancé${many ? 's' : ''} instantanément`];
+      return [tr`${subj ? (many ? tr('soient') : tr('soit')) : many ? tr('sont') : tr('est')} lancé${many ? 's' : ''} ${m.pct ? `${abs} %` : seconds(Math.abs(v))} ${v < 0 ? tr('plus vite') : tr('plus lentement')}`];
     case 'critChance':
-      return v >= 100 ? [tr`${many ? 'infligent' : 'inflige'} un coup critique à coup sûr`] : [tr`${subj ? (many ? 'aient' : 'ait') : many ? 'ont' : 'a'} ${abs} % de chances de coup critique en plus`];
-    case 'damage': return [tr`${many ? 'infligent' : 'inflige'} ${abs} % de dégâts ${v < 0 ? tr('de moins') : tr('en plus')}`];
-    case 'dot': return [tr`${many ? 'infligent' : 'inflige'} ${abs} % de dégâts périodiques ${v < 0 ? tr('de moins') : tr('en plus')}`];
-    case 'allEffects': return [tr`${many ? 'voient' : 'voit'} ${many ? 'leurs' : 'ses'} effets ${v < 0 ? tr('réduits') : tr('augmentés')} de ${abs}${m.pct ? ' %' : ''}`];
+      return v >= 100 ? [tr`${many ? tr('infligent') : tr('inflige')} un coup critique à coup sûr`] : [tr`${subj ? (many ? tr('aient') : tr('ait')) : many ? tr('ont') : 'a'} ${abs} % de chances de coup critique en plus`];
+    case 'damage': return [tr`${many ? tr('infligent') : tr('inflige')} ${abs} % de dégâts ${v < 0 ? tr('de moins') : tr('en plus')}`];
+    case 'dot': return [tr`${many ? tr('infligent') : tr('inflige')} ${abs} % de dégâts périodiques ${v < 0 ? tr('de moins') : tr('en plus')}`];
+    case 'allEffects': return [tr`${many ? tr('voient') : tr('voit')} ${many ? tr('leurs') : tr('ses')} effets ${v < 0 ? tr('réduits') : tr('augmentés')} de ${abs}${m.pct ? ' %' : ''}`];
     default: return [];
   }
 }
@@ -260,21 +260,21 @@ export function auraPhrase(s: SpellDef, e: AuraEffect, scope: ModScope = {}): Ph
     }
     case 'damageTakenPct': {
       const w = sw ? ` ${sw}` : '';
-      return vb(more(v), tr`de ${abs(v)} % les dégâts${w} que ${h.who} ${h.you ? 'subis' : 'subit'}${counts(e, 'coups')}${d}`);
+      return vb(more(v), tr`de ${abs(v)} % les dégâts${w} que ${h.who} ${h.you ? tr('subis') : tr('subit')}${counts(e, tr('coups'))}${d}`);
     }
-    case 'critTaken': return vb('augmenter', tr`de ${abs(v)} % les chances de coup critique de tes sorts ${sw || ''}${sw ? ' ' : ''}contre la cible${counts(e, 'coups')}${d}`);
+    case 'critTaken': return vb('augmenter', tr`de ${abs(v)} % les chances de coup critique de tes sorts ${sw || ''}${sw ? ' ' : ''}contre la cible${counts(e, tr('coups'))}${d}`);
     case 'damageDonePct': {
       const w = sw ? ` ${sw}` : '';
-      return vb(more(v), tr`de ${abs(v)} % les dégâts${w} que ${h.who} ${h.you ? 'infliges' : 'inflige'}${counts(e, 'coups')}${d}`);
+      return vb(more(v), tr`de ${abs(v)} % les dégâts${w} que ${h.who} ${h.you ? tr('infliges') : tr('inflige')}${counts(e, tr('coups'))}${d}`);
     }
-    case 'healDonePct': return vb(more(v), tr`de ${abs(v)} % les soins que ${h.who} ${h.you ? 'prodigues' : 'prodigue'}${d}`);
-    case 'haste': return vb(more(v), tr`${h.you ? 'ta' : 'la'} vitesse d’attaque ${h.you ? '' : `${h.whose} `}de ${abs(v)} %${counts(e, 'attaques')}${d}`);
-    case 'rangedHaste': return vb(more(v), tr`${h.you ? 'ta' : 'la'} vitesse d’attaque à distance ${h.you ? '' : `${h.whose} `}de ${abs(v)} %${d}`);
-    case 'castSpeed': return vb(more(v), tr`${h.you ? 'ta' : 'la'} vitesse d’incantation ${h.you ? '' : `${h.whose} `}de ${abs(v)} %${d}`);
+    case 'healDonePct': return vb(more(v), tr`de ${abs(v)} % les soins que ${h.who} ${h.you ? tr('prodigues') : tr('prodigue')}${d}`);
+    case 'haste': return vb(more(v), tr`${h.you ? tr('ta') : tr('la')} vitesse d’attaque ${h.you ? '' : `${h.whose} `}de ${abs(v)} %${counts(e, tr('attaques'))}${d}`);
+    case 'rangedHaste': return vb(more(v), tr`${h.you ? tr('ta') : tr('la')} vitesse d’attaque à distance ${h.you ? '' : `${h.whose} `}de ${abs(v)} %${d}`);
+    case 'castSpeed': return vb(more(v), tr`${h.you ? tr('ta') : tr('la')} vitesse d’incantation ${h.you ? '' : `${h.whose} `}de ${abs(v)} %${d}`);
     case 'block': return vb(more(v), tr`${h.you ? tr('tes chances') : tr`les chances ${h.whose}`} de bloquer de ${abs(v)} %${d}`);
     case 'dodge': return vb(more(v), tr`${h.you ? tr('tes chances') : tr`les chances ${h.whose}`} d’esquiver de ${abs(v)} %${d}`);
     case 'parry': return vb(more(v), tr`${h.you ? tr('tes chances') : tr`les chances ${h.whose}`} de parer de ${abs(v)} %${d}`);
-    case 'crit': return vb(more(v), tr`${h.you ? tr('tes chances') : tr`les chances ${h.whose}`} de coup critique de ${abs(v)} %${counts(e, 'coups')}${d}`);
+    case 'crit': return vb(more(v), tr`${h.you ? tr('tes chances') : tr`les chances ${h.whose}`} de coup critique de ${abs(v)} %${counts(e, tr('coups'))}${d}`);
     case 'spellCrit': return vb(more(v), tr`${h.you ? tr('tes chances') : tr`les chances ${h.whose}`} de coup critique avec les sorts de ${abs(v)} %${d}`);
     case 'hit': return vb(more(v), tr`${h.you ? tr('tes chances') : tr`les chances ${h.whose}`} de toucher de ${abs(v)} %${d}`);
     case 'armorPct': case 'armorBasePct': return foe(e) ? vb('reduire', tr`l’armure de la cible de ${abs(v)} %${d}`) : vb(more(v), tr`${h.you ? tr('la valeur d’armure de tes objets') : tr`l’armure ${h.whose}`} de ${abs(v)} %${d}`);
@@ -285,7 +285,7 @@ export function auraPhrase(s: SpellDef, e: AuraEffect, scope: ModScope = {}): Ph
     case 'reflect': {
       if (v <= 0) return null;
       const spells = sw ? tr`les sorts ${sw}` : tr('les sorts');
-      return { inf: tr`avoir ${abs(v)} % de chances de renvoyer ${spells} lancés contre ${h.you ? 'toi' : h.who}${d}`, pres: tr`Donne ${abs(v)} % de chances de renvoyer ${spells} lancés contre ${h.you ? 'toi' : h.who}${d}` };
+      return { inf: tr`avoir ${abs(v)} % de chances de renvoyer ${spells} lancés contre ${h.you ? tr('toi') : h.who}${d}`, pres: tr`Donne ${abs(v)} % de chances de renvoyer ${spells} lancés contre ${h.you ? tr('toi') : h.who}${d}` };
     }
     // Amplify Magic and Dampen Magic: points of every heal received (the dump's MOD_HEALING).
     case 'healingTakenFlat': return vb(more(v), tr`de ${abs(v)} points les soins que ${h.who} ${h.you ? tr('reçois') : tr('reçoit')}${d}`);
@@ -295,15 +295,15 @@ export function auraPhrase(s: SpellDef, e: AuraEffect, scope: ModScope = {}): Ph
       : { inf: tr`empêcher ${h.who} d’attaquer et d’utiliser des techniques physiques${d}`, pres: tr`${cap(h.who)} ne peut ni attaquer ni utiliser de techniques physiques${d}`, full: true };
     case 'healingTakenPct': {
       const names = e.mod ? scope.names?.(e.mod.fam, e.mod.mask) : '';
-      if (names) return vb(more(v), tr`de ${abs(v)} % les soins de ${names} reçus par la cible${counts(e, 'coups')}${d}`);
-      return vb(more(v), tr`de ${abs(v)} % les soins que ${h.who} ${h.you ? tr('reçois') : tr('reçoit')}${counts(e, 'coups')}${d}`);
+      if (names) return vb(more(v), tr`de ${abs(v)} % les soins de ${names} reçus par la cible${counts(e, tr('coups'))}${d}`);
+      return vb(more(v), tr`de ${abs(v)} % les soins que ${h.who} ${h.you ? tr('reçois') : tr('reçoit')}${counts(e, tr('coups'))}${d}`);
     }
-    case 'manaRegenPct': return e.target === 'self' ? vb('augmenter', tr`${h.you ? 'ta' : 'la'} régénération d’${REGEN_OF[e.misc ?? 0] ?? 'ressource'} de ${abs(v)} %${d}`) : null;
+    case 'manaRegenPct': return e.target === 'self' ? vb('augmenter', tr`${h.you ? tr('ta') : tr('la')} régénération d’${REGEN_OF[e.misc ?? 0] ?? tr('ressource')} de ${abs(v)} %${d}`) : null;
     case 'castRegen': return { inf: tr`conserver ${abs(v)} % de ta régénération de mana en incantant${d}`, pres: tr`Te fait conserver ${abs(v)} % de ta régénération de mana en incantant${d}` };
     case 'vampiric': return { inf: tr`soigner ton groupe de ${abs(v)} % des dégâts d’Ombre que tu infliges à la cible${d}`, pres: tr`Soigne ton groupe de ${abs(v)} % des dégâts d’Ombre que tu infliges à la cible${d}` };
     case 'ap': case 'meleePower': return vb(more(v), tr`${h.you ? tr('ta puissance d’attaque') : tr`la puissance d’attaque ${h.whose}`} de ${abs(v)}${d}`);
     case 'rap': return vb(more(v), tr`${h.you ? tr('ta puissance d’attaque à distance') : tr`la puissance d’attaque à distance ${h.whose}`} de ${abs(v)}${d}`);
-    case 'damageTakenFlat': return v > 0 ? vb('augmenter', tr`de ${abs(v)} les dégâts ${sw || 'physiques'} que ${h.who} ${h.you ? 'subis' : 'subit'}${d}`) : null;
+    case 'damageTakenFlat': return v > 0 ? vb('augmenter', tr`de ${abs(v)} les dégâts ${sw || tr('physiques')} que ${h.who} ${h.you ? tr('subis') : tr('subit')}${d}`) : null;
     case 'spellMod': return modClause(s, [e]);
     case 'pushbackResist': return { inf: tr`donner ${abs(v)} % de chances que les dégâts subis ne retardent pas l’incantation${d}`, pres: tr`Donne ${abs(v)} % de chances que les dégâts subis ne retardent pas l’incantation${d}` };
     case 'sweeping': return { inf: tr`faire que tes ${e.charges ?? 5} prochains coups en mêlée frappent aussi un autre ennemi${d}`, pres: tr`Tes ${e.charges ?? 5} prochains coups en mêlée frappent aussi un autre ennemi${d}`, full: true };
@@ -371,7 +371,7 @@ export function spellPhrases(s: SpellDef, scope: ModScope = {}, auraOnly = false
         const sw = schoolWords(mask);
         const heal = auras.find((x) => x.aura === 'healDonePct' && x.target === e.target && x.min === e.min && !done.has(x));
         if (heal) done.add(heal);
-        out.push(vb(e.min < 0 ? 'reduire' : 'augmenter', tr`de ${num(Math.abs(e.min))} % les dégâts${sw ? ` ${sw}` : ''} que ${h.who} ${h.you ? 'infliges' : 'inflige'}${heal ? tr` et les soins que ${h.who} ${h.you ? 'prodigues' : 'prodigue'}` : ''}${d}`));
+        out.push(vb(e.min < 0 ? 'reduire' : 'augmenter', tr`de ${num(Math.abs(e.min))} % les dégâts${sw ? ` ${sw}` : ''} que ${h.who} ${h.you ? tr('infliges') : tr('inflige')}${heal ? tr` et les soins que ${h.who} ${h.you ? tr('prodigues') : tr('prodigue')}` : ''}${d}`));
         continue;
       }
       if (e.aura === 'damageDonePct') {
@@ -379,7 +379,7 @@ export function spellPhrases(s: SpellDef, scope: ModScope = {}, auraOnly = false
         if (heal) {
           done.add(heal);
           const sw = schoolWords(e.misc);
-          out.push(vb('augmenter', tr`de ${num(Math.abs(e.min))} % les soins que ${h.who} ${h.you ? 'prodigues' : 'prodigue'} et les dégâts${sw ? ` ${sw}` : ''} que ${h.who} ${h.you ? 'infliges' : 'inflige'}${during(s)}`));
+          out.push(vb('augmenter', tr`de ${num(Math.abs(e.min))} % les soins que ${h.who} ${h.you ? tr('prodigues') : tr('prodigue')} et les dégâts${sw ? ` ${sw}` : ''} que ${h.who} ${h.you ? tr('infliges') : tr('inflige')}${during(s)}`));
           continue;
         }
       }

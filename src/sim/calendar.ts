@@ -147,8 +147,8 @@ export function cancelEvent(g: Game, id: number): boolean {
   return true;
 }
 
-const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-const MONTHS = ['janv.', tr('févr.'), 'mars', 'avr.', 'mai', 'juin', 'juil.', tr('août'), 'sept.', 'oct.', 'nov.', tr('déc.')];
+const DAYS = [tr('dimanche'), tr('lundi'), tr('mardi'), tr('mercredi'), tr('jeudi'), tr('vendredi'), tr('samedi')];
+const MONTHS = [tr('janv.'), tr('févr.'), tr('mars'), tr('avr.'), tr('mai'), tr('juin'), tr('juil.'), tr('août'), tr('sept.'), tr('oct.'), tr('nov.'), tr('déc.')];
 const local = (ms: number, tz: number): Date => new Date(ms + tz * 60_000);
 const two = (n: number): string => String(n).padStart(2, '0');
 

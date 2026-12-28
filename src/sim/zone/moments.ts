@@ -427,7 +427,7 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
       ...base, name: mob.name, mob: mob.id, defaultPick: 'on',
       options: [
         { pick: 'on', label: tr('Continuer'), addMs: 0, risk: 0, xp: 0, reward: '' },
-        { pick: 'help', label: tr('Aider'), addMs: sec(f.ms), risk: f.risk, xp, reward: `${mob.name}, ${xp} XP` },
+        { pick: 'help', label: tr('Aider'), addMs: sec(f.ms), risk: f.risk, xp, reward: tr`${mob.name}, ${xp} XP` },
       ],
     };
   }
@@ -436,7 +436,7 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
     const xp = Math.round(f.xp);
     return {
       ...base, name: node.mob.name, defaultPick: 'skip',
-      options: [skip(tr('Continuer')), { pick: 'go', label: 'Y aller', addMs: sec(detourMs(g, leg) + f.ms), risk: f.risk, xp, reward: `rare, ${xp} XP` }],
+      options: [skip(tr('Continuer')), { pick: 'go', label: tr('Y aller'), addMs: sec(detourMs(g, leg) + f.ms), risk: f.risk, xp, reward: tr`rare, ${xp} XP` }],
     };
   }
   if (kind === 'node' && node.node) {
@@ -454,7 +454,7 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
       ...base, name: packName(node), defaultPick: 'around',
       options: [
         { pick: 'around', label: tr('Contourner'), addMs: sec(aroundMsOf(g, node.mob)), risk: 0, xp: 0, reward: '' },
-        { pick: 'fight', label: tr('Combattre'), addMs: sec(foes.reduce((s, f) => s + f.ms, 0)), risk: many ? 3 : foes[0].risk, xp, reward: many ? `${foes.length} monstres, ${xp} XP` : tr`élite, ${xp} XP` },
+        { pick: 'fight', label: tr('Combattre'), addMs: sec(foes.reduce((s, f) => s + f.ms, 0)), risk: many ? 3 : foes[0].risk, xp, reward: many ? tr`${foes.length} monstres, ${xp} XP` : tr`élite, ${xp} XP` },
       ],
     };
   }
@@ -465,7 +465,7 @@ function price(g: Game, node: OutingNode, leg: WalkLeg): RoadMoment | null {
     const options: RoadOption[] = [{ pick: 'around', label: tr('Contourner'), addMs: M.pvpAroundMs, risk: 0, xp: 0, reward: '' }];
     // The PvP fight has no estimate of its own: one typical monster of the zone, once for each enemy.
     const typical = pullPool(g)[0];
-    if (typical) options.push({ pick: 'fight', label: tr('Combattre'), addMs: sec(foeSeconds(g, typical.id, meetLevel(typical, L)) * 1000 * n), risk, xp: 0, reward: `honneur, ${bits(n, 'ennemi', 'ennemis')}` });
+    if (typical) options.push({ pick: 'fight', label: tr('Combattre'), addMs: sec(foeSeconds(g, typical.id, meetLevel(typical, L)) * 1000 * n), risk, xp: 0, reward: tr`honneur, ${bits(n, tr('ennemi'), tr('ennemis'))}` });
     options.push({ pick: 'wait', label: tr('Attendre'), addMs: M.pvpWaitMs, risk: 1, xp: 0, reward: '' });
     return { ...base, name: tr('Joueurs ennemis'), defaultPick: 'around', options };
   }

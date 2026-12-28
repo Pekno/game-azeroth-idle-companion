@@ -293,7 +293,7 @@ export const ROAD: Record<(typeof ROAD_TIPS)[number], Lesson> = {
     }),
   },
   wAdv: {
-    title: 'Aventure (A)',
+    title: tr('Aventure (A)'),
     about: tr('Aventure rassemble les règles que ton héros suit seul : quand il rentre, ce qu’il garde en provisions, comment il prend le butin. Son onglet « Butin » garde l’historique.'),
     on: onWin('wAdv'),
     knownBy: ['setLootPolicy', 'setRollPolicy', 'setInvitePolicy', 'setHearthWhenFull', 'setHearthWhenOut'],

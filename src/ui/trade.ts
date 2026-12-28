@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { decimal, tr } from '../i18n/index.ts';
 import { itemIcon, professionIcon, type Art } from '../assets/index.ts';
 import type { CraftId, RecipeDef } from '../content/types.ts';
 import { buffOf, buffText } from '../sim/buffs.ts';
@@ -33,7 +33,7 @@ import { bindGuildTab, guildAvailable, guildClick, guildFramed, guildTab } from 
 
 /** Classic's recipe colors. */
 export const SHADE_COLOR: Readonly<Record<Shade, string>> = { orange: '#ff8040', yellow: '#ffff00', green: '#40c040', gray: '#9d9d9d' };
-const SHADE_WORD: Readonly<Record<Shade, string>> = { orange: 'orange', yellow: 'jaune', green: 'vert', gray: 'gris' };
+const SHADE_WORD: Readonly<Record<Shade, string>> = { orange: 'orange', yellow: tr('jaune'), green: tr('vert'), gray: tr('gris') };
 
 /** The craft the window shows: the one picked if the hero still has it, else their first. */
 function craftOf(app: App): CraftId | null {
@@ -116,9 +116,9 @@ export function itemBox(g: Game, r: RecipeDef): string {
   const n = r.product!.count;
   const range = r.product!.max && r.product!.max > n ? `${n} à ${r.product!.max}` : `${n}`;
   const lines: string[] = [];
-  if (it.slot) lines.push(`${esc(slotLine(it))}${it.type ? ` · ${esc(it.type)}` : ''}`);
-  if (it.dmg) lines.push(tr`${it.dmg.min} - ${it.dmg.max} Dégâts · Vitesse ${it.dmg.speed.toFixed(2).replace('.', ',')}`);
-  const body = [it.armor ? tr`${it.armor} Armure` : '', ...it.stats.map((x) => `+${x.v} ${x.stat}`)].filter(Boolean);
+  if (it.slot) lines.push(`${esc(slotLine(it))}${it.type ? ` · ${esc(tr(it.type))}` : ''}`);
+  if (it.dmg) lines.push(tr`${it.dmg.min} - ${it.dmg.max} Dégâts · Vitesse ${it.dmg.speed.toFixed(2).replace('.', decimal())}`);
+  const body = [it.armor ? tr`${it.armor} Armure` : '', ...it.stats.map((x) => `+${x.v} ${tr(x.stat)}`)].filter(Boolean);
   if (body.length) lines.push(esc(body.join(' · ')));
   for (const e of [...(it.effects ?? []), ...(it.extra ?? []), ...(it.effect ? [it.effect] : [])]) lines.push(`<span style="color:#2fe04a">${esc(e)}</span>`);
   // An elixir, a flask or a potion of a duration says what it does (« Utiliser » is the bag's button).
@@ -154,7 +154,7 @@ export function enchantBox(app: App, r: RecipeDef): string {
   const target = targets.length
     ? dropdown({ id: 'ttarget', options: opts, value: slot ?? '', ariaLabel: tr('Cible') })
     : `<span style="color:#ff7a6e">${tr`aucune pièce : ${esc(def ? noTargetWhy(g, r) : tr('enchantement inconnu'))}`}</span>`;
-  const now = !slot ? '—' : old ? `<span style="color:#2fe04a">${esc(old.name)}</span>` : 'aucun';
+  const now = !slot ? '—' : old ? `<span style="color:#2fe04a">${esc(old.name)}</span>` : tr('aucun');
   return (
     `<div class="titem"><img class="px" src="${professionIcon(r.craft)}" width="32" height="32" alt="">` +
     `<div class="tcard"><div class="tiname" style="color:#ffd100">${esc(r.name)}</div>` +
@@ -194,7 +194,7 @@ function queueHTML(app: App): string {
   const t = queueTotals(g);
   const now = craftProgress(g);
   const mins = Math.max(1, Math.round(t.ms / 60000));
-  let h = `<div class="tsub">${tr`File : ${t.copies} à fabriquer, ≈ ${t.ms >= 60000 ? `${mins} min` : `${Math.round(t.ms / 1000)} s`}`} <button class="tx" data-act="tradeCancel" data-i="all" title="${tr`Vider la file`}">${tr`Tout annuler`}</button></div>`;
+  let h = `<div class="tsub">${tr`File : ${t.copies} à fabriquer, ≈ ${t.ms >= 60000 ? tr`${mins} min` : `${Math.round(t.ms / 1000)} s`}`} <button class="tx" data-act="tradeCancel" data-i="all" title="${tr`Vider la file`}">${tr`Tout annuler`}</button></div>`;
   if (now) h += `<div class="tline">${tr`En cours : ${esc(now.recipe.id === DISENCHANT_ID ? tr('Désenchantement') : now.recipe.name)}`} <span class="bar tcastw"><i class="tcastbar" style="width:${Math.round(now.frac * 100)}%"></i></span></div>`;
   q.forEach((e, i) => {
     const r = recipeById(g.content, e.recipe);

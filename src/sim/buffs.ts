@@ -372,7 +372,7 @@ export function useItem(g: Game, index: number, replace = false): boolean {
   const ate = (food.food > 0 || food.drink > 0) && eat(g, def);
   const left = itemCount(p, id);
   const tail = ate ? ' Il se restaure.' : food.food > 0 || food.drink > 0 ? tr(' (Il ne se restaure qu’à la pause du camp.)') : '';
-  const gives = [food.food ? tr`rend ${food.food} points de vie` : '', food.drink ? `${food.food ? tr('et ') : 'rend '}${food.drink} mana` : ''].filter(Boolean).join(' ');
+  const gives = [food.food ? tr`rend ${food.food} points de vie` : '', food.drink ? tr`${food.food ? tr('et ') : tr('rend ')}${food.drink} mana` : ''].filter(Boolean).join(' ');
   g.say(msg`Tu utilises ${g.content.items[id]} : ${isFoodOnly(def) ? gives : buffText(g.content, def)}${left > 0 ? tr` (encore ${left})` : ''}.${tail}`, 'green');
   g.touch('inventory', 'hud', 'save');
   return true;
@@ -421,7 +421,7 @@ export function buffText(content: Content, def: BuffDef): string {
       case 'hp': parts.push(tr`+${n} points de vie`); break;
       case 'powMax': parts.push(tr`+${n} points de mana`); break;
       case 'spellPower': parts.push(tr`+${n} puissance des sorts`); break;
-      case 'armor': parts.push(`+${n} armure`); break;
+      case 'armor': parts.push(tr`+${n} armure`); break;
       case 'crit': parts.push(tr`+${n}${pct} aux critiques`); break;
       case 'resist': parts.push(tr`+${n} résistance`); break;
       case 'absorb': parts.push(tr`absorbe ${n} dégâts`); break;
@@ -431,7 +431,7 @@ export function buffText(content: Content, def: BuffDef): string {
     }
   }
   // (Under a minute, in seconds: a Swiftness Potion lasts 15 s.)
-  return tr`${parts.length ? parts.join(', ') : 'effet'} pendant ${def.durationMs < 60_000 ? `${Math.round(def.durationMs / 1000)} s` : durationText(def.durationMs)}`;
+  return tr`${parts.length ? parts.join(', ') : tr('effet')} pendant ${def.durationMs < 60_000 ? `${Math.round(def.durationMs / 1000)} s` : durationText(def.durationMs)}`;
 }
 
 /** The share of the hero's gear fit a buff has (for the tests: the weight of its best effect). */

@@ -80,8 +80,8 @@ export function goalDraft(g: Game, lines: GoalLines = goalLines(g)): GoalDraft {
   return { kind: goal.kind, hunt, gather, count: goal.kind === 'gather' && goal.count ? goal.count : CONFIG.zone.route.gatherCount, track };
 }
 
-const minutes = (n: number): string => `≈ ${n} min`;
-const ago = (min: number): string => (min < 1 ? tr('vu à l’instant') : `vu il y a ${min} min`);
+const minutes = (n: number): string => tr`≈ ${n} min`;
+const ago = (min: number): string => (min < 1 ? tr('vu à l’instant') : tr`vu il y a ${min} min`);
 
 /** The window's rows, boxes and buttons for a draft. */
 export function goalModel(g: Game, d: GoalDraft, ctx: GoalContext, lines: GoalLines = goalLines(g)): GoalModel {
@@ -100,10 +100,10 @@ export function goalModel(g: Game, d: GoalDraft, ctx: GoalContext, lines: GoalLi
   const pick = lines.hunt[Math.min(d.hunt, Math.max(0, lines.hunt.length - 1))];
   rows.push({
     kind: 'hunt', name: GOAL_NAMES.hunt, off: !best,
-    options: lines.hunt.map((r, i) => ({ value: String(i), label: i === 0 ? tr('le meilleur') : `${r.label} · ≈ ${thousands(r.xpH)} XP/h` })),
+    options: lines.hunt.map((r, i) => ({ value: String(i), label: i === 0 ? tr('le meilleur') : tr`${r.label} · ≈ ${thousands(r.xpH)} XP/h` })),
     value: String(Math.min(d.hunt, Math.max(0, lines.hunt.length - 1))),
-    line: best ? `≈ ${thousands(pick!.xpH)} XP/h` : tr('aucun camp connu dans la zone'),
-    sub: best && d.hunt === 0 ? `${best.label} · ≈ ${thousands(best.xpH)} XP/h` : undefined,
+    line: best ? tr`≈ ${thousands(pick!.xpH)} XP/h` : tr('aucun camp connu dans la zone'),
+    sub: best && d.hunt === 0 ? tr`${best.label} · ≈ ${thousands(best.xpH)} XP/h` : undefined,
   });
 
   const gp = lines.gather.find((x) => x.target === d.gather) ?? lines.gather[0];
@@ -126,7 +126,7 @@ export function goalModel(g: Game, d: GoalDraft, ctx: GoalContext, lines: GoalLi
 
   const wornOpts = R.wornOptions.filter((v) => v > 0).map((v) => ({ value: String(v), label: `${Math.round(v * 100)} %` }));
   const boxes: GoalBox[] = [
-    { act: 'hearthFull', label: 'sacs pleins', on: p.hearthWhenFull },
+    { act: 'hearthFull', label: tr('sacs pleins'), on: p.hearthWhenFull },
     { act: 'hearthOut', label: tr('provisions épuisées'), on: p.hearthWhenOut },
     {
       act: 'wornOff', label: tr('équipement <'), on: p.wornBelow > 0,

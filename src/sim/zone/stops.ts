@@ -309,7 +309,7 @@ export function checkStuck(g: Game): boolean {
   // An order that makes no progress ends with the rest (the route's own fallback follows).
   if (g.player.mapOrder) endOrder(g, 'stuck');
   const camp = bestCamp(g);
-  z.stuck = failed ? tr('chemins impossibles') : 'rien ne progresse';
+  z.stuck = failed ? tr('chemins impossibles') : tr('rien ne progresse');
   z.lastGainAt = z.lastStopAt = g.time;
   z.task = null;
   z.track.splice(z.outing, z.track.length - z.outing, ...(camp ? grindStops(camp).map((n): OutingNode => ({ ...n, fresh: true })) : []));

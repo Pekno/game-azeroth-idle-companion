@@ -66,5 +66,5 @@ export function panelAction(app: App, sel: ZoneDef): { kind: 'text' | 'hint' | '
   }
   return zoneFlights(app, sel).some((n) => n.known)
     ? { kind: 'hint', text: tr('Clique un maître de vol sur la carte pour y aller.') }
-    : { kind: 'button', text: 'Y aller', go: sel.id };
+    : { kind: 'button', text: tr('Y aller'), go: sel.id };
 }

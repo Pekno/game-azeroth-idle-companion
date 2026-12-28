@@ -61,7 +61,7 @@ function offSpecNote(app: App): string {
 function gsTag(app: App, d: DungeonDef): string {
   const gs = app.game.seatGearScore(seatOf(app));
   const rec = bandGs(d);
-  const tip = tr`Équipement conseillé : ${rec} (le tien : ${gs})${gs < CONFIG.gear.short * rec ? '. Loin en dessous : les inconnus refusent plus souvent, et le groupe meurt plus.' : gs < rec ? '. Un peu en dessous : le groupe meurt un peu plus.' : ''}`;
+  const tip = tr`Équipement conseillé : ${rec} (le tien : ${gs})${gs < CONFIG.gear.short * rec ? tr('. Loin en dessous : les inconnus refusent plus souvent, et le groupe meurt plus.') : gs < rec ? tr('. Un peu en dessous : le groupe meurt un peu plus.') : ''}`;
   return `<span class="dgs" style="color:${gsColor(gs, rec)}" title="${esc(tip)}">${rec}</span>`;
 }
 
@@ -113,7 +113,7 @@ function panel(app: App): string {
           // The instance's name, then its wing and its entrance zone on a small dimmed line; the tooltip says it all.
           const zn = zoneName(app, d);
           const wished = wishLines(g, d);
-          const tip = `${d.name}${zn ? tr` · entrée : ${zn}` : ''} · ${foughtBosses(d)} boss${d.size && d.size !== 5 ? tr` · ${d.size} joueurs` : ''}${wished.length ? tr` · ta liste de souhaits : ${wished.join(' ; ')}` : ''}`;
+          const tip = tr`${d.name}${zn ? tr` · entrée : ${zn}` : ''} · ${foughtBosses(d)} boss${d.size && d.size !== 5 ? tr` · ${d.size} joueurs` : ''}${wished.length ? tr` · ta liste de souhaits : ${wished.join(' ; ')}` : ''}`;
           const base = d.wing && d.name.endsWith(` – ${d.wing}`) ? d.name.slice(0, -(d.wing.length + 3)) : d.name;
           // (A locked one says why there too: a lock alone left a tester asking.)
           const sub = [lk ? tr`Niveau ${d.minLevel - CONFIG.queue.lockMargin} requis` : '', d.wing, zn].filter(Boolean).join(' · ');
@@ -175,7 +175,7 @@ function guildLine(app: App): string {
     `<span title="${esc(tip)}">${tr`Places de guilde :`} <b>${places}/${MAX_PLACES}</b>.</span> ` +
     `${comp ? tr`${esc(comp)} vient avec toi. ` : away}` +
     (n > 0
-      ? tr`Jusqu’à ${n} membre${pl(n)} de « ${esc(p.guild.name)} » rejoindr${n > 1 ? 'ont' : 'a'} ta file, selon les rôles (${on} en ligne${busyText}).`
+      ? tr`Jusqu’à ${n} membre${pl(n)} de « ${esc(p.guild.name)} » rejoindr${n > 1 ? tr('ont') : 'a'} ta file, selon les rôles (${on} en ligne${busyText}).`
       : on
         ? ready
           ? tr('Plus de place pour les autres membres en ligne.')

@@ -1,4 +1,4 @@
-import { pl, tr } from '../i18n/index.ts';
+import { decimal, pl, tr } from '../i18n/index.ts';
 import { bagGain, isBag } from '../sim/bags.ts';
 import { buffOf, buffText } from '../sim/buffs.ts';
 import { enchantLines, enchantText, mantleOf } from '../sim/enchant.ts';
@@ -33,7 +33,7 @@ export function itemFit(g: Game, it: Item): [string, string, string] | null {
     const talent = wearTalentFor(it, g.content, g.player.cls);
     return [talent ? tr`Requiert le talent ${talent.name}` : tr('Ta classe ne peut pas le porter'), '#ff7a6e', tr('Inutilisable')];
   }
-  if (from > (it.req ?? 0) && g.player.level < from) return [tr`Tu porteras les ${it.type?.toLowerCase()} au niveau ${from}`, '#ff7a6e', tr('Trop tôt')];
+  if (from > (it.req ?? 0) && g.player.level < from) return [tr`Tu porteras les ${tr(it.type ?? '').toLowerCase()} au niveau ${from}`, '#ff7a6e', tr('Trop tôt')];
   if (g.player.level < (it.req ?? 0)) return [tr`Utilisable au niveau ${it.req}`, '#ff7a6e', tr('Trop tôt')];
   // A shirt or a tabard is dress, not gear: worn in an empty slot, never an upgrade.
   if (isCosmetic(it)) return [fillsSlot(g.player, it, g.content) ? tr('Tu peux le porter (esthétique)') : tr('Esthétique : ton emplacement est pris'), TONE.dim, tr('Esthétique')];
@@ -42,7 +42,7 @@ export function itemFit(g: Game, it: Item): [string, string, string] | null {
   return [tr('Moins bien que ton objet équipé'), '#e6a23c', tr('Pas une amélioration')];
 }
 
-const comma = (n: number, d: number) => n.toFixed(d).replace('.', ',');
+const comma = (n: number, d: number) => n.toFixed(d).replace('.', decimal());
 const split = (a: string, b: string) => `<div style="display:flex;justify-content:space-between"><span>${a}</span><span>${b}</span></div>`;
 
 /**
@@ -71,7 +71,7 @@ export function tipHTML(g: Game, it: Item, foreign = false): string {
   if (isBag(it)) h += `<div>${tr`Sac de ${it.slots} emplacements`}</div>`;
   // The client's line under the name of a class-12 item: it is for its quest, and nobody buys it.
   if (it.kind === 'quest') h += `<div>${tr`Objet de quête`}</div>`;
-  if (!gray && it.slot) h += `<div>${tr`Lié quand ramassé`}</div>${split(base?.slotLabel ?? slotLine(it), esc(it.type ?? base?.typeLabel ?? ''))}`;
+  if (!gray && it.slot) h += `<div>${tr`Lié quand ramassé`}</div>${split(base ? tr(base.slotLabel) : slotLine(it), esc(tr(it.type ?? base?.typeLabel ?? '')))}`;
   if (it.dmg) {
     const { min, max, speed, school } = it.dmg;
     // (A wand shoots in a school: « 35 - 66 Dégâts d’arcanes ».)
@@ -79,7 +79,7 @@ export function tipHTML(g: Game, it: Item, foreign = false): string {
     h += `<div>${tr`(${comma((min + max) / 2 / speed, 1)} dégâts par seconde)`}</div>`;
   }
   if (it.armor) h += `<div>${tr`${it.armor} Armure`}</div>`;
-  for (const s of it.stats) h += `<div>+${s.v} ${esc(s.stat)}</div>`;
+  for (const s of it.stats) h += `<div>+${s.v} ${esc(tr(s.stat))}</div>`;
   // Spells and enchantments, green; an unrolled template (a quest reward's preview) says its suffix is rolled on pickup.
   for (const line of it.effects ?? []) h += `<div style="color:#2fe04a">${esc(line)}</div>`;
   // The enchantment on the piece (the hero's own), green like the client's.

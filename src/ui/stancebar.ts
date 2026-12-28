@@ -35,7 +35,7 @@ function buttonHTML(b: StanceButton, x: number, w: number, h: number): string {
   const inner = b.spell ? `<img class="px" src="${spellIcon(b.spell)}" alt="">` : `<span class="stg">${b.kind === 'auto' ? 'A' : '∅'}</span>`;
   const left = x + Math.round((w - ICON) / 2);
   const top = Math.round((h - ICON) / 2);
-  const state = b.casting ? ', incantation' : b.pending ? tr(', en attente') : b.on ? ', actif' : '';
+  const state = b.casting ? tr(', incantation') : b.pending ? tr(', en attente') : b.on ? tr(', actif') : '';
   return `<button class="${cls}" data-val="${esc(b.val)}"${tip} aria-label="${esc(b.label + state)}" style="left:${left}px;top:${top}px;width:${ICON}px;height:${ICON}px">${inner}${glow}</button>`;
 }
 

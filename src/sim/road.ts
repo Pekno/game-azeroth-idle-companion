@@ -667,7 +667,7 @@ export function potionDrunk(g: Game, kind: PotionKind, tier: SupplyTier, restore
   const p = g.player;
   p.supplies[kind] = left;
   p.potionCd = tier.cooldownMs!;
-  g.say(msg`Tu bois une ${tierRef(g.content, tier)} : +${Math.round(restored)} points de ${kind === 'mana' ? 'mana' : 'vie'} (encore ${left}).`, 'orange');
+  g.say(msg`Tu bois une ${tierRef(g.content, tier)} : +${Math.round(restored)} points de ${kind === 'mana' ? tr('mana') : tr('vie')} (encore ${left}).`, 'orange');
   g.touch('inventory', 'hud', 'save', 'tracker', 'party');
 }
 

@@ -105,7 +105,7 @@ export function showCreation(content: Content, roster: RosterV5): Promise<HeroCh
 <div class="cleft">${raceList(content)}<div class="mdiv"></div><div class="cgenders" role="radiogroup" aria-label="${tr`Sexe`}">${GENDERS.map(
     (g) => `<button class="ccls cgen" data-gender="${g}" role="radio" aria-label="${GENDER_LABEL[g]}"><span class="cmed">${genderMedallion(g)}</span><span class="cn">${GENDER_LABEL[g]}</span></button>`,
   ).join('')}</div><div class="mdiv"></div><div class="cclasses" id="cclasses" role="radiogroup" aria-label="${tr`Classe`}">${classes
-    .map((c) => `<button class="ccls" data-cls="${esc(c)}" role="radio"><span class="cmed">${medallion(c)}</span><span class="cn">${esc(c)}</span></button>`)
+    .map((c) => `<button class="ccls" data-cls="${esc(c)}" role="radio"><span class="cmed">${medallion(c)}</span><span class="cn">${esc(tr(c))}</span></button>`)
     .join('')}</div></div>
 <div class="cspanel" id="ccPanel"></div>
 <div class="cnamef"><div class="cnamer"><label class="llabel" for="cname">${tr`Nom`}</label><input class="geb" id="cname" maxlength="${CONFIG.heroName.max}" autocomplete="off" spellcheck="false" placeholder="${tr`${CONFIG.heroName.min} à ${CONFIG.heroName.max} lettres`}"><button class="cdice" id="cdice" title="${tr`Un nom au hasard`}" aria-label="${tr`Un nom au hasard`}">${im('need', 32)}</button></div><div class="cerr" id="cerr"></div></div>
@@ -150,7 +150,7 @@ ${roster.chars.length ? '<button class="gbtn" id="cback">' + tr('Retour') + '</b
 <div class="cin" style="color:${col}">${esc(className(content, state.cls, state.gender))}</div><div class="cdesc">${esc(def.desc)}</div>
 <div class="crow"><span class="ck">${tr`Rôle`}</span><span class="croles" role="radiogroup" aria-label="${tr`Rôle`}">${ROLES.map(medal).join('')}</span></div>
 <div class="crow"><span class="ck">${tr`Spé`}</span>${esc(specOf(state.role))}</div>
-<div class="crow"><span class="ck">${tr`Armure`}</span>${esc(def.armor)}</div>
+<div class="crow"><span class="ck">${tr`Armure`}</span>${esc(tr(def.armor))}</div>
 <div class="crow"><span class="ck">${tr`En solo`}</span>${SOLO_TEXT[state.role]}</div>
 <div class="crow" style="align-items:flex-start"><span class="ck">${tr`Départ`}</span><span>${startOutfit(content, state.cls, state.race).map(link).join('<br>')}</span></div>
 <div class="crow"><span class="ck">${tr`Sorts`}</span>${barSlots(content, state.cls, state.role, 1).slice(0, 6).map((b) => `<span class="cab" title="${esc(b.line.fr)}"><img class="px" src="${spellIcon(b.spell)}" width="24" height="24" alt=""></span>`).join('')}</div>`;
@@ -174,7 +174,7 @@ ${roster.chars.length ? '<button class="gbtn" id="cback">' + tr('Retour') + '</b
       b.classList.toggle('no', !ok);
       b.setAttribute('aria-disabled', String(!ok));
       if (ok) b.removeAttribute('title');
-      else b.title = `${className(content, c, state.gender)} : ${racesFor(content, c).map((r) => raceName(r, state.gender)).join(', ')} seulement`;
+      else b.title = tr`${className(content, c, state.gender)} : ${racesFor(content, c).map((r) => raceName(r, state.gender)).join(', ')} seulement`;
       b.style.setProperty('--cc', classColor(content, c));
       b.querySelector('.cn')!.textContent = className(content, c, state.gender);
     });

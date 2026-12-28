@@ -76,7 +76,7 @@ export function meetAdventurer(g: Game, m: Mate): void {
   // (The quest they ask for is one of the hero's own in the zone: none in a zone with no quest for them, no invitation.)
   const mine = questsFor(g, g.zoneDef());
   if (!mine.length || g.group.length >= Z.party.max || z.invite || z.offer || g.queue?.phase === 'go' || pol === 'none' || (pol === 'support' && m.role === 'dps')) {
-    g.say(tr`${m.name} (${m.cls}) te salue et poursuit sa route.`, 'faint');
+    g.say(tr`${m.name} (${tr(m.cls)}) te salue et poursuit sa route.`, 'faint');
     return;
   }
   z.invite = { mate: m, quest: g.rng.zone.pick(mine).name, t: 0, dur: Z.encounter.answerMs };

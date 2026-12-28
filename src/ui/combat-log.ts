@@ -1,4 +1,4 @@
-import { pl, tr } from '../i18n/index.ts';
+import { lang, pl, tr } from '../i18n/index.ts';
 import type { Content, School, SpellDef } from '../content/types.ts';
 import { MECHANIC_WORDS } from './aura-text.ts';
 import type { CombatRecord } from '../sim/combat/types.ts';
@@ -37,7 +37,7 @@ export const SCHOOL_NAME: Readonly<Record<School, string>> = {
   physical: tr('Physique'), holy: tr('Sacré'), fire: tr('Feu'), nature: tr('Nature'), frost: tr('Givre'), shadow: tr('Ombre'), arcane: tr('Arcanes'),
 };
 
-const POWER_NAME = { mana: 'mana', rage: 'rage', energy: tr('énergie'), focus: 'focalisation' } as const;
+const POWER_NAME = { mana: tr('mana'), rage: tr('rage'), energy: tr('énergie'), focus: tr('focalisation') } as const;
 
 /** The French names of the classes' lines, by the line's English name (a partner's spells are another class's). */
 const FR = new WeakMap<Content, Map<string, string>>();
@@ -82,10 +82,10 @@ export function spellName(content: Content, spell: SpellDef | undefined): string
 
 /** « Ta Boule de feu » / « Ton Éclair de givre »: the possessive that fits the spell's name (feminine unless it opens with a masculine noun). */
 const MASC = /^(?:[ÉE]clair|Coup|Choc|Cri|Trait|Tir|Sceau|Jugement|Mot|Bouclier|Fouet|Souffle|Totem|Poison|Rayon|D[ée]luge|Cône|Feu|Orage|Tonnerre|Mur|Sort|Bond|Éveil|Eveil|Marteau|Éclat|Instinct|Pistage|Aspect|Châtiment|Soin|Renvoi|Contre-sort|Gnome|Piqûre|Pied|Mordant)\b/i;
-const mine = (name: string): string => `${/^Soins\b/i.test(name) ? tr('Tes') : /^[AEIOUYÉÈÊÀÂÎÔÛH]/i.test(name) || MASC.test(name) ? tr('Ton') : tr('Ta')} ${name}`;
+const mine = (name: string): string => lang() !== 'fr' ? tr`Ton ${name}` : `${/^Soins\b/i.test(name) ? tr('Tes') : /^[AEIOUYÉÈÊÀÂÎÔÛH]/i.test(name) || MASC.test(name) ? tr('Ton') : tr('Ta')} ${name}`;
 
 /** « 1 point », « 4 points ». */
-const points = (n: number): string => `${n} point${pl(n)}`;
+const points = (n: number): string => tr`${n} point${pl(n)}`;
 
 const dmgWord = (r: CombatRecord): string => (r.school === 'physical' ? '' : ` (${SCHOOL_NAME[r.school]})`);
 
@@ -119,9 +119,9 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
       // The attacker's side: « Ta Boule de feu », « Tu », « Bouclidur », « Frostbolt de Defias Rogue Wizard ».
       const sub = sp ? (byYou ? mine(sp) : tr`${sp} de ${name(by)}`) : byYou ? tr('Tu') : name(by);
       if (crit) {
-        const victim = toYou ? 'te' : `à ${name(to)}`;
-        if (sp) return { text: tr`${sub} inflige un coup critique ${victim} : ${amount}${school}.`, tone: dealt, gold: 'critique' };
-        return { text: tr`${byYou ? tr('Tu infliges') : `${name(by)} ${toYou ? tr('t’inflige') : 'inflige'}`} un coup critique${toYou ? '' : ` à ${name(to)}`} : ${amount}${school}.`, tone: dealt, gold: 'critique' };
+        const victim = toYou ? tr('te') : `à ${name(to)}`;
+        if (sp) return { text: tr`${sub} inflige un coup critique ${victim} : ${amount}${school}.`, tone: dealt, gold: tr('critique') };
+        return { text: tr`${byYou ? tr('Tu infliges') : `${name(by)} ${toYou ? tr('t’inflige') : tr('inflige')}`} un coup critique${toYou ? '' : tr` à ${name(to)}`} : ${amount}${school}.`, tone: dealt, gold: tr('critique') };
       }
       if (sp) return { text: `${sub} ${toYou ? tr('te touche') : tr`touche ${name(to)}`} : ${amount}${end}.`, tone: dealt };
       if (byYou) return { text: tr`Tu touches ${name(to)} : ${amount}${end}.`, tone: dealt };
@@ -154,14 +154,14 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
       return { text: tr`${toYou ? tr('Tu absorbes') : tr`${name(to)} absorbe`} ${points(amount)} de dégâts.`, tone: 'aura' };
     case 'periodic': {
       const src = byYou ? mine(sp || tr('Dégâts')) : sp ? tr`${sp} de ${name(by)}` : name(by);
-      return { text: tr`${src} ${toYou ? tr('t’inflige') : 'inflige'} ${points(amount)} de dégâts${toYou ? '' : ` à ${name(to)}`}${dmgWord(r)}.`, tone: dealt };
+      return { text: tr`${src} ${toYou ? tr('t’inflige') : tr('inflige')} ${points(amount)} de dégâts${toYou ? '' : tr` à ${name(to)}`}${dmgWord(r)}.`, tone: dealt };
     }
     case 'heal': {
       const over = r.over ? tr` (+${r.over} en trop)` : '';
       // A healing potion drunk (a negative spell id): « Tu bois Minor Healing Potion : 83. »
-      if (r.spell < 0) return { text: `${byYou ? tr('Tu bois') : `${name(by)} boit`} ${potionName(ctx.content, r.spell)} : ${amount}${over}.`, tone: 'heal' };
-      const verb = /^Soins\b/i.test(sp) ? 'soignent' : 'soigne';
-      if (byYou) return { text: sp ? `${mine(sp)} ${toYou ? `te ${verb}` : `${verb} ${name(to)}`} : ${amount}${over}.` : tr`Tu ${toYou ? tr('te soignes') : tr`soignes ${name(to)}`} : ${amount}${over}.`, tone: 'heal' };
+      if (r.spell < 0) return { text: `${byYou ? tr('Tu bois') : tr`${name(by)} boit`} ${potionName(ctx.content, r.spell)} : ${amount}${over}.`, tone: 'heal' };
+      const verb = /^Soins\b/i.test(sp) ? tr('soignent') : tr('soigne');
+      if (byYou) return { text: sp ? `${mine(sp)} ${toYou ? tr`te ${verb}` : `${verb} ${name(to)}`} : ${amount}${over}.` : tr`Tu ${toYou ? tr('te soignes') : tr`soignes ${name(to)}`} : ${amount}${over}.`, tone: 'heal' };
       return { text: `${name(by)} ${toYou ? tr('te soigne') : by === to ? tr('se soigne') : tr`soigne ${name(to)}`} : ${amount}${over}.`, tone: 'heal' };
     }
     case 'kill':
@@ -173,7 +173,7 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
       // The record carries the talent's rank id, a passive the world's spells lack: the name comes from the talent.
       const talent = Object.values(ctx.content.talents).find((t) => t.ranks.includes(r.spell));
       const tname = sp || talent?.name || '';
-      return { text: tr`${toYou ? tr('Tu deviens') : `${name(to)} devient`} un esprit${tname ? ` (${tname})` : ''}.`, tone: 'heal' };
+      return { text: tr`${toYou ? tr('Tu deviens') : tr`${name(to)} devient`} un esprit${tname ? ` (${tname})` : ''}.`, tone: 'heal' };
     }
     case 'spiritEnd':
       return { text: toYou ? tr('Tu meurs.') : `${name(to)} meurt.`, tone: 'kill' };
@@ -195,13 +195,13 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
       return sp ? { text: toYou ? tr`${sp} s’estompe.` : tr`${sp} sur ${name(to)} s’estompe.`, tone: 'aura' } : null;
     case 'energize': {
       // A mana potion drunk (a negative spell id, as the healing potion's): « Tu bois Lesser Mana Potion : 312 de mana. »
-      if (r.spell < 0) return { text: tr`${byYou ? tr('Tu bois') : `${name(by)} boit`} ${potionName(ctx.content, r.spell)} : ${points(amount)} de mana.`, tone: 'aura' };
+      if (r.spell < 0) return { text: tr`${byYou ? tr('Tu bois') : tr`${name(by)} boit`} ${potionName(ctx.content, r.spell)} : ${points(amount)} de mana.`, tone: 'aura' };
       const e = spell?.effects.find((x) => x.kind === 'energize');
       const power = POWER_NAME[(e && e.kind === 'energize' ? e.power : spell?.power) ?? 'mana'];
       return { text: tr`${toYou ? tr('Tu récupères') : tr`${name(to)} récupère`} ${points(amount)} de ${power}${sp ? ` (${sp})` : ''}.`, tone: 'aura' };
     }
     case 'interrupt':
-      return { text: `${byYou ? tr('Tu interromps') : `${name(by)} interrompt`} ${name(to)}${sp ? ` (${sp})` : ''}.`, tone: byYou ? 'hero' : 'mate' };
+      return { text: `${byYou ? tr('Tu interromps') : tr`${name(by)} interrompt`} ${name(to)}${sp ? ` (${sp})` : ''}.`, tone: byYou ? 'hero' : 'mate' };
     // (Said by a creature's area the unit moved out of: « Thalorik s'écarte de Whirlwind (Bloodlord Mandokir). ».)
     case 'avoid': {
       const what = sp ? `${sp} (${name(by)})` : name(by);

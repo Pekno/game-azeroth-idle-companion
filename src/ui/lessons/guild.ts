@@ -1,4 +1,4 @@
-import { tr } from '../../i18n/index.ts';
+import { locale, tr } from '../../i18n/index.ts';
 import type { GUILD_TIPS } from '../../save/sanitize/tips.ts';
 import { CONFIG } from '../../sim/config.ts';
 import { charterPrice } from '../../sim/guild.ts';
@@ -22,7 +22,7 @@ const GUILD_BTN = '#micro .mbtn[data-w="wGuild"]';
 const TOWN_TAB = '#wTown [data-tab="guild"]';
 const POP = '#pops .nightpop';
 
-const pct = (x: number): string => x.toLocaleString('fr-FR', { style: 'percent' });
+const pct = (x: number): string => x.toLocaleString(locale(), { style: 'percent' });
 const founded = (app: App): boolean => app.game.player.guild.founded;
 
 /** The nth button of the Guilde window's foot band (the roster's: Emmener, Évaluer, Inspecter, Exclure, Fermer; the recruit tab's: Inviter, Oublier…). */
@@ -184,7 +184,7 @@ export const GUILD: Record<(typeof GUILD_TIPS)[number], Lesson> = {
     }),
   },
   wGuild: {
-    title: 'Guilde (O)',
+    title: tr('Guilde (O)'),
     about: tr('La fenêtre Guilde liste tes membres, ou tes recrues avant la charte : leur classe, leur niveau, leur équipement, leur maîtrise et leur loyauté.'),
     on: onTab('roster'),
     locked: lockedWin('wGuild'),
@@ -246,7 +246,7 @@ export const GUILD: Record<(typeof GUILD_TIPS)[number], Lesson> = {
           },
           {
             lit: [foot(0), foot(3)],
-            text: tr`*Emmener* en fait ton compagnon : il te suit sur la route${ok ? tr(' et passe le premier pour tes places de groupe en donjon. « Exclure » le renvoie et coûte de la Renommée, sauf mauvaise étiquette vue.') : '. « Retirer » le renvoie, sans frais.'}`,
+            text: tr`*Emmener* en fait ton compagnon : il te suit sur la route${ok ? tr(' et passe le premier pour tes places de groupe en donjon. « Exclure » le renvoie et coûte de la Renommée, sauf mauvaise étiquette vue.') : tr('. « Retirer » le renvoie, sans frais.')}`,
             demo: { point: [foot(0)] },
           },
           {

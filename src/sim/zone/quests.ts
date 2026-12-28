@@ -107,12 +107,12 @@ export function objectiveText(p: QuestPlan): string {
   const parts = p.goals.map((goal, i) => {
     const n = p.names[i];
     switch (goal.kind) {
-      case 'kill': return `abattre ${goal.count} × ${n}`;
+      case 'kill': return tr`abattre ${goal.count} × ${n}`;
       case 'loot': return `rapporter ${goal.count} × ${n}`;
-      case 'gather': return `ramasser ${goal.count} × ${n}`;
-      case 'use': return `utiliser ${n}${goal.count > 1 ? ` (${goal.count} fois)` : ''}`;
+      case 'gather': return tr`ramasser ${goal.count} × ${n}`;
+      case 'use': return tr`utiliser ${n}${goal.count > 1 ? tr` (${goal.count} fois)` : ''}`;
       case 'bring': return tr`porter [${n}] à ${p.ender}`;
-      case 'explore': return `explorer ${n}`;
+      case 'explore': return tr`explorer ${n}`;
       case 'escort': return tr`escorter ${n} à travers ${O.escort.ambushes} embuscades`;
       case 'standing': return tr`gagner la confiance de ${n}`;
     }
@@ -376,7 +376,7 @@ export function takeQuest(g: Game, plan: QuestPlan): ZoneTask {
   t.plan.goals.forEach((goal, i) => {
     if (goal.kind === 'loot' || goal.kind === 'gather') t.got[i] = goalGot(g, t, i);
   });
-  g.say(`${before?.some((n) => n > 0) ? tr('Tu reprends') : tr('Nouvelle quête :')} « ${plan.name} » : ${objectiveText(plan)}.`.replace('Tu reprends «', 'Tu reprends la quête «'), 'gold');
+  g.say(before?.some((n) => n > 0) ? tr`Tu reprends la quête « ${plan.name} » : ${objectiveText(plan)}.` : tr`Nouvelle quête : « ${plan.name} » : ${objectiveText(plan)}.`, 'gold');
   g.touch('tracker', 'save', 'inventory');
   return t;
 }

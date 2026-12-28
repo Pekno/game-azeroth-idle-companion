@@ -113,7 +113,7 @@ export function seekGroup(g: Game, entry: number): boolean {
   stat(g, 'groups');
   // Each takes their posture, a real cast, when the group next walks (pet.ts queueMateCast).
   for (const name of joined) g.unposed.add(name);
-  g.say(tr`${joined.join(tr(' et '))} ${joined.length > 1 ? 'te rejoignent' : 'te rejoint'} pour « ${def.name} ».`, 'gold');
+  g.say(tr`${joined.join(tr(' et '))} ${joined.length > 1 ? tr('te rejoignent') : tr('te rejoint')} pour « ${def.name} ».`, 'gold');
   g.touch('party', 'pops', 'tracker', 'guild');
   const z = g.zone;
   // A giver's frame on it: taken at once. Else a giver ahead offers it (every giver offers all the quests open), or one is placed.
@@ -146,7 +146,7 @@ export function questGroupEnd(g: Game, entry: number): void {
   if (!going.length) return;
   g.group = g.group.filter((m) => m.forQuest !== entry);
   const name = groupQuestDef(g, entry)?.name;
-  g.say(tr`Le groupe${name ? tr` pour « ${name} »` : ''} se sépare : ${going.map((m) => m.name).join(tr(' et '))} ${going.length > 1 ? 'repartent' : 'repart'}.`, 'dim');
+  g.say(tr`Le groupe${name ? tr` pour « ${name} »` : ''} se sépare : ${going.map((m) => m.name).join(tr(' et '))} ${going.length > 1 ? tr('repartent') : tr('repart')}.`, 'dim');
   g.touch('party', 'pops', 'tracker');
 }
 

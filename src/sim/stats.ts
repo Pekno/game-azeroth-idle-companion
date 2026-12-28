@@ -13,7 +13,7 @@ export const STAT_CATS = [
   { id: 'deaths', label: tr('Morts') },
   { id: 'quests', label: tr('Quêtes') },
   { id: 'travel', label: tr('Voyages') },
-  { id: 'instances', label: 'Donjons & raids' },
+  { id: 'instances', label: tr('Donjons & raids') },
   { id: 'social', label: tr('Social') },
   { id: 'professions', label: tr('Métiers') },
   { id: 'pvp', label: 'JcJ' },

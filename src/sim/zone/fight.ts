@@ -179,10 +179,10 @@ export function fightStart(g: Game): void {
   for (const m of g.group.filter((m) => m.traits.includes('pro'))) know(g, m, 'pro');
   if (inc === 'leeroy') {
     know(g, who!, 'leeroy');
-    g.say(`[Groupe] ${who!.name} : ${b.leeroyZone}`, 'party');
+    g.say(tr`[Groupe] ${who!.name} : ${b.leeroyZone}`, 'party');
   } else if (inc === 'afk') {
     know(g, who!, 'afk');
-    g.say(`[Groupe] ${who!.name} : ${b.afk}`, 'party');
+    g.say(tr`[Groupe] ${who!.name} : ${b.afk}`, 'party');
   } else if (inc === 'gear') {
     // The under-geared tank (as in a dungeon, run.ts): armor and life short for this fight.
     learn(g, who!, 'gear');
@@ -248,7 +248,8 @@ export function fightStart(g: Game): void {
   const names = g.combat.names;
   names.clear();
   for (const u of [...party, ...foes, ...combat.totems]) names.set(u.id, units.get(u.id)?.name ?? u.name);
-  const you = g.group.length > 1 ? 'vous' : 'toi';
+  const many = g.group.length > 1;
+  const you = many ? tr('vous') : tr('toi');
   const summon = task && line >= 0 ? summonOf(task.plan.goals[line], mob.id) : undefined;
   if (summon) g.say(summonLine(g, g.zoneDef(), summon, mob.name), 'dim');
   // A rare fought is a rare seen (the goal « Traquer » lists those).
@@ -257,7 +258,7 @@ export function fightStart(g: Game): void {
   if (rareNode) g.say(tr`Un monstre rare rôde : ${mob.name}${elite ? tr(' (élite)') : ''} !`, 'gold');
   else if (elite) g.say(tr`${mob.name} se dresse devant ${you} : un élite !`, 'gold');
   else if (isRareRank(rank)) g.say(tr`Un monstre rare rôde : ${mob.name} !`, 'gold');
-  else if (pack) g.say(`${cap(packNames(pack))} ${you === 'vous' ? 'vous' : 'te'} tombent dessus ensemble (${zoneById(g.content, pack[0].zone)?.name ?? pack[0].zone}).`, 'dim');
+  else if (pack) g.say(tr`${cap(packNames(pack))} ${many ? tr('vous') : tr('te')} tombent dessus ensemble (${zoneById(g.content, pack[0].zone)?.name ?? pack[0].zone}).`, 'dim');
   else if (obj === 'escort') g.say(tr`Embuscade ! ${cap(task!.plan.names[line])} se met à l’abri.`, 'dim');
   else if (obj === 'gather') g.say(tr`Embuscade pendant la cueillette : ${mob.name} !`, 'dim');
   g.emit({ type: 'fight' });
@@ -400,7 +401,8 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
   names.clear();
   for (const u of [...party, ...foes, ...combat.totems]) names.set(u.id, units.get(u.id)?.name ?? u.name);
   stat(g, 'pvpFights');
-  const you = g.group.length > 1 ? 'vous' : 'toi';
+  const many = g.group.length > 1;
+  const you = many ? tr('vous') : tr('toi');
   const [e] = ordered;
   if (e.ganker) g.say(tr`${e.name} (${className(g.content, e.cls, e.gender)} ${isSkull(L, e.level) ? '??' : e.level}) fond sur ${you} : bien plus fort que ${you} !`, 'red');
   else if (ordered.length > 1) g.say(tr`Des joueurs ${deSide(enemySide(g))} attaquent !`, 'red');
@@ -514,7 +516,7 @@ export function fall(g: Game, f: ZoneFight, m: Mate): void {
       stat(g, 'pvpDeaths');
       g.say(tr('Tué par un joueur : ton équipement ne s’use pas.'), 'faint');
     } else deathWear(g);
-  } else g.say(tr`${m.name} est ${m.gender === 'f' ? 'morte' : 'mort'}.`, 'red');
+  } else g.say(tr`${m.name} est ${m.gender === 'f' ? tr('morte') : tr('mort')}.`, 'red');
   f.target = frontTarget(f);
   // (A member who ran off alive makes it a retreat, not a wipe: the engine says 'fled' and retreat.ts ends the fight.)
   if (!f.combat.party.some((u) => (u.alive || u.left) && u.kind !== 'pet')) death(g);
@@ -570,7 +572,7 @@ export function death(g: Game): void {
   // An escort starts over: its ambushes are fought again.
   const line = z.fight!.line;
   if (line >= 0 && t.plan.goals[line].kind === 'escort') t.got[line] = 0;
-  if (t.tries >= Z.quest.maxDeaths) giveUp(g, t, tr`${z.fight!.name} est trop fort pour ${g.group.length > 1 ? tr('ton groupe') : 'toi'}`);
+  if (t.tries >= Z.quest.maxDeaths) giveUp(g, t, tr`${z.fight!.name} est trop fort pour ${g.group.length > 1 ? tr('ton groupe') : tr('toi')}`);
   g.touch('tracker');
 }
 
@@ -612,7 +614,7 @@ export function groupFell(g: Game): void {
   const b = g.content.barks;
   for (const t of g.group.filter((m) => !m.me && m.traits.includes('toxic'))) {
     learn(g, t, 'toxic', true);
-    g.say(`[Groupe] ${t.name} : ${r.pick(b.toxicWipe)}`, 'party');
+    g.say(tr`[Groupe] ${t.name} : ${r.pick(b.toxicWipe)}`, 'party');
     for (const m of g.group) {
       const gm = m !== t && !m.me && !m.traits.includes('toxic') && (m.guild || m.comp) ? g.member(m.name) : undefined;
       if (gm) gm.loyalty = clamp(gm.loyalty + (R.toxic.wipeLoyalty ?? 0), 0, 100);
@@ -628,7 +630,7 @@ export function groupFell(g: Game): void {
     if (!(m.temp || m.comp) || !m.traits.includes('tryhard') || stays(m, true)) continue;
     if (!r.chance(leaveChance(g, m, R.tryhard.leaveOnWipe ?? 0))) continue;
     learn(g, m, 'tryhard', true);
-    g.say(`[Groupe] ${m.name} : ${r.pick(b.tryhardLeaves)}`, 'party');
+    g.say(tr`[Groupe] ${m.name} : ${r.pick(b.tryhardLeaves)}`, 'party');
     zoneLeave(g, m, tr('a quitté le groupe.'));
     break;
   }
@@ -668,9 +670,9 @@ export function fightEnd(g: Game): void {
     kills ? Math.round(kills.reduce((s, k) => s + k.mob.gold[0] + r.int(k.mob.gold[1] - k.mob.gold[0] + 1), 0)) : Math.round((mob.gold[0] + r.int(mob.gold[1] - mob.gold[0] + 1)) * f.mobs),
   );
   const shown = f.pack ? packNames(f.pack) : f.name;
-  const what = f.pack ? `${shown} vaincus` : f.elite ? `${f.name} tombe !` : `${f.mobs > 1 ? `${f.mobs} × ${f.name} vaincus` : tr`${f.name} meurt`}.`;
+  const what = f.pack ? tr`${shown} vaincus` : f.elite ? tr`${f.name} tombe !` : `${f.mobs > 1 ? tr`${f.mobs} × ${f.name} vaincus` : tr`${f.name} meurt`}.`;
   const halved = top ? tr` (moitié : gris pour ${top.name})` : '';
-  gainXP(g, xp, `${what} ${xp ? `+${thousands(xp)} XP${halved}` : capped && rep ? tr`+${thousands(rep)} réputation` : down ? tr('Tu étais mort : aucune XP') : tr('Aucune XP')}.`);
+  gainXP(g, xp, `${what} ${xp ? tr`+${thousands(xp)} XP${halved}` : capped && rep ? tr`+${thousands(rep)} réputation` : down ? tr('Tu étais mort : aucune XP') : tr('Aucune XP')}.`);
   petGainXP(g, xp);
   // A member standing at the kill earns it at their level (gray to them: nothing).
   sharedXp(g, standing, killXp);

@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { pl, tr } from '../i18n/index.ts';
 import type { SimEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import { durationText, money, thousands } from '../sim/text.ts';
@@ -29,13 +29,13 @@ export const REASON_LINE: Record<OutingEnd, string> = {
   dry: tr('Rien à faire au journal'),
 };
 
-const plural = (n: number, one: string, many: string): string => `${thousands(n)} ${n > 1 ? many : one}`;
+const plural = (n: number, one: string, many: string): string => `${thousands(n)} ${pl(n) ? many : one}`;
 
 /** What the outing did against its goal, as words (« 3 quêtes rendues · 1 en cours »). */
 export function metText(e: OutingEndEvent): string {
   const m = e.met;
   const bits: string[] = [];
-  if (e.goal.kind === 'quests') bits.push(tr`${thousands(m.handedIn)} ${m.handedIn > 1 ? 'rendues' : 'rendue'} · ${m.inLog} en cours`);
+  if (e.goal.kind === 'quests') bits.push(tr`${thousands(m.handedIn)} ${m.handedIn > 1 ? tr('rendues') : tr('rendue')} · ${m.inLog} en cours`);
   if (m.gathers) bits.push(plural(m.gathers, tr('récolte'), tr('récoltes')));
   if (m.rares) bits.push(plural(m.rares, 'rare', 'rares'));
   if (m.fights && e.goal.kind !== 'quests') bits.push(plural(m.fights, tr('combat en chemin'), tr('combats en chemin')));
@@ -45,7 +45,7 @@ export function metText(e: OutingEndEvent): string {
 /** The road moments' line (« Choix sur la route : 4 (2 bons détours, +600 XP) »), null when none was made. */
 export function roadsLine(r: OutingEndEvent['roads']): string | null {
   if (!r.n) return null;
-  const good = r.good ? ` (${r.good} ${r.good > 1 ? tr('bons détours') : tr('bon détour')}, +${thousands(r.xp)} XP)` : '';
+  const good = r.good ? tr` (${r.good} ${r.good > 1 ? tr('bons détours') : tr('bon détour')}, +${thousands(r.xp)} XP)` : '';
   return tr`Choix sur la route : ${r.n}${good}`;
 }
 

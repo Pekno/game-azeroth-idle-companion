@@ -127,7 +127,7 @@ function syncDots(layer: HTMLElement, dots: BgMapDot[], app: App): void {
     el.className = `bmdot ${d.team}${d.me ? ' me' : ''}${d.guild ? ' gld' : ''}`;
     el.style.left = `${d.x}px`;
     el.style.top = `${d.y}px`;
-    el.title = d.me ? d.name : `${d.name} · ${d.cls}`;
+    el.title = d.me ? d.name : `${d.name} · ${tr(d.cls)}`;
     el.style.setProperty('--cc', classColor(app.game.content, d.cls));
   }
 }

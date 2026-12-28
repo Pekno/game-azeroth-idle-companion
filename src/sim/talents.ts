@@ -98,7 +98,7 @@ export function canLearn(content: Content, cls: ClassId, level: number, talents:
   if (freePoints(content, level, talents) <= 0) return tr('Tu n’as plus de point de talent à dépenser.');
   if ((talents[id] ?? 0) >= def.ranks.length) return tr`${def.name} est déjà à son dernier rang.`;
   const gate = talentGate(content.talents, def, talents);
-  if (gate?.kind === 'tier') return tr`Il faut ${gate.need} points en ${indexOf(content).tabById.get(def.tab)?.name ?? 'cet arbre'}.`;
+  if (gate?.kind === 'tier') return tr`Il faut ${gate.need} points en ${indexOf(content).tabById.get(def.tab)?.name ?? tr('cet arbre')}.`;
   if (gate?.kind === 'req') return tr`Il faut ${content.talents[gate.talent]?.name ?? tr('un autre talent')} au rang ${gate.rank}.`;
   return null;
 }

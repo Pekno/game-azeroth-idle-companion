@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { pl, tr } from '../i18n/index.ts';
 import { zoneById } from '../content/index.ts';
 import type { Content, ProfessionId } from '../content/types.ts';
 import { toSave } from '../save/migrate.ts';
@@ -45,7 +45,7 @@ export const absence = (savedAt: number, now: number): number => (savedAt > 0 &&
 /** « 3 h 12 », « 45 min », « 8 h »: the progress bar's clock (to the minute, unlike durationText's five). */
 export function hm(ms: number): string {
   const min = Math.floor(ms / 60_000);
-  if (min < 60) return `${min} min`;
+  if (min < 60) return tr`${min} min`;
   const h = Math.floor(min / 60);
   const m = min % 60;
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
@@ -98,15 +98,15 @@ export async function bootCatchUp(save: SaveV4, content: Content, seed: number, 
 /* ---------- the summary ---------- */
 
 const QUALITY_WORDS: Record<Quality, [string, string]> = {
-  gray: ['gris', 'gris'],
+  gray: [tr('gris'), tr('gris')],
   white: ['blanc', 'blancs'],
-  green: ['vert', 'verts'],
-  blue: ['bleu', 'bleus'],
+  green: [tr('vert'), 'verts'],
+  blue: [tr('bleu'), tr('bleus')],
   purple: [tr('épique'), tr('épiques')],
 };
 const QUALITY_ORDER: readonly Quality[] = ['purple', 'blue', 'green', 'white', 'gray'];
 
-const plural = (n: number, one: string, many: string): string => `${thousands(n)} ${n > 1 ? many : one}`;
+const plural = (n: number, one: string, many: string): string => `${thousands(n)} ${pl(n) ? many : one}`;
 
 /** « 1 bleu, 3 verts »: the items kept, the best qualities first. */
 function itemsText(r: OfflineReport): string {
@@ -117,8 +117,8 @@ function itemsText(r: OfflineReport): string {
 
 /** What each gathering profession counts, one and many: the veins mined, the herbs picked, the corpses skinned. */
 const GATHER_WORDS: Record<ProfessionId, [string, string]> = {
-  mining: ['filon', 'filons'],
-  herbalism: ['plante', 'plantes'],
+  mining: [tr('filon'), tr('filons')],
+  herbalism: [tr('plante'), tr('plantes')],
   skinning: [tr('dépouille'), tr('dépouilles')],
 };
 
@@ -143,23 +143,23 @@ const zoneName = (app: App, id: string): string => zoneById(app.game.content, id
 
 /** The line under the Quêtes cell: the outings, the deaths, and the retreats when there were any. */
 export function outingsNote(r: OfflineReport): string {
-  const parts = [plural(r.outings, 'sortie', 'sorties'), r.deaths ? plural(r.deaths, 'mort', 'morts') : tr('aucune mort')];
-  if (r.retreats > 0) parts.push(plural(r.retreats, 'retraite', 'retraites').replace(' ', '\u00a0'));
+  const parts = [plural(r.outings, tr('sortie'), tr('sorties')), r.deaths ? plural(r.deaths, tr('mort'), tr('morts')) : tr('aucune mort')];
+  if (r.retreats > 0) parts.push(plural(r.retreats, tr('retraite'), tr('retraites')).replace(' ', '\u00a0'));
   return parts.join(' · ');
 }
 
 /** « JcJ : 3 combats · 2 victoires honorables · 1 mort »: the road's player fights of the absence. */
 export function pvpText(r: OfflineReport): string {
-  const parts = [plural(r.pvp.fights, 'combat', 'combats'), r.pvp.hks ? plural(r.pvp.hks, tr('victoire honorable'), tr('victoires honorables')) : tr('aucune victoire honorable')];
-  if (r.pvp.honor) parts.push(`${thousands(r.pvp.honor)} honneur`);
-  if (r.pvp.deaths) parts.push(plural(r.pvp.deaths, 'mort', 'morts'));
+  const parts = [plural(r.pvp.fights, tr('combat'), tr('combats')), r.pvp.hks ? plural(r.pvp.hks, tr('victoire honorable'), tr('victoires honorables')) : tr('aucune victoire honorable')];
+  if (r.pvp.honor) parts.push(tr`${thousands(r.pvp.honor)} honneur`);
+  if (r.pvp.deaths) parts.push(plural(r.pvp.deaths, tr('mort'), tr('morts')));
   return `JcJ : ${parts.join(' · ')}`;
 }
 
 /** « 14 terminés, 1 abandonné · 3 wipes » then the dungeons by name: the runs of the absence. */
 export function dungeonsText(r: OfflineReport): { head: string; names: string } {
   const d = r.dungeons;
-  const runs = [d.done ? `${d.done} ${d.done > 1 ? tr('terminés') : tr('terminé')}` : '', d.gaveUp ? plural(d.gaveUp, tr('abandonné'), tr('abandonnés')) : '', d.kicked ? plural(d.kicked, 'exclusion', 'exclusions') : ''].filter(Boolean);
+  const runs = [d.done ? `${d.done} ${d.done > 1 ? tr('terminés') : tr('terminé')}` : '', d.gaveUp ? plural(d.gaveUp, tr('abandonné'), tr('abandonnés')) : '', d.kicked ? plural(d.kicked, tr('exclusion'), 'exclusions') : ''].filter(Boolean);
   const names = [...d.names].sort((a, b) => b.n - a.n).map((x) => `${esc(x.name)} ×${x.n}`).join(', ');
   return { head: `${runs.join(', ')}${d.wipes ? ` · ${plural(d.wipes, 'wipe', 'wipes')}` : ''}`, names };
 }
@@ -178,7 +178,7 @@ export function nightBlockLines(n: OfflineReport['nights'][number], heroName: st
     return [
       tr`Soirée de raid : ${n.name}, ${weekdayText(n.at, n.tz)} ${hourText(n.at, n.tz)}`,
       ...raidReportLines(r, { repair: money(rr.repair) }),
-      tr`Présents : ${rr.came.length} + ${plural(rr.strangers, 'inconnu', 'inconnus')}`,
+      tr`Présents : ${rr.came.length} + ${plural(rr.strangers, tr('inconnu'), tr('inconnus'))}`,
       rr.why === 'absence' ? tr('Reprise possible cette semaine') : tr('Verrou : jusqu’à la semaine prochaine'),
     ];
   }
@@ -188,8 +188,8 @@ export function nightBlockLines(n: OfflineReport['nights'][number], heroName: st
   const names = r.came.slice(0, CAME_SHOWN).map((c) => c.name).join(', ');
   return [
     tr`Soirée JcJ : ${n.name}, ${weekdayText(n.at, n.tz)} ${hourText(n.at, n.tz)}`,
-    `${plural(r.matches, 'match', 'matchs')} · ${plural(r.wins, 'victoire', 'victoires')}, ${plural(lost, tr('défaite'), tr('défaites'))}`,
-    tr`Honneur ${thousands(r.honor)} · ${plural(r.hks, tr('victoire honorable'), tr('victoires honorables'))} · ${plural(r.marks, 'marque', 'marques')}`,
+    `${plural(r.matches, 'match', tr('matchs'))} · ${plural(r.wins, tr('victoire'), tr('victoires'))}, ${plural(lost, tr('défaite'), tr('défaites'))}`,
+    tr`Honneur ${thousands(r.honor)} · ${plural(r.hks, tr('victoire honorable'), tr('victoires honorables'))} · ${plural(r.marks, tr('marque'), tr('marques'))}`,
     tr`Renommée ${r.renown > 0 ? '+' : ''}${thousands(r.renown)} · Coups fatals : ${top(tops.kills)} · ${nightFeatWords(n.bg)[0]} : ${top(tops.bases)}`,
     ...(r.came.length ? [tr`Présents (${r.came.length}) : ${names}${r.came.length > CAME_SHOWN ? '…' : ''}`] : []),
   ];
@@ -201,12 +201,12 @@ export function offlineChat(r: OfflineReport, content?: Content): Seg[] {
   const raidNights = r.nights.filter((n) => n.result.raid).length;
   const bgNights = r.nights.length - raidNights;
   const parts = [
-    r.xp > 0 ? `+${thousands(r.xp)} XP` : '',
+    r.xp > 0 ? tr`+${thousands(r.xp)} XP` : '',
     r.level.to > r.level.from ? tr`niveau ${r.level.to}` : '',
     r.gold.net ? `${r.gold.net > 0 ? '+' : '−'}${money(Math.abs(r.gold.net))}` : '',
     r.quests ? plural(r.quests, tr('quête'), tr('quêtes')) : '',
     kills ? plural(kills, 'rare', 'rares') : '',
-    r.dungeons.runs ? plural(r.dungeons.runs, 'donjon', 'donjons') : '',
+    r.dungeons.runs ? plural(r.dungeons.runs, tr('donjon'), tr('donjons')) : '',
     bgNights ? plural(bgNights, tr('soirée JcJ'), tr('soirées JcJ')) : '',
     raidNights ? plural(raidNights, tr('soirée de raid'), tr('soirées de raid')) : '',
   ].filter(Boolean);
@@ -232,11 +232,11 @@ export function orderLine(r: OfflineReport): string | null {
 
 /** The outings of the absence by cause (#481): « 4 sorties finies : 2 sacs pleins, 1 objectif atteint », the routes that fell back to a grind, the quests handed in. */
 export function outingLines(r: OfflineReport): string[] {
-  const WORDS: Array<[keyof OfflineReport['ends'], string]> = [['goal', 'objectif atteint'], ['full', 'sacs pleins'], ['out', tr('provisions épuisées')], ['worn', tr('équipement usé')], ['hearth', tr('pierre de foyer')], ['stuck', tr('itinéraire bloqué')], ['dry', tr('rien à faire au journal')]];
+  const WORDS: Array<[keyof OfflineReport['ends'], string]> = [['goal', tr('objectif atteint')], ['full', tr('sacs pleins')], ['out', tr('provisions épuisées')], ['worn', tr('équipement usé')], ['hearth', tr('pierre de foyer')], ['stuck', tr('itinéraire bloqué')], ['dry', tr('rien à faire au journal')]];
   const ends = WORDS.filter(([k]) => r.ends[k] > 0).map(([k, w]) => `${r.ends[k]} ${w}`);
   const out: string[] = [];
   if (ends.length) out.push(tr`Sorties finies : ${ends.join(', ')}.`);
-  const fell = [r.fell.dry ? tr`${plural(r.fell.dry, 'sortie', 'sorties')} en chasse faute de quête` : '', r.fell.stuck ? tr`${plural(r.fell.stuck, tr('itinéraire bloqué'), tr('itinéraires bloqués'))}, repris en chasse` : ''].filter(Boolean);
+  const fell = [r.fell.dry ? tr`${plural(r.fell.dry, tr('sortie'), tr('sorties'))} en chasse faute de quête` : '', r.fell.stuck ? tr`${plural(r.fell.stuck, tr('itinéraire bloqué'), tr('itinéraires bloqués'))}, repris en chasse` : ''].filter(Boolean);
   if (fell.length) out.push(`${fell.join(' ; ')}.`);
   if (r.handedIn > 0) out.push(tr`${plural(r.handedIn, tr('quête rendue'), tr('quêtes rendues'))} en chemin.`);
   return out;
@@ -278,7 +278,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   if (r.members.length) {
     const who = g.player.guild.founded ? tr('Ta guilde') : tr('Ta future guilde');
     const shown = r.members.slice(0, 6).map((m) => `${esc(m.name)} ${m.from} → ${m.to}`).join(', ');
-    lines.push(`<div>${who} : +${plural(r.memberLevels, 'niveau', 'niveaux')} (${shown}${r.members.length > 6 ? '…' : ''})</div>`);
+    lines.push(`<div>${who} : +${plural(r.memberLevels, tr('niveau'), tr('niveaux'))} (${shown}${r.members.length > 6 ? '…' : ''})</div>`);
   }
   for (const x of r.poached) lines.push(`<div>${x.outcome === 'left' ? tr`${esc(x.name)} a rejoint « ${esc(x.guild)} ».` : tr`${esc(x.name)} a reçu une offre de « ${esc(x.guild)} » et reste.`}</div>`);
   for (const m of r.missed) {
@@ -297,7 +297,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
     // A raid night's hero pieces, as item links under the loot line (an id the content lacks is skipped).
     const mine = (n.result.raid?.mine ?? []).map((id) => g.content.items[id]).filter((it): it is Item => !!it);
     if (mine.length) {
-      const at = rest.findIndex((l) => l.startsWith('Butin'));
+      const at = rest.findIndex((l) => l.startsWith(tr('Butin')));
       rest.splice(at + 1, 0, tr`Pour toi : ${mine.map((it) => link(it)).join(' ')}`);
     }
     lines.push(`<div class="onight"><b>${head}</b>${rest.map((l) => `<span>${l}</span>`).join('')}</div>`);

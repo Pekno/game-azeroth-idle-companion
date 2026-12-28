@@ -73,7 +73,7 @@ export function bgNightLine(g: Game): string | null {
   const end = hourText(ev.at + CONFIG.calendar.windowMs, ev.tz);
   const inMatch = g.mode === 'bg' && g.match?.night === ev.id;
   const n = (ev.result?.matches ?? 0) + 1;
-  return tr`Soirée JcJ · ${inMatch ? `match ${n}` : tr('en file')} · fin ${end}`;
+  return tr`Soirée JcJ · ${inMatch ? tr`match ${n}` : tr('en file')} · fin ${end}`;
 }
 
 /** The guild members who will come along (free, in the hero's bracket, at most the team less the hero), or '' with no guild. */
@@ -82,13 +82,13 @@ export function bgGuildText(g: Game): string {
   if (night) {
     const n = Math.max(0, signCount(g, night) - 1);
     if (n === 0) return tr('Soirée JcJ en cours : aucun inscrit en ligne ne vient avec toi.');
-    return tr`Soirée JcJ en cours : ${n} inscrit${pl(n)} en ligne ${n > 1 ? 'viendront' : 'viendra'} avec toi.`;
+    return tr`Soirée JcJ en cours : ${n} inscrit${pl(n)} en ligne ${n > 1 ? tr('viendront') : tr('viendra')} avec toi.`;
   }
   const guild = g.player.guild;
   if (!guild.founded) return '';
   const n = Math.max(0, ...(g.content.pvp?.battlegrounds ?? []).filter((b) => RULES[b.id]).map((b) => Math.min(guildCandidates(g, b).length, b.maxPlayers - 1)));
   if (n === 0) return tr`Aucun membre de « ${guild.name} » en ligne dans ta tranche.`;
-  return tr`${n} membre${pl(n)} de « ${guild.name} » en ligne dans ta tranche ${n > 1 ? 'viendront' : 'viendra'} avec toi.`;
+  return tr`${n} membre${pl(n)} de « ${guild.name} » en ligne dans ta tranche ${n > 1 ? tr('viendront') : tr('viendra')} avec toi.`;
 }
 
 /** The finder's button for `bg`: its label, and whether it is greyed. */
@@ -119,7 +119,7 @@ export function bgQueueLines(g: Game): { pill: string; title: string; status: st
 /** The title of the battleground's ready dialog, two lines. */
 export const bgProposalTitle = (name: string): string => `${tr`Ton champ de bataille est prêt !`}<br>${name}`;
 
-const sideName = (s: PvpSide): string => (s === 'alliance' ? "L'Alliance" : tr('La Horde'));
+const sideName = (s: PvpSide): string => (s === 'alliance' ? tr("L'Alliance") : tr('La Horde'));
 /** « le drapeau de la Horde »: the flag of `s`'s side. */
 const flagOf = (s: PvpSide): string => (s === 'alliance' ? tr("le drapeau de l'Alliance") : tr('le drapeau de la Horde'));
 
@@ -233,7 +233,7 @@ export function bgScoreLines(view: MatchView): { lines: BgScoreLine[]; prep: str
     const lines = (['alliance', 'horde'] as const).map((side): BgScoreLine => {
       const s = av.sides[side];
       const total = av.places.reduce((n, p) => n + p.objectives.filter((o) => o.kind === 'tower' && o.holder === side).length, 0);
-      return { side, text: tr`Tours ${s.towers}/${total} · Capit. ${s.captain ? tr('en vie') : 'mort'} · Gén. ${s.general ? (side === 'alliance' ? marshalsText(side, s.marshals) : tr`${s.marshals} maître${pl(s.marshals)}`) : 'mort'}` };
+      return { side, text: tr`Tours ${s.towers}/${total} · Capit. ${s.captain ? tr('en vie') : tr('mort')} · Gén. ${s.general ? (side === 'alliance' ? marshalsText(side, s.marshals) : tr`${s.marshals} maître${pl(s.marshals)}`) : tr('mort')}` };
     });
     const long = view.open && !view.winner && view.time >= CONFIG.bg.av.longMs ? tr("Match long : seule la mort d'un général y met fin") : null;
     return { lines, prep: view.open ? null : tr`Ouverture des portes dans ${fmtT(view.prepLeft)}`, long };
@@ -292,7 +292,7 @@ export function bgOrderLine(view: MatchView): string {
     if (f.state === 'carried') return tr`Ordre : poursuivre ${f.carrier}`;
     return tr`Ordre : défendre ${placeNameOf(view, `room:${side}`)}`;
   }
-  return tr`Ordre : ${o.attack ? 'attaquer' : tr('défendre')} ${placeNameOf(view, o.place)}`;
+  return tr`Ordre : ${o.attack ? tr('attaquer') : tr('défendre')} ${placeNameOf(view, o.place)}`;
 }
 
 /** The tracker's hero line: where the hero is and what he is doing. */
@@ -589,7 +589,7 @@ export function bgAvModel(view: MatchView): {
       icons.push({ id: o.id, place: pl.place, icon: avIcon(o), x: Math.round(x + (i - (pl.objectives.length - 1) / 2) * 16), y, ordered: view.order?.place === pl.place });
     });
     for (const n of pl.npcs) {
-      if (n.kind === 'captain') subs.push({ text: `${npcShort(n.name)} : ${n.alive ? tr`en vie${n.hp < 100 ? ` · ${n.hp} %` : ''}` : 'mort'}`, dim: false, bar: null });
+      if (n.kind === 'captain') subs.push({ text: `${npcShort(n.name)} : ${n.alive ? tr`en vie${n.hp < 100 ? ` · ${n.hp} %` : ''}` : tr('mort')}`, dim: false, bar: null });
       else subs.push({ text: n.alive ? tr`Général · ${marshalsText(n.side, av.sides[n.side].marshals)}` : tr`Général : mort`, dim: false, bar: null });
     }
     const mine = pl.seated?.[view.hero];

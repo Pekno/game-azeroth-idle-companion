@@ -68,10 +68,10 @@ function groupRoll(g: Game, it: Item, pickup: Pickup, leavers: Set<Mate>): void 
   if (nin) {
     know(g, nin, 'ninja');
     g.say(msg`${nin.name} a fait Besoin sur ${it} et le remporte.`, 'gold', 'loot');
-    addLoot(g, it, nin.name, 'Besoin (ninja)');
+    addLoot(g, it, nin.name, tr('Besoin (ninja)'));
     mateGot(g, nin, it);
     const others = g.group.filter((m) => !m.me && m !== nin);
-    g.say(`[Groupe] ${others.length ? `${r.pick(others).name} : ${g.content.barks.zoneNinjaComplaint}` : `${nin.name} : ${g.content.barks.ninjaBrag}`}`, 'party');
+    g.say(tr`[Groupe] ${others.length ? `${r.pick(others).name} : ${g.content.barks.zoneNinjaComplaint}` : `${nin.name} : ${g.content.barks.ninjaBrag}`}`, 'party');
     nin.affinity = (nin.affinity ?? Z.affinity.start) + Z.affinity.ninja;
     return;
   }
@@ -144,7 +144,7 @@ export function corpseLoot(g: Game, drops: ReadonlyArray<{ it: Item; count: numb
   for (const m of leavers) {
     if (!g.group.includes(m)) continue;
     learn(g, m, 'ragequit', true);
-    g.say(`[Groupe] ${m.name} : ${g.rng.loot.pick(g.content.barks.ragequitLeaves)}`, 'party');
+    g.say(tr`[Groupe] ${m.name} : ${g.rng.loot.pick(g.content.barks.ragequitLeaves)}`, 'party');
     zoneLeave(g, m, tr('a quitté le groupe.'), false);
   }
 }

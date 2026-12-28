@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { decimal, tr } from '../i18n/index.ts';
 import type { ClassSpellLine, SpellDef } from '../content/types.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
 import { conditionOf, EMERGENCY_CONDS, spellPreview, type Unit } from '../sim/combat/index.ts';
@@ -88,7 +88,7 @@ export function spellTipHTML(g: Game, unit: Unit, line: ClassSpellLine, spell: S
   const element = uses.has('totem') ? elementOf(g.content, p.cls, line.line) : null;
   if (element) h += `<div>${esc(tr`Totem de ${ELEMENT_FR[element]} : posé au début de chaque combat, son coût payé à chaque fois (onglet Totems)`)}</div>`;
   const road = CONFIG.mount.roadSpells[line.line];
-  if (uses.has('road') && road) h += `<div>${esc(tr`Sur la route : automatique, déplacement ×${String(road).replace('.', ',')}`)}</div>`;
+  if (uses.has('road') && road) h += `<div>${esc(tr`Sur la route : automatique, déplacement ×${String(road).replace('.', decimal())}`)}</div>`;
   if (o.priority !== null) h += `<div style="color:#a8b0c8">${tr`Rotation : priorité ${o.priority}`}</div>`;
   else if (o.learned && uses.has('rotation')) h += `<div style="color:#a8b0c8">${tr`Glisse-le sur la barre pour l’ajouter à la rotation.`}</div>`;
   if (o.learned && uses.has('posture')) h += `<div style="color:#a8b0c8">${tr`Clique pour l’adopter (une incantation peut attendre la fin du combat).`}</div>`;

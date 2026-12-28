@@ -1,4 +1,4 @@
-import { pl, tr } from '../i18n/index.ts';
+import { decimal, lang, locale, pl, tr } from '../i18n/index.ts';
 import { im, itemIcon } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import { classColor } from '../content/index.ts';
@@ -48,13 +48,13 @@ export const stateOf = (m: GuildMember): { text: string; color: string; cls: str
 /** Their level against the hero's, for the level's tooltip (« 3 niveaux au-dessus de toi »). */
 export function levelTip(g: Game, m: { level: number }): string {
   const d = m.level - g.player.level;
-  return d === 0 ? tr('Ton niveau') : tr`${plural(Math.abs(d), 'niveau')} ${d > 0 ? 'au-dessus' : tr('en dessous')} de toi`;
+  return d === 0 ? tr('Ton niveau') : tr`${plural(Math.abs(d), tr('niveau'))} ${d > 0 ? tr('au-dessus') : tr('en dessous')} de toi`;
 }
 
 /** How much they play, from their pace (« joue beaucoup »): they are online more, and climb faster on their own. */
 export const assiduity = (m: GuildMember): string => {
   const p = paceOf(m);
-  return p > 1.13 ? 'joue beaucoup' : p < 0.87 ? 'joue peu' : tr('joue régulièrement');
+  return p > 1.13 ? tr('joue beaucoup') : p < 0.87 ? tr('joue peu') : tr('joue régulièrement');
 };
 
 /** The loyalty's drift at the hero's rank (CONFIG.rep.ranks[].loyalty): « Ta réputation (Douteux) : −3 de loyauté par heure. » */
@@ -70,7 +70,7 @@ export function driftShort(g: Game): string {
   return v ? `${v > 0 ? '+' : '−'}${Math.abs(v)}/h` : 'stable';
 }
 
-const comma = (n: number): string => String(n).replace('.', ',');
+const comma = (n: number): string => String(n).replace('.', decimal());
 
 /* ---------- the small pieces ---------- */
 
@@ -176,13 +176,14 @@ export const noteBlock = (name: string, note: string | undefined): string =>
 /** « depuis 2 h »: the time since a stamp, from `ago` (« il y a 2 h »); '' while unknown. */
 function sinceText(g: Game, at: number): string {
   const a = ago(g, at);
-  return a ? (a.startsWith('il y a ') ? tr`depuis ${a.slice(7)}` : a) : '';
+  if (lang() !== 'fr') return a;
+  return a.startsWith('il y a ') ? `depuis ${a.slice(7)}` : a;
 }
 
 /** « À l’essai · depuis 2 h »: what the trial is and what the full membership changes. */
 export function trialText(g: Game, m: GuildMember): string {
   const since = sinceText(g, m.since ?? 0);
-  const [le, il] = m.gender === 'f' ? ['la', 'elle'] : ['le', 'il'];
+  const [le, il] = m.gender === 'f' ? [tr('la'), tr('elle')] : [tr('le'), tr('il')];
   return (
     `<div class="ph">${tr`À l’essai${since ? ` · ${since}` : ''}`}</div>` +
     `<div class="pdim">${tr`Titularise-${le} pour qu’${il} compte dans la renommée de guilde ; ${le} rejeter ne coûte rien.`}</div>`
@@ -201,8 +202,8 @@ export function courtText(g: Game, m: GuildMember): string {
   const late = !c.talked && !m.traits.includes('loyal') && m.loyalty < bar && m.loyalty + P.talkLoyalty < bar;
   return (
     `<div class="ph">${tr`Offre de « ${esc(c.by)} »`}</div>` +
-    `<div class="pdim">${tr`Décision dans ${min} min. Sous ${bar} de loyauté, ${m.gender === 'f' ? 'elle' : 'il'} part.`}</div>` +
-    (late ? `<div class="pbad">${tr`Trop tard : même avec +${P.talkLoyalty}, ${m.gender === 'f' ? 'elle' : 'il'} reste sous ${bar}.`}</div>` : '')
+    `<div class="pdim">${tr`Décision dans ${min} min. Sous ${bar} de loyauté, ${m.gender === 'f' ? tr('elle') : tr('il')} part.`}</div>` +
+    (late ? `<div class="pbad">${tr`Trop tard : même avec +${P.talkLoyalty}, ${m.gender === 'f' ? tr('elle') : tr('il')} reste sous ${bar}.`}</div>` : '')
   );
 }
 
@@ -217,7 +218,7 @@ function talkButton(g: Game): string {
 }
 
 /** Where an evaluation stands, the word after its bar and under the pane's mastery: once known it stays; else it goes on while `running`. */
-export const evalWord = (known: boolean, running: boolean): string => (known ? 'connue' : running ? tr('en cours') : tr('à l’arrêt'));
+export const evalWord = (known: boolean, running: boolean): string => (known ? tr('connue') : running ? tr('en cours') : tr('à l’arrêt'));
 
 /** One Maîtrise's row by the evaluation's stage: the number and its bar only once known. */
 function masteryRow(label: string, tip: string, ms: ReturnType<typeof masteryShown>): string {
@@ -266,7 +267,7 @@ export function trainText(g: Game, m: GuildMember, kind: MasteryKind, tail = '')
   const why = trainBlock(g, m.name, kind);
   if (why) return `<div class="pbad">${label} : ${esc(why)}</div>`;
   // From the range on the price and the gain are read off the range's middle: « environ ».
-  const about = masteryKnown(m, kind) ? '' : 'environ ';
+  const about = masteryKnown(m, kind) ? '' : tr('environ ');
   return `<div>${tr`${label} : ${about}${coins(trainPrice(g, m, kind))} · ${Math.round(trainMs(m) / 60000)} min · ${about}+${comma(trainGain(m, kind))}${tail}`}</div>`;
 }
 
@@ -274,7 +275,7 @@ const trainButton = (m: GuildMember, kind: MasteryKind): string => ` <button cla
 
 /** The training under way, else a line a kind, each written by `line`. */
 export function trainingRows(m: GuildMember, line: (kind: MasteryKind) => string): string {
-  if (m.train) return `<div>${tr`En entraînement : ${trainMin(m)} min · +${comma(m.train.gain)} de maîtrise ${m.train.kind === 'pvp' ? 'JcJ' : 'JcE'}`}</div>`;
+  if (m.train) return `<div>${tr`En entraînement : ${trainMin(m)} min · +${comma(m.train.gain)} de maîtrise ${m.train.kind === 'pvp' ? tr('JcJ') : tr('JcE')}`}</div>`;
   return line('pve') + line('pvp');
 }
 
@@ -301,7 +302,7 @@ export function doneWithYou(g: Game, m: GuildMember): string {
     .join('');
   const nGot = m.got?.length ?? 0;
   return (
-    `<div>${tr`${plural(m.runs ?? 0, 'donjon')} · ${plural(m.raids ?? 0, 'raid')} · ${m.bosses ?? 0} boss`}</div>` +
+    `<div>${tr`${plural(m.runs ?? 0, tr('donjon'))} · ${plural(m.raids ?? 0, 'raid')} · ${m.bosses ?? 0} boss`}</div>` +
     `<div class="pgot">${tr`${nGot} objet${pl(nGot)} gagné${pl(nGot)}${items}`}</div>`
   );
 }
@@ -353,7 +354,7 @@ export function memberProfile(g: Game, m: GuildMember): string {
 function renownMoves(g: Game): string {
   const R = CONFIG.guild.renown;
   const sg = (n: number): string => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
-  const rate = (n: number, kind: 'pve' | 'pvp'): string => `+${(n * renownFactor(g, kind)).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}`;
+  const rate = (n: number, kind: 'pve' | 'pvp'): string => `+${(n * renownFactor(g, kind)).toLocaleString(locale(), { maximumFractionDigits: 2 })}`;
   return [
     tr`${rate(R.dungeonPer, 'pve')} par guildé présent dans un donjon (${R.dungeonSeats} au moins)`,
     tr`${rate(R.raidBossPer, 'pve')} par guildé par boss de raid`,
@@ -373,7 +374,7 @@ const leanBar = (pctPvp: number): string =>
 function orientation(g: Game): string {
   const s = guildLean(g);
   const pj = Math.round(s * 100);
-  const word = { pve: 'JcE', hybrid: 'hybride', pvp: 'JcJ' }[guildKind(s)];
+  const word = { pve: 'JcE', hybrid: tr('hybride'), pvp: 'JcJ' }[guildKind(s)];
   const pc = (f: number): string => `${Math.round(f * 100)}\u00a0%`;
   return (
     `<div class="pblock"><div>${tr`Orientation :`} <b>${word}</b></div>` +
@@ -409,7 +410,7 @@ export function renownCard(g: Game): string {
 export function guildCard(g: Game, M: readonly GuildMember[]): string {
   const gd = g.player.guild;
   const rc = (r: string): number => M.filter((m) => m.role === r).length;
-  const roles = `${plural(rc('tank'), 'tank')} · ${plural(rc('heal'), 'soigneur')} · ${rc('dps')} DPS`;
+  const roles = tr`${plural(rc('tank'), 'tank')} · ${plural(rc('heal'), tr('soigneur'))} · ${rc('dps')} DPS`;
   if (!gd.founded) {
     const S = CONFIG.guild.charter.signatures;
     const n = g.members.length;
@@ -487,9 +488,9 @@ export function ago(g: Game, at: number): string {
   if (!at || !g.clock) return '';
   const min = Math.floor((g.clock - at) / 60000);
   if (min < 1) return tr('à l’instant');
-  if (min < 60) return `il y a ${min} min`;
-  if (min < 48 * 60) return `il y a ${Math.round(min / 60)} h`;
-  return `il y a ${Math.floor(min / 1440)} j`;
+  if (min < 60) return tr`il y a ${min} min`;
+  if (min < 48 * 60) return tr`il y a ${Math.round(min / 60)} h`;
+  return tr`il y a ${Math.floor(min / 1440)} j`;
 }
 
 /** Where and when you met: « Croisé en donjon : The Deadmines, il y a 2 h · 3 fois ». */
@@ -501,7 +502,7 @@ export function metLine(g: Game, c: ContactSave): string {
     const when = ago(g, met.at);
     parts.push(tr`Croisé ${how} : ${esc(met.where)}${when ? `, ${when}` : ''}`);
   }
-  if ((c.times ?? 0) > 1) parts.push(`${c.times} fois`);
+  if ((c.times ?? 0) > 1) parts.push(tr`${c.times} fois`);
   return parts.join(' · ');
 }
 

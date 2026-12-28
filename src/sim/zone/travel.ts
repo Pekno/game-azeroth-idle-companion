@@ -148,7 +148,7 @@ export function setOff(g: Game, fromTown = false): void {
   const why = g.zone.lastPlan?.why === 'leave' ? left : tr`Une meilleure zone t’attend ailleurs que ${g.zoneDef().name}`;
   const first = route?.legs.find((l) => l.kind !== 'walk' && l.kind !== 'wait');
   // No route is the flat flight (`takeOff`); only a route that has no ride and no flight leg is a walk.
-  const gate = route && !first ? tr('partir à pied') : `rejoindre ${first?.kind === 'ride' ? (first.by === 'zeppelin' ? tr('le zeppelin') : tr('le bateau')) : tr('le maître de vol')}`;
+  const gate = route && !first ? tr('partir à pied') : tr`rejoindre ${first?.kind === 'ride' ? (first.by === 'zeppelin' ? tr('le zeppelin') : tr('le bateau')) : tr('le maître de vol')}`;
   g.say(
     fromTown ? tr`Bien reposé, ${g.group.length > 1 ? tr('le groupe rejoint') : tr('tu rejoins')} le maître de vol : direction ${to.name} (${band}).`
     : auto ? tr`${why} : ${stones} pour ${gate}, direction ${to.name} (${band}).`
@@ -184,14 +184,14 @@ export function takeOff(g: Game): void {
 /** The minutes of a route, as the chat says them (« 3 min 20 s »). */
 const minutes = (ms: number): string => {
   const s = Math.max(1, Math.round(ms / 1000));
-  return s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`;
+  return s >= 60 ? tr`${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`;
 };
 
 /** What the hero sets off on, in the chat: the legs in order, the time and the fare (the names of Classic's masters and docks stay English). */
 export function routeLine(g: Game, route: TravelRoute, to: ZoneDef): string {
   const say = route.legs.filter((l) => l.kind !== 'wait').map((l) => {
     if (l.kind === 'fly') return tr`vol ${l.from} → ${l.to}`;
-    if (l.kind === 'ride') return `${l.by === 'zeppelin' ? 'zeppelin' : 'bateau'} ${l.from} → ${l.to}`;
+    if (l.kind === 'ride') return `${l.by === 'zeppelin' ? tr('zeppelin') : tr('bateau')} ${l.from} → ${l.to}`;
     return tr`à pied jusqu’à ${l.to}`;
   });
   const wait = route.legs.filter((l) => l.kind === 'wait').reduce((s, l) => s + l.ms, 0);

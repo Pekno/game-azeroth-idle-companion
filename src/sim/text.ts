@@ -1,4 +1,4 @@
-import { piecesOf, tr } from '../i18n/index.ts';
+import { lang, piecesOf, tr } from '../i18n/index.ts';
 import type { Item, Role } from './types.ts';
 
 /*
@@ -77,7 +77,7 @@ export function money(copper: number): string {
  * A whole number with its thousands apart, as French writes them: 23200 → « 23 200 ». A no-break space:
  * the game's fonts have no narrow one (it shows as nothing).
  */
-export const thousands = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+export const thousands = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, lang() === 'fr' ? '\u00a0' : ',');
 
 /** Milliseconds → "m:ss". */
 export function fmtT(ms: number): string {
@@ -100,7 +100,7 @@ export function isNight(gameMs: number): boolean {
 }
 
 export const ROLE_LABEL: Record<Role, string> = { tank: tr('Tank'), heal: tr('Soins'), dps: 'DPS' };
-export const ROLE_NOUN: Record<Role, string> = { tank: 'tank', heal: 'soigneur', dps: 'DPS' };
+export const ROLE_NOUN: Record<Role, string> = { tank: 'tank', heal: tr('soigneur'), dps: 'DPS' };
 
 export const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
@@ -110,7 +110,7 @@ export const clamp = (v: number, a: number, b: number): number => Math.max(a, Ma
  */
 export function durationText(ms: number): string {
   const min = Math.max(1, Math.round(ms / 60_000));
-  if (min < 60) return `${min} min`;
+  if (min < 60) return tr`${min} min`;
   const step = Math.round(min / 5) * 5;
   const h = Math.floor(step / 60);
   const m = step % 60;

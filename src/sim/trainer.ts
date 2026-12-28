@@ -58,8 +58,8 @@ export function resetBlock(g: Game): string | null {
 
 /** The class's trainer, as the chat names him (« le maître des mages »). */
 const TRAINER: Record<string, string> = {
-  Guerrier: 'guerriers', Paladin: 'paladins', Chasseur: 'chasseurs', Voleur: 'voleurs', 'Prêtre': tr('prêtres'), Chaman: 'chamans',
-  Mage: 'mages', 'Démoniste': tr('démonistes'), Druide: 'druides',
+  Guerrier: tr('guerriers'), Paladin: tr('paladins'), Chasseur: tr('chasseurs'), Voleur: tr('voleurs'), 'Prêtre': tr('prêtres'), Chaman: 'chamans',
+  Mage: 'mages', 'Démoniste': tr('démonistes'), Druide: tr('druides'),
 };
 export const trainerName = (cls: ClassId): string => tr`maître des ${TRAINER[cls] ?? cls.toLowerCase()}`;
 

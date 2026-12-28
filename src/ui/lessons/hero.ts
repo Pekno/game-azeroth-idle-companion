@@ -179,7 +179,7 @@ export const HERO: Record<(typeof HERO_TIPS)[number], Lesson> = {
     }),
   },
   wChar: {
-    title: 'Personnage (C)',
+    title: tr('Personnage (C)'),
     about: tr('Le Personnage montre ce que ton héros porte, ses statistiques et ses chiffres de combat. Les pièces s’usent : le forgeron de la ville les répare.'),
     on: onWin('wChar'),
     tour: (_app, stage) => ({
@@ -248,7 +248,7 @@ export const HERO: Record<(typeof HERO_TIPS)[number], Lesson> = {
     }),
   },
   wTalent: {
-    title: 'Talents (N)',
+    title: tr('Talents (N)'),
     about: tr('Chaque niveau te donne un point de talent. Place-les dans les arbres, puis valide avec Apprendre : rien n’est appris avant.'),
     on: onWin('wTalent'),
     locked: lockedWin('wTalent'),
@@ -278,7 +278,7 @@ export const HERO: Record<(typeof HERO_TIPS)[number], Lesson> = {
     }),
   },
   wAch: {
-    title: 'Hauts faits (Y)',
+    title: tr('Hauts faits (Y)'),
     about: tr('Les Hauts faits récompensent ce que ton héros accomplit en jouant : quêtes, zones explorées, donjons, réputations. Leurs points s’additionnent.'),
     on: onWin('wAch'),
     locked: lockedWin('wAch'),

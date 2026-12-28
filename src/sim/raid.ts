@@ -665,7 +665,7 @@ function give(g: Game, roll: Roll, wants: boolean, how: 'auto' | 'time' | null):
   roll.auto = how;
   roll.done = true;
   roll.fade = L.fadeMs;
-  const auto = how === 'auto' ? ' (automatique)' : how === 'time' ? tr(' (temps écoulé)') : '';
+  const auto = how === 'auto' ? tr(' (automatique)') : how === 'time' ? tr(' (temps écoulé)') : '';
   if (rl.rule === 'dkp') {
     if (take) {
       const mine = p.dkp;
@@ -675,7 +675,7 @@ function give(g: Game, roll: Roll, wants: boolean, how: 'auto' | 'time' | null):
         p.dkp -= cost;
         roll.winner = ME;
         g.say(msg`[Raid] Tu remportes ${it} : ${mine} DKP, tu en paies ${cost}${auto}.`, 'gold', 'loot');
-        heroGets(g, it, `DKP ${cost}`);
+        heroGets(g, it, tr`DKP ${cost}`);
         g.touch('hud', 'guild', 'save');
         return;
       }
@@ -688,7 +688,7 @@ function give(g: Game, roll: Roll, wants: boolean, how: 'auto' | 'time' | null):
     if (gm) gm.dkp -= cost;
     roll.winner = rl.to;
     g.say(msg`[Raid] ${rl.to} remporte ${it}${gm ? tr` (${bid} DKP, il en paie ${cost})` : tr(' (personne de ta guilde n’enchérit)')}.`, gm ? 'guild' : 'dim', 'loot');
-    seatGets(g, it, rl.to, gm ? `DKP ${cost}` : 'DKP');
+    seatGets(g, it, rl.to, gm ? tr`DKP ${cost}` : 'DKP');
     return;
   }
   // The master looter.
@@ -701,7 +701,7 @@ function give(g: Game, roll: Roll, wants: boolean, how: 'auto' | 'time' | null):
       const gm = rl.toMember ? g.member(rl.to) : undefined;
       if (gm) {
         gm.loyalty = clamp(gm.loyalty + L.loyalty.tookNeeded, 0, 100);
-        g.say(`[Guilde] ${rl.to} : ${g.content.barks.guildNeeded}`, 'guild', 'guild');
+        g.say(tr`[Guilde] ${rl.to} : ${g.content.barks.guildNeeded}`, 'guild', 'guild');
       }
       changePatience(g, R.master.keepPatience, null, tr('butin gardé'));
     }

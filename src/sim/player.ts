@@ -905,7 +905,7 @@ export function equip(g: Game, it: Item, silent = false, into?: SlotKey): boolea
   if (!at) {
     const from = wearLevel(it, g.content, p.cls, p.talents);
     // A weapon carries a type too (`Épée`): only an armor type is worn.
-    const armor = armorRank(it.type) >= 0 ? it.type!.toLowerCase() : null;
+    const armor = armorRank(it.type) >= 0 ? tr(it.type!).toLowerCase() : null;
     g.say(
       from === null
         ? tr('Ta classe ne peut pas utiliser cet objet.')

@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { decimal, tr } from '../i18n/index.ts';
 import { classColor } from '../content/index.ts';
 import type { Game } from '../sim/game.ts';
 import { dummyMeter, dummyRunning } from '../sim/dummy.ts';
@@ -46,7 +46,7 @@ export interface MeterRow {
 const TABS: ReadonlyArray<readonly [MeterTab, string]> = [['dmg', tr('Dégâts')], ['heal', tr('Soins')]];
 
 /** « 12 345 » and « 208 » (a rate under 10 keeps a decimal). */
-export const rateText = (v: number): string => (v < 10 ? v.toFixed(1).replace('.', ',') : thousands(v));
+export const rateText = (v: number): string => (v < 10 ? v.toFixed(1).replace('.', decimal()) : thousands(v));
 
 /** The run's members with their meters (a raid's every seat: the hero's five, then the others), in the group's order. */
 export function standings(g: Game, r: Run): Standing[] {

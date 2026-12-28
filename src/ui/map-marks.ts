@@ -78,7 +78,7 @@ const DOCK_MERGE = 0.03;
 /** A ride's time: « 1 min 32 s », or « 45 s » under a minute. */
 export function rideText(ms: number): string {
   const s = Math.round(ms / 1000);
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+  return s < 60 ? `${s} s` : tr`${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
 /**
@@ -440,7 +440,7 @@ export function legendHTML(app: App): string {
   if (count('giver')) part('questAvailable', tr`${count('giver')} à prendre`);
   if (count('ender')) part('questComplete', tr`${count('ender')} à rendre`);
   if (count('incomplete')) part('questIncomplete', tr`${count('incomplete')} en cours`);
-  if (count('objective')) part('objPack', `${count('objective')} objectif${pl(count('objective'))}`);
+  if (count('objective')) part('objPack', tr`${count('objective')} objectif${pl(count('objective'))}`);
   // The route of the outing: its line, the fights on the way, the objectives and the hand-ins it goes through.
   if (routeLine(g).length > 1) lines.push(`<div class="mzl2 mzwrap mzroute"><span class="mzn2"><i class="mzrt"></i>${tr`itinéraire`}</span><span class="mzn2">${tr`${icon('objPack', 12)}combat sur le chemin`}</span><span class="mzn2">${tr`${icon('objPack', 12)}objectif`}</span><span class="mzn2">${tr`${icon('questComplete', 12)}à rendre`}</span>${momentsAhead(g).length ? `<span class="mzn2">${tr`${icon('raidStar', 12)}moment`}</span>` : ''}</div>`);
   lines.push(`<div class="mzl2">${quests.length ? quests.join('') : esc(tr('Aucune quête à placer ici.'))}</div>`);

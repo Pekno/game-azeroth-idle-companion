@@ -1,4 +1,4 @@
-import { pl, tr } from '../i18n/index.ts';
+import { decimal, pl, tr } from '../i18n/index.ts';
 import { art, artTinted, im, uiIcon, uiIconSide, uiTwinCanvas, type Art } from '../assets/index.ts';
 import { ARROW_TEXTURE_PX, MINIMAP_RATIO, minimapArrowState } from '../render/minimap.ts';
 import { foeNameAt, foeSpecAt } from '../render/run-foes.ts';
@@ -881,7 +881,7 @@ function targetCastFrame(app: App, shownName: string): void {
   $('tcastf').style.width = `${(p * 100).toFixed(1)}%`;
   const left = Math.max(0, v.until - now) / 1000;
   const spell = spellName(app.game.content, v.spell);
-  const text = `${v.foeName === shownName ? '' : `${v.foeName} : `}${spell} · ${left.toFixed(1).replace('.', ',')} s`;
+  const text = `${v.foeName === shownName ? '' : `${v.foeName} : `}${spell} · ${left.toFixed(1).replace('.', decimal())} s`;
   const t = $('tcastt');
   if (t.textContent !== text) t.textContent = text;
   const ready = v.readyInMs <= 0;
@@ -897,8 +897,8 @@ function rateText(app: App): string {
   const g = app.game;
   const a = g.xpLog.filter((x) => g.time - x[0] < 60000).reduce((s, x) => s + x[1], 0);
   const span = Math.min(60000, Math.max(15000, g.time));
-  const rate = ((a * 100 * 60000) / span).toFixed(1).replace('.', ',');
-  return tr`${rate} % niv/min · ${g.group.length > 1 ? tr`groupe de ${g.group.length}` : 'solo'}`;
+  const rate = ((a * 100 * 60000) / span).toFixed(1).replace('.', decimal());
+  return tr`${rate} % niv/min · ${g.group.length > 1 ? tr`groupe de ${g.group.length}` : tr('solo')}`;
 }
 
 export function renderTracker(app: App): void {

@@ -95,7 +95,7 @@ function whenCalm(g: Game, fn: () => void): void {
   else g.after(250, () => whenCalm(g, fn));
 }
 
-const fem = (m: Pick<Mate, 'gender'>, word: string): string => (m.gender === 'f' ? `${word}e` : word);
+const fem = (m: Pick<Mate, 'gender'>, word: string): string => tr(m.gender === 'f' ? `${word}e` : word);
 
 /**
  * Why the hero can't put this person out now (the unit menu greys « Exclure du groupe » with it), or null: nobody to put out,
@@ -109,7 +109,7 @@ export function kickBlock(g: Game, name: string): string | null {
   if (r.mode === 'over' || r.mode === 'done') return r.raid ? tr('Le raid est fini.') : tr('Le donjon est fini.');
   if (r.raid) return null;
   if (r.kickVote !== null || r.voting) return tr('Un vote est en cours.');
-  if ((r.kickAgain[m.name] ?? -Infinity) > r.el) return tr`Un vote contre ${m.gender === 'f' ? 'elle' : 'lui'} vient d’échouer.`;
+  if ((r.kickAgain[m.name] ?? -Infinity) > r.el) return tr`Un vote contre ${m.gender === 'f' ? tr('elle') : tr('lui')} vient d’échouer.`;
   return null;
 }
 
@@ -228,7 +228,7 @@ function raidKick(g: Game, r: Run, m: Mate): void {
     if (g.run !== r || !rr || m.gone || r.mode === 'over') return;
     m.gone = true;
     rr.members = rr.members.filter((n) => n !== m.name);
-    g.say(tr`${m.name} est ${fem(m, tr('retiré'))} du raid.`, 'red');
+    g.say(tr`${m.name} est ${fem(m, 'retiré')} du raid.`, 'red');
     g.say(tr('Recherche d’un remplaçant…'), 'faint');
     kickedOutLoyalty(g, m);
     g.touch('party');
@@ -242,7 +242,7 @@ function raidKick(g: Game, r: Run, m: Mate): void {
       if (gm) {
         rr.members.push(gm.name);
         g.say(tr`${next.name} (membre de ta guilde) prend la place de ${m.name}.`, 'guild', 'guild');
-      } else g.say(tr`${next.name} (${next.cls}) a rejoint le raid.`, 'dim');
+      } else g.say(tr`${next.name} (${tr(next.cls)}) a rejoint le raid.`, 'dim');
       g.touch('party', 'guild');
     });
   });

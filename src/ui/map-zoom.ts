@@ -1,6 +1,8 @@
 // The zone map's zoom arithmetic: pure, no DOM, so Node can test it.
 // A view is the factor k and the picture's offset (x, y) in the frame's CSS pixels (always <= 0).
 
+import { decimal } from '../i18n/index.ts';
+
 export type MapView = { k: number; x: number; y: number };
 
 export const ZOOM_MIN = 1;
@@ -35,6 +37,6 @@ export function panBy(v: MapView, dx: number, dy: number, w: number, h: number):
 
 /** « ×1 », « ×1,6 », « ×3 »: one decimal, a French comma, no trailing « ,0 ». */
 export function zoomLabel(k: number): string {
-  const s = (Math.round(k * 10) / 10).toFixed(1).replace(/\.0$/, '').replace('.', ',');
+  const s = (Math.round(k * 10) / 10).toFixed(1).replace(/\.0$/, '').replace('.', decimal());
   return `×${s}`;
 }

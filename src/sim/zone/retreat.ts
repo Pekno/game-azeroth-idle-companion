@@ -110,7 +110,7 @@ export function retreatEnd(g: Game, f: ZoneFight): void {
   closeFight(g, f);
   if (g.group[0].hp > 0) {
     const many = (f.pack?.length ?? 1) > 1;
-    g.say(tr`Tu t’échappes : ${f.pack ? packNames(f.pack) : f.name} ${many ? 'abandonnent' : 'abandonne'} la poursuite.`, 'gold');
+    g.say(tr`Tu t’échappes : ${f.pack ? packNames(f.pack) : f.name} ${many ? tr('abandonnent') : tr('abandonne')} la poursuite.`, 'gold');
   } else {
     for (const u of f.combat.party) if (u.left && u.kind !== 'pet') g.say(tr`${f.units.get(u.id)?.name ?? u.name} s’échappe.`, 'gold');
   }

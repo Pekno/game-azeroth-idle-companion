@@ -22,7 +22,7 @@ export function waitingWhy(g: Game): string {
 /** The automatic pick of the hero's spec: its line, French name (« aucune » when nothing is learned), spell, and the tooltip of « Par défaut ». */
 export function autoPick(g: Game): { line: string | null; name: string; spell: SpellDef | null; tip: string } {
   const line = resolvePosture(g.content, g.player.cls, g.hero.role, knownSet(g.player), g.player.level);
-  const name = line ? lineOf(g.content, g.player.cls, line).fr : 'aucune';
+  const name = line ? lineOf(g.content, g.player.cls, line).fr : tr('aucune');
   return { line, name, spell: line ? knownSpell(g, line) : null, tip: tr`Le choix de ta spécialité (${ROLE_LABEL[g.hero.role]}) parmi ce que tu as appris : ${name}. Il suit l’entraînement.` };
 }
 

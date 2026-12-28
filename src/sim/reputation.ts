@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { lang, tr } from '../i18n/index.ts';
 import type { PvpFactionDef, ReputationDef, ZoneDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { checkAch } from './achievements.ts';
@@ -54,12 +54,13 @@ export function rankProgress(points: number): number {
  * reads as the French article of its noun's number: « des Barrens », « des Hinterlands », « du Stockade ».
  */
 export function ofName(name: string): string {
-  if (/^les /i.test(name)) return tr`des ${name.slice(4)}`;
-  if (/^le /i.test(name)) return tr`du ${name.slice(3)}`;
-  if (/^(la |l’|l')/i.test(name)) return tr`de ${name}`;
+  if (lang() !== 'fr') return name;
+  if (/^les /i.test(name)) return `des ${name.slice(4)}`;
+  if (/^le /i.test(name)) return `du ${name.slice(3)}`;
+  if (/^(la |l’|l')/i.test(name)) return `de ${name}`;
   const the = /^the (\S+)/i.exec(name);
   if (the) return `${/s$/i.test(the[1]) ? 'des' : 'du'} ${name.slice(4)}`;
-  return /^[aeiouyàâéèêëîïôöûüœæ]/i.test(name) ? `d’${name}` : tr`de ${name}`;
+  return /^[aeiouyàâéèêëîïôöûüœæ]/i.test(name) ? `d’${name}` : `de ${name}`;
 }
 
 /** One of the other side's cities (FactionDef.reputations): the hero can have no standing with it. */

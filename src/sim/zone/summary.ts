@@ -38,7 +38,7 @@ export function beginSum(g: Game): void {
 }
 
 const GOAL_NAME = { quests: tr('Quêtes'), hunt: tr('Chasser'), gather: tr('Récolter'), track: tr('Traquer') } as const;
-const REASON = { goal: 'objectif atteint', full: 'sacs pleins', out: tr('provisions épuisées'), worn: tr('équipement usé'), hearth: tr('pierre de foyer'), stuck: tr('itinéraire bloqué'), dry: tr('rien à faire au journal') } as const;
+const REASON = { goal: tr('objectif atteint'), full: tr('sacs pleins'), out: tr('provisions épuisées'), worn: tr('équipement usé'), hearth: tr('pierre de foyer'), stuck: tr('itinéraire bloqué'), dry: tr('rien à faire au journal') } as const;
 export const outingEndText = (why: OutingEnd): string => REASON[why];
 
 /** The outing ends (called as the way home is chosen, once an outing): the reason from how it was called, the facts against the goal said and emitted. */
@@ -65,10 +65,10 @@ export function endSum(g: Game, how: InnWhy): void {
     s.goal.kind === 'quests' ? tr`${met.handedIn} quête${pl(met.handedIn)} rendue${pl(met.handedIn)}, ${met.inLog} en cours` : '',
     met.fights ? tr`${met.fights} combat${pl(met.fights)} en chemin` : '',
     met.gathers ? tr`${met.gathers} récolte${pl(met.gathers)}` : '',
-    met.rares ? `${met.rares} rare${pl(met.rares)}` : '',
+    met.rares ? tr`${met.rares} rare${pl(met.rares)}` : '',
     s.roads.n ? tr`${s.roads.n} choix sur la route` : '',
-    `${Math.round(ms / 60_000)} min`,
-    `${xp} XP`,
+    tr`${Math.round(ms / 60_000)} min`,
+    tr`${xp} XP`,
     money(gold),
   ].filter(Boolean);
   g.say(tr`Sortie « ${GOAL_NAME[s.goal.kind]} » finie (${REASON[why]}) : ${bits.join(' · ')}.`, 'faint');

@@ -272,7 +272,7 @@ export class Game {
   say(text: string | Seg[], tone?: Tone, cat?: ChatCat, mark?: ChatMark, of?: string): void {
     const segs = typeof text === 'string' ? [text] : text;
     const first = typeof segs[0] === 'string' ? segs[0] : '';
-    const c: ChatCat = cat ?? (first.startsWith('[Groupe]') ? 'party' : first.startsWith('[Guilde]') ? 'guild' : 'sys');
+    const c: ChatCat = cat ?? (first.startsWith(tr('[Groupe]')) ? 'party' : first.startsWith(tr('[Guilde]')) ? 'guild' : 'sys');
     if (!mark) return this.emit({ type: 'chat', segs, tone, cat: c });
     this.emit(of ? { type: 'chat', segs, tone, cat: c, mark, of } : { type: 'chat', segs, tone, cat: c, mark });
   }

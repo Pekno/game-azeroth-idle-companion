@@ -79,7 +79,7 @@ export function orderAction(app: App, zd: ZoneDef, mark: OrderMark): { ask: MapO
     if (held && sameOrder(held, far)) return { ask: far, lines: [tr('Clic : annuler l’ordre')] };
     const no = orderBlock(g, far);
     if (no) return { ask: far, lines: [no] };
-    const then = mark.kind === 'giver' ? 'prendre' : mark.kind === 'ender' ? 'rendre' : 'remplir';
+    const then = mark.kind === 'giver' ? tr('prendre') : mark.kind === 'ender' ? tr('rendre') : tr('remplir');
     return { ask: far, lines: [tripLine(g, zd), tr`Clic : y aller, puis ${then}`] };
   }
   const ask = askOf(app, zd, mark);

@@ -206,7 +206,7 @@ const rollButtons = (): string =>
 /** « −10 patience », « −40 patience et −8 de réputation »: what a Need on the item would cost now ('' when nothing). */
 function needCostText(app: App, it: Item): string {
   const c = needCost(app.game, it);
-  return [c.patience ? `−${-c.patience} patience` : '', c.rep ? tr`−${repText(-c.rep)} de réputation` : ''].filter(Boolean).join(tr(' et '));
+  return [c.patience ? tr`−${-c.patience} patience` : '', c.rep ? tr`−${repText(-c.rep)} de réputation` : ''].filter(Boolean).join(tr(' et '));
 }
 
 /** The Need and Greed buttons' tooltips: what a Need costs, and what the hero's rank adds to their rolls. */
@@ -336,11 +336,11 @@ function raidBody(app: App, r: Run, money: string): string {
   const rr = r.raid!;
   const dkp = rr.rule === 'dkp' ? `<div title="${tr`Les points de présence de la guilde : chaque boss vaincu en donne à tous les présents.`}">${tr`DKP`}<b style="color:#ffd36b">+${t.dkp}</b><small>${tr`tu en as ${thousands(g.player.dkp)}`}</small></div>` : '<div title="' + tr('Tu as distribué le butin.') + '">' + tr('Butin') + '<b>' + tr('Maître du butin') + '</b></div>';
   const stats =
-    `<div class="stats"><div>${tr`Boss`}<b>${t.down}/${t.bosses}</b><small>${tr`${t.killed} ce soir${rr.resumed ? `, ${rr.resumed} avant` : ''}`}</small></div><div>${tr`Wipes`}<b>${t.wipes}</b></div>` +
+    `<div class="stats"><div>${tr`Boss`}<b>${t.down}/${t.bosses}</b><small>${tr`${t.killed} ce soir${rr.resumed ? tr`, ${rr.resumed} avant` : ''}`}</small></div><div>${tr`Wipes`}<b>${t.wipes}</b></div>` +
     `<div>${tr`Épiques`}<b>${t.epics}</b><small>${tr`${t.mine} pour toi`}</small></div>${dkp}${money}</div>`;
   const lock = `<div class="rlock ${t.locked ? 'off' : 'mid'}">${t.locked ? tr('Verrou : jusqu’à la semaine prochaine') : tr('Reprise possible cette semaine')}</div>`;
   const epics = rr.epics.length
-    ? `<div class="h">${tr`Épiques du raid`}</div><div class="repics">${rr.epics.map((e) => `<div>${link(e.item)} <span>→ ${e.who === ME ? '<b style="color:var(--gold)">toi</b>' : esc(e.who)}</span></div>`).join('')}</div>`
+    ? `<div class="h">${tr`Épiques du raid`}</div><div class="repics">${rr.epics.map((e) => `<div>${link(e.item)} <span>→ ${e.who === ME ? '<b style="color:var(--gold)">' + tr('toi') + '</b>' : esc(e.who)}</span></div>`).join('')}</div>`
     : '';
   return stats + lock + epics;
 }
@@ -366,7 +366,7 @@ function damageBody(app: App, r: Run): string {
     );
   };
   const head = `<div class="sdm sdh">${r.raid ? '<span class="rk">#</span>' : ''}<span class="mn">${tr`Membre`}</span><span class="mv">${tr`Dégâts`}</span><span class="mv">${tr`DPS`}</span>${healers ? '<span class="mv">' + tr('Soins') + '</span>' : ''}</div>`;
-  return `<div class="h">${tr`Dégâts du ${r.raid ? 'raid' : 'groupe'}`}</div><div class="sdms${healers ? ' h4' : ''}${r.raid ? ' many ranked' : ''}">${head}${rows.map(line).join('')}</div>`;
+  return `<div class="h">${tr`Dégâts du ${r.raid ? tr('raid') : tr('groupe')}`}</div><div class="sdms${healers ? ' h4' : ''}${r.raid ? ' many ranked' : ''}">${head}${rows.map(line).join('')}</div>`;
 }
 
 export function showSummary(app: App, kind: 'done' | 'kick' | 'gaveUp'): void {
@@ -408,7 +408,7 @@ export function showSummary(app: App, kind: 'done' | 'kick' | 'gaveUp'): void {
         : res === 'declined'
           ? '<span style="color:#ff8a7a;font-size:13px">' + tr('a décliné') + '</span>'
           : g.member(name)
-            ? `<span style="color:var(--muted);font-size:13px">${tr`déjà ${founded ? 'membre' : 'recrue'}`}</span>`
+            ? `<span style="color:var(--muted);font-size:13px">${tr`déjà ${founded ? tr('membre') : tr('recrue')}`}</span>`
             : `<button class="btn" data-rec="${esc(name)}"${full ? ` disabled title="${esc(full)}"` : ''}>${tr`Inviter`}</button>`;
     const col = classColor(g.content, m.cls);
     const tags = traitTags(g, m.known);
@@ -431,7 +431,7 @@ export function showSummary(app: App, kind: 'done' | 'kick' | 'gaveUp'): void {
   const title = raid
     ? kind === 'kick' ? tr('Tu as été exclu du raid') : raid.ended === 'clear' ? tr('Raid nettoyé !') : tr('Fin du raid')
     : kind === 'kick' ? tr('Tu as été exclu du groupe') : kind === 'gaveUp' ? tr('Le groupe a renoncé') : tr('Donjon terminé !');
-  const sub = `${esc(r.dungeon.name)} · ${fmtT(r.el)} · ${r.wipes} wipe${pl(r.wipes)}`;
+  const sub = tr`${esc(r.dungeon.name)} · ${fmtT(r.el)} · ${r.wipes} wipe${pl(r.wipes)}`;
   const money = `<div>${tr`Or`}<b>${r.gold >= 0 ? '+' : '−'}${coins(Math.abs(r.gold))}</b>${r.repairs ? `<small class="srep" title="${tr`Ce que l’usure du donjon (combats et wipes) coûtera chez le forgeron, en ville`}">${tr`réparations −${coins(r.repairs)}`}</small>` : ''}</div>`;
   const repCell = `<div title="${esc(rankPerks(repRank(p.rep)).join('. '))}">${tr`Réputation`}<b style="color:${t[2]}">${t[1]} (${rd >= 0 ? '+' : ''}${rd})</b></div>`;
   const buttons = `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px">${kind === 'kick' || raid ? '' : '<button class="btn red" id="again">' + tr('Relancer la recherche') + '</button>'}<button class="btn" id="home">${tr`Retour en zone`}</button></div>`;

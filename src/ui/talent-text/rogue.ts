@@ -4,11 +4,11 @@
  */
 
 /** The creature types (CreatureType id − 1 is the bit) of a mask, in French, as « les bêtes, les géants et les humanoïdes ». */
-import { tr } from '../../i18n/index.ts';
+import { decimal, tr } from '../../i18n/index.ts';
 const TYPES_FR = [tr('aux bêtes'), tr('aux draconiens'), tr('aux démons'), tr('aux élémentaires'), tr('aux géants'), tr('aux morts-vivants'), tr('aux humanoïdes'), tr('aux bestioles'), tr('aux machines')];
 
 /** « 1,67 »: the French write a decimal comma. */
-const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', ',');
+const num = (n: number): string => String(Math.round(n * 100) / 100).replace('.', decimal());
 
 function typesOf(mask: number): string {
   const names = TYPES_FR.filter((_, i) => Math.floor(mask / 2 ** i) % 2 === 1);

@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { nth, tr } from '../i18n/index.ts';
 import type { QuestDef, QuestGoal } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
 import { questById } from '../sim/quests.ts';
@@ -86,7 +86,7 @@ export function chainOf(g: Game, def: QuestDef): { step: number; of: number; fir
 
 /** « 1re étape sur 2 », « 3e étape sur 13 » (the offer frame). */
 export function chainWords(c: { step: number; of: number }): string {
-  return tr`${c.step === 1 ? '1re' : `${c.step}e`} étape sur ${c.of}`;
+  return tr`${nth(c.step)} étape sur ${c.of}`;
 }
 
 /** One objective line of a quest: its text with the count (« Tough Wolf Meat : 5/8 »), whether it is met, and where to find it (« sur Prowler, Young Wolf »). */

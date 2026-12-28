@@ -10,12 +10,13 @@ import { visitNames } from '../../src/content/names.ts';
  * the world; and the French words the game keeps as ids and shows through tr(variable), listed in WORDS.
  */
 
-/** The ids that are French words, shown through tr(id): the classes, the stats, the item types, the craft orders' states. */
+/** The ids that are French words, shown through tr(id): the classes, the stats, the item types and slots, the craft orders' states. */
 export const WORDS: readonly string[] = [
   'Guerrier', 'Paladin', 'Chasseur', 'Voleur', 'Prêtre', 'Chaman', 'Mage', 'Démoniste', 'Druide',
   'Endurance', 'Agilité', 'Force', 'Esprit', 'Intelligence',
   'Épée', 'Masse', 'Cuir', 'Dague', 'Mailles', 'Hache', 'Bâton', 'Tissu', 'Bouclier', 'Baguette', 'Arme d’hast', 'Arbalète', 'Divers', 'Arme à feu', 'Plaques', 'Arc', 'Totem', 'Idole', 'Libram', 'Arme de pugilat', 'Arme de jet', 'Canne à pêche',
-  'En cours', 'Prête', 'Livrée', 'Annulée',
+  'En cours', 'Prête', 'Livrée', 'Annulée', 'exclu', 'exclue', 'retiré', 'retirée',
+  'Une main', 'Deux mains', 'Main gauche', 'Tenu en main gauche', 'À distance', 'Tête', 'Cou', 'Épaules', 'Dos', 'Torse', 'Poignets', 'Mains', 'Taille', 'Jambes', 'Pieds', 'Doigt', 'Bijou',
 ];
 
 type Node = { type: string; start: number; [k: string]: unknown };

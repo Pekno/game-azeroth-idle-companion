@@ -1,4 +1,4 @@
-import { tr } from '../i18n/index.ts';
+import { decimal, tr } from '../i18n/index.ts';
 import { artisanTick, initCrafts, ordersOfGone, ordersStep } from './artisans.ts';
 import { drawnOut } from './draws.ts';
 import { farmDungeon, fitsOwn, needWinner } from './guild-farm.ts';
@@ -138,7 +138,7 @@ export function guildStep(g: Game, dt: number): void {
   if (g.guildChatIn <= 0) {
     g.guildChatIn = r.range(...G.chatMs);
     const on = g.members.filter((m) => available(m) && m.name !== g.player.companion);
-    if (on.length) g.say(`[Guilde] ${r.pick(on).name} : ${r.pick(g.content.barks.guildChat)}`, 'guild', 'guild');
+    if (on.length) g.say(tr`[Guilde] ${r.pick(on).name} : ${r.pick(g.content.barks.guildChat)}`, 'guild', 'guild');
   }
 }
 
@@ -198,7 +198,7 @@ function companionWalk(g: Game): void {
   } else if (k >= 0) {
     g.group.splice(k, 1);
     // A sulker still in the group goes without a line (their leave said it).
-    if (!available(c)) g.say(c.busy ? `[Groupe] ${c.name} : go ${c.busy.what}, je reviens !` : tr`[Groupe] ${c.name} : je dois y aller, à plus !`, 'party');
+    if (!available(c)) g.say(c.busy ? tr`[Groupe] ${c.name} : go ${c.busy.what}, je reviens !` : tr`[Groupe] ${c.name} : je dois y aller, à plus !`, 'party');
     g.touch('party');
   }
 }
@@ -223,7 +223,7 @@ function drift(g: Game, dt: number): void {
     if (m.warned) continue;
     m.warned = true;
     const line = g.rng.guild.pick(g.content.barks.loyaltyWarn);
-    g.say(founded(g) ? `[Guilde] ${m.name} : ${line}` : tr`${m.name} te chuchote : ${line}`, 'guild', 'guild');
+    g.say(founded(g) ? tr`[Guilde] ${m.name} : ${line}` : tr`${m.name} te chuchote : ${line}`, 'guild', 'guild');
     g.touch('guild');
   }
 }
@@ -400,7 +400,7 @@ function ownLoot(g: Game, group: readonly GuildMember[], what: string, farm = fa
       const it = m && itemOf(g.content, m.name, drop.id);
       if (it && equipMember(g, m, it)) {
         worn++;
-        sayFound(g, m, it, 'obtenu');
+        sayFound(g, m, it, tr('obtenu'));
       }
     }
   }
@@ -1111,7 +1111,7 @@ function finishTraining(g: Game, m: GuildMember, say: boolean): void {
   const got = round2(after - before);
   if (say) {
     g.say(knew
-      ? tr`[Guilde] ${m.name} revient de l’entraînement : maîtrise ${kindWord(kind)} ${Math.floor(after)} (+${String(got).replace('.', ',')}).`
+      ? tr`[Guilde] ${m.name} revient de l’entraînement : maîtrise ${kindWord(kind)} ${Math.floor(after)} (+${String(got).replace('.', decimal())}).`
       : tr`[Guilde] ${m.name} revient de l’entraînement : sa maîtrise ${kindWord(kind)} a progressé.`, 'guild', 'guild');
   }
   for (const tag of ['tryhard', 'slacker'] as const) knowMember(g, m, tag, say);
@@ -1339,7 +1339,7 @@ export function knowMember(g: Game, m: GuildMember, tag: Trait, say = true): boo
   if (!m.traits.includes(tag) || !m.known || m.known.includes(tag)) return false;
   m.known.push(tag);
   const line = g.content.barks.tagFound[tag];
-  if (say && line) g.say(`[Guilde] ${line.replace('{who}', m.name)}`, 'guild', 'guild');
+  if (say && line) g.say(tr`[Guilde] ${line.replace('{who}', m.name)}`, 'guild', 'guild');
   g.touch('guild', 'save', 'party');
   return true;
 }
@@ -1496,7 +1496,7 @@ export function auditBlock(g: Game, name: string): string | null {
   const m = g.member(name);
   if (!m) return tr('Ce n’est pas un membre de ta guilde.');
   if (m.audit) return null;
-  if (masteryKnown(m)) return tr`Tu connais déjà sa maîtrise JcE : sa maîtrise JcJ se découvre en combattant des joueurs avec ${m.gender === 'f' ? 'elle' : 'lui'}.`;
+  if (masteryKnown(m)) return tr`Tu connais déjà sa maîtrise JcE : sa maîtrise JcJ se découvre en combattant des joueurs avec ${m.gender === 'f' ? tr('elle') : tr('lui')}.`;
   if (auditing(g).length >= AU.slots) return tr`Les ${AU.slots} évaluations sont prises.`;
   return null;
 }
@@ -1514,7 +1514,7 @@ export function toggleAudit(g: Game, name: string): boolean {
     g.say(tr`[Guilde] Tu arrêtes d’évaluer ${m.name}.`, 'guild', 'guild');
   } else {
     m.audit = true;
-    g.say(tr`[Guilde] Tu évalues ${m.name} : joue avec ${m.gender === 'f' ? 'elle' : 'lui'} pour connaître sa maîtrise.`, 'guild', 'guild');
+    g.say(tr`[Guilde] Tu évalues ${m.name} : joue avec ${m.gender === 'f' ? tr('elle') : tr('lui')} pour connaître sa maîtrise.`, 'guild', 'guild');
   }
   g.touch('guild', 'save', 'party');
   return true;
