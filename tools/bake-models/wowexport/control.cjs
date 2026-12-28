@@ -15,6 +15,7 @@
  *   POST /instance { map }              what an instance's map places: its M2s and WMOs with their counts, each WMO's doodads and textures
  *   POST /wmo-groups { map }            every WMO an instance's map places, with its placement and each group's id and bounding box
  *   POST /retail-maps { maps }          retail's UiMap rows placing those instance maps, from Blizzard's CDN (spends the instance)
+ *   POST /locale-tables { product, locales, tables } the text columns of a product's tables in each locale, from Blizzard's CDN (spends the instance)
  *   POST /quit
  *
  * Each export goes to its own folder: config.exportDirectory is set to `out` (emptied first), so the model, its
@@ -892,7 +893,36 @@ async function retailMaps({ maps, region = 'eu' }) {
 	});
 }
 
+/**
+ * The text of the client's tables in several languages, from Blizzard's CDN: for each locale (`frFR`…) and table, every
+ * row's `_lang` columns by id. One build for all the locales, so an id means the same row in each. Spends the instance.
+ */
+async function localeTables({ product, locales, tables, region = 'eu' }) {
+	const CASCRemote = wx('casc/casc-source-remote');
+	const WDCReader = wx('db/WDCReader');
+	const { flags } = wx('casc/locale-flags');
+	for (const l of locales) if (!flags[l]) throw new Error(`unknown locale ${l}`);
+	spent = `${product} was opened from the CDN: quit and restart wow.export`;
+	const c = new CASCRemote(region);
+	await c.init();
+	const idx = c.builds.findIndex((b) => b && b.Product === product);
+	if (idx < 0) throw new Error(`no ${product} build on the CDN`);
+	await c.load(idx);
+	const out = {};
+	for (const l of locales) {
+		c.locale = flags[l];
+		out[l] = {};
+		for (const t of tables) {
+			const r = new WDCReader(`DBFilesClient/${t}.db2`);
+			await r.parse();
+			out[l][t] = [...r.getAllRows()].map(([id, row]) => ({ ID: Number(id), ...Object.fromEntries(Object.entries(row).filter(([k]) => k.endsWith('_lang'))) }));
+		}
+	}
+	return { build: c.build.VersionsName, tables: out };
+}
+
 const ROUTES = {
+	'/locale-tables': localeTables,
 	'/wmo-groups': wmoGroups,
 	'/map-wmos': mapWmos,
 	'/wmo-walkable': wmoWalkable,
