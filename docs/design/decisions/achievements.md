@@ -8,8 +8,8 @@ Part of the design docs (docs/design.md).
   28 Oct 2026 (v46).
   « use similar achievement that already exist in wow, reuse the proper UI interface/achievementframe and the proper icons interface/icons/achievement_xxxx, also have small achievement UI appear when you complete one, and a sparkle effect ».
   The window holds 138 achievements (1,450 points), 522 sub-zones and 25 statistics; the micro-menu button was greyed as « Hauts faits (bientôt) » since the loot window left (v45), see `ui-and-windows.md`.
-- Titles and descriptions are in English like the quests, the window is in French.
-  28 Oct 2026.
+- Titles and descriptions follow the game's language like the quests' names (retail's frFR table).
+  28 Dec 2026 (issue #23), over « in English like the quests, the window is in French » (28 Oct 2026).
   The owner's choice over a frFR export of the table.
 - Exploration uses the real sub-zones of each zone map (the client's tables), discovered by walking the zone's outings: one on the first step of each outing, then one every 3 steps (`CONFIG.explore.every`).
   28 Oct 2026.
@@ -40,7 +40,5 @@ Part of the design docs (docs/design.md).
   Why: the real sub-zones of the zone map, discovered by walking. 28 Oct 2026.
 - Statistics only for the elites and rares, or one pair of rare achievements for all of Azeroth, or only a pair per continent.
   Why: the owner wants rare achievements modelled on retail, one per zone plus a pair per continent. 28 Oct 2026.
-- A frFR export of the achievements table.
-  Why: titles and descriptions stay in English like the quests. 28 Oct 2026.
 - An XP reward for a discovery.
   Why: the climb must not move. 28 Oct 2026.

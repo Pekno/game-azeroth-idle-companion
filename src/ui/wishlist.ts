@@ -50,12 +50,12 @@ export function wishButton(g: Game, id: string, short = false): string {
   return `<button class="${short ? 'wstar' : 'btn'}${on ? ' on' : ''}" data-wish="${esc(id)}" title="${esc(title)}" aria-pressed="${on}"${full ? ' disabled' : ''}>${label}</button>`;
 }
 
-/** Where a piece drops, its likeliest source: « Scholomance – Darkmaster Gandling, 22 % » (per kill), else that it drops nowhere. */
+/** Where a piece drops, its likeliest source: « 22 % · Scholomance – Darkmaster Gandling » (per kill, the chance first: a long name is cut), else that it drops nowhere. */
 function sourceLine(g: Game, from: ItemSetDef['pieces'][number]['from']): string {
   const best = bestSources(from)[0];
   if (!best) return tr('ne tombe dans aucun donjon');
   const n = sourceNames(g.content, best);
-  return `${n.dungeon} – ${n.foe}, ${pctText(best.chance)}`;
+  return `${pctText(best.chance)} · ${n.dungeon} – ${n.foe}`;
 }
 
 /** A piece's tooltip: every source per kill, then its chance per run in each dungeon. */
@@ -102,7 +102,7 @@ export function setBlock(g: Game): string {
   const eligible = (gm: Game, id: string) => dropsOf(gm.content, id).filter((d) => fitsOwn(d.dungeon, CONFIG.levels.max)).sort((a, b) => b.chance - a.chance);
   const perRun = (id: string, chance: number): string => {
     const d = eligible(g, id)[0];
-    return d ? tr`${d.dungeon.name}, ${pctText(chance)} par run` : tr('ne tombe dans aucun donjon');
+    return d ? tr`${pctText(chance)} par run · ${d.dungeon.name}` : tr('ne tombe dans aucun donjon');
   };
   const xrows = w.extras
     .map((x) => {

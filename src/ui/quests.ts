@@ -226,7 +226,7 @@ function stateLine(g: Game, r: Row): string {
     case 'done': return tr('Terminée : récompense reçue.');
     case 'failed': return tr`Abandonnée après ${Z.quest.maxTries} morts. Elle reviendra quand tu auras gagné un niveau.`;
     case 'waiting': return tr`En attente : ${r.why ?? ''}`;
-    case 'passed': return tr`Passée : elle ne te sera plus proposée. « Reprendre » la fait proposer par le prochain donneur de quêtes${away ? tr` de ${r.zone.name}` : ''}.`;
+    case 'passed': return tr`Passée : elle ne te sera plus proposée. « Reprendre » la fait proposer par le prochain donneur de quêtes${away ? ` (${r.zone.name})` : ''}.`;
     case 'ahead': return tr('Ton groupe est là : son donneur de quête est sur la route, quelques étapes plus loin.');
     case 'easy': return tr('Trop facile : elle est grise, tes donneurs ne te la proposent pas d’eux-mêmes. « Reprendre » la fait proposer par le prochain donneur de quêtes.');
   }

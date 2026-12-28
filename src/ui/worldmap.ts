@@ -117,7 +117,7 @@ function raresLine(app: App, z: ZoneDef): string {
       return `${m.name}${left ? tr` (absent, de retour dans ≈ ${durationText(left)})` : ''}`;
     });
   const tip = [
-    tr`Les rares de ${z.name} : un rare abattu ne revient qu’après un long moment ; son nom n’est connu qu’une fois abattu.`,
+    tr`Les rares ${ofName(z.name)} : un rare abattu ne revient qu’après un long moment ; son nom n’est connu qu’une fois abattu.`,
     ...names,
     c.done ? tr('Collection complète.') : tr`Abats-les tous : une bourse${f ? tr` et un présent ${ofName(f.name)}` : ''}.`,
   ].join('\n');

@@ -60,8 +60,17 @@ export function ofName(name: string): string {
   if (/^(la |l’|l')/i.test(name)) return `de ${name}`;
   const the = /^the (\S+)/i.exec(name);
   if (the) return `${/s$/i.test(the[1]) ? 'des' : 'du'} ${name.slice(4)}`;
+  const article = Object.keys(NOUNS).find((a) => NOUNS[a].includes(/^[^\s-]+/.exec(name)?.[0] ?? ''));
+  if (article) return `${article}${name}`;
   return /^[aeiouyàâéèêëîïôöûüœæ]/i.test(name) ? `d’${name}` : `de ${name}`;
 }
+/** The nouns the client's French names of factions and zones start with, by what « de » and their article make (« Confrérie du thorium » : « de la Confrérie du thorium »). */
+const NOUNS: Record<string, string[]> = {
+  'de la ': ['Confrérie', 'Forêt', 'Garde', 'Gorge', 'Ligue', 'Marche', 'Vallée'],
+  'du ': ['Berceau', 'Bois', 'Cercle', 'Clan', 'Cratère', 'Défilé', 'Marais', 'Marécage'],
+  'de l’': ['Aube'],
+  'des ': ['Clairières', 'Contreforts', 'Exilés', 'Grumegueules', 'Hautes', 'Maleterres', 'Montagnes', 'Pitons', 'Profanateurs', 'Sentinelles', 'Steppes', 'Terres', 'Trolls', 'Voltigeurs'],
+};
 
 /** One of the other side's cities (FactionDef.reputations): the hero can have no standing with it. */
 export const factionClosed = (g: Game, id: string): boolean =>

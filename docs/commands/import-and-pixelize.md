@@ -19,6 +19,17 @@ Its config is the committed `tools/import-cmangos/config.json` (`dungeonMap.assi
 `--talents <folder>` (default `tools/import-cmangos/talents`: the nine hand tables, `docs/content/importer-spells.md` « The talent trees ») and `--write-pending` (adds a `pending` entry to the tables for each talent or effect the gate cannot place, then stops with the list; also writes `talents-report.txt`);
 `--config <file>` lays a file's top-level keys over it (`-- build --dir <dump folder> --config <file> --out <world.json> --report <folder>`;
 by default `local/cmangos`, `src/content/world.json`, `local/import`) The report's creature-cast block (2026-11-07): the non-bosses by cast source (EventAI only, list only, both, none), the EventAI casts kept by event type, the rows left out by event and reason, the bars (`creature_template_spells`) dropped and what those creatures cast instead, the phases (rows masked in the start phase, creatures that change phase) and the scripted creatures that cast nothing, listed.
+## `npm run names`
+
+`node tools/names/index.ts`: Classic's names in French (`docs/content/languages.md`).
+`fetch [--force]`: the sources into `local/locales/`: the client's tables in enUS and frFR (Classic Era's and retail's, from Blizzard's CDN through the bake's own wow.export, `tools/bake-models/wowexport.ts`), and AzerothCore's and MangosZero's SQL files, each pinned to a commit.
+`build`: `src/content/names/fr.json` from them, `tools/names/hand.json`, the dump and `world.json`; the counts and what stays English go to `local/import/names-fr.txt`. Run it after an import.
+
+## `npm run i18n`
+
+`node tools/i18n/index.ts`: the English table `src/i18n/en.json` against the French the code writes (`tools/i18n/scan.ts`): the missing texts, the ones nothing writes any more, the placeholders that don't match; exits 1 on any.
+`-- missing [src/ui/a.ts,…]` prints the missing ones as JSON to fill in, `-- merge <file.json>` puts filled ones in the table, sorted, and drops the stale ones.
+
 ## `npm run client:pixelize`
 
 `node tools/pixelize-client.ts`: builds the client's pictures, `src/assets/client.json`, from the wow.export in `local/client/`, and writes nothing unless the result passes `clientErrors` (every picture the game asks for).

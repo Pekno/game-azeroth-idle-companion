@@ -18,7 +18,7 @@ The diff opens with the list of every file the change touches. A generated file 
 1. **The plan:** does the diff do what the plan's steps say, and nothing beside them? A step missing, or a change no step asks for, is a finding.
 2. **The sim is pure** (`src/sim/`, `src/content/`, `src/save/migrate*`, `src/save/sanitize/`): no `window`, `document`, `localStorage`, `Date.now()`, `Math.random()`, `setTimeout`; randomness only through the `Rng` streams; delays through `game.after`.
 3. **Imports** carry an explicit `.ts` extension; no `enum`, `namespace` or parameter properties.
-4. **Languages:** text a player reads (strings in `src/ui/`, `changelog.md`) is French; code, comments, docs, `notes.md` are English; Classic's own names stay English.
+4. **Languages:** text a player reads (strings in `src/`) is French inside `tr`, its English in `src/i18n/en.json`, and is never compared as an id; `changelog.md` is French; code, comments, docs, `notes.md` are English; Classic's own names are told apart by `enOf(d)`, never `d.name`.
 5. **Balance numbers** live in `src/sim/config/<key>.ts`, not inline in the sim.
 6. **The save:** a new saved field has its sanitizer in `src/save/sanitize/` and a test in `tests/unit/save/`.
 7. **Tests:** new behaviour has a unit test in the diff. A test that was weakened or deleted to pass is a finding. A test's name is not proof: read its assertions, and report one that asserts less than the behaviour its name claims, or nothing the change could break.

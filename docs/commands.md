@@ -9,7 +9,7 @@ This layer's detail is a folder of topic pages (docs/commands/); read the page o
 - `docs/commands/test.md`: the unit tests: what each file covers.
 - `docs/commands/e2e.md`: the Playwright steps.
 - `docs/commands/balance.md`: the balance report: its blocks and flags.
-- `docs/commands/import-and-pixelize.md`: the importer and the client's pictures.
+- `docs/commands/import-and-pixelize.md`: the importer, the French names (`names`), the English table (`i18n`) and the client's pictures.
 - `docs/commands/assets.md`: the pictures' private store: assets:fetch, assets:push, assets:status, the lock.
 - `docs/commands/gear-weights.md`: gear:weights, the stat weights measured by simulation.
 - `docs/commands/bake.md`: bake:models, bake:characters, bake:export, fx:sync and fx:reference.
