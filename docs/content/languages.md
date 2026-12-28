@@ -39,8 +39,8 @@ Built for issue #23 (the owner, 2026-12-28): the game speaks French and English,
 3. **AzerothCore's** `*_locale` tables, then **MangosZero's** French pack, for what the server sends and no table holds: the creatures and the quests (title, details, objectives, the giver's words at the end).
 
 What none of them names stays English and is listed in `local/import/names-fr.txt` with each kind's count.
-At the first build (2026-12-28): every item, quest title, objective, place and faction; 4,788 of 5,107 creatures; 1,573 of 1,675 texts of a quest's end.
-Most creatures left are proper names, the same in French.
+At the first build (2026-12-28): every item, quest title, objective, place and faction; 4,788 of 5,107 creatures; 1,402 of 1,675 texts of a quest's end.
+Most creatures left are proper names, the same in French. AzerothCore's « French » rows that are really the English text (about 170 of a quest's end) are refused, and a later patch's marks (« [DEPRECATED 4.x] ») are taken off the names.
 
 **After an import** (`npm run import:cmangos -- build`), run `npm run names -- build`, then `npm run i18n` (the importer writes some tooltip lines in French, and they are keys too).
 

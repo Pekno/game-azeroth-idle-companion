@@ -52,6 +52,11 @@ describe('the English table', () => {
 });
 
 describe('Classic’s names', () => {
+  it('carry no web markup nor a later patch’s mark', () => {
+    const texts = [...Object.values(FR.names).flatMap((m) => Object.values(m)), ...Object.values(FR.quests).flatMap((q) => Object.values(q))];
+    expect(texts.filter((t) => /&[a-z]+;|<br|<NYI>|\[(DEPRECATED|PÉRIMÉ|INUTILISÉ)/.test(t))).toEqual([]);
+  });
+
   it('in French, Classic’s English one kept beside for what the code tells apart by it', () => {
     const c = french();
     const it25 = c.items['item:25'];

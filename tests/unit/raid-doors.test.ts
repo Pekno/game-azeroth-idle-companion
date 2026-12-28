@@ -86,9 +86,9 @@ describe('the raids’ quest doors', () => {
   it('each door is shut until its kills, naming what is left, per side', () => {
     const g = withGuild(hero('nain'));
     const raid = (id: string) => CONTENT.raids.find((r) => r.id === id);
-    expect(raidBlock(g, raid(MC), WK)).toBe('Molten Core : Attunement to the Core, tue encore Ambassador Flamelash (Blackrock Depths).');
-    expect(raidBlock(g, raid(BWL), WK)).toMatch(/^Blackwing Lair : Blackhand’s Command, tue encore General Drakkisath \(Blackrock Spire – Upper\)\.$/);
-    expect(doorBlock(g, ONY)).toMatch(/Drakefire Amulet, tue encore General Angerforge \(Blackrock Depths\), Golem Lord Argelmach \(Blackrock Depths\), General Drakkisath/);
+    expect(raidBlock(g, raid(MC), WK)).toBe('Molten Core : Harmonisation avec le Cœur du Magma, tue encore Ambassador Flamelash (Blackrock Depths).');
+    expect(raidBlock(g, raid(BWL), WK)).toMatch(/^Blackwing Lair : Les instructions de Main-noire, tue encore General Drakkisath \(Blackrock Spire – Upper\)\.$/);
+    expect(doorBlock(g, ONY)).toMatch(/Amulette drakefeu, tue encore General Angerforge \(Blackrock Depths\), Golem Lord Argelmach \(Blackrock Depths\), General Drakkisath/);
     kill(g, BRD, 'npc:9156');
     expect(doorBlock(g, MC)).toBeNull();
     expect(raidBlock(g, raid(MC), WK)).toBeNull();
@@ -99,7 +99,7 @@ describe('the raids’ quest doors', () => {
     kill(horde, BRD, 'npc:8983');
     kill(horde, UBRS, 'npc:10363');
     expect(doorSteps(horde, ONY).filter((s) => s.done).map((s) => s.name)).toEqual(['General Drakkisath']);
-    expect(doorBlock(horde, ONY)).toMatch(/Blood of the Black Dragon Champion, tue encore Highlord Omokk .*War Master Voone .*Overlord Wyrmthalak .*Warchief Rend Blackhand/);
+    expect(doorBlock(horde, ONY)).toMatch(/Le sang du champion des dragons noirs, tue encore Highlord Omokk .*War Master Voone .*Overlord Wyrmthalak .*Warchief Rend Blackhand/);
     kill(horde, LBRS, 'npc:9196');
     kill(horde, LBRS, 'npc:9237');
     kill(horde, LBRS, 'npc:9568');

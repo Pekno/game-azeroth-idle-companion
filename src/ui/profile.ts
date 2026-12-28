@@ -374,7 +374,7 @@ function orientation(g: Game): string {
   const s = guildLean(g);
   const pj = Math.round(s * 100);
   const word = { pve: tr('JcE'), hybrid: tr('hybride'), pvp: tr('JcJ') }[guildKind(s)];
-  const pc = (f: number): string => `${Math.round(f * 100)}${percent()}`;
+  const pc = (f: number): string => `${Math.round(f * 100)}${percent().replace(' ', '\u00a0')}`;
   return (
     `<div class="pblock"><div>${tr`Orientation :`} <b>${word}</b></div>` +
     `<div class="plr"><span style="color:#e6a23c">${tr`JcE ${100 - pj}\u00a0%`}</span>${leanBar(pj)}<span style="color:#d0473c">${tr`${pj}\u00a0% JcJ`}</span></div>` +

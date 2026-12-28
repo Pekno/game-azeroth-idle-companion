@@ -85,7 +85,7 @@ describe('rankOfRp', () => {
   });
   it('has 14 ranks with the two sides named', () => {
     expect(H.ranks).toHaveLength(14);
-    expect(H.ranks[13]).toMatchObject({ alliance: 'Grand Marshal', horde: 'High Warlord' });
+    expect(H.ranks[13]).toMatchObject({ alliance: 'Connétable', horde: 'Grand seigneur de guerre' });
   });
 });
 
@@ -116,8 +116,8 @@ describe('personRank', () => {
 describe('titles', () => {
   it('names both sides and nothing at 0', () => {
     expect(rankTitle('alliance', 0)).toBe('');
-    expect(titled('alliance', 3, 'Pekno')).toBe('Sergeant Pekno');
-    expect(titled('horde', 14, 'Pekno')).toBe('High Warlord Pekno');
+    expect(titled('alliance', 3, 'Pekno')).toBe('Sergent Pekno');
+    expect(titled('horde', 14, 'Pekno')).toBe('Grand seigneur de guerre Pekno');
     expect(titled('horde', 0, 'Pekno')).toBe('Pekno');
   });
   it('heroRank is at least 1 with rank points or a ranked last week', () => {

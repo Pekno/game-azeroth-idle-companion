@@ -17,6 +17,15 @@ const COMPOUND: Partial<Record<NameKind, { split: string; join: string }>> = { g
 
 const digits = (s: string): string => (s.replace(/\$[a-z]/gi, '').match(/\d+/g) ?? []).sort().join();
 
+/** A text a source gives as French, when it is: some rows of AzerothCore's are the English one (with the web page's « &nbsp; » and « &lt;name&gt; » in it). */
+const french = (s: string | undefined): string | undefined => {
+  if (!s || /&[a-z]+;/.test(s)) return undefined;
+  const words = (list: string): number => (s.match(new RegExp(`(?<!\\p{L})(${list})(?!\\p{L})`, 'giu')) ?? []).length;
+  return words('the|you|your|and|with|have|this|that|will|from|are|is') > words('les?|la|vous|votre|et|avec|une?|des?|du|est|pour|que|qui|dans') ? undefined : s;
+};
+/** What a later patch's rows say of themselves: « [DEPRECATED 4.x] Zamek », « [PÉRIMÉ 4].xJorn », « <NYI> ». */
+const MARKER = /\s*(?:\[(?:DEPRECATED|PÉRIMÉ|INUTILISÉ)[^\]]*\](?:\.x)?|<NYI>)\s*/g;
+
 /** The achievements of our own, one a zone: their texts from the zone's name. */
 const PATTERNS: Partial<Record<NameKind, [RegExp, (zone: string) => string]>> = {
   achTitle: [/^(.+) Rares$/, (z) => `Rares : ${z}`],
@@ -131,7 +140,7 @@ async function build(): Promise<void> {
     const zone = p?.[0].exec(en)?.[1];
     if (p && zone) return p[1](find('area', zone) ?? zone);
     for (const s of SOURCES[kind]) {
-      const to = s(en, id)?.replace(/\s+/g, ' ').trim();
+      const to = s(en, id)?.replace(MARKER, '').replace(/\s+/g, ' ').trim();
       if (to) return to;
     }
     return undefined;
@@ -156,7 +165,8 @@ async function build(): Promise<void> {
     },
     quest(id, text) {
       const out: QuestTexts = {};
-      const pick = (k: keyof QuestTexts, ac: string | undefined, mz: string | undefined) => {
+      const pick = (k: keyof QuestTexts, acRow: string | undefined, mzRow: string | undefined) => {
+        const [ac, mz] = [french(acRow), french(mzRow)];
         const en = text[k];
         if (!en) return;
         // The official client's row, unless its numbers are a later patch's and the 1.12 pack's are ours.
