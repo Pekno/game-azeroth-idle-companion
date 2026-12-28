@@ -1237,10 +1237,21 @@ export function tagOfVersion(tags: readonly string[], version: string): string |
   return tags.find((t) => versionTags([t])[0] === version) ?? null;
 }
 
-/** The previous version's full balance run among the files of local/workflow/, or null (then the previous tag is measured, or the refs serve). */
-export function previousFullRun(files: readonly string[], previous: string): string | null {
+/**
+ * The previous version's full balance run among the files of local/workflow/, or null (then the previous tag is measured, or the
+ * refs serve). It counts only when it holds every block the previous tag knows (`known`, null when the tag cannot say): a run that
+ * lost blocks (#637) is no « before ». `blocksOf` reads a file's block ids, null when it cannot.
+ */
+export function previousFullRun(files: readonly string[], previous: string, known: readonly string[] | null, blocksOf: (name: string) => readonly string[] | null): string | null {
   const name = `full-v${previous}.json`;
-  return files.includes(name) ? name : null;
+  if (!files.includes(name) || !known?.length) return null;
+  const held = new Set(blocksOf(name) ?? []);
+  return known.every((b) => held.has(b)) ? name : null;
+}
+
+/** The blocks of this cut the previous tag is measured on: the ones it knows (its balance script refuses any other). */
+export function previousBlocks(blocks: readonly string[], known: readonly string[] | null): string[] {
+  return blocks.filter((b) => known?.includes(b));
 }
 
 /**

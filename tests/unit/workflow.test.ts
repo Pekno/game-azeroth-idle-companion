@@ -1059,6 +1059,7 @@ describe('release.ts cuts and never renumbers', () => {
     expect(src).toContain("'--no-lock'");
     expect(src).toContain('--no-balance');
     expect(src).toContain('knownBlocks(top)');
+    expect(src).toContain('inTree(tagSha, knownBlocks)');
   });
 });
 
@@ -1401,6 +1402,7 @@ import {
   newCutState,
   parseCarried,
   parseLanded,
+  previousBlocks,
   previousFullRun,
   releaseBranchesOf,
   shippedComment,
@@ -1484,9 +1486,27 @@ describe("the cut's state", () => {
     expect(tagOfVersion(['v175', 'v0.196.0'], '0.196.0')).toBe('v0.196.0');
     expect(tagOfVersion(['v175'], '0.196.0')).toBeNull();
     const files = ['full-v0.195.0.json', 'main-v0.196.0@aaaaaaaaaa-climb.json', 'full-v0.196.0.json'];
-    expect(previousFullRun(files, '0.196.0')).toBe('full-v0.196.0.json');
-    expect(previousFullRun(files, '0.194.0')).toBeNull();
-    expect(previousFullRun([], '0.196.0')).toBeNull();
+    const whole = () => ['zone', 'set', 'climb'];
+    expect(previousFullRun(files, '0.196.0', ['zone', 'set', 'climb'], whole)).toBe('full-v0.196.0.json');
+    expect(previousFullRun(files, '0.194.0', ['zone'], whole)).toBeNull();
+    expect(previousFullRun([], '0.196.0', ['zone'], whole)).toBeNull();
+  });
+  it('does not use a previous full run that lacks a block the previous tag knows (#637)', () => {
+    const files = ['full-v0.200.0.json'];
+    expect(previousFullRun(files, '0.200.0', ['zone', 'set', 'climb'], () => ['climb'])).toBeNull();
+    // Unreadable, or a tag that cannot list its blocks: nothing says it is whole.
+    expect(previousFullRun(files, '0.200.0', ['zone'], () => null)).toBeNull();
+    expect(previousFullRun(files, '0.200.0', null, () => ['zone'])).toBeNull();
+    // A block newer than the previous tag is not asked of its run.
+    expect(previousFullRun(files, '0.200.0', ['zone'], () => ['zone'])).toBe('full-v0.200.0.json');
+  });
+  it('gives the previous tag no block it does not know (#637)', () => {
+    expect(previousBlocks(['zone', 'newer', 'climb'], ['zone', 'climb', 'gone'])).toEqual(['zone', 'climb']);
+    expect(previousBlocks(['zone'], null)).toEqual([]);
+    const src = readFileSync('tools/workflow/release.ts', 'utf8');
+    expect(src).toContain('balanceParts(prevBlocks, ');
+    expect(src).toContain('takeSnapshot(theirs, prevBlocks, prevOut, tree)');
+    expect(src).toContain('previousFile ?? (prevMeasured ? ');
   });
   it("a crashed balance part is left out, and so are the other shards of its block", () => {
     const r = (id: string, ok: boolean, shard?: string, block = id) => ({ ok, part: { id, shard, args: [block] } });
